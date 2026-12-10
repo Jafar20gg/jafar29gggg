@@ -128,7 +128,6 @@ import {
 import { AdminModalTab, PlatformAdminModal } from './components/PlatformAdminModal';
 import { ArmaReforgerWorkspace } from './components/ArmaReforgerWorkspace';
 import { CommunityExploreMap, ExploreFocusRequest } from './components/CommunityExploreMap';
-import { IframeMapWorkspace } from './components/IframeMapWorkspace';
 import { UnifiedGameMapCanvas } from './components/UnifiedGameMapCanvas';
 import {
   buildUnifiedMapPayload,
@@ -317,7 +316,6 @@ export default function App() {
   const [exploreFocusRequest, setExploreFocusRequest] = useState<ExploreFocusRequest | null>(null);
   const [exploreUiByGame, setExploreUiByGame] = useState<Record<string, ExploreQuickUiSettings>>({});
   const [portalTab, setPortalTab] = useState<GamePortalTabId>('maps');
-  const [iframeFailoverMapIds, setIframeFailoverMapIds] = useState<Record<string, boolean>>({});
   const [failoverToast, setFailoverToast] = useState<string | null>(null);
   const [cloudQuestions, setCloudQuestions] = useState<GameQuestionRecord[]>([]);
   const [localQuestions, setLocalQuestions] = useState<GameQuestionRecord[]>([]);
@@ -695,16 +693,22 @@ export default function App() {
     return activeGame.maps.find((m) => m.mapId === chosenId) || activeGame.maps[0];
   }, [activeGame, selectedMapByGame]);
 
-  const activeFailoverKey = activeExploreMap
-    ? `${activeExploreMap.gameId}:${activeExploreMap.mapId}`
-    : '';
-  const isActiveExploreFailedOver = Boolean(
-    activeFailoverKey && iframeFailoverMapIds[activeFailoverKey],
-  );
   const resolvedExploreMapConfig = useMemo<ExploreMapConfig | null>(() => {
     if (!activeExploreMap) return null;
-    if (!isActiveExploreFailedOver) return activeExploreMap;
-    const fallbackAsset =
+    const safeBackups = (activeExploreMap.backupSources || []).filter(
+      (b) => b.sourceType !== 'iframe_embed',
+    );
+    if (activeExploreMap.sourceType !== 'iframe_embed') {
+      return {
+        ...activeExploreMap,
+        backupSources: safeBackups,
+      };
+    }
+    // Never open blocked external sites (e.g. MapGenie) inside <iframe>; use R2 / backup / local interactive map directly
+    const backupDirect = safeBackups.find(
+      (b) => b.sourceType === 'image_url' || b.sourceType === 'xyz_tiles',
+    );
+    const localFallbackAsset =
       activeExploreMap.gameId === 'rdr2'
         ? './assets/maps/rdr2_world.jpg'
         : activeExploreMap.gameId === 'elden_ring'
@@ -712,13 +716,18 @@ export default function App() {
           : activeGame.genre === 'action_rpg'
             ? './assets/maps/medieval_continent.jpg'
             : './assets/maps/urban_grid.jpg';
+    const chosenUrl =
+      activeExploreMap.fallbackMapUrl ||
+      backupDirect?.sourceUrl ||
+      localFallbackAsset;
     return {
       ...activeExploreMap,
-      sourceType: 'image_url',
-      imageUrl: fallbackAsset,
-      sourceUrl: fallbackAsset,
+      sourceType: backupDirect && !activeExploreMap.fallbackMapUrl ? backupDirect.sourceType : 'image_url',
+      imageUrl: chosenUrl,
+      sourceUrl: chosenUrl,
+      backupSources: safeBackups,
     };
-  }, [activeExploreMap, isActiveExploreFailedOver, activeGame.genre]);
+  }, [activeExploreMap, activeGame.genre]);
 
   const activeGameRef = useRef(activeGame);
   activeGameRef.current = activeGame;
@@ -1441,35 +1450,8 @@ export default function App() {
                   }}
                 />
               ) : activeExploreMap && resolvedExploreMapConfig ? (
-                activeExploreMap.sourceType === 'iframe_embed' && !isActiveExploreFailedOver ? (
-                  <IframeMapWorkspace
-                    key={`iframe:${activeExploreMap.gameId}:${activeExploreMap.mapId}:${activeExploreMap.updatedAtMs || 0}:${exploreRefreshNonce}`}
-                    mapConfig={activeExploreMap}
-                    lang={uiLang}
-                    user={user}
-                    onRequestSignIn={handleSignIn}
-                    focusRequest={exploreFocusRequest}
-                    onMarkersChange={setActiveExploreMarkers}
-                    activeGame={activeGame}
-                    themeTokens={activeTheme}
-                    exploreUi={activeExploreUi}
-                    onUpdateExploreUi={handleUpdateExploreUi}
-                    onQuickShowAll={handleExploreQuickShowAll}
-                    onQuickMapOnly={handleExploreQuickMapOnly}
-                    onQuickRestoreDefault={handleExploreQuickRestoreDefault}
-                    onSelectPlatformLang={handleSelectLang}
-                    hasPortalTabs
-                    onFailoverToInteractive={() => {
-                      setIframeFailoverMapIds((prev) =>
-                        prev[activeFailoverKey] ? prev : { ...prev, [activeFailoverKey]: true },
-                      );
-                      setFailoverToast(t.failoverActiveNotice);
-                      setTimeout(() => setFailoverToast(null), 5000);
-                    }}
-                  />
-                ) : (
                   <CommunityExploreMap
-                    key={`${resolvedExploreMapConfig.gameId}:${resolvedExploreMapConfig.mapId}:${resolvedExploreMapConfig.updatedAtMs || 0}:${isActiveExploreFailedOver ? 'fo' : 'nat'}:${exploreRefreshNonce}`}
+                    key={`${resolvedExploreMapConfig.gameId}:${resolvedExploreMapConfig.mapId}:${resolvedExploreMapConfig.updatedAtMs || 0}:${exploreRefreshNonce}`}
                     mapConfig={resolvedExploreMapConfig}
                     lang={uiLang}
                     user={user}
@@ -1490,7 +1472,6 @@ export default function App() {
                     urlImportBusy={gameUrlImportBusy}
                     hasPortalTabs
                   />
-                )
               ) : (
                 <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-[#070b11]">
                   <div className="max-w-5xl mx-auto space-y-4">

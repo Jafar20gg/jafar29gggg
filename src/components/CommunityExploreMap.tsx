@@ -87,6 +87,7 @@ import {
 } from '../services/communityMarkersService';
 import { resolveMapRenderUrl } from '../services/platformCatalogService';
 import {
+  buildMapProxyUrl,
   resolveBestMapSourceWithFallback,
   validateMarkerImageUrl,
 } from '../services/mapImageService';
@@ -366,7 +367,6 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
   const [localUrlImportBusy, setLocalUrlImportBusy] = useState<boolean>(false);
   const [urlImportBarOpen, setUrlImportBarOpen] = useState<boolean>(false);
   const [urlImportInput, setUrlImportInput] = useState<string>('');
-  const [fallbackIframeUrl, setFallbackIframeUrl] = useState<string | null>(null);
 
   // Interaction & rich form states
   const [isAddMode, setIsAddMode] = useState<boolean>(false);
@@ -662,7 +662,6 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     setImageReady(false);
     setImageFailed(false);
     setUsingGridFallback(false);
-    setFallbackIframeUrl(null);
 
     const bounds = L.latLngBounds(
       [0, 0],
@@ -702,14 +701,25 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
         );
         if (cancelled) return;
 
-        if (bestSource?.sourceType === 'iframe_embed') {
-          setFallbackIframeUrl(bestSource.sourceUrl);
-          setImageReady(true);
-          return;
-        }
+        // Never open blocked external sites (e.g. MapGenie) inside an iframe; stay on interactive local/R2/proxy map + markers
+        const safeSource =
+          bestSource?.sourceType === 'iframe_embed'
+            ? {
+                sourceType: 'image_url' as const,
+                sourceUrl:
+                  (effectiveMapCfg.fallbackMapUrl
+                    ? resolveRelativeAssetUrl(effectiveMapCfg.fallbackMapUrl)
+                    : '') ||
+                  resolveRelativeAssetUrl(
+                    activeGame?.genre === 'action_rpg'
+                      ? './assets/maps/medieval_continent.jpg'
+                      : './assets/maps/urban_grid.jpg',
+                  ),
+              }
+            : bestSource;
 
-        const isXyz = bestSource?.sourceType === 'xyz_tiles';
-        const resolvedUrl = bestSource?.sourceUrl || '';
+        const isXyz = safeSource?.sourceType === 'xyz_tiles';
+        const resolvedUrl = safeSource?.sourceUrl || '';
         const tileSize = mapConfig.tileSize || 256;
         const worldSpan = Math.max(mapConfig.coordWidth, mapConfig.coordHeight);
 
@@ -740,7 +750,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
         activeMap = map;
         mapInstanceRef.current = map;
 
-        if (!bestSource || !resolvedUrl) {
+        if (!safeSource || !resolvedUrl) {
           mountTacticalGridLayer(map);
           setUsingGridFallback(true);
           setImageReady(true);
@@ -808,41 +818,56 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           }).addTo(map);
 
           const imgEl = overlay.getElement();
-          if (imgEl && bestSource.sourceType === 'image_url') {
+          if (imgEl && safeSource.sourceType === 'image_url') {
             imgEl.setAttribute('referrerpolicy', 'no-referrer');
           }
 
+          let proxyAttempted = resolvedUrl.startsWith('/api/map-proxy');
+          let fallbackAttempted = false;
+          let activeOverlayUrl = resolvedUrl;
+
           overlay.on('load', () => {
-            recordProviderSuccess(resolvedUrl);
+            recordProviderSuccess(activeOverlayUrl);
             if (!cancelled) setImageReady(true);
           });
           overlay.on('error', () => {
-            if (!cancelled) {
-              recordProviderFailure(resolvedUrl);
-              const fallbackLocal = resolveRelativeAssetUrl(
-                activeGame?.genre === 'action_rpg'
-                  ? './assets/maps/medieval_continent.jpg'
-                  : './assets/maps/urban_grid.jpg',
-              );
-              if (fallbackLocal && fallbackLocal !== resolvedUrl) {
-                emitCircuitFailover({
-                  resourceKind: 'map',
-                  gameId: mapConfig.gameId,
-                  mapId: mapConfig.mapId,
-                  fromUrl: resolvedUrl,
-                  toUrl: fallbackLocal,
-                  usedBackupIndex: 0,
-                  circuitTripped: true,
-                  timestampMs: Date.now(),
-                });
-                overlay.setUrl(fallbackLocal);
-                setImageReady(true);
-              } else {
-                map.removeLayer(overlay);
-                mountTacticalGridLayer(map);
-                setUsingGridFallback(true);
-                setImageReady(true);
+            if (cancelled) return;
+            recordProviderFailure(activeOverlayUrl);
+            if (!proxyAttempted) {
+              const proxyUrl = buildMapProxyUrl(resolvedUrl);
+              if (proxyUrl) {
+                proxyAttempted = true;
+                activeOverlayUrl = proxyUrl;
+                overlay.setUrl(proxyUrl);
+                return;
               }
+            }
+            const fallbackLocal = resolveRelativeAssetUrl(
+              mapConfig.fallbackMapUrl ||
+                (activeGame?.genre === 'action_rpg'
+                  ? './assets/maps/medieval_continent.jpg'
+                  : './assets/maps/urban_grid.jpg'),
+            );
+            if (!fallbackAttempted && fallbackLocal && fallbackLocal !== activeOverlayUrl) {
+              fallbackAttempted = true;
+              emitCircuitFailover({
+                resourceKind: 'map',
+                gameId: mapConfig.gameId,
+                mapId: mapConfig.mapId,
+                fromUrl: activeOverlayUrl,
+                toUrl: fallbackLocal,
+                usedBackupIndex: 0,
+                circuitTripped: true,
+                timestampMs: Date.now(),
+              });
+              activeOverlayUrl = fallbackLocal;
+              overlay.setUrl(fallbackLocal);
+              setImageReady(true);
+            } else {
+              map.removeLayer(overlay);
+              mountTacticalGridLayer(map);
+              setUsingGridFallback(true);
+              setImageReady(true);
             }
           });
         }
@@ -1835,16 +1860,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
         </div>
       ) : (
         <>
-          <div ref={mapContainerRef} className={`w-full h-full z-0 ${fallbackIframeUrl ? 'hidden' : ''}`} />
-          {fallbackIframeUrl && (
-            <iframe
-              src={fallbackIframeUrl}
-              title={mapTitle}
-              sandbox="allow-scripts allow-same-origin allow-popups"
-              referrerPolicy="no-referrer-when-downgrade"
-              className="w-full h-full border-0 bg-[#070b11] z-0"
-            />
-          )}
+          <div ref={mapContainerRef} className="w-full h-full z-0" />
 
           {/* Initial Map Loading Overlay */}
           {!imageReady && (
@@ -2418,7 +2434,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
       )}
 
       {/* Map Zoom +/- Controls (toggled from Quick Control Panel) */}
-      {ui.showZoomControls && !fallbackIframeUrl && (
+      {ui.showZoomControls && (
         <div className="absolute bottom-20 end-3 sm:end-4 z-[800] flex flex-col bg-slate-950/85 backdrop-blur-xl border border-white/10 rounded-xl p-1 shadow-xl">
           <button
             type="button"

@@ -212,6 +212,52 @@ export function validateIframeEmbedUrl(
   return { valid: true, normalized: checked.normalized };
 }
 
+const BLOCKED_EMBED_HOSTS = [
+  'mapgenie.io',
+  'www.mapgenie.io',
+  'ign.com',
+  'www.ign.com',
+  'gamerguides.com',
+  'www.gamerguides.com',
+  'zeldadungeon.net',
+  'www.zeldadungeon.net',
+  'jeanropke.github.io',
+  'mapchart.net',
+];
+
+export function isBlockedExternalEmbedSite(rawUrl: string): boolean {
+  const unwrapped = unwrapGoogleRedirectUrl(rawUrl).url.trim();
+  if (!/^https?:\/\//i.test(unwrapped)) return false;
+  try {
+    const parsed = new URL(unwrapped);
+    const host = parsed.hostname.toLowerCase();
+    return BLOCKED_EMBED_HOSTS.some((blocked) => host === blocked || host.endsWith(`.${blocked}`));
+  } catch {
+    return false;
+  }
+}
+
+export function buildMapProxyUrl(rawUrl: string): string {
+  const unwrapped = unwrapGoogleRedirectUrl(rawUrl).url.trim();
+  if (!unwrapped || unwrapped.startsWith('/api/map-proxy')) return '';
+  if (
+    unwrapped.startsWith('./') ||
+    unwrapped.startsWith('/') ||
+    unwrapped.startsWith('data:') ||
+    unwrapped.startsWith('blob:')
+  ) {
+    return '';
+  }
+  if (!/^https?:\/\//i.test(unwrapped)) return '';
+  try {
+    const parsed = new URL(unwrapped);
+    if (isDisallowedPrivateHost(parsed.hostname)) return '';
+    return `/api/map-proxy?url=${encodeURIComponent(parsed.toString())}`;
+  } catch {
+    return '';
+  }
+}
+
 export function buildDataUrlFromChunks(chunks: string[], mimeType = 'image/jpeg'): string {
   return `data:${mimeType};base64,${chunks.join('')}`;
 }
@@ -598,7 +644,14 @@ export async function resolveBestMapSourceWithFallback(
       if (cand.sourceType === 'iframe_embed') {
         return probeIframeSource(cand.resolvedUrl);
       }
-      return probeImageSource(cand.resolvedUrl);
+      const directOk = await probeImageSource(cand.resolvedUrl);
+      if (directOk) return true;
+      const proxyUrl = buildMapProxyUrl(cand.resolvedUrl);
+      if (proxyUrl && (await probeImageSource(proxyUrl))) {
+        cand.resolvedUrl = proxyUrl;
+        return true;
+      }
+      return false;
     },
   });
 

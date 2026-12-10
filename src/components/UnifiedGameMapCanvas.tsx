@@ -4,7 +4,58 @@ import {
   saveUnifiedGameMap,
   UnifiedGameMapPayload,
 } from '../services/autoMapSecretsInjector';
+import {
+  buildMapProxyUrl,
+  unwrapGoogleRedirectUrl,
+} from '../services/mapImageService';
 import { AutoSecretItem, MultiLangText } from '../services/universalGameAutoSync';
+
+export interface UnifiedMapSourceAttempt {
+  id: string;
+  name: string;
+  directUrl: string;
+  proxyUrl: string;
+  isFallback: boolean;
+}
+
+export function buildUnifiedMapImageAttempts(
+  mapData: UnifiedGameMapPayload,
+): UnifiedMapSourceAttempt[] {
+  const attempts: UnifiedMapSourceAttempt[] = [];
+  const seen = new Set<string>();
+
+  const pushUrl = (id: string, name: string, rawUrl: string | undefined, isFallback: boolean) => {
+    const raw = (rawUrl || '').trim();
+    if (!raw) return;
+    const unwrapped = unwrapGoogleRedirectUrl(raw).url.trim() || raw;
+    if (!unwrapped || seen.has(unwrapped)) return;
+    seen.add(unwrapped);
+    attempts.push({
+      id,
+      name,
+      directUrl: unwrapped,
+      proxyUrl: buildMapProxyUrl(unwrapped),
+      isFallback,
+    });
+  };
+
+  // 1. Primary map URL first
+  pushUrl(`${mapData.gameId}-primary-url`, mapData.gameTitle, mapData.primaryMapUrl, false);
+
+  // 2. Explicit image_overlay sources sorted by priority (never iframe_embed)
+  const orderedSources = [...(mapData.sources || [])].sort(
+    (a, b) => (a.priority ?? 99) - (b.priority ?? 99),
+  );
+  for (const src of orderedSources) {
+    if (src?.type !== 'image_overlay' || !src.urlTemplate) continue;
+    pushUrl(src.id, src.name, src.urlTemplate, (src.priority ?? 99) >= 90);
+  }
+
+  // 3. Explicit fallbackMapUrl (R2 / cloud mirror / local fallback)
+  pushUrl(`${mapData.gameId}-fallback-url`, 'Fallback Map', mapData.fallbackMapUrl, true);
+
+  return attempts;
+}
 
 interface UnifiedGameMapCanvasProps {
   mapData: UnifiedGameMapPayload;
@@ -40,6 +91,7 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
   heightClassName = 'h-[420px]',
 }) => {
   const [sourceIndex, setSourceIndex] = useState(0);
+  const [tryingProxy, setTryingProxy] = useState(false);
   const [imageBroken, setImageBroken] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [activeMarker, setActiveMarker] = useState<AutoSecretItem | null>(null);
@@ -53,47 +105,26 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
   // Reset per-game visual state cleanly when switching games or maps
   useEffect(() => {
     setSourceIndex(0);
+    setTryingProxy(false);
     setImageBroken(false);
     setSelectedCategory('all');
     setActiveMarker(null);
     setStatusNote('');
     setFoundIds(readFoundMarkerIds(mapData.gameId));
-  }, [mapData.gameId, mapData.mapId]);
+  }, [mapData.gameId, mapData.mapId, mapData.primaryMapUrl, mapData.fallbackMapUrl]);
 
-  const sortedSources = useMemo(() => {
-    const base = [...(mapData.sources || [])].sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99));
-    if (mapData.primaryMapUrl && !base.some((s) => s.urlTemplate === mapData.primaryMapUrl)) {
-      base.unshift({
-        id: `${mapData.gameId}-primary-url`,
-        name: mapData.gameTitle,
-        type: 'image_overlay',
-        urlTemplate: mapData.primaryMapUrl,
-        priority: 0,
-      });
-    }
-    if (mapData.fallbackMapUrl && !base.some((s) => s.urlTemplate === mapData.fallbackMapUrl)) {
-      base.push({
-        id: `${mapData.gameId}-fallback-url`,
-        name: 'Fallback Map',
-        type: 'image_overlay',
-        urlTemplate: mapData.fallbackMapUrl,
-        priority: 95,
-      });
-    }
-    return base;
-  }, [mapData.sources, mapData.primaryMapUrl, mapData.fallbackMapUrl, mapData.gameId, mapData.gameTitle]);
+  const imageAttempts = useMemo(
+    () => buildUnifiedMapImageAttempts(mapData),
+    [mapData],
+  );
 
-  // Skip xyz_tiles in simple <img> overlay mode by finding the first image_overlay at or after sourceIndex
-  const resolvedSourceIndex = useMemo(() => {
-    for (let i = sourceIndex; i < sortedSources.length; i += 1) {
-      if (sortedSources[i]?.type === 'image_overlay' && sortedSources[i]?.urlTemplate) {
-        return i;
-      }
-    }
-    return -1;
-  }, [sortedSources, sourceIndex]);
-
-  const activeSource = resolvedSourceIndex >= 0 ? sortedSources[resolvedSourceIndex] : undefined;
+  const activeSource =
+    sourceIndex >= 0 && sourceIndex < imageAttempts.length ? imageAttempts[sourceIndex] : undefined;
+  const activeImgSrc = activeSource
+    ? tryingProxy && activeSource.proxyUrl
+      ? activeSource.proxyUrl
+      : activeSource.directUrl
+    : '';
 
   const visibleMarkers = useMemo(() => {
     const seen = new Set<string>();
@@ -120,13 +151,23 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
   }, [mapData.coordWidth, mapData.coordHeight, mapData.markers]);
 
   const handleImageError = () => {
-    const nextIdx = resolvedSourceIndex >= 0 ? resolvedSourceIndex + 1 : sourceIndex + 1;
-    if (nextIdx < sortedSources.length) {
+    // Step 1: If direct external image failed (CORS / hotlink block), retry silently via /api/map-proxy
+    if (!tryingProxy && activeSource?.proxyUrl) {
+      setTryingProxy(true);
+      setImageBroken(false);
+      return;
+    }
+    // Step 2: Move to next mirror / fallbackMapUrl / local fallback image
+    const nextIdx = sourceIndex + 1;
+    if (nextIdx < imageAttempts.length) {
+      setTryingProxy(false);
       setSourceIndex(nextIdx);
       setImageBroken(false);
-    } else {
-      setImageBroken(true);
+      return;
     }
+    // Step 3: Final safe fallback to clean SVG Coordinate Grid
+    setTryingProxy(false);
+    setImageBroken(true);
   };
 
   const isAr = lang === 'ar';
@@ -355,9 +396,9 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
       <div
         className={`relative ${heightClassName} w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-900`}
       >
-        {!imageBroken && activeSource?.type === 'image_overlay' && activeSource.urlTemplate ? (
+        {!imageBroken && activeImgSrc ? (
           <img
-            src={activeSource.urlTemplate}
+            src={activeImgSrc}
             alt={mapData.gameTitle}
             loading="lazy"
             decoding="async"

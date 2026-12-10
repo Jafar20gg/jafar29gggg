@@ -17,6 +17,7 @@ import { StorageService } from './storageService';
 import { grantStorage } from './storageConsent';
 import { GAMES_REGISTRY } from '../data/games';
 import {
+  buildMapProxyUrl,
   computeNormalizedBounds,
   isGoogleRedirectUrl,
   probeIframeSource,
@@ -63,6 +64,11 @@ import {
   clearBackupProviderConfig,
   saveBackupProviderConfig,
 } from './fallbackProviderService';
+import { buildUnifiedMapImageAttempts } from '../components/UnifiedGameMapCanvas';
+import {
+  handleMapProxyRequest,
+  validateMapProxyTargetUrl,
+} from '../../functions/api/map-proxy';
 import {
   formatGeminiFriendlyError,
   generateContentWithResilientRetry,
@@ -3164,4 +3170,129 @@ describe('Multi-Game Strict Isolation', () => {
       clearBackupProviderConfig();
     }
   }, 15_000);
+
+  it('validates map-proxy URLs, blocks private/loopback/HTML targets, unwraps Google redirects, and serves CORS-cached images', async () => {
+    // 1. SSRF / private / non-HTTP URL validation
+    expect(validateMapProxyTargetUrl('http://127.0.0.1/secret.png').valid).toBe(false);
+    expect(validateMapProxyTargetUrl('http://localhost:3000/map.jpg').valid).toBe(false);
+    expect(validateMapProxyTargetUrl('http://169.254.169.254/latest/meta-data/').valid).toBe(false);
+    expect(validateMapProxyTargetUrl('http://10.0.0.5/map.png').valid).toBe(false);
+    expect(validateMapProxyTargetUrl('http://192.168.1.10/map.png').valid).toBe(false);
+    expect(validateMapProxyTargetUrl('http://[::1]/map.png').valid).toBe(false);
+    expect(validateMapProxyTargetUrl('javascript:alert(1)').valid).toBe(false);
+
+    // 2. Unwraps google.com/url and fetches image with Referer + CORS + 86400 cache headers
+    const googleWrapped =
+      'https://www.google.com/url?q=https%3A%2F%2Fcdn.example-maps.com%2Fleonida-hd.jpg';
+    let capturedUpstreamHeaders: Record<string, string> = {};
+    const mockImageFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      capturedUpstreamHeaders = (init?.headers as Record<string, string>) || {};
+      return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), {
+        status: 200,
+        headers: { 'Content-Type': 'image/jpeg' },
+      });
+    }) as unknown as typeof fetch;
+
+    const okRes = await handleMapProxyRequest(
+      new Request(`https://atlas-gamenews.pages.dev/api/map-proxy?url=${encodeURIComponent(googleWrapped)}`),
+      mockImageFetch,
+    );
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    expect(okRes.headers.get('Cache-Control')).toBe('public, max-age=86400');
+    expect(okRes.headers.get('Content-Type')).toBe('image/jpeg');
+    expect(capturedUpstreamHeaders.Referer).toBe('https://cdn.example-maps.com/');
+
+    // 3. Rejects HTML error/block pages (e.g. MapGenie HTML) with 415 so broken HTML never renders as image
+    const mockHtmlFetch = vi.fn(async () => {
+      return new Response('<html><body>Access Denied</body></html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      });
+    }) as unknown as typeof fetch;
+
+    const htmlReject = await handleMapProxyRequest(
+      new Request(
+        'https://atlas-gamenews.pages.dev/api/map-proxy?url=https%3A%2F%2Fmapgenie.io%2Fgta-6',
+      ),
+      mockHtmlFetch,
+    );
+    expect(htmlReject.status).toBe(415);
+    expect(htmlReject.headers.get('Access-Control-Allow-Origin')).toBe('*');
+
+    // 4. Blocks upstream redirects pointing to private/loopback addresses
+    const mockRedirectToLocal = vi.fn(async () => {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: 'http://127.0.0.1/admin.png' },
+      });
+    }) as unknown as typeof fetch;
+
+    const redirectBlocked = await handleMapProxyRequest(
+      new Request(
+        'https://atlas-gamenews.pages.dev/api/map-proxy?url=https%3A%2F%2Fcdn.example-maps.com%2Fredir.jpg',
+      ),
+      mockRedirectToLocal,
+    );
+    expect(redirectBlocked.status).toBe(403);
+  });
+
+  it('builds UnifiedGameMapCanvas proxy fallback chain cleanly and keeps blocked external embeds out of iframes', () => {
+    expect(buildMapProxyUrl('./assets/leonida_map_web.jpg')).toBe('');
+    expect(buildMapProxyUrl('https://cdn.example.com/map.webp')).toBe(
+      '/api/map-proxy?url=https%3A%2F%2Fcdn.example.com%2Fmap.webp',
+    );
+    expect(
+      buildMapProxyUrl('https://www.google.com/url?q=https%3A%2F%2Fr2.example.com%2Fworld.png'),
+    ).toBe('/api/map-proxy?url=https%3A%2F%2Fr2.example.com%2Fworld.png');
+
+    const attempts = buildUnifiedMapImageAttempts({
+      gameId: 'gta6',
+      mapId: 'leonida',
+      gameTitle: 'GTA 6 Leonida',
+      coordWidth: 5775,
+      coordHeight: 7900,
+      primaryMapUrl: 'https://www.google.com/url?q=https%3A%2F%2Fhotlink.example.com%2Fleonida.jpg',
+      fallbackMapUrl: './assets/leonida_map_web.jpg',
+      sources: [
+        {
+          id: 'ignored-xyz',
+          name: 'Tiles',
+          type: 'xyz_tiles',
+          urlTemplate: 'https://tiles.example.com/{z}/{x}/{y}.png',
+          priority: 1,
+        },
+        {
+          id: 'r2-mirror',
+          name: 'R2 Mirror',
+          type: 'image_overlay',
+          urlTemplate: 'https://pub-r2.example.com/leonida.webp',
+          priority: 2,
+        },
+      ],
+      markers: [],
+    });
+
+    expect(attempts.map((a) => a.directUrl)).toEqual([
+      'https://hotlink.example.com/leonida.jpg',
+      'https://pub-r2.example.com/leonida.webp',
+      './assets/leonida_map_web.jpg',
+    ]);
+    expect(attempts[0].proxyUrl).toBe(
+      '/api/map-proxy?url=https%3A%2F%2Fhotlink.example.com%2Fleonida.jpg',
+    );
+    expect(attempts[2].proxyUrl).toBe('');
+
+    // Verify player-facing map shell and canvas never render <iframe> tags
+    const ugcCode = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/UnifiedGameMapCanvas.tsx'),
+      'utf-8',
+    );
+    const cemCode = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/CommunityExploreMap.tsx'),
+      'utf-8',
+    );
+    expect(ugcCode).not.toContain('<iframe');
+    expect(cemCode).not.toContain('<iframe');
+  });
 });
