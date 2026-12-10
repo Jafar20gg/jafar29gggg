@@ -1,8 +1,12 @@
 import type { PlatformLocale } from '../types';
 import {
   CHANNEL_ROLE_DEFINITIONS,
+  getEffectiveChannelRole,
   hasActiveKeyForChannel,
-  runOnIsolatedChannel,
+  loadBuiltInPersonaOverrides,
+  resetBuiltInPersonaOverride,
+  runChannelWithServerFallback,
+  saveBuiltInPersonaOverride,
   type StrictAgentChannel,
 } from './strictIsolatedAgentHub';
 
@@ -23,9 +27,55 @@ export interface AiWorkspaceAgent {
   isBuiltIn: boolean;
   status: AiAgentStatus;
   builtInChannel?: StrictAgentChannel;
+  preferredModel?: string;
+  isCustomized?: boolean;
   createdAtMs: number;
   lastActiveAtMs?: number;
 }
+
+export interface AiPersonaPreset {
+  id: string;
+  labelAr: string;
+  labelEn: string;
+  roleAr: string;
+  roleEn: string;
+  scope: AiAgentDomainScope;
+}
+
+export const AI_PERSONA_PRESETS: AiPersonaPreset[] = [
+  {
+    id: 'explorer_scout',
+    labelAr: 'كشّاف أسرار وخرائط',
+    labelEn: 'Secrets & Maps Scout',
+    roleAr: 'خبير استكشاف خرائط الألعاب، يكتشف الأماكن السرية والكنوز والمركبات النادرة ويشرح طرق الوصول بدقة دون تكرار.',
+    roleEn: 'Expert game world explorer who finds hidden secrets, treasures, and rare vehicles with step-by-step access guides.',
+    scope: 'maps_secrets',
+  },
+  {
+    id: 'news_editor',
+    labelAr: 'محرر أخبار عاجلة',
+    labelEn: 'Flash News Editor',
+    roleAr: 'محرر أخبار ألعاب محترف يصيغ عناوين مختصرة ومباشرة بـ 5 لغات دون حشو أو روابط خارجية.',
+    roleEn: 'Concise gaming news editor crafting punchy 1-line multilingual updates without filler or external redirects.',
+    scope: 'news',
+  },
+  {
+    id: 'strict_supervisor',
+    labelAr: 'مشرف جودة صارم',
+    labelEn: 'Strict Quality Supervisor',
+    roleAr: 'مراقب جودة ومشرف عام يفحص العلامات والموافقات والأعطال ويوجه خطوات إصلاح حاسمة ومنظمة.',
+    roleEn: 'Strict quality auditor monitoring approvals, marker validity, and system failures with decisive remediation steps.',
+    scope: 'health_code',
+  },
+  {
+    id: 'friendly_guide',
+    labelAr: 'مرشد لاعبين ودود',
+    labelEn: 'Friendly Player Guide',
+    roleAr: 'مساعد ودود يرد على أسئلة اللاعبين بسرعة ووضوح وبأسلوب مبسط مع احترام عزل Arma Reforger.',
+    roleEn: 'Helpful community assistant answering player questions clearly and concisely while keeping Arma Reforger isolated.',
+    scope: 'qa_support',
+  },
+];
 
 export type AiLogEntryType = 'chat_user' | 'chat_agent' | 'task_run' | 'system_event';
 export type AiLogEntryStatus = 'running' | 'completed' | 'error';
@@ -182,17 +232,21 @@ export function loadAllWorkspaceAgents(lang: PlatformLocale): AiWorkspaceAgent[]
     'health_guard',
   ];
 
+  const personaOverrides = loadBuiltInPersonaOverrides();
   const builtIns: AiWorkspaceAgent[] = builtInChannels.map((ch) => {
-    const def = CHANNEL_ROLE_DEFINITIONS[ch];
+    const eff = getEffectiveChannelRole(ch);
     const id = `builtin_${ch}`;
+    const ov = personaOverrides[ch];
     return {
       id,
-      name: isAr ? def.titleAr : def.titleEn,
-      roleDescription: isAr ? def.jobAr : def.jobEn,
+      name: isAr ? eff.titleAr : eff.titleEn,
+      roleDescription: isAr ? eff.jobAr : eff.jobEn,
       domainScope: channelToDomainScope(ch),
       isBuiltIn: true,
       status: overrides[id] === 'paused' ? 'paused' : 'active',
       builtInChannel: ch,
+      preferredModel: ov?.preferredModel || 'auto',
+      isCustomized: eff.isCustomized,
       createdAtMs: 0,
     };
   });
@@ -205,6 +259,7 @@ export function createCustomAiAgent(input: {
   name: string;
   roleDescription: string;
   domainScope: AiAgentDomainScope;
+  preferredModel?: string;
   lang: PlatformLocale;
 }): AiWorkspaceAgent {
   const name = input.name.trim().slice(0, 80);
@@ -224,6 +279,7 @@ export function createCustomAiAgent(input: {
     domainScope: input.domainScope,
     isBuiltIn: false,
     status: 'active',
+    preferredModel: input.preferredModel?.trim() || 'auto',
     createdAtMs: Date.now(),
   };
 
@@ -247,7 +303,12 @@ export function createCustomAiAgent(input: {
 
 export function updateCustomAiAgent(
   id: string,
-  patch: { name?: string; roleDescription?: string; domainScope?: AiAgentDomainScope },
+  patch: {
+    name?: string;
+    roleDescription?: string;
+    domainScope?: AiAgentDomainScope;
+    preferredModel?: string;
+  },
 ): AiWorkspaceAgent[] {
   const updated = loadCustomAiAgents().map((agent) =>
     agent.id === id
@@ -258,10 +319,88 @@ export function updateCustomAiAgent(
             ? { roleDescription: patch.roleDescription.trim().slice(0, 1200) }
             : {}),
           ...(patch.domainScope ? { domainScope: patch.domainScope } : {}),
+          ...(patch.preferredModel !== undefined
+            ? { preferredModel: patch.preferredModel.trim() || 'auto' }
+            : {}),
         }
       : agent,
   );
   return saveCustomAiAgents(updated);
+}
+
+export function updateWorkspaceAgentPersona(
+  agent: AiWorkspaceAgent,
+  patch: {
+    name?: string;
+    roleDescription?: string;
+    domainScope?: AiAgentDomainScope;
+    preferredModel?: string;
+  },
+  lang: PlatformLocale,
+): void {
+  if (agent.isBuiltIn && agent.builtInChannel) {
+    const cleanName = patch.name?.trim();
+    const cleanRole = patch.roleDescription?.trim();
+    saveBuiltInPersonaOverride(agent.builtInChannel, {
+      ...(cleanName
+        ? lang === 'ar'
+          ? { titleAr: cleanName }
+          : { titleEn: cleanName }
+        : {}),
+      ...(cleanRole
+        ? lang === 'ar'
+          ? { jobAr: cleanRole }
+          : { jobEn: cleanRole }
+        : {}),
+      ...(patch.preferredModel !== undefined ? { preferredModel: patch.preferredModel } : {}),
+    });
+    dispatchWorkspaceUpdate();
+    appendAiWorkspaceLog({
+      agentId: agent.id,
+      agentName: cleanName || agent.name,
+      entryType: 'system_event',
+      status: 'completed',
+      summary:
+        lang === 'ar'
+          ? `تم تحديث شخصية الوكيل: ${cleanName || agent.name}`
+          : `Updated agent persona: ${cleanName || agent.name}`,
+      content: cleanRole || agent.roleDescription,
+    });
+    return;
+  }
+  updateCustomAiAgent(agent.id, patch);
+  appendAiWorkspaceLog({
+    agentId: agent.id,
+    agentName: patch.name?.trim() || agent.name,
+    entryType: 'system_event',
+    status: 'completed',
+    summary:
+      lang === 'ar'
+        ? `تم تحديث شخصية الوكيل: ${patch.name?.trim() || agent.name}`
+        : `Updated agent persona: ${patch.name?.trim() || agent.name}`,
+    content: patch.roleDescription?.trim() || agent.roleDescription,
+  });
+}
+
+export function resetBuiltInAgentPersona(
+  agent: AiWorkspaceAgent,
+  lang: PlatformLocale,
+): void {
+  if (!agent.isBuiltIn || !agent.builtInChannel) return;
+  resetBuiltInPersonaOverride(agent.builtInChannel);
+  dispatchWorkspaceUpdate();
+  const base = CHANNEL_ROLE_DEFINITIONS[agent.builtInChannel];
+  appendAiWorkspaceLog({
+    agentId: agent.id,
+    agentName: lang === 'ar' ? base.titleAr : base.titleEn,
+    entryType: 'system_event',
+    status: 'completed',
+    summary:
+      lang === 'ar'
+        ? `تمت استعادة الشخصية الافتراضية للوكيل: ${base.titleAr}`
+        : `Restored default persona: ${base.titleEn}`,
+    content: lang === 'ar' ? base.jobAr : base.jobEn,
+  });
 }
 
 export function toggleAiAgentStatus(agent: AiWorkspaceAgent, lang: PlatformLocale): AiAgentStatus {
@@ -486,10 +625,21 @@ export async function sendAgentWorkspaceMessage(params: {
     return `${historyBlock}${trimmed}\n\n[Platform Context]\n${platformSummary}`;
   };
 
+  const preferredModelOpt =
+    agent.preferredModel && agent.preferredModel !== 'auto' ? agent.preferredModel : undefined;
+
   const runClientChannel = async (allowLegacyFallback: boolean): Promise<AiActivityLogEntry> => {
-    const fallback = await runOnIsolatedChannel(targetChannel, buildPromptWithHistory(), {
+    const fallback = await runChannelWithServerFallback(targetChannel, buildPromptWithHistory(), {
       jsonOutput: false,
       allowLegacyFallback,
+      allowServerFallback: false,
+      allowCrossChannelFallback: allowLegacyFallback,
+      ignoreWorkspacePause: !agent.isBuiltIn,
+      model: preferredModelOpt,
+      agentName: agent.name,
+      domainScope: agent.domainScope,
+      lang: lang === 'ar' ? 'ar' : 'en',
+      platformSummary,
       systemInstruction: `You are "${agent.name}". Role: ${agent.roleDescription}`,
     });
     const durationMs = Date.now() - startedAt;
@@ -585,11 +735,12 @@ export async function sendAgentWorkspaceMessage(params: {
       };
     }
 
-    const errData = contentType.includes('application/json')
+    const isJsonContent = contentType.includes('application/json');
+    const errData = isJsonContent
       ? ((await res.json().catch(() => null)) as { error?: string } | null)
       : null;
     return {
-      status: res.status,
+      status: !isJsonContent ? 404 : res.status,
       errorMessage:
         errData?.error ||
         (lang === 'ar'
@@ -614,7 +765,7 @@ export async function sendAgentWorkspaceMessage(params: {
     const serverRes = await runServerChat();
     if (serverRes.entry) return serverRes.entry;
 
-    if ((serverRes.status === 404 || serverRes.status === 503) && hasActiveKeyForChannel(targetChannel, true)) {
+    if (serverRes.status === 404 || serverRes.status === 503 || serverRes.status === 405) {
       return await runClientChannel(true);
     }
 

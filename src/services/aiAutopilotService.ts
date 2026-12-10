@@ -42,6 +42,7 @@ import {
 } from './staticDataService';
 import {
   getIsolatedKeys,
+  isChannelWorkspaceActive,
   resolveChannelKeyCandidates,
   runOnIsolatedChannel,
 } from './strictIsolatedAgentHub';
@@ -734,7 +735,7 @@ export async function runFullSiteAutopilotCycle(
   let nextNewsList = params.newsItems;
 
   // 1. Auto-reply to unanswered questions
-  if (settings.autoReplyQa) {
+  if (settings.autoReplyQa && isChannelWorkspaceActive('auto_coding')) {
     const candidateQuestions: GameQuestionRecord[] = [
       ...params.questions,
       ...params.games
@@ -761,6 +762,7 @@ export async function runFullSiteAutopilotCycle(
   // 2. Auto-audit & translate pending markers on active non-Arma map
   if (
     settings.autoVerifyMarkers &&
+    isChannelWorkspaceActive('data_secrets') &&
     params.activeGameId !== 'arma_reforger' &&
     params.activeExploreMap
   ) {
@@ -821,16 +823,24 @@ export async function runFullSiteAutopilotCycle(
     ? Date.parse(params.newsItems[0].publishedAt)
     : 0;
   const isNewsStale = !latestNewsDate || Date.now() - latestNewsDate > 24 * 60 * 60 * 1000;
-  if (settings.autoRefreshNews && (isNewsStale || params.newsItems.length < 3 || params.manual)) {
+  if (
+    settings.autoRefreshNews &&
+    isChannelWorkspaceActive('news_publish') &&
+    (isNewsStale || params.newsItems.length < 3 || params.manual)
+  ) {
     const newsCandidates = resolveChannelKeyCandidates('news_publish', {
       apiKeyOverride: params.apiKeyOverride,
     });
+    const loopCandidates =
+      newsCandidates.length > 0
+        ? newsCandidates
+        : [{ id: 'auto_fallback', accountName: 'الاحتياط التلقائي', apiKey: params.apiKeyOverride || '', channel: 'news_publish' as const }];
     const targetIds = params.games
       .filter((g) => g.mode !== 'tactical_fcs')
       .map((g) => g.id)
       .slice(0, 6);
 
-    for (const cand of newsCandidates) {
+    for (const cand of loopCandidates) {
       try {
         const headlines = await fetchShortNewsHeadlines(cand.apiKey, targetIds);
         const converted = shortHeadlinesToGameNewsItems(headlines);
@@ -852,7 +862,7 @@ export async function runFullSiteAutopilotCycle(
         }
         break;
       } catch (err) {
-        if (cand === newsCandidates[newsCandidates.length - 1]) {
+        if (cand === loopCandidates[loopCandidates.length - 1]) {
           void supervisorInspectAndDispatch({
             domain: 'news',
             sourceChannelOrKey: 'news_publish',
@@ -865,9 +875,11 @@ export async function runFullSiteAutopilotCycle(
   }
 
   // 5. Retry any pending dispatched supervisor issues
-  const openIssues = loadSupervisorIssues()
-    .filter((i) => i.status === 'dispatched')
-    .slice(0, 2);
+  const openIssues = isChannelWorkspaceActive('supervisor')
+    ? loadSupervisorIssues()
+        .filter((i) => i.status === 'dispatched')
+        .slice(0, 2)
+    : [];
   for (const issue of openIssues) {
     await triggerTargetChannelFix(issue);
     supervisorProcessedCount += 1;

@@ -23,6 +23,49 @@ const GEMINI_BACKUP_MODEL_CHAIN = [
   'gemini-2.5-flash-lite',
 ] as const;
 
+export const GEMINI_SELECTABLE_MODELS = [
+  { id: 'auto', labelAr: 'تلقائي ذكي (يتفادى الضغط 503 تلقائياً)', labelEn: 'Smart Auto (503-resilient failover)' },
+  { id: 'gemini-4-hydrogen', labelAr: 'Gemini 4 Hydrogen (سريع)', labelEn: 'Gemini 4 Hydrogen (Fast)' },
+  { id: 'gemini-3.5-flash-lite', labelAr: 'Gemini 3.5 Flash Lite (خفيف)', labelEn: 'Gemini 3.5 Flash Lite (Lite)' },
+  { id: 'gemini-2.5-flash', labelAr: 'Gemini 2.5 Flash (مستقر جداً)', labelEn: 'Gemini 2.5 Flash (Highly Stable)' },
+  { id: 'gemini-2.5-flash-lite', labelAr: 'Gemini 2.5 Flash Lite (احتياط موثوق)', labelEn: 'Gemini 2.5 Flash Lite (Reliable Backup)' },
+] as const;
+
+const MODEL_COOLDOWN_MS = 180_000;
+const modelCooldownUntil = new Map<string, number>();
+let lastHealthyModel: string | null = null;
+
+export function resetGeminiModelHealthCache(): void {
+  modelCooldownUntil.clear();
+  lastHealthyModel = null;
+}
+
+export function getLastHealthyGeminiModel(): string | null {
+  return lastHealthyModel;
+}
+
+function isModelCoolingDown(model: string): boolean {
+  const until = modelCooldownUntil.get(model);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    modelCooldownUntil.delete(model);
+    return false;
+  }
+  return true;
+}
+
+function markModelCoolingDown(model: string): void {
+  modelCooldownUntil.set(model, Date.now() + MODEL_COOLDOWN_MS);
+  if (lastHealthyModel === model) {
+    lastHealthyModel = null;
+  }
+}
+
+function markModelHealthy(model: string): void {
+  modelCooldownUntil.delete(model);
+  lastHealthyModel = model;
+}
+
 const ALLOWED_CATEGORIES: readonly CommunityMarkerCategory[] = [
   'secret',
   'treasure',
@@ -127,21 +170,41 @@ export async function generateContentWithResilientRetry(
     model?: string;
   },
 ) {
-  const primaryModel = request.model || GEMINI_FREE_MODEL;
+  const requestedModel = request.model && request.model !== 'auto' ? request.model : GEMINI_FREE_MODEL;
+  const allCandidates = Array.from(new Set([requestedModel, ...GEMINI_BACKUP_MODEL_CHAIN]));
+
+  // Put currently healthy models first (preferring lastHealthyModel if primary is cooling)
+  const healthyCandidates = allCandidates.filter((m) => !isModelCoolingDown(m));
+  const coolingCandidates = allCandidates.filter((m) => isModelCoolingDown(m));
+  const orderedModels = [...healthyCandidates, ...coolingCandidates];
+
+  if (lastHealthyModel && orderedModels.includes(lastHealthyModel) && isModelCoolingDown(requestedModel)) {
+    const idx = orderedModels.indexOf(lastHealthyModel);
+    if (idx > 0) {
+      orderedModels.splice(idx, 1);
+      orderedModels.unshift(lastHealthyModel);
+    }
+  }
+
+  const primaryCandidate = orderedModels[0] || requestedModel;
+  const remainingCandidates = orderedModels.slice(1);
   const backupDelays = [250, 350, 450, 550];
-  const backupModels = GEMINI_BACKUP_MODEL_CHAIN.filter((m) => m !== primaryModel);
+
   const attempts: Array<{ model: string; delayBeforeMs: number }> = [
-    { model: primaryModel, delayBeforeMs: 0 },
-    { model: primaryModel, delayBeforeMs: 650 },
-    ...backupModels.map((model, idx) => ({
+    { model: primaryCandidate, delayBeforeMs: 0 },
+    ...(!isModelCoolingDown(primaryCandidate)
+      ? [{ model: primaryCandidate, delayBeforeMs: 650 }]
+      : []),
+    ...remainingCandidates.map((model, idx) => ({
       model,
-      delayBeforeMs: backupDelays[idx] ?? 750,
+      delayBeforeMs: backupDelays[idx] ?? 550,
     })),
   ];
 
   let lastError: unknown = null;
   let lastTransientError: unknown = null;
   const skipModels = new Set<string>();
+  let dropSchema = false;
 
   for (let i = 0; i < attempts.length; i += 1) {
     const attempt = attempts[i];
@@ -151,10 +214,21 @@ export async function generateContentWithResilientRetry(
       await new Promise((resolve) => setTimeout(resolve, attempt.delayBeforeMs));
     }
     try {
-      return await ai.models.generateContent({
+      const effectiveConfig =
+        dropSchema && request.config && typeof request.config === 'object'
+          ? (() => {
+              const { responseSchema: _omit, ...restConfig } = request.config as Record<string, unknown>;
+              return restConfig;
+            })()
+          : request.config;
+
+      const res = await ai.models.generateContent({
         ...request,
+        ...(effectiveConfig ? { config: effectiveConfig } : {}),
         model: attempt.model,
       });
+      markModelHealthy(attempt.model);
+      return res;
     } catch (err) {
       lastError = err;
       if (isGeminiAuthError(err)) {
@@ -162,10 +236,17 @@ export async function generateContentWithResilientRetry(
       }
       if (isTransientGeminiOverload(err)) {
         lastTransientError = err;
+        markModelCoolingDown(attempt.model);
         continue;
       }
       if (isGeminiModelSkipImmediate(err)) {
+        markModelCoolingDown(attempt.model);
         skipModels.add(attempt.model);
+        continue;
+      }
+      const errText = extractGeminiErrorText(err).toLowerCase();
+      if (!dropSchema && request.config && (errText.includes('400') || errText.includes('schema') || errText.includes('invalid_argument'))) {
+        dropSchema = true;
         continue;
       }
       throw formatGeminiFriendlyError(err);

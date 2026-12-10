@@ -18,6 +18,7 @@ import {
 import type { GameDefinition, GameNewsItem, PlatformLocale } from '../types';
 import { isOwnerAdminEmail } from '../config/backendConfig';
 import {
+  AI_PERSONA_PRESETS,
   AI_WORKSPACE_EVENT,
   appendAiWorkspaceLog,
   clearAiWorkspaceLog,
@@ -26,14 +27,16 @@ import {
   getDomainScopeLabel,
   loadAllWorkspaceAgents,
   loadAiWorkspaceLog,
+  resetBuiltInAgentPersona,
   sendAgentWorkspaceMessage,
   toggleAiAgentStatus,
-  updateCustomAiAgent,
+  updateWorkspaceAgentPersona,
   type AiActivityLogEntry,
   type AiAgentDomainScope,
   type AiLogEntryStatus,
   type AiWorkspaceAgent,
 } from '../services/aiWorkspaceService';
+import { GEMINI_SELECTABLE_MODELS } from '../services/geminiAdminService';
 import {
   isDataSecretsActionPrompt,
   runDataSecretsAction,
@@ -90,11 +93,18 @@ export const AiWorkspacePanel: React.FC<AiWorkspacePanelProps> = ({
   const [newAgentName, setNewAgentName] = useState('');
   const [newAgentRole, setNewAgentRole] = useState('');
   const [newAgentScope, setNewAgentScope] = useState<AiAgentDomainScope>('custom');
+  const [newAgentModel, setNewAgentModel] = useState<string>('auto');
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Edit Custom Agent Role Inline
+  // Agent Roster Status Filter
+  const [agentStatusFilter, setAgentStatusFilter] = useState<'all' | 'active' | 'paused'>('all');
+
+  // Edit Any Agent Persona (Built-in or Custom) Inline
   const [editingAgentId, setEditingAgentId] = useState<string | null>(null);
+  const [editNameText, setEditNameText] = useState('');
   const [editRoleText, setEditRoleText] = useState('');
+  const [editScope, setEditScope] = useState<AiAgentDomainScope>('custom');
+  const [editModel, setEditModel] = useState<string>('auto');
 
   // Right Pane Mode: Chat vs Full Activity Log
   const [workspaceView, setWorkspaceView] = useState<'chat' | 'log'>('chat');
@@ -197,12 +207,14 @@ export const AiWorkspacePanel: React.FC<AiWorkspacePanelProps> = ({
         name: newAgentName,
         roleDescription: newAgentRole,
         domainScope: newAgentScope,
+        preferredModel: newAgentModel,
         lang,
       });
       setFormError(null);
       setNewAgentName('');
       setNewAgentRole('');
       setNewAgentScope('custom');
+      setNewAgentModel('auto');
       setShowAddForm(false);
       setSelectedAgentId(created.id);
       setWorkspaceView('chat');
@@ -369,13 +381,33 @@ export const AiWorkspacePanel: React.FC<AiWorkspacePanelProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] text-slate-400 me-1">
+              {isAr ? 'قوالب شخصيات جاهزة:' : 'Quick Persona Presets:'}
+            </span>
+            {AI_PERSONA_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  setNewAgentName(isAr ? preset.labelAr : preset.labelEn);
+                  setNewAgentRole(isAr ? preset.roleAr : preset.roleEn);
+                  setNewAgentScope(preset.scope);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-slate-950 border border-white/10 hover:border-sky-400/50 text-[11px] text-slate-200 cursor-pointer"
+              >
+                {isAr ? preset.labelAr : preset.labelEn}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-1.5">
               <label
                 htmlFor="new-agent-name"
                 className="block text-xs font-semibold text-slate-200"
               >
-                {isAr ? 'اسم الذكاء الاصطناعي' : 'AI Agent Name'}
+                {isAr ? 'اسم الشخصية / الوكيل' : 'AI Persona Name'}
               </label>
               <input
                 id="new-agent-name"
@@ -407,6 +439,27 @@ export const AiWorkspacePanel: React.FC<AiWorkspacePanelProps> = ({
                 {SCOPE_OPTIONS.map((scope) => (
                   <option key={scope} value={scope}>
                     {getDomainScopeLabel(scope, lang)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="new-agent-model"
+                className="block text-xs font-semibold text-slate-200"
+              >
+                {isAr ? 'النموذج الذكي' : 'AI Model'}
+              </label>
+              <select
+                id="new-agent-model"
+                value={newAgentModel}
+                onChange={(e) => setNewAgentModel(e.target.value)}
+                className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/15 text-xs text-white focus:outline-none focus:border-sky-400"
+              >
+                {GEMINI_SELECTABLE_MODELS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {isAr ? m.labelAr : m.labelEn}
                   </option>
                 ))}
               </select>
@@ -468,71 +521,132 @@ export const AiWorkspacePanel: React.FC<AiWorkspacePanelProps> = ({
       {/* Main Split: Agents Sidebar + Interactive Chat & Activity Log */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Agents Registry Column */}
-        <aside className="lg:col-span-4 rounded-2xl bg-slate-900/60 border border-white/10 p-3 space-y-2">
-          <div className="px-2 py-1 flex items-center justify-between text-xs font-semibold text-slate-300 border-b border-white/10 pb-2">
-            <span>{isAr ? 'قائمة وكلاء الذكاء الاصطناعي' : 'AI Agents Roster'}</span>
-            <span className="font-mono tabular-nums text-slate-400">{agents.length}</span>
+        <aside className="lg:col-span-4 rounded-2xl bg-slate-900/60 border border-white/10 p-3 space-y-2.5">
+          <div className="px-1 flex items-center justify-between text-xs font-semibold text-slate-300 border-b border-white/10 pb-2">
+            <span>{isAr ? 'شخصيات الذكاء الاصطناعي' : 'AI Personas Roster'}</span>
+            <span className="font-mono tabular-nums text-slate-400">
+              {agents.filter((a) => a.status === 'active').length}/{agents.length}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1 bg-slate-950/70 p-1 rounded-lg border border-white/10 text-[11px]">
+            {([
+              { id: 'all', ar: `الكل (${agents.length})`, en: `All (${agents.length})` },
+              {
+                id: 'active',
+                ar: `تعمل (${agents.filter((a) => a.status === 'active').length})`,
+                en: `Active (${agents.filter((a) => a.status === 'active').length})`,
+              },
+              {
+                id: 'paused',
+                ar: `متوقفة (${agents.filter((a) => a.status === 'paused').length})`,
+                en: `Paused (${agents.filter((a) => a.status === 'paused').length})`,
+              },
+            ] as const).map((flt) => (
+              <button
+                key={flt.id}
+                type="button"
+                onClick={() => setAgentStatusFilter(flt.id)}
+                className={`py-1 px-1.5 rounded-md font-semibold cursor-pointer transition-colors ${
+                  agentStatusFilter === flt.id
+                    ? 'bg-sky-500 text-slate-950'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {isAr ? flt.ar : flt.en}
+              </button>
+            ))}
           </div>
 
           <div className="space-y-1.5 max-h-[460px] overflow-y-auto pe-1">
-            {agents.map((agent) => {
-              const isSelected = activeAgent?.id === agent.id;
-              return (
-                <button
-                  key={agent.id}
-                  type="button"
-                  onClick={() => setSelectedAgentId(agent.id)}
-                  className={`w-full text-start p-3 rounded-xl border transition-colors cursor-pointer space-y-1.5 ${
-                    isSelected
-                      ? 'bg-slate-800/90 border-sky-400/60'
-                      : 'bg-slate-950/60 border-white/10 hover:border-white/25'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs font-bold text-white leading-snug">
-                      {agent.name}
-                    </span>
-                    <span
-                      className={`text-[10px] font-semibold shrink-0 flex items-center gap-1 ${
-                        agent.status === 'active' ? 'text-emerald-400' : 'text-amber-400'
-                      }`}
+            {agents
+              .filter((a) => agentStatusFilter === 'all' || a.status === agentStatusFilter)
+              .map((agent) => {
+                const isSelected = activeAgent?.id === agent.id;
+                return (
+                  <div
+                    key={agent.id}
+                    className={`rounded-xl border transition-colors p-2.5 space-y-1.5 ${
+                      isSelected
+                        ? 'bg-slate-800/90 border-sky-400/60'
+                        : 'bg-slate-950/60 border-white/10 hover:border-white/25'
+                    } ${agent.status === 'paused' ? 'opacity-75' : ''}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedAgentId(agent.id)}
+                        className="text-start flex-1 min-w-0 cursor-pointer"
+                      >
+                        <span className="text-xs font-bold text-white leading-snug block truncate">
+                          {agent.name}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => toggleAiAgentStatus(agent, lang)}
+                        title={
+                          agent.status === 'active'
+                            ? isAr
+                              ? 'إيقاف الشخصية'
+                              : 'Pause persona'
+                            : isAr
+                              ? 'تشغيل الشخصية'
+                              : 'Activate persona'
+                        }
+                        className={`text-[10px] font-semibold shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-md border cursor-pointer ${
+                          agent.status === 'active'
+                            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                            : 'border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+                        }`}
+                      >
+                        {agent.status === 'active' ? (
+                          <Check className="w-3 h-3" />
+                        ) : (
+                          <PauseCircle className="w-3 h-3" />
+                        )}
+                        <span>
+                          {agent.status === 'active'
+                            ? isAr
+                              ? 'تعمل'
+                              : 'Active'
+                            : isAr
+                              ? 'متوقفة'
+                              : 'Paused'}
+                        </span>
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAgentId(agent.id)}
+                      className="w-full text-start cursor-pointer space-y-1"
                     >
-                      {agent.status === 'active' ? (
-                        <Check className="w-3 h-3" />
-                      ) : (
-                        <PauseCircle className="w-3 h-3" />
-                      )}
-                      <span>
-                        {agent.status === 'active'
-                          ? isAr
-                            ? 'نشط'
-                            : 'Active'
-                          : isAr
-                            ? 'متوقف'
-                            : 'Paused'}
-                      </span>
-                    </span>
-                  </div>
+                      <p className="text-[11px] text-slate-400 line-clamp-2 leading-relaxed">
+                        {agent.roleDescription}
+                      </p>
 
-                  <p className="text-[11px] text-slate-400 line-clamp-2 leading-relaxed">
-                    {agent.roleDescription}
-                  </p>
-
-                  <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1">
-                    <span>{getDomainScopeLabel(agent.domainScope, lang)}</span>
-                    <span>
-                      {agent.isBuiltIn
-                        ? isAr
-                          ? 'وكيل أساسي'
-                          : 'Built-in'
-                        : isAr
-                          ? 'وكيل مخصص'
-                          : 'Custom'}
-                    </span>
+                      <div className="flex items-center justify-between text-[10px] text-slate-500 pt-0.5">
+                        <span>{getDomainScopeLabel(agent.domainScope, lang)}</span>
+                        <span>
+                          {agent.isBuiltIn
+                            ? agent.isCustomized
+                              ? isAr
+                                ? 'أساسية (معدّلة)'
+                                : 'Built-in (Edited)'
+                              : isAr
+                                ? 'شخصية أساسية'
+                                : 'Built-in'
+                            : isAr
+                              ? 'شخصية مخصصة'
+                              : 'Custom'}
+                        </span>
+                      </div>
+                    </button>
                   </div>
-                </button>
-              );
-            })}
+                );
+              })}
           </div>
         </aside>
 
@@ -586,22 +700,27 @@ export const AiWorkspacePanel: React.FC<AiWorkspacePanelProps> = ({
                         : 'Activate'}
                   </button>
 
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (editingAgentId === activeAgent.id) {
+                        setEditingAgentId(null);
+                      } else {
+                        setEditingAgentId(activeAgent.id);
+                        setEditNameText(activeAgent.name);
+                        setEditRoleText(activeAgent.roleDescription);
+                        setEditScope(activeAgent.domainScope);
+                        setEditModel(activeAgent.preferredModel || 'auto');
+                      }
+                    }}
+                    className="min-h-[36px] px-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs flex items-center gap-1 cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'تعديل الشخصية' : 'Edit Persona'}</span>
+                  </button>
+
                   {!activeAgent.isBuiltIn && (
                     <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingAgentId(
-                            editingAgentId === activeAgent.id ? null : activeAgent.id,
-                          );
-                          setEditRoleText(activeAgent.roleDescription);
-                        }}
-                        aria-label={isAr ? 'تعديل الوصف' : 'Edit role'}
-                        className="min-h-[36px] px-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 cursor-pointer"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-
                       {confirmDeleteId === activeAgent.id ? (
                         <button
                           type="button"
@@ -629,35 +748,146 @@ export const AiWorkspacePanel: React.FC<AiWorkspacePanelProps> = ({
               </div>
 
               {editingAgentId === activeAgent.id ? (
-                <div className="space-y-2 pt-2 border-t border-white/10">
-                  <textarea
-                    rows={2}
-                    value={editRoleText}
-                    onChange={(e) => setEditRoleText(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-white/15 text-xs text-white"
-                  />
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setEditingAgentId(null)}
-                      className="px-3 py-1.5 rounded-lg bg-white/5 text-xs text-slate-300 cursor-pointer"
-                    >
-                      {isAr ? 'إلغاء' : 'Cancel'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (editRoleText.trim()) {
-                          updateCustomAiAgent(activeAgent.id, {
-                            roleDescription: editRoleText,
+                <div className="space-y-3 pt-3 border-t border-white/10">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-slate-400">
+                      {isAr ? 'تغيير سريع للشخصية:' : 'Quick Persona:'}
+                    </span>
+                    {AI_PERSONA_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          setEditNameText(isAr ? preset.labelAr : preset.labelEn);
+                          setEditRoleText(isAr ? preset.roleAr : preset.roleEn);
+                          if (!activeAgent.isBuiltIn) setEditScope(preset.scope);
+                        }}
+                        className="px-2 py-0.5 rounded bg-slate-900 border border-white/10 hover:border-sky-400/50 text-[11px] text-slate-200 cursor-pointer"
+                      >
+                        {isAr ? preset.labelAr : preset.labelEn}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <label className="block text-[11px] text-slate-400">
+                        {isAr ? 'اسم الشخصية' : 'Persona Name'}
+                      </label>
+                      <input
+                        type="text"
+                        value={editNameText}
+                        onChange={(e) => setEditNameText(e.target.value)}
+                        className="w-full min-h-[36px] px-2.5 rounded-lg bg-slate-900 border border-white/15 text-xs text-white"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block text-[11px] text-slate-400">
+                        {isAr ? 'النموذج المستخدم' : 'Preferred Model'}
+                      </label>
+                      <select
+                        value={editModel}
+                        onChange={(e) => setEditModel(e.target.value)}
+                        className="w-full min-h-[36px] px-2.5 rounded-lg bg-slate-900 border border-white/15 text-xs text-white"
+                      >
+                        {GEMINI_SELECTABLE_MODELS.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {isAr ? m.labelAr : m.labelEn}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {!activeAgent.isBuiltIn && (
+                    <div className="space-y-1">
+                      <label className="block text-[11px] text-slate-400">
+                        {isAr ? 'نطاق التخصص' : 'Domain Scope'}
+                      </label>
+                      <select
+                        value={editScope}
+                        onChange={(e) => setEditScope(e.target.value as AiAgentDomainScope)}
+                        className="w-full min-h-[36px] px-2.5 rounded-lg bg-slate-900 border border-white/15 text-xs text-white"
+                      >
+                        {SCOPE_OPTIONS.map((scope) => (
+                          <option key={scope} value={scope}>
+                            {getDomainScopeLabel(scope, lang)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <div className="space-y-1">
+                    <label className="block text-[11px] text-slate-400">
+                      {isAr ? 'تعليمات وشخصية الوكيل' : 'Persona Role & Instructions'}
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={editRoleText}
+                      onChange={(e) => setEditRoleText(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-white/15 text-xs text-white"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {activeAgent.isBuiltIn && activeAgent.isCustomized ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          resetBuiltInAgentPersona(activeAgent, lang);
+                          setEditingAgentId(null);
+                          onNotice?.({
+                            type: 'ok',
+                            text: isAr
+                              ? 'تمت استعادة الشخصية الافتراضية بنجاح.'
+                              : 'Restored default persona.',
                           });
-                        }
-                        setEditingAgentId(null);
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-sky-500 text-slate-950 text-xs font-bold cursor-pointer"
-                    >
-                      {isAr ? 'حفظ الوصف' : 'Save Role'}
-                    </button>
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-semibold cursor-pointer"
+                      >
+                        {isAr ? 'استعادة الافتراضي' : 'Restore Default'}
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingAgentId(null)}
+                        className="px-3 py-1.5 rounded-lg bg-white/5 text-xs text-slate-300 cursor-pointer"
+                      >
+                        {isAr ? 'إلغاء' : 'Cancel'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (editNameText.trim() && editRoleText.trim()) {
+                            updateWorkspaceAgentPersona(
+                              activeAgent,
+                              {
+                                name: editNameText,
+                                roleDescription: editRoleText,
+                                ...(activeAgent.isBuiltIn ? {} : { domainScope: editScope }),
+                                preferredModel: editModel,
+                              },
+                              lang,
+                            );
+                            onNotice?.({
+                              type: 'ok',
+                              text: isAr
+                                ? `تم حفظ تعديلات شخصية "${editNameText.trim()}" بنجاح.`
+                                : `Saved persona updates for "${editNameText.trim()}".`,
+                            });
+                          }
+                          setEditingAgentId(null);
+                        }}
+                        className="px-3.5 py-1.5 rounded-lg bg-sky-500 text-slate-950 text-xs font-bold cursor-pointer"
+                      >
+                        {isAr ? 'حفظ الشخصية' : 'Save Persona'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               ) : (

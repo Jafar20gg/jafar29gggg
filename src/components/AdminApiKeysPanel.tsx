@@ -45,6 +45,13 @@ import {
   updateSupervisorIssueStatus,
 } from '../services/supervisorAgent';
 import {
+  createGeminiClient,
+  formatGeminiFriendlyError,
+  generateContentWithResilientRetry,
+  getLastHealthyGeminiModel,
+  resetGeminiModelHealthCache,
+} from '../services/geminiAdminService';
+import {
   CHANNEL_ROLE_DEFINITIONS,
   getChannelSummaryStats,
   getIsolatedKeys,
@@ -136,6 +143,7 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
   // Keys & Channel Hub State
   const [keys, setKeys] = useState<IsolatedApiKey[]>(() => getIsolatedKeys());
   const [hubSettings, setHubSettings] = useState(() => loadChannelHubSettings());
+  const [testingKeysBusy, setTestingKeysBusy] = useState(false);
   const [inputsByChannel, setInputsByChannel] = useState<
     Record<StrictAgentChannel, { accountName: string; apiKey: string; showKey: boolean }>
   >({
@@ -310,6 +318,69 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
         ? `تم حفظ مفتاح "${nextItem.accountName}" داخل (${sectionTitle}).`
         : `Saved "${nextItem.accountName}" inside (${sectionTitle}).`,
     );
+  };
+
+  const handleTestAndHealAllKeys = async () => {
+    const activeList = keys.filter((k) => k.active && k.apiKey.trim().length >= 10);
+    if (activeList.length === 0) {
+      emitFeedback(
+        'err',
+        isAr ? 'لا توجد مفاتيح مفعّلة للفحص حالياً.' : 'No active API keys to test.',
+      );
+      return;
+    }
+    setTestingKeysBusy(true);
+    resetGeminiModelHealthCache();
+    let passed = 0;
+    let failed = 0;
+    const nextKeys: IsolatedApiKey[] = [...keys];
+    for (const item of activeList) {
+      try {
+        const ai = createGeminiClient(item.apiKey);
+        await generateContentWithResilientRetry(ai, {
+          contents: 'Reply with OK',
+        });
+        passed += 1;
+        const idx = nextKeys.findIndex((x) => x.id === item.id);
+        if (idx >= 0) {
+          nextKeys[idx] = {
+            ...nextKeys[idx],
+            lastError: undefined,
+            cooldownUntilMs: undefined,
+            requestsCount: (nextKeys[idx].requestsCount || 0) + 1,
+            lastUsedAtMs: Date.now(),
+          };
+        }
+      } catch (err) {
+        failed += 1;
+        const friendly = formatGeminiFriendlyError(err);
+        const idx = nextKeys.findIndex((x) => x.id === item.id);
+        if (idx >= 0) {
+          nextKeys[idx] = {
+            ...nextKeys[idx],
+            lastError: friendly.message.slice(0, 140),
+          };
+        }
+      }
+    }
+    await syncKeysWithOptionalCloud(nextKeys);
+    setTestingKeysBusy(false);
+    const healthyModel = getLastHealthyGeminiModel();
+    if (passed > 0) {
+      emitFeedback(
+        'ok',
+        isAr
+          ? `تم فحص وإصلاح المفاتيح: ${passed} يعمل بنجاح${failed > 0 ? ` · ${failed} تعذر` : ''}${healthyModel ? ` (النموذج المستقر: ${healthyModel})` : ''}.`
+          : `Keys tested & healed: ${passed} healthy${failed > 0 ? ` · ${failed} failed` : ''}${healthyModel ? ` (stable model: ${healthyModel})` : ''}.`,
+      );
+    } else {
+      emitFeedback(
+        'err',
+        isAr
+          ? `تعذر الاتصال بجميع المفاتيح المفحوصة (${failed}). تأكد من صلاحية المفتاح في Google AI Studio.`
+          : `All ${failed} tested key(s) failed. Verify key validity in Google AI Studio.`,
+      );
+    }
   };
 
   const handleToggleKeyActive = async (id: string) => {
@@ -722,21 +793,40 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
                 : 'Each section defines its strict scope and maintains its own dedicated API key slots.'}
             </p>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={hubSettings.allowSupervisorHealthBackup}
-              onChange={(e) =>
-                handleToggleHubSetting({ allowSupervisorHealthBackup: e.target.checked })
-              }
-              className="rounded accent-amber-400"
-            />
-            <span>
-              {isAr
-                ? 'السماح باحتياط حارس الأداء للمشرف العام'
-                : 'Allow Health Guard backup for Supervisor'}
-            </span>
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={testingKeysBusy}
+              onClick={() => void handleTestAndHealAllKeys()}
+              className="min-h-[34px] rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${testingKeysBusy ? 'animate-spin' : ''}`} />
+              <span>
+                {testingKeysBusy
+                  ? isAr
+                    ? 'جارٍ الفحص والإصلاح...'
+                    : 'Testing & Healing...'
+                  : isAr
+                    ? 'فحص وإصلاح المفاتيح الآن'
+                    : 'Test & Heal Keys'}
+              </span>
+            </button>
+            <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={hubSettings.allowSupervisorHealthBackup}
+                onChange={(e) =>
+                  handleToggleHubSetting({ allowSupervisorHealthBackup: e.target.checked })
+                }
+                className="rounded accent-amber-400"
+              />
+              <span>
+                {isAr
+                  ? 'السماح باحتياط حارس الأداء للمشرف العام'
+                  : 'Allow Health Guard backup for Supervisor'}
+              </span>
+            </label>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

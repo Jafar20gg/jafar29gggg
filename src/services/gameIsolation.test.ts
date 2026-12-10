@@ -59,7 +59,7 @@ import {
   shortHeadlinesToGameNewsItems,
   validateAndNormalizeGitHubPat,
 } from './aiCuratorAndSync';
-import { generateContentWithResilientRetry } from './geminiAdminService';
+import { generateContentWithResilientRetry, resetGeminiModelHealthCache } from './geminiAdminService';
 import {
   AUTOPILOT_6H_INTERVAL_MS,
   autoHealMapFailureWithGemini,
@@ -78,6 +78,7 @@ import {
   clearIsolatedKeysLocal,
   decryptKeysFromVault,
   encryptKeysForVault,
+  getEffectiveChannelRole,
   getIsolatedKeys,
   maskApiKey,
   resolveChannelKeyCandidates,
@@ -95,8 +96,10 @@ import {
   domainScopeToChannel,
   isBuiltInChannelActive,
   loadAllWorkspaceAgents,
+  resetBuiltInAgentPersona,
   sendAgentWorkspaceMessage,
   toggleAiAgentStatus,
+  updateWorkspaceAgentPersona,
 } from './aiWorkspaceService';
 import {
   CATALOG_UPDATED_EVENT,
@@ -1692,6 +1695,7 @@ describe('Multi-Game Strict Isolation', () => {
   });
 
   it('retries Gemini 503 UNAVAILABLE spikes and fails over silently to gemini-3.1-flash-lite', async () => {
+    resetGeminiModelHealthCache();
     const calledModels: string[] = [];
     const mockAi = {
       models: {
@@ -1732,6 +1736,7 @@ describe('Multi-Game Strict Isolation', () => {
   });
 
   it('recovers across extended fallback models (gemini-3.5-flash-lite / gemini-2.5-flash) and scrubs expired 503 key errors', async () => {
+    resetGeminiModelHealthCache();
     const deepChainModels: string[] = [];
     const deepFailoverAi = {
       models: {
@@ -1776,6 +1781,86 @@ describe('Multi-Game Strict Isolation', () => {
     const cleanedKeys = getIsolatedKeys();
     expect(cleanedKeys[0].lastError).toBeUndefined();
     expect(cleanedKeys[0].cooldownUntilMs).toBeUndefined();
+  });
+
+  it('remembers healthy fallback models across calls, edits/resets built-in personas, enforces paused state, and falls back past static HTML responses', async () => {
+    localStorage.clear();
+    resetGeminiModelHealthCache();
+
+    // 1. Sticky model health memory: once gemini-4-hydrogen/3.1/3.5 fail with 503/404,
+    // the second call skips straight to healthy gemini-2.5-flash without hitting 503 again
+    const seqModels: string[] = [];
+    const stickyAi = {
+      models: {
+        generateContent: vi.fn(async (req: { model: string }) => {
+          seqModels.push(req.model);
+          if (req.model !== 'gemini-2.5-flash') {
+            throw new Error('503 UNAVAILABLE');
+          }
+          return { text: 'OK' };
+        }),
+      },
+    } as unknown as Parameters<typeof generateContentWithResilientRetry>[0];
+
+    await generateContentWithResilientRetry(stickyAi, { contents: 'first' });
+    seqModels.length = 0;
+    await generateContentWithResilientRetry(stickyAi, { contents: 'second' });
+    expect(seqModels).toEqual(['gemini-2.5-flash']);
+
+    // 2. Built-in personas can be customized, persisted, applied to channel roles, and reset to defaults
+    const supAgent = loadAllWorkspaceAgents('ar').find((a) => a.builtInChannel === 'supervisor')!;
+    expect(supAgent).toBeTruthy();
+    updateWorkspaceAgentPersona(
+      supAgent,
+      {
+        name: 'المشرف الصارم المخصص',
+        roleDescription: 'يدقق الخرائط والأخبار بصرامة ويوجه الحلول بسرعة.',
+        preferredModel: 'gemini-2.5-flash',
+      },
+      'ar',
+    );
+    const updatedSup = loadAllWorkspaceAgents('ar').find((a) => a.builtInChannel === 'supervisor')!;
+    expect(updatedSup.name).toBe('المشرف الصارم المخصص');
+    expect(updatedSup.isCustomized).toBe(true);
+    expect(updatedSup.preferredModel).toBe('gemini-2.5-flash');
+    expect(getEffectiveChannelRole('supervisor').titleAr).toBe('المشرف الصارم المخصص');
+
+    resetBuiltInAgentPersona(updatedSup, 'ar');
+    expect(loadAllWorkspaceAgents('ar').find((a) => a.builtInChannel === 'supervisor')?.isCustomized).toBe(false);
+
+    // 3. Pausing a built-in persona blocks runChannelWithServerFallback cleanly
+    const newsAgent = loadAllWorkspaceAgents('ar').find((a) => a.builtInChannel === 'news_publish')!;
+    toggleAiAgentStatus(newsAgent, 'ar');
+    await expect(
+      runChannelWithServerFallback('news_publish', 'test news', { allowServerFallback: false }),
+    ).rejects.toThrow(/متوقفة مؤقتاً/);
+    toggleAiAgentStatus(
+      loadAllWorkspaceAgents('ar').find((a) => a.builtInChannel === 'news_publish')!,
+      'ar',
+    );
+
+    // 4. Static host HTML 200 fallback on /api/ai-agents/chat is treated as unavailable so client keys run cleanly
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () =>
+      new Response('<!doctype html><html><body>SPA</body></html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      }),
+    ) as unknown as typeof fetch;
+
+    try {
+      await expect(
+        sendAgentWorkspaceMessage({
+          agent: loadAllWorkspaceAgents('ar').find((a) => a.builtInChannel === 'supervisor')!,
+          message: 'hello',
+          mode: 'chat',
+          platformSummary: 'Games: 16',
+          lang: 'ar',
+        }),
+      ).rejects.toThrow(/لا يوجد مفتاح/);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 
   it('persists AI Autopilot settings, isolates Arma Reforger, and self-heals map marker issues', async () => {

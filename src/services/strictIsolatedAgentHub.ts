@@ -120,6 +120,16 @@ export interface ChannelHubSettings {
   rememberVaultPassphraseLocally: boolean;
 }
 
+export interface BuiltInPersonaOverride {
+  titleAr?: string;
+  titleEn?: string;
+  jobAr?: string;
+  jobEn?: string;
+  systemInstruction?: string;
+  preferredModel?: string;
+}
+
+const BUILTIN_PERSONA_OVERRIDES_STORAGE = 'ai_workspace_builtin_persona_overrides_v1';
 const ISOLATED_KEYS_STORAGE = 'strict_isolated_api_keys_v2';
 const HUB_SETTINGS_STORAGE = 'strict_isolated_hub_settings_v1';
 const LOCAL_VAULT_PASSPHRASE_STORAGE = 'strict_owner_vault_passphrase_v1';
@@ -151,6 +161,88 @@ export function loadChannelHubSettings(): ChannelHubSettings {
   } catch {
     return { ...DEFAULT_CHANNEL_HUB_SETTINGS };
   }
+}
+
+export function loadBuiltInPersonaOverrides(): Partial<
+  Record<StrictAgentChannel, BuiltInPersonaOverride>
+> {
+  try {
+    const raw = getSafeStorage()?.getItem(BUILTIN_PERSONA_OVERRIDES_STORAGE);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, BuiltInPersonaOverride>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveBuiltInPersonaOverride(
+  channel: StrictAgentChannel,
+  patch: BuiltInPersonaOverride,
+): Partial<Record<StrictAgentChannel, BuiltInPersonaOverride>> {
+  const current = loadBuiltInPersonaOverrides();
+  const prev = current[channel] || {};
+  const merged: BuiltInPersonaOverride = {
+    ...prev,
+    ...(patch.titleAr !== undefined ? { titleAr: patch.titleAr.trim().slice(0, 80) } : {}),
+    ...(patch.titleEn !== undefined ? { titleEn: patch.titleEn.trim().slice(0, 80) } : {}),
+    ...(patch.jobAr !== undefined ? { jobAr: patch.jobAr.trim().slice(0, 1200) } : {}),
+    ...(patch.jobEn !== undefined ? { jobEn: patch.jobEn.trim().slice(0, 1200) } : {}),
+    ...(patch.systemInstruction !== undefined
+      ? { systemInstruction: patch.systemInstruction.trim().slice(0, 1500) }
+      : {}),
+    ...(patch.preferredModel !== undefined ? { preferredModel: patch.preferredModel.trim().slice(0, 80) } : {}),
+  };
+  const next = { ...current, [channel]: merged };
+  try {
+    getSafeStorage()?.setItem(BUILTIN_PERSONA_OVERRIDES_STORAGE, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
+
+export function resetBuiltInPersonaOverride(
+  channel: StrictAgentChannel,
+): Partial<Record<StrictAgentChannel, BuiltInPersonaOverride>> {
+  const current = loadBuiltInPersonaOverrides();
+  const next = { ...current };
+  delete next[channel];
+  try {
+    getSafeStorage()?.setItem(BUILTIN_PERSONA_OVERRIDES_STORAGE, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
+
+export function getEffectiveChannelRole(
+  channel: StrictAgentChannel,
+): ChannelRoleDefinition & { preferredModel?: string; isCustomized: boolean } {
+  const base = CHANNEL_ROLE_DEFINITIONS[channel];
+  const ov = loadBuiltInPersonaOverrides()[channel];
+  if (!ov) {
+    return { ...base, isCustomized: false };
+  }
+  const titleAr = ov.titleAr || base.titleAr;
+  const titleEn = ov.titleEn || base.titleEn;
+  const jobAr = ov.jobAr || base.jobAr;
+  const jobEn = ov.jobEn || base.jobEn;
+  const customSys =
+    ov.systemInstruction ||
+    (ov.jobAr || ov.jobEn || ov.titleAr || ov.titleEn
+      ? `أنت "${titleAr}" (${titleEn}). دورك المحدّد: ${jobAr || jobEn}. يُمنع تماماً المساس بلعبة Arma Reforger.`
+      : base.systemInstruction);
+  return {
+    ...base,
+    titleAr,
+    titleEn,
+    jobAr,
+    jobEn,
+    systemInstruction: customSys,
+    ...(ov.preferredModel ? { preferredModel: ov.preferredModel } : {}),
+    isCustomized: Boolean(ov.titleAr || ov.titleEn || ov.jobAr || ov.jobEn || ov.systemInstruction || (ov.preferredModel && ov.preferredModel !== 'auto')),
+  };
 }
 
 export function saveChannelHubSettings(settings: Partial<ChannelHubSettings>): ChannelHubSettings {
@@ -538,6 +630,7 @@ export interface RunIsolatedChannelOptions {
   model?: string;
   apiKeyOverride?: string;
   allowLegacyFallback?: boolean;
+  ignoreWorkspacePause?: boolean;
   onChannelFailure?: (info: {
     channel: StrictAgentChannel;
     accountName: string;
@@ -558,6 +651,13 @@ export async function runOnIsolatedChannel(
   const opts: RunIsolatedChannelOptions =
     typeof jsonOutputOrOpts === 'boolean' ? { jsonOutput: jsonOutputOrOpts } : jsonOutputOrOpts;
 
+  if (!opts.ignoreWorkspacePause && !isChannelWorkspaceActive(channel)) {
+    const effRole = getEffectiveChannelRole(channel);
+    throw new Error(
+      `الشخصية "${effRole.titleAr}" متوقفة مؤقتاً. فعّلها من إدارة الشخصيات لتشغيلها.`,
+    );
+  }
+
   const candidates = resolveChannelKeyCandidates(channel, {
     apiKeyOverride: opts.apiKeyOverride,
     allowLegacyFallback: opts.allowLegacyFallback,
@@ -571,7 +671,7 @@ export async function runOnIsolatedChannel(
 
   for (const candidate of candidates) {
     try {
-      const channelRole = CHANNEL_ROLE_DEFINITIONS[channel];
+      const channelRole = getEffectiveChannelRole(channel);
       const guardrailsBlock = buildGuardrailsSystemPromptBlock();
       const mergedSystemInstruction = [
         channelRole?.systemInstruction,
@@ -581,9 +681,13 @@ export async function runOnIsolatedChannel(
         .filter(Boolean)
         .join('\n\n');
 
+      const preferredOverride =
+        channelRole.preferredModel && channelRole.preferredModel !== 'auto'
+          ? channelRole.preferredModel
+          : undefined;
       const ai = new GoogleGenAI({ apiKey: candidate.apiKey });
       const response = await generateContentWithResilientRetry(ai, {
-        model: opts.model,
+        model: opts.model || preferredOverride,
         contents: prompt,
         config: {
           ...(mergedSystemInstruction ? { systemInstruction: mergedSystemInstruction } : {}),
@@ -718,6 +822,7 @@ export interface RunChannelWithServerFallbackOptions extends RunIsolatedChannelO
   lang?: 'ar' | 'en';
   platformSummary?: string;
   allowServerFallback?: boolean;
+  allowCrossChannelFallback?: boolean;
 }
 
 /**
@@ -735,6 +840,13 @@ export async function runChannelWithServerFallback(
   keyId: string;
   source: 'channel_key' | 'server_secret';
 }> {
+  if (!opts.ignoreWorkspacePause && !isChannelWorkspaceActive(channel)) {
+    const effRole = getEffectiveChannelRole(channel);
+    throw new Error(
+      `الشخصية "${effRole.titleAr}" متوقفة مؤقتاً. فعّلها من إدارة الشخصيات لتشغيلها.`,
+    );
+  }
+
   const candidates = resolveChannelKeyCandidates(channel, {
     apiKeyOverride: opts.apiKeyOverride,
     allowLegacyFallback: opts.allowLegacyFallback,
@@ -788,7 +900,7 @@ export async function runChannelWithServerFallback(
   }
 
   if (opts.allowServerFallback !== false && typeof fetch === 'function') {
-    const roleDef = CHANNEL_ROLE_DEFINITIONS[channel];
+    const roleDef = getEffectiveChannelRole(channel);
     const guardrailsBlock = buildGuardrailsSystemPromptBlock();
     const roleInstruction = [roleDef?.systemInstruction, guardrailsBlock, opts.systemInstruction]
       .filter(Boolean)
@@ -809,10 +921,11 @@ export async function runChannelWithServerFallback(
         }),
       });
       const contentType = res.headers.get('content-type') || '';
-      const data = contentType.includes('application/json')
+      const isJsonRes = contentType.includes('application/json');
+      const data = isJsonRes
         ? ((await res.json().catch(() => ({}))) as { reply?: string; error?: string })
         : {};
-      if (res.ok && typeof data.reply === 'string' && data.reply.trim()) {
+      if (res.ok && isJsonRes && typeof data.reply === 'string' && data.reply.trim()) {
         return {
           result: data.reply.trim(),
           accountUsed: 'Server Gemini Secret',
@@ -820,12 +933,54 @@ export async function runChannelWithServerFallback(
           source: 'server_secret',
         };
       }
-      if (!clientError && data.error) {
-        throw new Error(data.error);
+      if (!clientError && isJsonRes && data.error) {
+        clientError = new Error(data.error);
       }
     } catch (serverErr) {
       if (!clientError && serverErr instanceof Error) {
         clientError = serverErr;
+      }
+    }
+  }
+
+  // Cross-channel safety-net fallback: if this channel has no dedicated key or its keys failed,
+  // borrow an active healthy key from other active channels (e.g. supervisor / health_guard)
+  if (opts.allowCrossChannelFallback !== false && allowBackup) {
+    const triedKeys = new Set(candidates.map((c) => c.apiKey));
+    const preferredOrder: StrictAgentChannel[] = [
+      'health_guard',
+      'supervisor',
+      'auto_coding',
+      'data_secrets',
+      'news_publish',
+    ];
+    const allKeys = getIsolatedKeys().filter(
+      (k) => k.active && k.channel !== channel && k.apiKey.trim().length >= 10 && !triedKeys.has(k.apiKey.trim()),
+    );
+    allKeys.sort((a, b) => {
+      const ia = preferredOrder.indexOf(a.channel);
+      const ib = preferredOrder.indexOf(b.channel);
+      if (ia !== ib) return ia - ib;
+      return (a.requestsCount || 0) - (b.requestsCount || 0);
+    });
+
+    for (const crossKey of allKeys) {
+      const cleanCross = crossKey.apiKey.trim();
+      if (triedKeys.has(cleanCross)) continue;
+      triedKeys.add(cleanCross);
+      try {
+        const res = await runOnIsolatedChannel(channel, prompt, {
+          ...opts,
+          apiKeyOverride: cleanCross,
+          ignoreWorkspacePause: true,
+        });
+        return {
+          ...res,
+          accountUsed: `${crossKey.accountName} (احتياط مشترك ${maskApiKey(cleanCross)})`,
+          source: 'channel_key',
+        };
+      } catch (err) {
+        clientError = err;
       }
     }
   }
