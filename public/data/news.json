@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T12:11:08.092Z",
+  "updatedAt": "2026-12-10T15:18:04.759Z",
   "items": [
     {
       "id": "news_gta6_leonida_6regions",
@@ -311,6 +311,228 @@
       "aiGenerated": true
     },
     {
+      "id": "ai_gta6_mxf29e3o_0",
+      "gameId": "gta6",
+      "category": "update",
+      "title": {
+        "en": "New GTA 6 Update Patches Major Money Glitch",
+        "ar": "تحديث GTA 6 الجديد يصلح ثغرة كلج الفلوس",
+        "fr": "Mise à jour GTA 6 : un glitch d'argent corrigé",
+        "es": "Nuevo parche de GTA 6 corrige el glitch de dinero",
+        "tr": "Yeni GTA 6 Güncellemesi Para Hatasını Düzeltti"
+      },
+      "summary": {
+        "en": "Hotfix on 2026-12-08 closes infinite cash exploits and balances economy.",
+        "ar": "تصحيح عاجل بتاريخ 2026-12-08 يغلق ثغرات كسب المال غير المشروع.",
+        "fr": "Le correctif du 2026-12-08 bloque les failles d'argent infini.",
+        "es": "El parche del 2026-12-08 cierra los exploits de dinero infinito.",
+        "tr": "2026-12-08 yaması sınırsız para açığını kapatıp ekonomiyi dengeliyor."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "ai_gta6_mxf29e3o_1",
+      "gameId": "gta6",
+      "category": "update",
+      "title": {
+        "en": "GTA 6 Patch Delivers Key Bug Fixes and Stability",
+        "ar": "تحسينات أداء وإصلاح أخطاء شاملة في GTA 6",
+        "fr": "GTA 6 : corrections de bugs et stabilité améliorée",
+        "es": "GTA 6 recibe mejoras de estabilidad y errores",
+        "tr": "GTA 6 Yaması Hataları Giderdi ve Performansı Artırdı"
+      },
+      "summary": {
+        "en": "New Dec 8 update resolves gameplay crashes and network sync issues.",
+        "ar": "التحديث الجديد يعالج عدة أعطال تقنية لضمان تجربة لعب أكثر استقراراً.",
+        "fr": "La mise à jour du 8 déc. résout divers crashs et bugs de réseau.",
+        "es": "La actualización del 8 dic. soluciona cierres y fallos de conexión.",
+        "tr": "8 Aralık güncellemesi çökme sorunlarını ve ağ hatalarını gideriyor."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf269ic_0",
+      "gameId": "gtav",
+      "category": "promo",
+      "title": {
+        "en": "Rare armored Pegassi Ignus spawns near Vinewood Hills after new map tweak.",
+        "ar": "ظهور سيارة بيغاسي إغنوس المدرعة النادرة قرب تلال فاينوود بعد التعديل الجديد."
+      },
+      "summary": {
+        "en": "Rare armored Pegassi Ignus spawns near Vinewood Hills after new map tweak.",
+        "ar": "ظهور سيارة بيغاسي إغنوس المدرعة النادرة قرب تلال فاينوود بعد التعديل الجديد."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf269ic_1",
+      "gameId": "elden_ring",
+      "category": "secret",
+      "title": {
+        "en": "Hidden illusory wall discovered in Shadow Keep revealing a secret talisman.",
+        "ar": "اكتشاف جدار وهمي مخفي في قلعة الظلال يكشف عن تميمة سرية جديدة."
+      },
+      "summary": {
+        "en": "Hidden illusory wall discovered in Shadow Keep revealing a secret talisman.",
+        "ar": "اكتشاف جدار وهمي مخفي في قلعة الظلال يكشف عن تميمة سرية جديدة."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf269ic_2",
+      "gameId": "rdr2",
+      "category": "secret",
+      "title": {
+        "en": "Lost gold bullion stash uncovered inside the burned cabin north of Valentine.",
+        "ar": "العثور على مخبأ سبائك ذهب مفقودة داخل الكوخ المحترق شمال فالنتين."
+      },
+      "summary": {
+        "en": "Lost gold bullion stash uncovered inside the burned cabin north of Valentine.",
+        "ar": "العثور على مخبأ سبائك ذهب مفقودة داخل الكوخ المحترق شمال فالنتين."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf269ic_3",
+      "gameId": "cyberpunk2077",
+      "category": "guide",
+      "title": {
+        "en": "Patch 2.13 fixes Dogtown fast-travel terminals and restores missing alley loot.",
+        "ar": "التحديث 2.13 يصلح نقاط التنقل في دوغتاون ويعيد غنائم الأزقة المفقودة."
+      },
+      "summary": {
+        "en": "Patch 2.13 fixes Dogtown fast-travel terminals and restores missing alley loot.",
+        "ar": "التحديث 2.13 يصلح نقاط التنقل في دوغتاون ويعيد غنائم الأزقة المفقودة."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf269ic_4",
+      "gameId": "zelda_totk",
+      "category": "update",
+      "title": {
+        "en": "New sky island coordinates mapped above Hebra Peak with three Zonai shrines.",
+        "ar": "تحديد إحداثيات جزيرة سماوية جديدة فوق قمة هيبرا تضم ثلاثة معابد زوناي."
+      },
+      "summary": {
+        "en": "New sky island coordinates mapped above Hebra Peak with three Zonai shrines.",
+        "ar": "تحديد إحداثيات جزيرة سماوية جديدة فوق قمة هيبرا تضم ثلاثة معابد زوناي."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf269ic_5",
+      "gameId": "dayz",
+      "category": "update",
+      "title": {
+        "en": "Sakhal bunker access routes updated with fresh military convoy spawn zones.",
+        "ar": "تحديث طرق الوصول لمخبأ سخال مع مناطق ظهور جديدة للقوافل العسكرية."
+      },
+      "summary": {
+        "en": "Sakhal bunker access routes updated with fresh military convoy spawn zones.",
+        "ar": "تحديث طرق الوصول لمخبأ سخال مع مناطق ظهور جديدة للقوافل العسكرية."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf22o5x_0",
+      "gameId": "gta6",
+      "category": "update",
+      "title": {
+        "en": "New Vice City beachfront safehouse location spotted in map leak.",
+        "ar": "رصد موقع مخبأ جديد على شاطئ فايس سيتي في تسريبات الخريطة."
+      },
+      "summary": {
+        "en": "New Vice City beachfront safehouse location spotted in map leak.",
+        "ar": "رصد موقع مخبأ جديد على شاطئ فايس سيتي في تسريبات الخريطة."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf22o5x_1",
+      "gameId": "rdr2",
+      "category": "secret",
+      "title": {
+        "en": "Hidden gold bar stash uncovered inside abandoned Ambarino mine.",
+        "ar": "اكتشاف مخبأ سري لسبائك الذهب داخل منجم مهجور في أمبارينو."
+      },
+      "summary": {
+        "en": "Hidden gold bar stash uncovered inside abandoned Ambarino mine.",
+        "ar": "اكتشاف مخبأ سري لسبائك الذهب داخل منجم مهجور في أمبارينو."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf22o5x_2",
+      "gameId": "elden_ring",
+      "category": "guide",
+      "title": {
+        "en": "Shadow of the Erdtree map patch adjusts Scadu Altus fast travel.",
+        "ar": "تحديث خريطة إلدن رينغ يعدل نقاط السفر السريع في سكادو ألتوس."
+      },
+      "summary": {
+        "en": "Shadow of the Erdtree map patch adjusts Scadu Altus fast travel.",
+        "ar": "تحديث خريطة إلدن رينغ يعدل نقاط السفر السريع في سكادو ألتوس."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf22o5x_3",
+      "gameId": "gtav",
+      "category": "promo",
+      "title": {
+        "en": "Rare armored SUV spawn added near Vinewood Hills observatory.",
+        "ar": "إضافة ظهور سيارة دفع رباعي مصفحة نادرة قرب مرصد فاينوود هيلز."
+      },
+      "summary": {
+        "en": "Rare armored SUV spawn added near Vinewood Hills observatory.",
+        "ar": "إضافة ظهور سيارة دفع رباعي مصفحة نادرة قرب مرصد فاينوود هيلز."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf22o5x_4",
+      "gameId": "witcher3",
+      "category": "secret",
+      "title": {
+        "en": "Secret submerged treasure chest found off Skellige northern coast.",
+        "ar": "العثور على صندوق كنز غارق سري قبالة الساحل الشمالي لسكيلج."
+      },
+      "summary": {
+        "en": "Secret submerged treasure chest found off Skellige northern coast.",
+        "ar": "العثور على صندوق كنز غارق سري قبالة الساحل الشمالي لسكيلج."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf22o5x_5",
+      "gameId": "cyberpunk2077",
+      "category": "promo",
+      "title": {
+        "en": "Free secret Rayfield hypercar unlocked inside Dogtown parking vault.",
+        "ar": "فتح سيارة رايفيلد خارقة سرية مجاناً داخل قبو مواقف دوغتاون."
+      },
+      "summary": {
+        "en": "Free secret Rayfield hypercar unlocked inside Dogtown parking vault.",
+        "ar": "فتح سيارة رايفيلد خارقة سرية مجاناً داخل قبو مواقف دوغتاون."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
       "id": "ai_gta6_mxdrbw0k_0",
       "gameId": "gta6",
       "category": "secret",
@@ -441,90 +663,6 @@
       },
       "publishedAt": "2026-12-07",
       "aiGenerated": true
-    },
-    {
-      "id": "news_rdr2_frontier_event",
-      "gameId": "rdr2",
-      "category": "event",
-      "title": {
-        "en": "RDR2: Early Gold Bars Route & White Arabian Mount Guide",
-        "ar": "RDR2: مسار سبائك الذهب المبكرة والحصان العربي الأبيض الأسطوري",
-        "fr": "RDR2 : Route rapide de l’or et cheval Arabe Blanc légendaire",
-        "es": "RDR2: Ruta rápida de lingotes de oro y caballo Árabe Blanco",
-        "tr": "RDR2: Hızlı Altın Külçe Rotası ve Efsanevi Beyaz Arap Atı"
-      },
-      "summary": {
-        "en": "Limpany sheriff gold, 3 Strange Statues bars, and Lake Isabella elite horse coordinates.",
-        "ar": "سبيكة Limpany وكهف التماثيل الغريبة (3 سبائك) مع إحداثيات Lake Isabella.",
-        "fr": "Lingot de Limpany, 3 lingots des Statues Étranges et Arabe Blanc au lac Isabella.",
-        "es": "Oro de Limpany, 3 lingotes de las Estatuas Extrañas y montura en Lake Isabella.",
-        "tr": "Limpany altını, Garip Heykeller mağarası ve Lake Isabella at konumu."
-      },
-      "imageUrl": "./assets/items/item_frontier_mount.jpg",
-      "publishedAt": "2026-12-06"
-    },
-    {
-      "id": "news_elden_shadow_update",
-      "gameId": "elden_ring",
-      "category": "update",
-      "title": {
-        "en": "Elden Ring: Shadow Realm Scadutree Fragments & Early Talismans",
-        "ar": "Elden Ring: إضافة شظايا السكادوتري وممرات Shadow Keep السرية",
-        "fr": "Elden Ring : Fragments de l’Arbre-Occulte et talismans précoces",
-        "es": "Elden Ring: Fragmentos del Árbol Umbrío y talismanes iniciales",
-        "tr": "Elden Ring: Shadow Realm Scadutree Parçaları ve Erken Tılsımlar"
-      },
-      "summary": {
-        "en": "Includes Lands Between early power trail plus Shadow Keep secret drainage lift.",
-        "ar": "شظايا الترقية الأولى وقلعة Fort Faroth والحصان الطيفي Torrent في تبويب الأسرار.",
-        "fr": "Inclut la route de puissance de l’Entre-terre et le passage secret du Shadow Keep.",
-        "es": "Incluye ruta temprana de poder y ascensor secreto de Shadow Keep.",
-        "tr": "Erken güç rotası ve Shadow Keep gizli geçidi haritada."
-      },
-      "imageUrl": "./assets/items/item_mystery_anomaly.jpg",
-      "publishedAt": "2026-12-06"
-    },
-    {
-      "id": "news_starfield_mantis_ship",
-      "gameId": "starfield",
-      "category": "guide",
-      "title": {
-        "en": "Starfield: Mantis Lair & Secret Razorleaf Stealth Starship Mapped",
-        "ar": "Starfield: الحصول على سفينة Razorleaf ودرع Mantis الأسطوري",
-        "fr": "Starfield : Repaire de Mantis et vaisseau secret Razorleaf",
-        "es": "Starfield: Guarida de Mantis y nave secreta Razorleaf",
-        "tr": "Starfield: Mantis İninde Gizli Razorleaf Uzay Gemisi Konumu"
-      },
-      "summary": {
-        "en": "T-Y-R-A-N-N-I-S puzzle solution plus early Mark I Lodge basement armor.",
-        "ar": "حل لغز بلاط Denebola I-b ودرع قبو New Atlantis من بداية اللعبة.",
-        "fr": "Solution du puzzle T-Y-R-A-N-N-I-S et armure Mark I du sous-sol de la Loge.",
-        "es": "Solución al puzle T-Y-R-A-N-N-I-S y armadura inicial Mark I en la Logia.",
-        "tr": "Denebola I-b bulmaca çözümü ve erken Mark I zırh kasası."
-      },
-      "imageUrl": "./assets/items/item_starship_gear.jpg",
-      "publishedAt": "2026-12-05"
-    },
-    {
-      "id": "news_arma_fcs_isolation",
-      "gameId": "arma_reforger",
-      "category": "guide",
-      "title": {
-        "en": "Arma Reforger: Ballistic FCS Precision for Everon, Arland & Kolguyev",
-        "ar": "Arma Reforger: حاسبة الهاون والشبكة التكتيكية لـ 3 خرائط معزولة بالكامل",
-        "fr": "Arma Reforger : Précision balistique FCS sur 3 cartes dédiées",
-        "es": "Arma Reforger: Precisión balística FCS para 3 mapas aislados",
-        "tr": "Arma Reforger: 3 Arazi İçin İzole Balistik Topçu Hesaplayıcısı"
-      },
-      "summary": {
-        "en": "Dedicated isolated ballistic computer preserving all grid markers and fire missions.",
-        "ar": "بيئة تكتيكية مستقلة بالكامل لحسابات السمت والمسافة وخطط النيران.",
-        "fr": "Calculateur d’artillerie isolé conservant tous vos repères et missions de tir.",
-        "es": "Calculadora balística aislada que protege todos tus marcadores y misiones.",
-        "tr": "Tüm ızgara işaretlerinizi koruyan tamamen izole balistik hesaplayıcı."
-      },
-      "imageUrl": "./assets/previews/hero_maps.jpg",
-      "publishedAt": "2026-12-04"
     }
   ]
 }

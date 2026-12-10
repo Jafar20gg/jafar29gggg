@@ -127,6 +127,14 @@
               "sourceType": "image_url",
               "sourceUrl": "./assets/previews/vice_city.jpg",
               "label": "Vice Beach Preview Backup"
+            },
+            {
+              "sourceType": "iframe_embed",
+              "sourceUrl": "https://jeanropke.github.io/GTAVIMap/"
+            },
+            {
+              "sourceType": "iframe_embed",
+              "sourceUrl": "https://www.ign.com/maps/gta-6/leonida"
             }
           ],
           "coordWidth": 5775,
