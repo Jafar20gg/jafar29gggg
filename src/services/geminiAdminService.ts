@@ -20,6 +20,11 @@ export const GEMINI_OFFICIAL_MODEL_CHAIN = [
   'gemini-4-hydrogen',
 ] as const;
 
+export const GEMINI_RESCUE_MODEL_CHAIN = [
+  'gemini-2.5-pro',
+  'gemma-3-27b-it',
+] as const;
+
 const GEMINI_FREE_MODEL = GEMINI_OFFICIAL_MODEL_CHAIN[0];
 const GEMINI_FALLBACK_FREE_MODEL = GEMINI_OFFICIAL_MODEL_CHAIN[1];
 const GEMINI_BACKUP_MODEL_CHAIN = [
@@ -65,7 +70,7 @@ export const GEMINI_SELECTABLE_MODELS = [
   { id: 'gemini-4-hydrogen', labelAr: 'Gemini 4 Hydrogen (احتياطي مستقر)', labelEn: 'Gemini 4 Hydrogen (Stable Backup)' },
 ] as const;
 
-const MODEL_COOLDOWN_MS = 15_000;
+const MODEL_COOLDOWN_MS = 45_000;
 const MODEL_SWITCH_DELAY_MS = 800;
 const modelCooldownUntil = new Map<string, number>();
 let lastHealthyModel: string | null = null;
@@ -136,6 +141,19 @@ function extractGeminiErrorText(err: unknown): string {
   }
 }
 
+export function isNetworkFetchFailure(err: unknown): boolean {
+  const msg = extractGeminiErrorText(err).toLowerCase();
+  return (
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror') ||
+    msg.includes('network request failed') ||
+    msg.includes('err_name_not_resolved') ||
+    msg.includes('err_internet_disconnected') ||
+    msg.includes('load failed') ||
+    msg.includes('aborterror')
+  );
+}
+
 export function isTransientGeminiOverload(err: unknown): boolean {
   const msg = extractGeminiErrorText(err).toLowerCase();
   return (
@@ -150,8 +168,7 @@ export function isTransientGeminiOverload(err: unknown): boolean {
     msg.includes('econnreset') ||
     msg.includes('timeout') ||
     msg.includes('bad gateway') ||
-    msg.includes('gateway timeout') ||
-    msg.includes('failed to fetch')
+    msg.includes('gateway timeout')
   );
 }
 
@@ -178,30 +195,39 @@ function isGeminiModelSkipImmediate(err: unknown): boolean {
   );
 }
 
-export function formatGeminiFriendlyError(err: unknown): Error {
+export function formatGeminiFriendlyError(err: unknown, diagnostics?: string[]): Error {
   const raw = extractGeminiErrorText(err);
   const lower = raw.toLowerCase();
+  const diagSuffix = diagnostics && diagnostics.length > 0 ? ` [${diagnostics.join(' | ')}]` : '';
+  if (isNetworkFetchFailure(err)) {
+    return new Error(
+      `تعذر الوصول إلى خادم Google Gemini من المتصفح (تحقق من الإنترنت أو مانع الإعلانات/الشبكة).${diagSuffix}`,
+    );
+  }
   if (isTransientGeminiOverload(err)) {
     return new Error(
-      'خادم Gemini يواجه ضغط طلبات مؤقت (503) حتى بعد المحاولة التلقائية بالبديل — انتظر ثوانٍ وأعد المحاولة. (Gemini temporary high demand 503; please retry shortly.)',
+      `خادم Gemini يواجه ضغط طلبات مؤقت (503) حتى بعد المحاولة التلقائية بالبديل — انتظر ثوانٍ وأعد المحاولة. (Gemini temporary high demand 503; please retry shortly.)${diagSuffix}`,
     );
   }
   if (lower.includes('429') || lower.includes('resource_exhausted') || lower.includes('quota')) {
     return new Error(
-      'تم تجاوز حصة الطلبات المؤقتة لمفتاح Gemini (429). انتظر قليلاً أو فعّل الفوترة للمفتاح في إعدادات الذكاء الاصطناعي.',
+      `تم تجاوز حصة الطلبات المؤقتة لمفتاح Gemini (429). انتظر قليلاً أو فعّل الفوترة للمفتاح في إعدادات الذكاء الاصطناعي.${diagSuffix}`,
     );
   }
   if (lower.includes('401') || lower.includes('403') || lower.includes('api_key_invalid') || lower.includes('permission_denied')) {
     return new Error(
-      'مفتاح Gemini API غير صالح أو يفتقر للصلاحية (401/403). تأكد من المفتاح في خزينة المالك.',
+      `مفتاح Gemini API غير صالح أو يفتقر للصلاحية (401/403). تأكد من المفتاح في خزينة المالك.${diagSuffix}`,
     );
   }
-  return err instanceof Error ? err : new Error(raw);
+  return err instanceof Error ? err : new Error(`${raw}${diagSuffix}`);
 }
 
-function buildOrderedGeminiModels(requested?: string): string[] {
+function buildOrderedGeminiModels(requested?: string, includeDeepRescue = false): string[] {
   const requestedModel = normalizeGeminiModelId(requested);
-  const allCandidates = Array.from(new Set([requestedModel, ...GEMINI_OFFICIAL_MODEL_CHAIN]));
+  const pool = includeDeepRescue
+    ? [...GEMINI_OFFICIAL_MODEL_CHAIN, ...GEMINI_RESCUE_MODEL_CHAIN]
+    : [...GEMINI_OFFICIAL_MODEL_CHAIN];
+  const allCandidates = Array.from(new Set([requestedModel, ...pool]));
   const healthyCandidates = allCandidates.filter((m) => !isModelCoolingDown(m));
   const coolingCandidates = allCandidates.filter((m) => isModelCoolingDown(m));
   const orderedModels = [...healthyCandidates, ...coolingCandidates];
@@ -249,27 +275,45 @@ export async function generateGeminiRestContent(
     throw new Error('Fetch API is unavailable in this environment.');
   }
 
-  const orderedModels = buildOrderedGeminiModels(req.model);
-  const switchDelayMs =
-    typeof req.delayBetweenModelsMs === 'number' && req.delayBetweenModelsMs >= 0
-      ? req.delayBetweenModelsMs
-      : MODEL_SWITCH_DELAY_MS;
+  const orderedModels = buildOrderedGeminiModels(req.model, true);
+  const defaultDelays = [0, 800, 800, 400, 400];
 
   let lastError: unknown = null;
-  let lastTransientError: unknown = null;
+  let priorityOverloadOrQuotaError: unknown = null;
+  const attemptDiagnostics: string[] = [];
   let dropSchema = false;
 
   for (let i = 0; i < orderedModels.length; i += 1) {
     const model = orderedModels[i];
-    if (i > 0 && switchDelayMs > 0) {
-      await new Promise((resolve) => setTimeout(resolve, switchDelayMs));
+    const delayMs =
+      i === 0
+        ? 0
+        : typeof req.delayBetweenModelsMs === 'number' && req.delayBetweenModelsMs >= 0
+          ? req.delayBetweenModelsMs
+          : (defaultDelays[i] ?? 400);
+    if (delayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
 
+    const isGemmaModel = model.toLowerCase().startsWith('gemma-');
+
     for (let schemaRetry = 0; schemaRetry < 2; schemaRetry += 1) {
+      const effectivePrompt = isGemmaModel
+        ? [
+            req.systemInstruction?.trim() ? `[System Instructions]\n${req.systemInstruction.trim()}` : '',
+            req.jsonOutput || req.responseSchema
+              ? '[Format] Return ONLY valid raw JSON without markdown fences or extra commentary.'
+              : '',
+            req.prompt,
+          ]
+            .filter(Boolean)
+            .join('\n\n')
+        : req.prompt;
+
       const payload: Record<string, unknown> = {
-        contents: [{ role: 'user', parts: [{ text: req.prompt }] }],
+        contents: [{ role: 'user', parts: [{ text: effectivePrompt }] }],
       };
-      if (req.systemInstruction && req.systemInstruction.trim()) {
+      if (!isGemmaModel && req.systemInstruction && req.systemInstruction.trim()) {
         payload.systemInstruction = { parts: [{ text: req.systemInstruction.trim() }] };
       }
       const generationConfig: Record<string, unknown> = {};
@@ -279,10 +323,10 @@ export async function generateGeminiRestContent(
       if (typeof req.maxOutputTokens === 'number') {
         generationConfig.maxOutputTokens = req.maxOutputTokens;
       }
-      if (req.jsonOutput || req.responseSchema) {
+      if (!isGemmaModel && (req.jsonOutput || req.responseSchema)) {
         generationConfig.responseMimeType = 'application/json';
       }
-      if (!dropSchema && req.responseSchema) {
+      if (!isGemmaModel && !dropSchema && req.responseSchema) {
         generationConfig.responseSchema = req.responseSchema;
       }
       if (Object.keys(generationConfig).length > 0) {
@@ -290,12 +334,15 @@ export async function generateGeminiRestContent(
       }
 
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 12_000) : null;
 
       try {
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
+          ...(ctrl ? { signal: ctrl.signal } : {}),
         });
 
         if (!res.ok) {
@@ -311,9 +358,10 @@ export async function generateGeminiRestContent(
           }
           const err = new Error(`HTTP ${res.status} ${apiStatus}: ${detail}`.trim());
           lastError = err;
+          attemptDiagnostics.push(`${model}:${res.status}`);
 
           if (res.status === 401 || res.status === 403 || isGeminiAuthError(err)) {
-            throw formatGeminiFriendlyError(err);
+            throw formatGeminiFriendlyError(err, attemptDiagnostics);
           }
 
           if (
@@ -323,7 +371,7 @@ export async function generateGeminiRestContent(
             (detail.toLowerCase().includes('schema') || detail.toLowerCase().includes('invalid') || apiStatus === 'INVALID_ARGUMENT')
           ) {
             dropSchema = true;
-            continue; // retry same model immediately without responseSchema
+            continue;
           }
 
           if (
@@ -336,12 +384,14 @@ export async function generateGeminiRestContent(
             isTransientGeminiOverload(err) ||
             isGeminiModelSkipImmediate(err)
           ) {
-            lastTransientError = err;
+            if (res.status !== 404 && !priorityOverloadOrQuotaError) {
+              priorityOverloadOrQuotaError = err;
+            }
             markModelCoolingDown(model);
-            break; // advance to next model in chain after 800ms
+            break;
           }
 
-          throw formatGeminiFriendlyError(err);
+          throw formatGeminiFriendlyError(err, attemptDiagnostics);
         }
 
         const data = (await res.json()) as {
@@ -361,19 +411,31 @@ export async function generateGeminiRestContent(
       } catch (err) {
         lastError = err;
         if (isGeminiAuthError(err)) {
-          throw formatGeminiFriendlyError(err);
+          throw formatGeminiFriendlyError(err, attemptDiagnostics);
+        }
+        if (isNetworkFetchFailure(err)) {
+          attemptDiagnostics.push(`${model}:net`);
+          if (!priorityOverloadOrQuotaError) {
+            priorityOverloadOrQuotaError = err;
+          }
+          break;
         }
         if (isTransientGeminiOverload(err) || isGeminiModelSkipImmediate(err)) {
-          lastTransientError = err;
+          attemptDiagnostics.push(`${model}:retry`);
+          if (!priorityOverloadOrQuotaError) {
+            priorityOverloadOrQuotaError = err;
+          }
           markModelCoolingDown(model);
-          break; // try next model on same key after 800ms
+          break;
         }
-        throw formatGeminiFriendlyError(err);
+        throw formatGeminiFriendlyError(err, attemptDiagnostics);
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     }
   }
 
-  throw formatGeminiFriendlyError(lastTransientError ?? lastError);
+  throw formatGeminiFriendlyError(priorityOverloadOrQuotaError ?? lastError, attemptDiagnostics);
 }
 
 export async function generateContentWithResilientRetry(

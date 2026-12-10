@@ -103,12 +103,19 @@ export function isSilentFailoverError(err: unknown): boolean {
   return (
     msg.includes('429') ||
     msg.includes('503') ||
+    msg.includes('500') ||
+    msg.includes('502') ||
+    msg.includes('504') ||
     msg.includes('quota') ||
     msg.includes('resource_exhausted') ||
     msg.includes('rate limit') ||
     msg.includes('too many requests') ||
     msg.includes('overloaded') ||
     msg.includes('unavailable') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('network') ||
+    msg.includes('timeout') ||
+    msg.includes('الشبكة') ||
     msg.includes('حصة')
   );
 }

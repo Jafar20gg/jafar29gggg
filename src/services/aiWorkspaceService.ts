@@ -753,14 +753,19 @@ export async function sendAgentWorkspaceMessage(params: {
   };
 
   try {
-    // 1. Dedicated section channel key takes strict precedence when configured
+    // 1. Dedicated section channel key takes strict precedence when configured,
+    // then silently falls back to server secret (if hosted on Express) or other healthy channel/backup keys
     if (hasDedicatedChannelKey) {
       try {
         return await runClientChannel(false);
       } catch (channelErr) {
         const serverAttempt = await runServerChat().catch(() => null);
         if (serverAttempt?.entry) return serverAttempt.entry;
-        throw channelErr;
+        try {
+          return await runClientChannel(true);
+        } catch {
+          throw channelErr;
+        }
       }
     }
 

@@ -60,6 +60,7 @@ import {
   validateAndNormalizeGitHubPat,
 } from './aiCuratorAndSync';
 import {
+  formatGeminiFriendlyError,
   generateContentWithResilientRetry,
   normalizeGeminiModelId,
   resetGeminiModelHealthCache,
@@ -2795,5 +2796,96 @@ describe('Multi-Game Strict Isolation', () => {
       globalThis.fetch = origFetch;
     }
   });
+
+  it('rescues 503/404 exhaustion via gemini-2.5-pro / gemma-3-27b-it and cross-channel fallback in workspace chat', async () => {
+    localStorage.clear();
+    resetGeminiModelHealthCache();
+
+    // 1. Network error distinguishes cleanly from HTTP 503 while still enabling silent failover
+    const netFriendly = formatGeminiFriendlyError(new TypeError('Failed to fetch'));
+    expect(netFriendly.message).toMatch(/الشبكة|الإنترنت/);
+    expect(netFriendly.message).not.toMatch(/503/);
+    expect(isSilentFailoverError(netFriendly)).toBe(true);
+
+    // 2. When 2.5-flash, 2.5-flash-lite, 4-hydrogen, and 2.5-pro all fail, gemma-3-27b-it rescues with folded systemInstruction
+    saveIsolatedKeys([
+      {
+        id: 'sup_busy_1',
+        accountName: 'Supervisor #1',
+        apiKey: 'AIzaSySupervisorBusyTest1111',
+        channel: 'supervisor',
+        active: true,
+        requestsCount: 0,
+      },
+      {
+        id: 'guard_ok_1',
+        accountName: 'Health Guard #1',
+        apiKey: 'AIzaSyHealthGuardRescue2222',
+        channel: 'health_guard',
+        active: true,
+        requestsCount: 0,
+      },
+    ]);
+
+    const origFetch = globalThis.fetch;
+    let gemmaBody: Record<string, unknown> | null = null;
+    const calledModelsAndKeys: string[] = [];
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/ai-agents/chat')) {
+        return new Response('<!doctype html><html></html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' },
+        });
+      }
+      const keyTag = url.includes('1111') ? 'sup' : 'guard';
+      const modelMatch = url.match(/models\/([^:]+):generateContent/);
+      const modelName = modelMatch?.[1] || 'unknown';
+      calledModelsAndKeys.push(`${keyTag}:${modelName}`);
+
+      // Simulate Supervisor key hitting 503 on all Gemini models & 429 on Gemma, while Health Guard succeeds via gemma-3-27b-it
+      if (keyTag === 'sup') {
+        return new Response(
+          JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'Overloaded' } }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (modelName !== 'gemma-3-27b-it') {
+        return new Response(
+          JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'Flash overloaded' } }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      gemmaBody = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: 'GEMMA_CROSS_CHANNEL_RESCUE_OK' }] } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as unknown as typeof fetch;
+
+    try {
+      const supAgent = loadAllWorkspaceAgents('ar').find((a) => a.builtInChannel === 'supervisor')!;
+      const entry = await sendAgentWorkspaceMessage({
+        agent: supAgent,
+        message: 'افحص حالة النظام الآن',
+        mode: 'chat',
+        platformSummary: 'Games: 16',
+        lang: 'ar',
+      });
+      expect(entry.status).toBe('completed');
+      expect(entry.content).toBe('GEMMA_CROSS_CHANNEL_RESCUE_OK');
+      expect(calledModelsAndKeys.some((x) => x.startsWith('sup:'))).toBe(true);
+      expect(calledModelsAndKeys).toContain('guard:gemma-3-27b-it');
+      const parsedGemmaBody = gemmaBody as Record<string, unknown> | null;
+      expect(parsedGemmaBody).toBeTruthy();
+      expect(parsedGemmaBody?.systemInstruction).toBeUndefined();
+      expect(parsedGemmaBody?.generationConfig).toBeUndefined();
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  }, 15_000);
 });
 

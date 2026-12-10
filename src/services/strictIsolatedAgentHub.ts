@@ -786,6 +786,8 @@ export async function runOnIsolatedChannel(
         lower.includes('timeout') ||
         lower.includes('quota') ||
         lower.includes('ضغط طلبات') ||
+        lower.includes('الشبكة') ||
+        lower.includes('network') ||
         lower.includes('حصة');
 
       if (!candidate.isFallbackLegacy) {
