@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
   "gameOrder": [
-    "gta6",
     "arma_reforger",
-    "rdr2",
+    "gta6",
     "elden_ring",
+    "rdr2",
+    "cyberpunk2077",
     "gtav",
     "witcher3",
-    "cyberpunk2077",
-    "skyrim",
     "zelda_totk",
+    "dayz",
     "starfield",
+    "skyrim",
     "ghost_of_tsushima",
     "gta_sa",
-    "dayz",
     "rust",
     "minecraft",
     "assassins_creed"
@@ -1620,5 +1620,16 @@
       ]
     }
   ],
+  "adsConfig": {
+    "enabled": false,
+    "mode": "banner",
+    "placement": "bottom_strip",
+    "title": "",
+    "imageUrl": "",
+    "linkUrl": "",
+    "adClient": "",
+    "adSlot": "",
+    "ads": []
+  },
   "ads": []
 }
