@@ -1,0 +1,14 @@
+node_modules/
+build/
+dist/
+dev-dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+bun.lock
+.aistudio/
+backup_v2_17/
+debug.keystore
+DRAFT_firestore.rules

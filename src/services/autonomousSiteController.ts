@@ -1,0 +1,871 @@
+import { Type } from '@google/genai';
+import type { User } from 'firebase/auth';
+import type {
+  AdsConfig,
+  AdSlotItem,
+  CommunityMarkerRecord,
+  ExploreMapConfig,
+  GameDefinition,
+  GameNewsItem,
+  GameSecretGuide,
+  MapBackupSource,
+} from '../types';
+import {
+  shortHeadlinesToGameNewsItems,
+  ShortNewsHeadline,
+  validateAndNormalizeGitHubPat,
+} from './aiCuratorAndSync';
+import {
+  buildPlatformPublishFiles,
+  publishRepoFilesAtomically,
+  RepoFilePayload,
+} from './githubSyncService';
+import { sanitizeBackupSources } from './mapImageService';
+import {
+  saveCustomGameCloud,
+  saveCustomMapCloud,
+  saveNewsFeedToCloud,
+} from './platformCatalogService';
+import { canonicalizeMapForGame, normalizeGameSlug } from './gameIsolation';
+import {
+  GameMapPackage,
+  MapSource,
+  SecretMarker,
+  secretMarkerToCommunityMarker,
+  secretMarkerToSecretGuide,
+} from './silentMapImporter';
+import {
+  loadLocalCustomGames,
+  loadLocalCustomMaps,
+  loadLocalGameSecrets,
+  loadLocalNewsItems,
+  loadOwnerGitHubConfig,
+  loadOwnerGitHubToken,
+  loadVisitorMarkers,
+  mergeGameSecretGuides,
+  saveLocalCustomGame,
+  saveLocalCustomMap,
+  saveLocalGameSecrets,
+  saveLocalNewsItems,
+  saveOwnerGitHubSyncStatus,
+  saveVisitorMarkers,
+  deleteLocalCustomGame,
+} from './staticDataService';
+import { runOnIsolatedChannel, StrictAgentChannel } from './strictIsolatedAgentHub';
+import { supervisorInspectAndDispatch } from './supervisorAgent';
+
+export interface AutoImportGameResult {
+  game: GameDefinition;
+  mapConfig: ExploreMapConfig;
+  packageData: GameMapPackage;
+  markersAdded: number;
+  usedAccount: string;
+  syncedToGitHub: boolean;
+  commitSha?: string;
+}
+
+export interface ExecuteAdminCommandResult {
+  summary: string;
+  usedAccount: string;
+  importedGames: string[];
+  removedGames: string[];
+  addedMarkersCount: number;
+  addedNewsCount: number;
+  syncedToGitHub: boolean;
+  commitSha?: string;
+}
+
+function slugifyGameId(raw: string): string {
+  const normalized = normalizeGameSlug(raw);
+  if (normalized === 'arma_reforger' || normalized === 'default') {
+    return `game_${Date.now().toString(36)}`;
+  }
+  return normalized.slice(0, 32);
+}
+
+function mergeUniqueMarkers(
+  existing: SecretMarker[],
+  incoming: SecretMarker[],
+): SecretMarker[] {
+  const result = [...existing];
+  for (const item of incoming) {
+    const exists = result.some(
+      (m) =>
+        m.id === item.id ||
+        (m.category === item.category && Math.hypot(m.x - item.x, m.y - item.y) < 20),
+    );
+    if (!exists) result.push(item);
+  }
+  return result;
+}
+
+function mergeUniqueSources(existing: MapSource[], incoming: MapSource[]): MapSource[] {
+  const seen = new Set(existing.map((s) => s.url));
+  const merged = [...existing];
+  for (const src of incoming) {
+    if (src.url && !seen.has(src.url)) {
+      seen.add(src.url);
+      merged.push(src);
+    }
+  }
+  return merged;
+}
+
+function sanitizePackageSources(
+  rawSources: Array<Partial<MapSource>>,
+  fallbackGenre: GameDefinition['genre'],
+): MapSource[] {
+  const candidateUrls: MapBackupSource[] = (Array.isArray(rawSources) ? rawSources : []).map(
+    (s, idx) => ({
+      sourceType: s.type === 'xyz_tiles' ? 'xyz_tiles' : 'image_url',
+      sourceUrl: typeof s.url === 'string' ? s.url : '',
+      label: typeof s.id === 'string' && s.id.trim() ? s.id.trim().slice(0, 40) : `src_${idx + 1}`,
+    }),
+  );
+
+  const sanitized = sanitizeBackupSources(candidateUrls);
+  const localFallbackUrl =
+    fallbackGenre === 'action_rpg'
+      ? './assets/maps/medieval_continent.jpg'
+      : './assets/maps/urban_grid.jpg';
+
+  if (sanitized.length === 0) {
+    return [
+      {
+        id: 'local-hd-fallback',
+        type: 'image_overlay',
+        url: localFallbackUrl,
+        bounds: [
+          [0, 0],
+          [8192, 8192],
+        ],
+      },
+    ];
+  }
+
+  const out: MapSource[] = sanitized.map((b, idx) => ({
+    id: b.label || `src_${idx + 1}`,
+    type: b.sourceType === 'xyz_tiles' ? 'xyz_tiles' : 'image_overlay',
+    url: b.sourceUrl,
+    bounds: [
+      [0, 0],
+      [8192, 8192],
+    ],
+  }));
+
+  if (!out.some((s) => s.url.startsWith('./assets/'))) {
+    out.push({
+      id: 'local-safe-mirror',
+      type: 'image_overlay',
+      url: localFallbackUrl,
+      bounds: [
+        [0, 0],
+        [8192, 8192],
+      ],
+    });
+  }
+
+  return out.slice(0, 5);
+}
+
+export async function pushCatalogBundleAndPackagesToGitHub(params: {
+  games: GameDefinition[];
+  catalogOrder: string[];
+  adSlots?: AdSlotItem[];
+  adsConfig?: AdsConfig;
+  newsItems?: GameNewsItem[];
+  changedMaps?: Array<{ mapConfig: ExploreMapConfig; markers: CommunityMarkerRecord[] }>;
+  extraPackages?: GameMapPackage[];
+  commitMessage: string;
+}): Promise<{ ok: boolean; commitSha?: string; commitUrl?: string; error?: string }> {
+  const githubCfg = loadOwnerGitHubConfig();
+  const patCheck = validateAndNormalizeGitHubPat(loadOwnerGitHubToken());
+  if (!patCheck.valid || !patCheck.normalized || !githubCfg.owner || !githubCfg.repo) {
+    return { ok: false, error: patCheck.error || 'GitHub settings or PAT not configured.' };
+  }
+
+  const gamesWithSecrets = params.games.map((g) => {
+    if (g.mode === 'tactical_fcs') return g;
+    const localSec = loadLocalGameSecrets(g.id);
+    return localSec.length > 0 ? { ...g, secrets: mergeGameSecretGuides(g.secrets, localSec) } : g;
+  });
+
+  const baseFiles: RepoFilePayload[] = buildPlatformPublishFiles({
+    games: gamesWithSecrets,
+    catalogOrder: params.catalogOrder,
+    adSlots: params.adSlots,
+    adsConfig: params.adsConfig,
+    newsItems: params.newsItems,
+    changedMaps: params.changedMaps,
+  });
+
+  const seenPaths = new Set(baseFiles.map((f) => f.path));
+  for (const pkg of params.extraPackages || []) {
+    if (!pkg || pkg.gameId === 'arma_reforger' || pkg.gameId === 'arma-reforger') continue;
+    const pkgPath = `public/data/games/${pkg.gameId.toLowerCase().replace(/[^a-z0-9_-]/g, '_')}.json`;
+    if (seenPaths.has(pkgPath)) continue;
+    seenPaths.add(pkgPath);
+    baseFiles.push({
+      path: pkgPath,
+      content: JSON.stringify(pkg, null, 2),
+    });
+  }
+
+  const pushRes = await publishRepoFilesAtomically(
+    githubCfg,
+    patCheck.normalized,
+    baseFiles,
+    params.commitMessage,
+  );
+
+  if (pushRes.ok) {
+    saveOwnerGitHubSyncStatus({
+      status: 'success',
+      triggerMode: 'auto',
+      timestampMs: Date.now(),
+      commitSha: pushRes.commitSha,
+      commitUrl: pushRes.commitUrl,
+      filesCount: pushRes.filesCount,
+      repoFullName: `${githubCfg.owner}/${githubCfg.repo}`,
+      branch: githubCfg.branch,
+    });
+  } else {
+    saveOwnerGitHubSyncStatus({
+      status: 'error',
+      triggerMode: 'auto',
+      timestampMs: Date.now(),
+      repoFullName: `${githubCfg.owner}/${githubCfg.repo}`,
+      branch: githubCfg.branch,
+      error: pushRes.error || 'Auto-push failed.',
+    });
+  }
+
+  return pushRes;
+}
+
+/**
+ * Fully autonomous game package importer using the isolated `data_secrets` channel:
+ * generates bilingual metadata, theme colors, multi-source fallback map URLs,
+ * and 12-18 verified secrets/treasures/rare vehicles, merges without duplicates,
+ * saves locally (+ optional Firestore), and pushes atomically to GitHub.
+ */
+export async function autoImportCompleteGame(params: {
+  gameTitle: string;
+  currentGames?: GameDefinition[];
+  catalogOrder?: string[];
+  adSlots?: AdSlotItem[];
+  adsConfig?: AdsConfig;
+  newsItems?: GameNewsItem[];
+  user?: User | null;
+  skipGitHubPush?: boolean;
+  apiKeyOverride?: string;
+}): Promise<AutoImportGameResult> {
+  const title = params.gameTitle.trim();
+  if (title.length < 2) {
+    throw new Error('يرجى إدخال اسم اللعبة أولاً.');
+  }
+  if (/arma\s*reforger/i.test(title)) {
+    throw new Error('Arma Reforger معزولة بالكامل ومحمية من الاستيراد أو التعديل الآلي.');
+  }
+
+  const prompt = [
+    `أنت وكيل إدارة واستيراد بيانات خرائط ألعاب بصلاحية كاملة.`,
+    `المطلوب: إنشاء حزمة خريطة متكاملة للعبة "${title}" تتضمن:`,
+    `1. معرف اللعبة gameId بالإنجليزية بحروف صغيرة (a-z, 0-9, _).`,
+    `2. عنوان اللعبة بالعربية (ar) والإنجليزية (en) ووصف مختصر لكل لغة.`,
+    `3. لون الثيم (accent hex) وتصنيف genre (open_world أو action_rpg أو survival_classic).`,
+    `4. مصفوفة mapSources من 2 إلى 3 مصادر مرتبة (تأكد من روابط آمنة أو مسارات ./assets/maps/urban_grid.jpg أو ./assets/maps/medieval_continent.jpg).`,
+    `5. مصفوفة markers تضم 12 إلى 16 نقطة دقيقة تغطي الأماكن السرية (secret_location)، الكنوز (treasure)، والمركبات/العتاد النادر (rare_vehicle) بإحداثيات x و y بين 250 و 7800 مع شرح واضح بالعربية والإنجليزية وتصنيف specialty.`,
+  ].join('\n');
+
+  let rawResult: { result: string; accountUsed: string };
+  try {
+    rawResult = await runOnIsolatedChannel('data_secrets', prompt, {
+      jsonOutput: true,
+      apiKeyOverride: params.apiKeyOverride,
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          gameId: { type: Type.STRING },
+          title: {
+            type: Type.OBJECT,
+            properties: { ar: { type: Type.STRING }, en: { type: Type.STRING } },
+            required: ['ar', 'en'],
+          },
+          description: {
+            type: Type.OBJECT,
+            properties: { ar: { type: Type.STRING }, en: { type: Type.STRING } },
+            required: ['ar', 'en'],
+          },
+          genre: {
+            type: Type.STRING,
+            enum: ['open_world', 'action_rpg', 'survival_classic'],
+          },
+          theme: {
+            type: Type.OBJECT,
+            properties: {
+              accent: { type: Type.STRING },
+              surface: { type: Type.STRING },
+              cardRadius: { type: Type.STRING },
+            },
+            required: ['accent'],
+          },
+          mapSources: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                id: { type: Type.STRING },
+                type: { type: Type.STRING, enum: ['image_overlay', 'xyz_tiles'] },
+                url: { type: Type.STRING },
+              },
+              required: ['id', 'type', 'url'],
+            },
+          },
+          markers: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                id: { type: Type.STRING },
+                category: {
+                  type: Type.STRING,
+                  enum: ['secret_location', 'treasure', 'rare_vehicle', 'easter_egg', 'boss'],
+                },
+                specialty: { type: Type.STRING },
+                x: { type: Type.NUMBER },
+                y: { type: Type.NUMBER },
+                title: {
+                  type: Type.OBJECT,
+                  properties: { ar: { type: Type.STRING }, en: { type: Type.STRING } },
+                  required: ['ar', 'en'],
+                },
+                description: {
+                  type: Type.OBJECT,
+                  properties: { ar: { type: Type.STRING }, en: { type: Type.STRING } },
+                  required: ['ar', 'en'],
+                },
+              },
+              required: ['id', 'category', 'specialty', 'x', 'y', 'title', 'description'],
+            },
+          },
+        },
+        required: ['gameId', 'title', 'genre', 'theme', 'markers'],
+      },
+    });
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    void supervisorInspectAndDispatch({
+      domain: 'secrets_maps',
+      sourceChannelOrKey: 'data_secrets',
+      errorMessage: errMsg,
+      contextDetails: `Auto-import failed for game "${title}"`,
+    });
+    throw err;
+  }
+
+  const parsed = JSON.parse(rawResult.result) as {
+    gameId?: string;
+    title?: { ar?: string; en?: string };
+    description?: { ar?: string; en?: string };
+    genre?: GameDefinition['genre'];
+    theme?: { accent?: string; surface?: string; cardRadius?: string };
+    mapSources?: Array<Partial<MapSource>>;
+    markers?: Array<Partial<SecretMarker>>;
+  };
+
+  const gameId = slugifyGameId(parsed.gameId || title);
+  const mapId = gameId === 'gta6' ? 'leonida' : `${gameId}_world`;
+  const genre: GameDefinition['genre'] =
+    parsed.genre === 'action_rpg' || parsed.genre === 'survival_classic'
+      ? parsed.genre
+      : 'open_world';
+
+  const safeAccent =
+    typeof parsed.theme?.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(parsed.theme.accent)
+      ? parsed.theme.accent
+      : '#fbbf24';
+
+  const sanitizedSources = sanitizePackageSources(parsed.mapSources || [], genre);
+  const existingMap = loadLocalCustomMaps()
+    .map((m) => canonicalizeMapForGame(m))
+    .find((m) => m.gameId === gameId && m.mapId === mapId);
+  const prevBackupAsPkg: MapSource[] = (existingMap?.backupSources || []).map((b, idx) => ({
+    id: b.label || `prev_${idx}`,
+    type: b.sourceType === 'xyz_tiles' ? 'xyz_tiles' : 'image_overlay',
+    url: b.sourceUrl,
+    bounds: [
+      [0, 0],
+      [8192, 8192],
+    ],
+  }));
+  const mergedSources = mergeUniqueSources(prevBackupAsPkg, sanitizedSources);
+
+  const normalizedMarkers: SecretMarker[] = (Array.isArray(parsed.markers) ? parsed.markers : [])
+    .slice(0, 24)
+    .map((m, idx) => {
+      const cat: SecretMarker['category'] =
+        m.category === 'treasure' ||
+        m.category === 'rare_vehicle' ||
+        m.category === 'easter_egg' ||
+        m.category === 'boss'
+          ? m.category
+          : 'secret_location';
+      const x = Math.round(Math.max(100, Math.min(7900, Number(m.x) || 2000 + idx * 250)));
+      const y = Math.round(Math.max(100, Math.min(7900, Number(m.y) || 2000 + idx * 180)));
+      return {
+        id:
+          typeof m.id === 'string' && m.id.trim()
+            ? m.id.trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48)
+            : `${gameId}_m_${idx + 1}`,
+        category: cat,
+        specialty: typeof m.specialty === 'string' ? m.specialty.slice(0, 80) : 'سر مخفي',
+        x,
+        y,
+        title: {
+          ar: m.title?.ar?.trim() || m.title?.en?.trim() || `نقطة ${idx + 1}`,
+          en: m.title?.en?.trim() || m.title?.ar?.trim() || `Spot ${idx + 1}`,
+        },
+        description: {
+          ar: m.description?.ar?.trim() || m.description?.en?.trim() || '',
+          en: m.description?.en?.trim() || m.description?.ar?.trim() || '',
+        },
+        imageUrl: '',
+        verified: true,
+      };
+    });
+
+  const existingLocalMarkers = loadVisitorMarkers(gameId, mapId);
+  const existingAsSecret: SecretMarker[] = existingLocalMarkers.map((cm) => ({
+    id: cm.id,
+    category:
+      cm.category === 'treasure'
+        ? 'treasure'
+        : cm.category === 'rare_vehicle'
+        ? 'rare_vehicle'
+        : cm.category === 'mystery'
+        ? 'easter_egg'
+        : cm.category === 'container_poi'
+        ? 'boss'
+        : 'secret_location',
+    specialty: cm.accessGuide || '',
+    x: cm.x,
+    y: cm.z,
+    title: { en: cm.title, ar: cm.localizedTitle?.ar || cm.title },
+    description: { en: cm.description, ar: cm.localizedDescription?.ar || cm.description },
+    verified: cm.moderationStatus === 'verified',
+  }));
+  const mergedPackageMarkers = mergeUniqueMarkers(existingAsSecret, normalizedMarkers);
+
+  const packageData: GameMapPackage = {
+    gameId,
+    title: {
+      ar: parsed.title?.ar?.trim() || title,
+      en: parsed.title?.en?.trim() || title,
+    },
+    theme: {
+      accent: safeAccent,
+      surface: parsed.theme?.surface || '#0b1018',
+      cardRadius: parsed.theme?.cardRadius || '10px',
+    },
+    mapSources: mergedSources,
+    secretDataFeeds: [],
+    markers: mergedPackageMarkers,
+  };
+
+  // Convert into platform local structures
+  const primarySrc = mergedSources[0];
+  const backupSrcs: MapBackupSource[] = mergedSources.slice(1).map((s) => ({
+    sourceType: s.type === 'xyz_tiles' ? 'xyz_tiles' : 'image_url',
+    sourceUrl: s.url,
+    label: s.id,
+  }));
+
+  const mapConfig: ExploreMapConfig = canonicalizeMapForGame({
+    gameId,
+    mapId,
+    name: gameId === 'gta6' ? 'Leonida' : `${packageData.title.en} World Map`,
+    nameAr: gameId === 'gta6' ? 'ليونيدا' : `خريطة ${packageData.title.ar}`,
+    description: parsed.description?.en?.trim() || `Interactive exploration map for ${packageData.title.en}.`,
+    descriptionAr:
+      parsed.description?.ar?.trim() || `خريطة استكشاف تفاعلية شاملة للعبة ${packageData.title.ar}.`,
+    sourceType: primarySrc?.type === 'xyz_tiles' ? 'xyz_tiles' : 'image_url',
+    sourceUrl: primarySrc?.url || (gameId === 'gta6' ? './assets/leonida_map_web.jpg' : './assets/maps/urban_grid.jpg'),
+    imageUrl: primarySrc?.url || (gameId === 'gta6' ? './assets/leonida_map_web.jpg' : './assets/maps/urban_grid.jpg'),
+    ...(backupSrcs.length > 0 ? { backupSources: backupSrcs } : {}),
+    coordWidth: 8192,
+    coordHeight: 8192,
+    minZoom: -3,
+    maxNativeZoom: 4,
+    maxZoom: 6,
+    tileSize: 256,
+    isCustom: true,
+    updatedAtMs: Date.now(),
+  });
+
+  const secretGuides: GameSecretGuide[] = mergedPackageMarkers.map((m) =>
+    secretMarkerToSecretGuide(m, mapId),
+  );
+  const existingSecrets = loadLocalGameSecrets(gameId);
+  const mergedSecrets = mergeGameSecretGuides(existingSecrets, secretGuides);
+  saveLocalGameSecrets(gameId, mergedSecrets);
+
+  const communityMarkers: CommunityMarkerRecord[] = mergedPackageMarkers.map((m, idx) =>
+    secretMarkerToCommunityMarker(m, gameId, mapId, idx),
+  );
+  saveVisitorMarkers(gameId, mapId, communityMarkers);
+  saveLocalCustomMap(mapConfig);
+
+  const gameDef: GameDefinition = {
+    id: gameId,
+    name: packageData.title.en,
+    nameAr: packageData.title.ar,
+    shortName: packageData.title.en.slice(0, 24),
+    badgeText: 'AI Atlas',
+    description: mapConfig.description,
+    descriptionAr: mapConfig.descriptionAr,
+    accentColor: safeAccent,
+    themePreset: 'auto',
+    genre,
+    mode: 'community_explore',
+    storageNamespace: `game_${gameId}`,
+    maps: [mapConfig],
+    secrets: mergedSecrets,
+    isBuiltIn: false,
+    sortOrder: 40,
+  };
+  saveLocalCustomGame(gameDef);
+
+  // Best-effort Firestore cloud sync when Owner is signed in
+  if (params.user) {
+    void saveCustomGameCloud(
+      {
+        gameId: gameDef.id,
+        name: gameDef.name,
+        nameAr: gameDef.nameAr,
+        shortName: gameDef.shortName,
+        badgeText: gameDef.badgeText,
+        description: gameDef.description || '',
+        descriptionAr: gameDef.descriptionAr || '',
+        accentColor: gameDef.accentColor || '#fbbf24',
+        themePreset: gameDef.themePreset,
+        genre: gameDef.genre,
+      },
+      params.user,
+    ).catch(() => {});
+    void saveCustomMapCloud(
+      {
+        gameId,
+        mapId,
+        name: mapConfig.name,
+        nameAr: mapConfig.nameAr,
+        description: mapConfig.description,
+        descriptionAr: mapConfig.descriptionAr,
+        sourceType: mapConfig.sourceType,
+        sourceUrl: mapConfig.sourceUrl || '',
+        backupSources: mapConfig.backupSources,
+        coordWidth: mapConfig.coordWidth,
+        coordHeight: mapConfig.coordHeight,
+      },
+      params.user,
+    ).catch(() => {});
+  }
+
+  let syncedToGitHub = false;
+  let commitSha: string | undefined;
+
+  if (!params.skipGitHubPush) {
+    const allGames = new Map<string, GameDefinition>();
+    (params.currentGames || []).forEach((g) => allGames.set(g.id, g));
+    loadLocalCustomGames().forEach((g) => allGames.set(g.id, g));
+    allGames.set(gameDef.id, gameDef);
+
+    const pushRes = await pushCatalogBundleAndPackagesToGitHub({
+      games: Array.from(allGames.values()),
+      catalogOrder: params.catalogOrder || [],
+      adSlots: params.adSlots,
+      adsConfig: params.adsConfig,
+      newsItems: params.newsItems || loadLocalNewsItems(),
+      changedMaps: [{ mapConfig, markers: communityMarkers }],
+      extraPackages: [packageData],
+      commitMessage: `Auto-import game & secrets: ${gameId}`,
+    });
+    syncedToGitHub = pushRes.ok;
+    commitSha = pushRes.commitSha;
+  }
+
+  return {
+    game: gameDef,
+    mapConfig,
+    packageData,
+    markersAdded: mergedPackageMarkers.length - existingAsSecret.length,
+    usedAccount: rawResult.accountUsed,
+    syncedToGitHub,
+    ...(commitSha ? { commitSha } : {}),
+  };
+}
+
+/**
+ * Full Autonomous Admin Command Executor using the isolated `auto_coding` channel:
+ * interprets free-form Arabic/English Admin commands (add games, add secrets/vehicles,
+ * remove games safely while protecting Arma Reforger, publish 1-line news briefs)
+ * and commits all changes atomically to GitHub immediately.
+ */
+export async function executeAutonomousAdminCommand(params: {
+  adminCommand: string;
+  currentGames: GameDefinition[];
+  catalogOrder: string[];
+  adSlots?: AdSlotItem[];
+  adsConfig?: AdsConfig;
+  newsItems: GameNewsItem[];
+  user?: User | null;
+  apiKeyOverride?: string;
+  channel?: StrictAgentChannel;
+}): Promise<ExecuteAdminCommandResult> {
+  const cmd = params.adminCommand.trim();
+  if (cmd.length < 3) {
+    throw new Error('يرجى كتابة أمر إداري واضح ليقوم الوكيل بتنفيذه.');
+  }
+
+  const snapshot = params.currentGames.map((g) => ({
+    gameId: g.id,
+    name: g.name,
+    nameAr: g.nameAr,
+    mode: g.mode,
+    mapsCount: g.maps?.length || 0,
+    secretsCount: g.secrets?.length || 0,
+  }));
+
+  const prompt = [
+    `أنت مدير الموقع الآلي وتملك صلاحية تحكم كاملة في البيانات والخرائط والأخبار.`,
+    `حالة الموقع الحالية (Arma Reforger محمية ومعزولة ويُمنع تعديلها أو حذفها):`,
+    JSON.stringify(snapshot),
+    `أمر المسؤول: "${cmd}"`,
+    `نفّذ المطلوب وأعد كائن JSON منسقاً يحتوي على:`,
+    `- summary: ملخص قصير بالعربية لما تم تنفيذه`,
+    `- gamesToImport: أسماء ألعاب جديدة لإضافتها تلقائياً مع خرائطها وأسرارها (إن طُلب)`,
+    `- gamesToRemove: معرفات gameId للحذف (إن طُلب، باستثناء arma_reforger)`,
+    `- extraMarkers: علامات سرية أو سيارات إضافية لألعاب موجودة`,
+    `- shortNews: عناوين أخبار مختصرة سطر واحد بالعربية والإنجليزية (بدون روابط خارجية)`,
+  ].join('\n');
+
+  const targetChannel: StrictAgentChannel = params.channel || 'auto_coding';
+  let rawResult: { result: string; accountUsed: string };
+  try {
+    rawResult = await runOnIsolatedChannel(targetChannel, prompt, {
+      jsonOutput: true,
+      apiKeyOverride: params.apiKeyOverride,
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          summary: { type: Type.STRING },
+          gamesToImport: { type: Type.ARRAY, items: { type: Type.STRING } },
+          gamesToRemove: { type: Type.ARRAY, items: { type: Type.STRING } },
+          extraMarkers: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                gameId: { type: Type.STRING },
+                category: {
+                  type: Type.STRING,
+                  enum: ['secret_location', 'treasure', 'rare_vehicle', 'easter_egg', 'boss'],
+                },
+                specialty: { type: Type.STRING },
+                x: { type: Type.NUMBER },
+                y: { type: Type.NUMBER },
+                titleAr: { type: Type.STRING },
+                titleEn: { type: Type.STRING },
+                descAr: { type: Type.STRING },
+                descEn: { type: Type.STRING },
+              },
+              required: ['gameId', 'category', 'titleAr', 'titleEn', 'x', 'y'],
+            },
+          },
+          shortNews: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                gameId: { type: Type.STRING },
+                ar: { type: Type.STRING },
+                en: { type: Type.STRING },
+                category: {
+                  type: Type.STRING,
+                  enum: ['update', 'secret_found', 'vehicle_drop', 'patch'],
+                },
+              },
+              required: ['gameId', 'ar', 'en'],
+            },
+          },
+        },
+        required: ['summary'],
+      },
+    });
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    void supervisorInspectAndDispatch({
+      domain: 'coding_bug',
+      sourceChannelOrKey: targetChannel,
+      errorMessage: errMsg,
+      contextDetails: `Autonomous admin command failed: "${cmd.slice(0, 120)}"`,
+    });
+    throw err;
+  }
+
+  const plan = JSON.parse(rawResult.result) as {
+    summary?: string;
+    gamesToImport?: string[];
+    gamesToRemove?: string[];
+    extraMarkers?: Array<{
+      gameId: string;
+      category?: SecretMarker['category'];
+      specialty?: string;
+      x?: number;
+      y?: number;
+      titleAr?: string;
+      titleEn?: string;
+      descAr?: string;
+      descEn?: string;
+    }>;
+    shortNews?: Array<{
+      gameId: string;
+      ar: string;
+      en: string;
+      category?: ShortNewsHeadline['category'];
+    }>;
+  };
+
+  const importedGames: string[] = [];
+  const removedGames: string[] = [];
+  const extraPackages: GameMapPackage[] = [];
+  const changedMaps: Array<{ mapConfig: ExploreMapConfig; markers: CommunityMarkerRecord[] }> = [];
+  let addedMarkersCount = 0;
+  let addedNewsCount = 0;
+
+  let workingGames = [...params.currentGames];
+
+  // 1. Safe removal of non-Arma games if explicitly requested
+  if (Array.isArray(plan.gamesToRemove)) {
+    for (const targetId of plan.gamesToRemove) {
+      if (!targetId || targetId === 'arma_reforger' || targetId === 'arma-reforger') continue;
+      const found = workingGames.find((g) => g.id === targetId);
+      if (found && found.mode !== 'tactical_fcs' && !found.isBuiltIn) {
+        deleteLocalCustomGame(targetId);
+        workingGames = workingGames.filter((g) => g.id !== targetId);
+        removedGames.push(targetId);
+      }
+    }
+  }
+
+  // 2. Append extra markers/secrets to existing non-Arma games
+  if (Array.isArray(plan.extraMarkers)) {
+    for (let i = 0; i < plan.extraMarkers.length; i += 1) {
+      const entry = plan.extraMarkers[i];
+      if (!entry || !entry.gameId || entry.gameId === 'arma_reforger') continue;
+      const targetGame = workingGames.find((g) => g.id === entry.gameId);
+      if (!targetGame || targetGame.mode === 'tactical_fcs') continue;
+      const targetMap = targetGame.maps?.[0];
+      const mapId = targetMap?.mapId || `${targetGame.id}_world`;
+      const secretMarker: SecretMarker = {
+        id: `${targetGame.id}_cmd_${Date.now().toString(36)}_${i}`,
+        category: entry.category || 'secret_location',
+        specialty: entry.specialty || 'سر إضافي',
+        x: Math.round(Math.max(100, Math.min(7900, Number(entry.x) || 3500))),
+        y: Math.round(Math.max(100, Math.min(7900, Number(entry.y) || 3500))),
+        title: { ar: entry.titleAr || entry.titleEn || 'موقع سري', en: entry.titleEn || entry.titleAr || 'Secret Spot' },
+        description: { ar: entry.descAr || entry.descEn || '', en: entry.descEn || entry.descAr || '' },
+        verified: true,
+      };
+      const guide = secretMarkerToSecretGuide(secretMarker, mapId);
+      const prevSecrets = loadLocalGameSecrets(targetGame.id);
+      saveLocalGameSecrets(targetGame.id, mergeGameSecretGuides(prevSecrets, [guide]));
+
+      const cm = secretMarkerToCommunityMarker(secretMarker, targetGame.id, mapId, i);
+      const prevMarkers = loadVisitorMarkers(targetGame.id, mapId);
+      const exists = prevMarkers.some(
+        (m) => m.id === cm.id || Math.hypot(m.x - cm.x, m.z - cm.z) < 25,
+      );
+      if (!exists) {
+        const nextMarkers = [cm, ...prevMarkers];
+        saveVisitorMarkers(targetGame.id, mapId, nextMarkers);
+        addedMarkersCount += 1;
+        if (targetMap) {
+          changedMaps.push({ mapConfig: targetMap, markers: nextMarkers });
+        }
+      }
+    }
+  }
+
+  // 3. Import new requested games completely
+  if (Array.isArray(plan.gamesToImport)) {
+    for (const gameName of plan.gamesToImport.slice(0, 3)) {
+      if (!gameName || /arma\s*reforger/i.test(gameName)) continue;
+      const imported = await autoImportCompleteGame({
+        gameTitle: gameName,
+        currentGames: workingGames,
+        user: params.user,
+        skipGitHubPush: true,
+        apiKeyOverride: params.apiKeyOverride,
+      });
+      importedGames.push(imported.game.id);
+      extraPackages.push(imported.packageData);
+      changedMaps.push({
+        mapConfig: imported.mapConfig,
+        markers: loadVisitorMarkers(imported.game.id, imported.mapConfig.mapId),
+      });
+      workingGames = [...workingGames.filter((g) => g.id !== imported.game.id), imported.game];
+    }
+  }
+
+  // 4. Add short 1-line news items if requested
+  let workingNews = [...params.newsItems];
+  if (Array.isArray(plan.shortNews) && plan.shortNews.length > 0) {
+    const today = new Date().toISOString().slice(0, 10);
+    const headlines: ShortNewsHeadline[] = plan.shortNews
+      .filter((n) => n && n.gameId !== 'arma_reforger' && (n.ar || n.en))
+      .slice(0, 6)
+      .map((n, idx) => ({
+        id: `cmd_news_${Date.now().toString(36)}_${idx}`,
+        gameId: n.gameId || workingGames[0]?.id || 'gta6',
+        headlineAr: (n.ar || n.en).slice(0, 95),
+        headlineEn: (n.en || n.ar).slice(0, 95),
+        publishedAt: today,
+        category: n.category || 'update',
+      }));
+    const converted = shortHeadlinesToGameNewsItems(headlines);
+    if (converted.length > 0) {
+      addedNewsCount = converted.length;
+      workingNews = [...converted, ...workingNews].slice(0, 40);
+      saveLocalNewsItems(workingNews);
+      if (params.user) {
+        void saveNewsFeedToCloud(workingNews, params.user).catch(() => {});
+      }
+    }
+  }
+
+  const summaryText = plan.summary?.trim() || 'تم تنفيذ الأمر الإداري الآلي بنجاح.';
+
+  // 5. Commit all changes atomically to GitHub immediately
+  const pushRes = await pushCatalogBundleAndPackagesToGitHub({
+    games: workingGames,
+    catalogOrder: params.catalogOrder,
+    adSlots: params.adSlots,
+    adsConfig: params.adsConfig,
+    newsItems: workingNews,
+    changedMaps,
+    extraPackages,
+    commitMessage: `Autonomous admin: ${summaryText.slice(0, 72)}`,
+  });
+
+  return {
+    summary: summaryText,
+    usedAccount: rawResult.accountUsed,
+    importedGames,
+    removedGames,
+    addedMarkersCount,
+    addedNewsCount,
+    syncedToGitHub: pushRes.ok,
+    ...(pushRes.commitSha ? { commitSha: pushRes.commitSha } : {}),
+  };
+}

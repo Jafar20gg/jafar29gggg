@@ -1,0 +1,265 @@
+import React, { useMemo, useState, useRef, useEffect } from 'react';
+import { LayoutGrid, ChevronDown, Search, X, MapPin, Home } from 'lucide-react';
+import { GameThemeTokens, PlatformLocale, PlatformSearchResult } from '../types';
+import { getPlatformText, isRtlLocale } from '../i18n';
+import { CATEGORY_META_BY_ID } from '../data/games';
+import { getThemeCssVariables } from '../services/gameThemeService';
+import { LanguageSelector } from './LanguageSelector';
+
+interface GlassTopBarProps {
+  gameName: string;
+  mapName: string;
+  accentColor?: string;
+  themeTokens?: GameThemeTokens;
+  lang: PlatformLocale;
+  onSelectLang?: (next: PlatformLocale) => void;
+  onOpenGameHub: () => void;
+  onOpenLanding?: () => void;
+  searchItems: PlatformSearchResult[];
+  onSelectSearchResult: (item: PlatformSearchResult) => void;
+}
+
+export const GlassTopBar: React.FC<GlassTopBarProps> = ({
+  gameName,
+  mapName,
+  accentColor = '#38bdf8',
+  themeTokens,
+  lang,
+  onSelectLang,
+  onOpenGameHub,
+  onOpenLanding,
+  searchItems,
+  onSelectSearchResult,
+}) => {
+  const isRtl = isRtlLocale(lang);
+  const t = getPlatformText(lang);
+  const effectiveAccent = themeTokens?.accent || accentColor;
+  const themeVars = useMemo(
+    () => (themeTokens ? getThemeCssVariables(themeTokens) : undefined),
+    [themeTokens],
+  );
+  const [queryText, setQueryText] = useState('');
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const filteredResults = useMemo(() => {
+    const q = queryText.trim().toLowerCase();
+    if (!q) return searchItems.slice(0, 6);
+    return searchItems
+      .filter(
+        (item) =>
+          item.title.toLowerCase().includes(q) ||
+          item.subtitle.toLowerCase().includes(q),
+      )
+      .slice(0, 8);
+  }, [queryText, searchItems]);
+
+  useEffect(() => {
+    const handleOutsideClick = (ev: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(ev.target as Node)) {
+        setIsSearchFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  const handleChoose = (item: PlatformSearchResult) => {
+    onSelectSearchResult(item);
+    setQueryText('');
+    setIsSearchFocused(false);
+    setMobileSearchOpen(false);
+  };
+
+  return (
+    <header
+      ref={containerRef}
+      style={themeVars}
+      className="fixed top-2.5 inset-x-2.5 sm:top-3 sm:inset-x-4 z-[1060] pointer-events-none select-none"
+      dir={isRtl ? 'rtl' : 'ltr'}
+    >
+      <div className="pointer-events-auto max-w-5xl mx-auto">
+        <div
+          data-double-frame={themeTokens?.isDoubleFrame ? 'true' : 'false'}
+          data-tactical-grid={themeTokens?.isTacticalGrid ? 'true' : 'false'}
+          style={
+            themeTokens
+              ? {
+                  borderRadius: themeTokens.radiusCard,
+                  borderColor: themeTokens.border,
+                  backgroundColor: 'rgba(9, 13, 20, 0.84)',
+                }
+              : undefined
+          }
+          className="h-12 px-2 sm:px-3 rounded-2xl bg-slate-950/75 backdrop-blur-xl border border-white/10 shadow-2xl flex items-center justify-between gap-2 sm:gap-3"
+        >
+          {/* 1. Home + Game Hub Triggers */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onOpenLanding && (
+              <button
+                type="button"
+                onClick={onOpenLanding}
+                aria-label={t.topHomeAria}
+                title={t.topHomeAria}
+                className="min-h-[38px] min-w-[38px] rounded-xl bg-white/5 hover:bg-white/12 border border-white/10 text-slate-300 hover:text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+              >
+                <Home className="w-4 h-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenGameHub}
+              aria-label={t.topGamesBtn}
+              className="min-h-[38px] min-w-[38px] px-2.5 sm:px-3 rounded-xl bg-white/5 hover:bg-white/12 border border-white/10 text-white text-xs font-bold flex items-center gap-2 shrink-0 whitespace-nowrap transition-colors cursor-pointer"
+            >
+              <LayoutGrid className="w-4 h-4 shrink-0" style={{ color: effectiveAccent }} />
+              <span className="hidden xs:inline sm:inline">
+                {t.topGamesBtn}
+              </span>
+            </button>
+          </div>
+
+          {/* 2. Current Game & Active Map Title */}
+          <button
+            type="button"
+            onClick={onOpenGameHub}
+            className="min-w-0 flex items-center gap-1.5 sm:gap-2 px-2 py-1.5 rounded-xl hover:bg-white/5 transition-colors cursor-pointer"
+            title={t.topSwitchHint}
+          >
+            <span className="text-xs sm:text-sm font-bold text-white truncate">
+              {gameName}
+            </span>
+            <span className="text-slate-500 text-xs shrink-0" aria-hidden="true">
+              ·
+            </span>
+            <span
+              className="text-xs sm:text-sm font-bold truncate"
+              style={{ color: effectiveAccent }}
+            >
+              {mapName}
+            </span>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          </button>
+
+          {/* 3. Language + Quick Search Bar */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onSelectLang && (
+              <div className="hidden md:block">
+                <LanguageSelector locale={lang} onChange={onSelectLang} compact />
+              </div>
+            )}
+
+            <div className="hidden sm:flex items-center relative w-44 md:w-56 lg:w-64 shrink-0">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute start-3 pointer-events-none" />
+              <input
+                type="search"
+                value={queryText}
+                onFocus={() => setIsSearchFocused(true)}
+                onChange={(e) => {
+                  setQueryText(e.target.value);
+                  setIsSearchFocused(true);
+                }}
+                placeholder={t.topSearchPlaceholder}
+                aria-label={t.topSearchPlaceholder}
+                className="w-full h-9 ps-8 pe-7 rounded-xl bg-slate-900/75 border border-white/10 focus:border-white/30 text-xs text-white placeholder:text-slate-400 focus:outline-none transition-colors"
+              />
+              {queryText && (
+                <button
+                  type="button"
+                  onClick={() => setQueryText('')}
+                  aria-label={t.dismissLabel}
+                  className="absolute end-2 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMobileSearchOpen((v) => !v);
+                setIsSearchFocused(true);
+              }}
+              aria-label={t.topSearchPlaceholder}
+              className="sm:hidden min-h-[38px] min-w-[38px] rounded-xl bg-white/5 hover:bg-white/12 border border-white/10 text-slate-200 flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              {mobileSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Expanded Quick Search Input */}
+        {mobileSearchOpen && (
+          <div className="sm:hidden mt-2 p-2 rounded-2xl bg-slate-950/85 backdrop-blur-xl border border-white/10 shadow-2xl">
+            <div className="relative flex items-center">
+              <Search className="w-4 h-4 text-slate-400 absolute start-3 pointer-events-none" />
+              <input
+                type="search"
+                autoFocus
+                value={queryText}
+                onFocus={() => setIsSearchFocused(true)}
+                onChange={(e) => {
+                  setQueryText(e.target.value);
+                  setIsSearchFocused(true);
+                }}
+                placeholder={t.topSearchMobilePlaceholder}
+                className="w-full min-h-[44px] ps-9 pe-8 rounded-xl bg-slate-900/90 border border-white/10 text-base text-white placeholder:text-slate-400 focus:outline-none"
+              />
+              {queryText && (
+                <button
+                  type="button"
+                  onClick={() => setQueryText('')}
+                  className="absolute end-2.5 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Quick Search Results Dropdown */}
+        {isSearchFocused && (queryText.trim().length > 0 || mobileSearchOpen) && (
+          <div className="mt-2 rounded-2xl bg-slate-950/90 backdrop-blur-xl border border-white/10 shadow-2xl overflow-hidden max-h-72 overflow-y-auto">
+            {filteredResults.length === 0 ? (
+              <div className="px-4 py-3 text-xs text-slate-400 text-center">
+                {t.topSearchNoResults}
+              </div>
+            ) : (
+              filteredResults.map((item) => {
+                const catColor = item.category
+                  ? CATEGORY_META_BY_ID[item.category]?.color
+                  : accentColor;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleChoose(item)}
+                    className="w-full min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-3 text-start hover:bg-white/5 border-b border-white/5 last:border-b-0 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <MapPin className="w-4 h-4 shrink-0" style={{ color: catColor }} />
+                      <div className="min-w-0">
+                        <div className="text-xs sm:text-sm font-semibold text-white truncate">
+                          {item.title}
+                        </div>
+                        <div className="text-[11px] text-slate-400 truncate">
+                          {item.subtitle}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-mono tabular-nums text-slate-400 shrink-0">
+                      {Math.round(item.x)}, {Math.round(item.z)}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+    </header>
+  );
+};

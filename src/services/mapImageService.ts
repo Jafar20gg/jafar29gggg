@@ -1,0 +1,613 @@
+import type {
+  ExploreMapConfig,
+  MapBackupSource,
+  MapBackupSourceType,
+  MapSourceType,
+} from '../types';
+import {
+  buildPriorityMapSourceList,
+  resolveMapSourceWithCircuitBreaker,
+} from './multiSourceService';
+
+export const MAX_CHUNK_CHARS = 350000;
+export const MAX_CHUNKS_PER_MAP = 20;
+
+const resolvedBlobCache = new Map<string, string>();
+
+const GOOGLE_REDIRECT_PATHS = new Set(['/url', '/amp/s']);
+
+export function isGoogleRedirectUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    const isGoogleDomain = host === 'google.com' || host.endsWith('.google.com') || /^www\.google\.[a-z.]{2,}$/i.test(host);
+    return isGoogleDomain && (GOOGLE_REDIRECT_PATHS.has(parsed.pathname) || parsed.pathname === '/url');
+  } catch {
+    return false;
+  }
+}
+
+export function unwrapGoogleRedirectUrl(rawUrl: string, maxDepth = 3): { url: string; wasRedirectWrapper: boolean } {
+  let current = rawUrl.trim();
+  let wasRedirectWrapper = false;
+  for (let i = 0; i < maxDepth; i += 1) {
+    if (!isGoogleRedirectUrl(current)) break;
+    wasRedirectWrapper = true;
+    try {
+      const parsed = new URL(current);
+      const nextTarget = parsed.searchParams.get('q') || parsed.searchParams.get('url') || '';
+      if (!nextTarget || !nextTarget.trim()) {
+        return { url: '', wasRedirectWrapper: true };
+      }
+      current = nextTarget.trim();
+    } catch {
+      return { url: '', wasRedirectWrapper: true };
+    }
+  }
+  if (isGoogleRedirectUrl(current)) {
+    return { url: '', wasRedirectWrapper: true };
+  }
+  return { url: current, wasRedirectWrapper };
+}
+
+export function sanitizeInternalOrDirectUrl(
+  rawUrl: string,
+  options: { allowHttp?: boolean; allowRelative?: boolean } = {},
+): { valid: boolean; normalized: string; wasRedirectWrapper: boolean; error?: string } {
+  const { allowHttp = false, allowRelative = true } = options;
+  const unwrapped = unwrapGoogleRedirectUrl(rawUrl);
+  const trimmed = unwrapped.url.trim();
+
+  if (!trimmed) {
+    return {
+      valid: false,
+      normalized: '',
+      wasRedirectWrapper: unwrapped.wasRedirectWrapper,
+      error: unwrapped.wasRedirectWrapper
+        ? 'Blocked Google redirect wrapper URL without a valid destination.'
+        : 'URL cannot be empty.',
+    };
+  }
+
+  if (trimmed.length < 3 || trimmed.length > 1000) {
+    return {
+      valid: false,
+      normalized: '',
+      wasRedirectWrapper: unwrapped.wasRedirectWrapper,
+      error: 'URL or path length must be between 3 and 1000 characters.',
+    };
+  }
+
+  if (/^(javascript|data|vbscript|file|blob):/i.test(trimmed) || trimmed.includes('..')) {
+    return {
+      valid: false,
+      normalized: '',
+      wasRedirectWrapper: unwrapped.wasRedirectWrapper,
+      error: 'Unsafe URI scheme or path traversal is not allowed.',
+    };
+  }
+
+  const isRelative =
+    allowRelative &&
+    (trimmed.startsWith('./') ||
+      trimmed.startsWith('maps/') ||
+      trimmed.startsWith('assets/') ||
+      trimmed.startsWith('data/'));
+
+  if (isRelative) {
+    const normalized = trimmed.startsWith('./') ? trimmed : `./${trimmed}`;
+    return { valid: true, normalized, wasRedirectWrapper: unwrapped.wasRedirectWrapper };
+  }
+
+  const schemeOk = allowHttp ? /^https?:\/\//i.test(trimmed) : /^https:\/\//i.test(trimmed);
+  if (!schemeOk) {
+    return {
+      valid: false,
+      normalized: '',
+      wasRedirectWrapper: unwrapped.wasRedirectWrapper,
+      error: allowHttp
+        ? 'Use https:// URL or a relative path such as ./maps/... or ./assets/...'
+        : 'Only https:// URLs or internal ./ paths are permitted.',
+    };
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (isDisallowedPrivateHost(parsed.hostname)) {
+      return {
+        valid: false,
+        normalized: '',
+        wasRedirectWrapper: unwrapped.wasRedirectWrapper,
+        error: 'Private or loopback hosts are not allowed.',
+      };
+    }
+    const normalizedUrl = parsed
+      .toString()
+      .replace(/%7Bz%7D/gi, '{z}')
+      .replace(/%7Bx%7D/gi, '{x}')
+      .replace(/%7By%7D/gi, '{y}');
+    return {
+      valid: true,
+      normalized: normalizedUrl,
+      wasRedirectWrapper: unwrapped.wasRedirectWrapper,
+    };
+  } catch {
+    return {
+      valid: false,
+      normalized: '',
+      wasRedirectWrapper: unwrapped.wasRedirectWrapper,
+      error: 'Invalid URL format.',
+    };
+  }
+}
+
+export function validateExternalMapUrl(
+  rawUrl: string,
+  requireXyzPlaceholders = false,
+): { valid: boolean; normalized: string; error?: string } {
+  const checked = sanitizeInternalOrDirectUrl(rawUrl, { allowHttp: true, allowRelative: true });
+  if (!checked.valid) {
+    return { valid: false, normalized: '', error: checked.error };
+  }
+  const normalized = checked.normalized;
+
+  if (requireXyzPlaceholders) {
+    const hasZ = normalized.includes('{z}');
+    const hasX = normalized.includes('{x}');
+    const hasY = normalized.includes('{y}');
+    if (!hasZ || !hasX || !hasY) {
+      return {
+        valid: false,
+        normalized: '',
+        error: 'XYZ Tile template must include {z}, {x}, and {y} placeholders.',
+      };
+    }
+  }
+  return { valid: true, normalized };
+}
+
+function isDisallowedPrivateHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  if (
+    lower === 'localhost' ||
+    lower === '0.0.0.0' ||
+    lower === '::1' ||
+    lower === '[::1]' ||
+    lower.endsWith('.local') ||
+    lower.endsWith('.internal')
+  ) {
+    return true;
+  }
+  if (/^127\./.test(lower) || /^10\./.test(lower) || /^192\.168\./.test(lower)) {
+    return true;
+  }
+  const m172 = lower.match(/^172\.(\d{1,3})\./);
+  if (m172) {
+    const oct = Number(m172[1]);
+    if (oct >= 16 && oct <= 31) return true;
+  }
+  return false;
+}
+
+export function validateIframeEmbedUrl(
+  rawUrl: string,
+): { valid: boolean; normalized: string; error?: string } {
+  const checked = sanitizeInternalOrDirectUrl(rawUrl, { allowHttp: false, allowRelative: false });
+  if (!checked.valid) {
+    return {
+      valid: false,
+      normalized: '',
+      error: checked.error || 'Iframe embed URLs must use https:// for security.',
+    };
+  }
+  if (checked.normalized.length < 10) {
+    return {
+      valid: false,
+      normalized: '',
+      error: 'Iframe URL must be at least 10 characters.',
+    };
+  }
+  return { valid: true, normalized: checked.normalized };
+}
+
+export function buildDataUrlFromChunks(chunks: string[], mimeType = 'image/jpeg'): string {
+  return `data:${mimeType};base64,${chunks.join('')}`;
+}
+
+export function computeNormalizedBounds(
+  naturalWidth: number,
+  naturalHeight: number,
+  targetLongSide = 8000,
+): { coordWidth: number; coordHeight: number } {
+  const w = Math.max(100, Math.round(naturalWidth));
+  const h = Math.max(100, Math.round(naturalHeight));
+  const clampedLong = Math.min(9500, Math.max(1000, targetLongSide));
+
+  if (w >= h) {
+    return {
+      coordWidth: clampedLong,
+      coordHeight: Math.max(100, Math.round(clampedLong * (h / w))),
+    };
+  }
+  return {
+    coordWidth: Math.max(100, Math.round(clampedLong * (w / h))),
+    coordHeight: clampedLong,
+  };
+}
+
+export interface PreparedUploadedImage {
+  chunks: string[];
+  mimeType: string;
+  naturalWidth: number;
+  naturalHeight: number;
+  coordWidth: number;
+  coordHeight: number;
+  byteLength: number;
+}
+
+function loadImageElement(objectUrl: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Could not decode image file.'));
+    img.src = objectUrl;
+  });
+}
+
+function canvasToBase64(
+  canvas: HTMLCanvasElement,
+  mimeType: string,
+  quality: number,
+): string {
+  const dataUrl = canvas.toDataURL(mimeType, quality);
+  const commaIdx = dataUrl.indexOf(',');
+  return commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+}
+
+export async function prepareUploadedMapImage(file: File): Promise<PreparedUploadedImage> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Selected file is not a supported image.');
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await loadImageElement(objectUrl);
+    const naturalWidth = img.naturalWidth || 2048;
+    const naturalHeight = img.naturalHeight || 2048;
+    const { coordWidth, coordHeight } = computeNormalizedBounds(naturalWidth, naturalHeight);
+
+    const maxRenderDim = 3072;
+    const scale = Math.min(1, maxRenderDim / Math.max(naturalWidth, naturalHeight));
+    const targetW = Math.max(200, Math.round(naturalWidth * scale));
+    const targetH = Math.max(200, Math.round(naturalHeight * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Browser canvas is unavailable.');
+    }
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    // Try high-quality WebP first, fallback to JPEG if unsupported or too large
+    const preferredMime = 'image/jpeg';
+    let quality = 0.86;
+    let base64 = canvasToBase64(canvas, preferredMime, quality);
+
+    while (base64.length > MAX_CHUNK_CHARS * MAX_CHUNKS_PER_MAP && quality > 0.52) {
+      quality -= 0.08;
+      base64 = canvasToBase64(canvas, preferredMime, quality);
+    }
+
+    if (base64.length > MAX_CHUNK_CHARS * MAX_CHUNKS_PER_MAP) {
+      throw new Error('Image is still too large after compression. Try a smaller resolution.');
+    }
+
+    const chunks: string[] = [];
+    for (let i = 0; i < base64.length; i += MAX_CHUNK_CHARS) {
+      chunks.push(base64.slice(i, i + MAX_CHUNK_CHARS));
+    }
+
+    return {
+      chunks,
+      mimeType: preferredMime,
+      naturalWidth,
+      naturalHeight,
+      coordWidth,
+      coordHeight,
+      byteLength: Math.round((base64.length * 3) / 4),
+    };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export function reassembleChunksToObjectUrl(
+  cacheKey: string,
+  chunks: string[],
+  mimeType: string,
+): string {
+  const existing = resolvedBlobCache.get(cacheKey);
+  if (existing) return existing;
+
+  const fullBase64 = chunks.join('');
+  const binary = atob(fullBase64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const blob = new Blob([bytes], { type: mimeType || 'image/jpeg' });
+  const url = URL.createObjectURL(blob);
+  resolvedBlobCache.set(cacheKey, url);
+  return url;
+}
+
+export function getCachedMapBlobUrl(cacheKey: string): string | null {
+  return resolvedBlobCache.get(cacheKey) || null;
+}
+
+export function getExternalImageNaturalSize(
+  imageUrl: string,
+): Promise<{ width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => {
+      resolve({ width: img.naturalWidth, height: img.naturalHeight });
+    };
+    img.onerror = () => resolve(null);
+    img.src = imageUrl;
+  });
+}
+
+export const MAX_MARKER_IMAGE_LENGTH = 120000;
+
+export function validateMarkerImageUrl(
+  rawUrl: string,
+): { valid: boolean; normalized: string; error?: string } {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return { valid: true, normalized: '' };
+  }
+
+  if (trimmed.includes('..') || /^(javascript|vbscript|file):/i.test(trimmed)) {
+    return {
+      valid: false,
+      normalized: '',
+      error: 'Unsafe image URI is not allowed.',
+    };
+  }
+
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[a-zA-Z0-9+/=]+$/i.test(trimmed)) {
+    if (trimmed.length > MAX_MARKER_IMAGE_LENGTH) {
+      return {
+        valid: false,
+        normalized: '',
+        error: 'Compressed preview image exceeds size limit.',
+      };
+    }
+    return { valid: true, normalized: trimmed };
+  }
+
+  const extCheck = validateExternalMapUrl(trimmed, false);
+  if (!extCheck.valid) {
+    return {
+      valid: false,
+      normalized: '',
+      error: extCheck.error || 'Use an https:// image URL or upload a preview.',
+    };
+  }
+  return { valid: true, normalized: extCheck.normalized };
+}
+
+export async function prepareMarkerThumbnailImage(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Selected file is not an image.');
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await loadImageElement(objectUrl);
+    const naturalWidth = img.naturalWidth || 640;
+    const naturalHeight = img.naturalHeight || 480;
+    const maxDim = 640;
+    const scale = Math.min(1, maxDim / Math.max(naturalWidth, naturalHeight));
+    const targetW = Math.max(80, Math.round(naturalWidth * scale));
+    const targetH = Math.max(80, Math.round(naturalHeight * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Browser canvas is unavailable.');
+    }
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    const tryWebp = canvas.toDataURL('image/webp', 0.8);
+    const mimeType = tryWebp.startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
+    let quality = 0.82;
+    let dataUrl = canvas.toDataURL(mimeType, quality);
+    while (dataUrl.length > MAX_MARKER_IMAGE_LENGTH && quality > 0.35) {
+      quality -= 0.1;
+      dataUrl = canvas.toDataURL(mimeType, quality);
+    }
+
+    if (dataUrl.length > MAX_MARKER_IMAGE_LENGTH && mimeType === 'image/webp') {
+      quality = 0.72;
+      dataUrl = canvas.toDataURL('image/jpeg', quality);
+      while (dataUrl.length > MAX_MARKER_IMAGE_LENGTH && quality > 0.35) {
+        quality -= 0.1;
+        dataUrl = canvas.toDataURL('image/jpeg', quality);
+      }
+    }
+
+    if (dataUrl.length > MAX_MARKER_IMAGE_LENGTH) {
+      throw new Error('Image is still too large after compression.');
+    }
+    return dataUrl;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export function sanitizeBackupSources(rawList: unknown): MapBackupSource[] {
+  if (!Array.isArray(rawList)) return [];
+  const out: MapBackupSource[] = [];
+  const seen = new Set<string>();
+
+  for (const item of rawList.slice(0, 8)) {
+    if (!item || typeof item !== 'object') continue;
+    const candidate = item as Partial<MapBackupSource>;
+    const kind: MapBackupSourceType =
+      candidate.sourceType === 'xyz_tiles' || candidate.sourceType === 'iframe_embed'
+        ? candidate.sourceType
+        : 'image_url';
+    const rawUrl = typeof candidate.sourceUrl === 'string' ? candidate.sourceUrl.trim() : '';
+    if (!rawUrl) continue;
+
+    const check =
+      kind === 'iframe_embed'
+        ? validateIframeEmbedUrl(rawUrl)
+        : validateExternalMapUrl(rawUrl, kind === 'xyz_tiles');
+
+    if (!check.valid || !check.normalized) continue;
+    const dedupKey = `${kind}:${check.normalized}`;
+    if (seen.has(dedupKey)) continue;
+    seen.add(dedupKey);
+
+    out.push({
+      sourceType: kind,
+      sourceUrl: check.normalized,
+      ...(typeof candidate.label === 'string' && candidate.label.trim()
+        ? { label: candidate.label.trim().slice(0, 60) }
+        : {}),
+    });
+  }
+  return out;
+}
+
+export function probeImageSource(url: string, timeoutMs = 2500): Promise<boolean> {
+  if (!url) return Promise.resolve(false);
+  if (typeof Image === 'undefined') {
+    return Promise.resolve(validateExternalMapUrl(url, false).valid || url.startsWith('data:') || url.startsWith('blob:'));
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(false);
+      }
+    }, timeoutMs);
+
+    const img = new Image();
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve(img.naturalWidth > 0);
+      }
+    };
+    img.onerror = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve(false);
+      }
+    };
+    img.src = url;
+  });
+}
+
+export function normalizeXyzProbeUrl(templateUrl: string): string {
+  return templateUrl
+    .replace(/\{s\}/g, 'a')
+    .replace(/\{z\}/g, '0')
+    .replace(/\{x\}/g, '0')
+    .replace(/\{y\}/g, '0');
+}
+
+export function probeXyzTileSource(templateUrl: string, timeoutMs = 2500): Promise<boolean> {
+  const check = validateExternalMapUrl(templateUrl, true);
+  if (!check.valid) return Promise.resolve(false);
+  return probeImageSource(normalizeXyzProbeUrl(check.normalized), timeoutMs);
+}
+
+/**
+ * Strict pre-flight iframe probe: rejects HTTP 404/403, blocked CORS/X-Frame-Options,
+ * or slow timeouts (> 2.5s) instead of falsely passing blind no-cors requests.
+ */
+export async function probeIframeSource(url: string, timeoutMs = 2500): Promise<boolean> {
+  const check = validateIframeEmbedUrl(url);
+  if (!check.valid) return false;
+  if (typeof fetch !== 'function') return false;
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+
+  try {
+    const res = await fetch(check.normalized, {
+      method: 'HEAD',
+      mode: 'cors',
+      cache: 'no-cache',
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export interface ResolvedFallbackSource {
+  sourceType: MapSourceType;
+  sourceUrl: string;
+  usedBackupIndex: number; // -1 = primary, 0+ = backup index
+}
+
+export async function resolveBestMapSourceWithFallback(
+  mapConfig: ExploreMapConfig,
+  resolveUrl: (raw: string) => string,
+  primaryResolvedUrl?: string,
+): Promise<ResolvedFallbackSource | null> {
+  const candidates = buildPriorityMapSourceList(
+    mapConfig,
+    resolveUrl,
+    sanitizeBackupSources,
+    primaryResolvedUrl,
+  );
+
+  const result = await resolveMapSourceWithCircuitBreaker({
+    candidates,
+    gameId: mapConfig.gameId,
+    mapId: mapConfig.mapId,
+    probeCandidate: async (cand) => {
+      if (cand.sourceType === 'uploaded_image') {
+        return cand.resolvedUrl.startsWith('blob:') || cand.resolvedUrl.startsWith('data:');
+      }
+      if (cand.sourceType === 'xyz_tiles') {
+        return probeXyzTileSource(cand.resolvedUrl);
+      }
+      if (cand.sourceType === 'iframe_embed') {
+        return probeIframeSource(cand.resolvedUrl);
+      }
+      return probeImageSource(cand.resolvedUrl);
+    },
+  });
+
+  if (!result) return null;
+  return {
+    sourceType: result.candidate.sourceType,
+    sourceUrl: result.candidate.resolvedUrl,
+    usedBackupIndex: result.candidate.priorityIndex,
+  };
+}
+
+

@@ -1,0 +1,80 @@
+{
+  "gameId": "rdr2",
+  "title": {
+    "ar": "ريد ديد ريدمبشن 2 · الغرب المتوحش",
+    "en": "Red Dead Redemption 2 · Frontier"
+  },
+  "theme": {
+    "accent": "#ef4444",
+    "surface": "#16100e",
+    "cardRadius": "10px"
+  },
+  "mapSources": [
+    {
+      "id": "primary-rdr2-frontier",
+      "type": "image_overlay",
+      "url": "./assets/maps/rdr2_world.jpg",
+      "bounds": [[0, 0], [6000, 8000]]
+    },
+    {
+      "id": "backup-medieval-continent",
+      "type": "image_overlay",
+      "url": "./assets/maps/medieval_continent.jpg",
+      "bounds": [[0, 0], [6000, 8000]]
+    }
+  ],
+  "secretDataFeeds": [],
+  "markers": [
+    {
+      "id": "rdr2-treasure-001",
+      "category": "treasure",
+      "specialty": "كنز ذهبي · نيـو هانوفر",
+      "x": 4520,
+      "y": 2840,
+      "title": {
+        "ar": "كنز التماثيل الغريبة (3 سبائك ذهبية)",
+        "en": "Strange Statues Gold Cache"
+      },
+      "description": {
+        "ar": "كهف خفي شرق محطة باخوس يحتوي على سبعة تماثيل؛ اضغط أزرار الأعداد الأولية (2، 3، 5، 7) لفتح خزنة 3 سبائك ذهبية.",
+        "en": "Hidden cave east of Bacchus Station with seven statues; activate prime-finger switches (2, 3, 5, 7) to claim 3 gold bars."
+      },
+      "imageUrl": "./assets/items/item_treasure_vault.jpg",
+      "verified": true
+    },
+    {
+      "id": "rdr2-mount-001",
+      "category": "rare_vehicle",
+      "specialty": "حصان أسطوري · بحيرة إيزابيلا",
+      "x": 1950,
+      "y": 1340,
+      "title": {
+        "ar": "الحصان العربي الأبيض النادر",
+        "en": "Elite White Arabian Horse"
+      },
+      "description": {
+        "ar": "يتجول في الثلوج غرب بحيرة إيزابيلا؛ اقترب ببطء وهدّئه قبل الترويض للحصول على أسرع حصان في المنطقة البرية.",
+        "en": "Roams the snowy western bank of Lake Isabella; approach slowly and calm before mounting for top frontier speed."
+      },
+      "imageUrl": "./assets/items/item_frontier_mount.jpg",
+      "verified": true
+    },
+    {
+      "id": "rdr2-secret-001",
+      "category": "secret_location",
+      "specialty": "سر مخفي · ليموين",
+      "x": 6420,
+      "y": 3920,
+      "title": {
+        "ar": "قبو مهربى سان دوني السري",
+        "en": "Saint Denis Smuggler Basement"
+      },
+      "description": {
+        "ar": "باب خلفي سري قرب السوق يفتح بعد تهديد التاجر لكشف صفقات ليلية وخزينة خاصة.",
+        "en": "Secret backroom near the market opened by confronting the shopkeeper to reveal night ledger deals and a safe."
+      },
+      "imageUrl": "./assets/items/item_secret_bunker.jpg",
+      "verified": true
+    }
+  ]
+}

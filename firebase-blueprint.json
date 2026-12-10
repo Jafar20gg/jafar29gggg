@@ -1,0 +1,862 @@
+{
+  "entities": {
+    "CommunityMarker": {
+      "title": "CommunityMarker",
+      "description": "A player-contributed exploration marker on a specific game map, isolated by gameId and mapId.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "description": "Game identifier (e.g., gta6)",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "mapId": {
+          "type": "string",
+          "description": "Map identifier within the game (e.g., leonida)",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Short marker title",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional marker description or clue",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "accessGuide": {
+          "type": "string",
+          "description": "How to reach / route instructions for this spot",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Safe external URL, relative asset path, or compact data URI preview",
+          "minLength": 0,
+          "maxLength": 120000
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether pinned by platform owner (immune to -3 auto-delete)"
+        },
+        "tipsCount": {
+          "type": "integer",
+          "description": "Count of player tips posted on this marker"
+        },
+        "category": {
+          "type": "string",
+          "description": "Marker category",
+          "enum": ["secret", "treasure", "mystery", "rare_vehicle", "weapon", "container_poi"]
+        },
+        "x": {
+          "type": "number",
+          "description": "Normalized horizontal map coordinate (0..10000)"
+        },
+        "z": {
+          "type": "number",
+          "description": "Normalized vertical map coordinate (0..10000)"
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of marker creator",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Public display name of marker creator (no PII)",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "confirmCount": {
+          "type": "integer",
+          "description": "Count of player confirmations"
+        },
+        "rejectCount": {
+          "type": "integer",
+          "description": "Count of player false-marker reports"
+        },
+        "moderationStatus": {
+          "type": "string",
+          "enum": ["verified", "pending_review", "rejected"],
+          "description": "Hybrid AI/rule moderation status"
+        },
+        "moderationReason": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Human-readable moderation or audit reason"
+        },
+        "localizedTitle": {
+          "type": "object",
+          "description": "Optional 6-language title map (ar, en, fr, es, tr, ru)"
+        },
+        "localizedDescription": {
+          "type": "object",
+          "description": "Optional 6-language description map (ar, en, fr, es, tr, ru)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated"
+        }
+      },
+      "required": [
+        "gameId",
+        "mapId",
+        "title",
+        "description",
+        "accessGuide",
+        "imageUrl",
+        "pinned",
+        "tipsCount",
+        "category",
+        "x",
+        "z",
+        "authorUid",
+        "authorName",
+        "confirmCount",
+        "rejectCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MarkerTip": {
+      "title": "MarkerTip",
+      "description": "Short player tip or confirmation note attached to a community marker.",
+      "type": "object",
+      "properties": {
+        "markerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "gameId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "mapId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 280 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["markerId", "gameId", "mapId", "authorUid", "authorName", "text", "createdAt"]
+    },
+    "MarkerVote": {
+      "title": "MarkerVote",
+      "description": "Single authenticated user's vote (confirm or reject) on a community marker.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "markerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "mapId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "vote": {
+          "type": "string",
+          "enum": ["confirm", "reject"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "markerId", "gameId", "mapId", "vote", "updatedAt"]
+    },
+    "CustomGame": {
+      "title": "CustomGame",
+      "description": "Cloud-shared custom game definition added through the management panel.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "nameAr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "shortName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "badgeText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "descriptionAr": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "accentColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{3,8}$"
+        },
+        "themePreset": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "arma_tactical",
+            "gta_vice",
+            "rdr_frontier",
+            "elden_gold",
+            "witcher_steel",
+            "cyberpunk_amber",
+            "skyrim_nordic",
+            "zelda_zonai",
+            "survival_tactical"
+          ],
+          "description": "Visual theme preset or auto-derived from accentColor"
+        },
+        "genre": {
+          "type": "string",
+          "enum": ["open_world", "action_rpg", "survival_classic"],
+          "description": "Game hub catalog genre classification"
+        },
+        "releaseYear": {
+          "type": "integer",
+          "description": "Optional release year of the game"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "gameId",
+        "name",
+        "nameAr",
+        "shortName",
+        "badgeText",
+        "description",
+        "descriptionAr",
+        "accentColor",
+        "sortOrder",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomMap": {
+      "title": "CustomMap",
+      "description": "Cloud-shared custom map configuration supporting external image URLs, XYZ tile URLs, or chunked uploaded images.",
+      "type": "object",
+      "properties": {
+        "mapId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "nameAr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "descriptionAr": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["image_url", "xyz_tiles", "uploaded_image", "iframe_embed"]
+        },
+        "sourceUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "backupSources": {
+          "type": "array",
+          "description": "Up to 8 ordered auto-fallback map source descriptors (image_url, xyz_tiles, iframe_embed)"
+        },
+        "dataFiles": {
+          "type": "array",
+          "description": "Up to 8 static or HTTPS JSON feed URLs merged without duplication"
+        },
+        "coordWidth": {
+          "type": "number"
+        },
+        "coordHeight": {
+          "type": "number"
+        },
+        "minZoom": {
+          "type": "integer"
+        },
+        "maxNativeZoom": {
+          "type": "integer"
+        },
+        "maxZoom": {
+          "type": "integer"
+        },
+        "tileSize": {
+          "type": "integer"
+        },
+        "chunkCount": {
+          "type": "integer"
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "mapId",
+        "gameId",
+        "name",
+        "nameAr",
+        "description",
+        "descriptionAr",
+        "sourceType",
+        "sourceUrl",
+        "coordWidth",
+        "coordHeight",
+        "minZoom",
+        "maxNativeZoom",
+        "maxZoom",
+        "tileSize",
+        "chunkCount",
+        "mimeType",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MapImageChunk": {
+      "title": "MapImageChunk",
+      "description": "Chunked base64 slice (<500KB) of an uploaded map image for cloud sharing within Firestore limits.",
+      "type": "object",
+      "properties": {
+        "mapId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "index": {
+          "type": "integer"
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 550000
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": ["mapId", "index", "data", "authorUid"]
+    },
+    "ExplorationRoute": {
+      "title": "ExplorationRoute",
+      "description": "Ordered 3-5 marker exploration path scoped strictly to a specific gameId and mapId.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "mapId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 90
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 280
+        },
+        "markerIds": {
+          "type": "array",
+          "description": "Ordered array of 3 to 5 marker IDs forming the route"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["gameId", "mapId", "title", "description", "markerIds", "authorUid", "authorName", "createdAt", "updatedAt"]
+    },
+    "PlatformCatalogConfig": {
+      "title": "PlatformCatalogConfig",
+      "description": "Shared display ordering for built-in and custom games.",
+      "type": "object",
+      "properties": {
+        "gameOrder": {
+          "type": "array",
+          "description": "Ordered list of game IDs"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["gameOrder", "updatedBy", "updatedAt"]
+    },
+    "PlatformAdsConfig": {
+      "title": "PlatformAdsConfig",
+      "description": "Owner-managed multi-slot site banners or structured Google AdSense configurations.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "mode": { "type": "string", "enum": ["banner", "adsense"] },
+        "placement": { "type": "string", "enum": ["landing", "bottom_strip", "top_strip", "game_hub"] },
+        "title": { "type": "string", "maxLength": 120 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "linkUrl": { "type": "string", "maxLength": 1000 },
+        "adClient": { "type": "string", "maxLength": 40 },
+        "adSlot": { "type": "string", "maxLength": 40 },
+        "ads": {
+          "type": "array",
+          "description": "Up to 12 configured ad slots across placements"
+        },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enabled", "mode", "placement", "title", "imageUrl", "linkUrl", "adClient", "adSlot", "ads", "updatedBy", "updatedAt"]
+    },
+    "PlatformStats": {
+      "title": "PlatformStats",
+      "description": "Platform visit and auto-moderation counters stored in platform_config/stats.",
+      "type": "object",
+      "properties": {
+        "visitsCount": { "type": "integer" },
+        "autoDeletedCount": { "type": "integer" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["visitsCount", "autoDeletedCount", "updatedBy", "updatedAt"]
+    },
+    "PlatformNewsConfig": {
+      "title": "PlatformNewsConfig",
+      "description": "Owner-managed multilingual game news and event feed stored in platform_config/news.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "description": "Up to 40 multilingual GameNewsItem entries (ar, en, fr, es, tr, ru)"
+        },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["items", "updatedBy", "updatedAt"]
+    },
+    "PlatformGuardrailsConfig": {
+      "title": "PlatformGuardrailsConfig",
+      "description": "Owner-only platform identity, protected domains (arma_reforger locked), and operational guardrail rules stored in platform_config/guardrails.",
+      "type": "object",
+      "properties": {
+        "platformNameAr": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "platformNameEn": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "platformMissionAr": { "type": "string", "minLength": 1, "maxLength": 320 },
+        "platformMissionEn": { "type": "string", "minLength": 1, "maxLength": 320 },
+        "protectedDomains": {
+          "type": "array",
+          "description": "Up to 20 locked domain identifiers (always includes arma_reforger)"
+        },
+        "rules": {
+          "type": "array",
+          "description": "Up to 30 GuardrailRuleItem objects (id, title, description, enabled, locked)"
+        },
+        "updatedAtMs": { "type": "integer" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "platformNameAr",
+        "platformNameEn",
+        "platformMissionAr",
+        "platformMissionEn",
+        "protectedDomains",
+        "rules",
+        "updatedAtMs",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "GameQuestion": {
+      "title": "GameQuestion",
+      "description": "Community Q&A question scoped to a specific gameId with appended verified or AI-assisted answers.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 320
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "answers": {
+          "type": "array",
+          "description": "Up to 30 answer objects (id, text, authorUid, authorName, isVerified, isAiAssisted, createdAtMs)"
+        },
+        "helpfulCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["gameId", "question", "authorUid", "authorName", "answers", "helpfulCount", "createdAt", "updatedAt"]
+    },
+    "OwnerAiVault": {
+      "title": "OwnerAiVault",
+      "description": "AES-GCM client-encrypted multi-account AI API key pool synced exclusively for the verified platform owner.",
+      "type": "object",
+      "properties": {
+        "version": { "type": "integer" },
+        "algorithm": { "type": "string", "enum": ["AES-GCM"] },
+        "salt": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "iv": { "type": "string", "minLength": 8, "maxLength": 64 },
+        "ciphertext": { "type": "string", "minLength": 8, "maxLength": 65000 },
+        "keysCount": { "type": "integer" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["version", "algorithm", "salt", "iv", "ciphertext", "keysCount", "updatedBy", "updatedAt"]
+    },
+    "CustomAiSection": {
+      "title": "CustomAiSection",
+      "description": "Owner-configured built-in or dynamic custom AI-managed department with explicit job scope and live execution status.",
+      "type": "object",
+      "properties": {
+        "sectionId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "isBuiltIn": { "type": "boolean" },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 90 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 90 },
+        "jobDescription": { "type": "string", "minLength": 3, "maxLength": 600 },
+        "accentTone": {
+          "type": "string",
+          "enum": ["amber", "sky", "emerald", "violet", "rose", "teal"]
+        },
+        "canExecuteSiteTasks": { "type": "boolean" },
+        "currentTaskStatus": {
+          "type": "string",
+          "enum": ["idle", "working", "error"]
+        },
+        "currentTaskLabel": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "lastRunAtMs": { "type": "integer" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "sectionId",
+        "isBuiltIn",
+        "titleAr",
+        "titleEn",
+        "jobDescription",
+        "accentTone",
+        "canExecuteSiteTasks",
+        "currentTaskStatus",
+        "currentTaskLabel",
+        "lastRunAtMs",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AiSectionLogEntry": {
+      "title": "AiSectionLogEntry",
+      "description": "Chronological owner chat message, live AI step progress, or executed site/supervisor result for a specific AI section.",
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sectionId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "ai_reply", "work_step", "action_result", "error"]
+        },
+        "message": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "stepDetails": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "accountUsed": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "createdAtMs": { "type": "integer" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "entryId",
+        "sectionId",
+        "role",
+        "message",
+        "stepDetails",
+        "accountUsed",
+        "createdAtMs",
+        "authorUid",
+        "createdAt"
+      ]
+    },
+    "OwnerMeetingRoom": {
+      "title": "OwnerMeetingRoom",
+      "description": "Owner-only multi-agent AI meeting room session archive with structured bottom-line verdict, code snippet, and optional linked Supervisor incident.",
+      "type": "object",
+      "properties": {
+        "meetingId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topic": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "mode": { "type": "string", "enum": ["problem", "idea"] },
+        "participants": {
+          "type": "array",
+          "description": "Up to 6 participating agent role IDs"
+        },
+        "transcript": {
+          "type": "array",
+          "description": "Up to 12 concise chronological agent discussion messages"
+        },
+        "bottomLine": {
+          "type": "object",
+          "description": "Structured decision summary (summary, rootCauseOrOpportunity, actionPlan, recommendedCodeOrPatch)"
+        },
+        "linkedIncidentId": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["open", "approved"] },
+        "approvedAtMs": { "type": "integer" },
+        "createdAtMs": { "type": "integer" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "meetingId",
+        "topic",
+        "mode",
+        "participants",
+        "transcript",
+        "bottomLine",
+        "linkedIncidentId",
+        "status",
+        "approvedAtMs",
+        "createdAtMs",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/community_markers/{markerId}": {
+      "schema": {
+        "$ref": "#/entities/CommunityMarker"
+      },
+      "description": "Public community map markers scoped strictly by gameId and mapId."
+    },
+    "/community_markers/{markerId}/votes/{userId}": {
+      "schema": {
+        "$ref": "#/entities/MarkerVote"
+      },
+      "description": "Per-user vote records enforcing one vote per user per marker and atomic count updates."
+    },
+    "/community_markers/{markerId}/tips/{tipId}": {
+      "schema": {
+        "$ref": "#/entities/MarkerTip"
+      },
+      "description": "Short player tips & notes attached to a marker."
+    },
+    "/exploration_routes/{routeId}": {
+      "schema": {
+        "$ref": "#/entities/ExplorationRoute"
+      },
+      "description": "3-5 marker exploration routes scoped strictly by gameId and mapId."
+    },
+    "/custom_games/{gameId}": {
+      "schema": {
+        "$ref": "#/entities/CustomGame"
+      },
+      "description": "Cloud-shared custom games added via the management panel."
+    },
+    "/custom_maps/{mapId}": {
+      "schema": {
+        "$ref": "#/entities/CustomMap"
+      },
+      "description": "Cloud-shared custom maps supporting URLs, XYZ tile layers, HTTPS iframe embeds, or uploaded images."
+    },
+    "/custom_maps/{mapId}/chunks/{chunkId}": {
+      "schema": {
+        "$ref": "#/entities/MapImageChunk"
+      },
+      "description": "Chunked image segments for uploaded maps."
+    },
+    "/game_questions/{questionId}": {
+      "schema": {
+        "$ref": "#/entities/GameQuestion"
+      },
+      "description": "Community Q&A questions and answers isolated by gameId."
+    },
+    "/platform_config/{configId}": {
+      "schema": {
+        "$ref": "#/entities/PlatformCatalogConfig"
+      },
+      "description": "Shared platform catalog ordering (`catalog`), owner multi-slot ad settings (`ads`), multilingual news feed (`news`), counters (`stats`), and owner-only AI guardrails (`guardrails`)."
+    },
+    "/owner_vault/{vaultId}": {
+      "schema": {
+        "$ref": "#/entities/OwnerAiVault"
+      },
+      "description": "Owner-only AES-GCM encrypted multi-account API key vault (`ai_keys`)."
+    },
+    "/owner_ai_sections/{sectionId}": {
+      "schema": {
+        "$ref": "#/entities/CustomAiSection"
+      },
+      "description": "Owner-only custom and built-in AI-managed section definitions and active work status."
+    },
+    "/owner_ai_sections/{sectionId}/logs/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/AiSectionLogEntry"
+      },
+      "description": "Owner-only interactive AI chat messages, execution steps, and action reports per section."
+    },
+    "/owner_meeting_rooms/{meetingId}": {
+      "schema": {
+        "$ref": "#/entities/OwnerMeetingRoom"
+      },
+      "description": "Owner-only synced multi-agent AI meeting room sessions, bottom-line verdicts, and archived solutions."
+    }
+  }
+}

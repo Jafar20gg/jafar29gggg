@@ -1,0 +1,63 @@
+{
+  "gameId": "cyberpunk2077",
+  "title": {
+    "ar": "سايبربانك 2077 · نايت سيتي",
+    "en": "Cyberpunk 2077 · Night City"
+  },
+  "theme": {
+    "accent": "#facc15",
+    "surface": "#0b1116",
+    "cardRadius": "10px"
+  },
+  "mapSources": [
+    {
+      "id": "primary-night-city",
+      "type": "image_overlay",
+      "url": "./assets/maps/urban_grid.jpg",
+      "bounds": [[0, 0], [8000, 8000]]
+    },
+    {
+      "id": "backup-leonida-grid",
+      "type": "image_overlay",
+      "url": "./assets/leonida_map_web.jpg",
+      "bounds": [[0, 0], [8000, 8000]]
+    }
+  ],
+  "secretDataFeeds": [],
+  "markers": [
+    {
+      "id": "cp77-car-001",
+      "category": "rare_vehicle",
+      "specialty": "سيارة نادرة مجانية · بادلاندز",
+      "x": 5840,
+      "y": 3240,
+      "title": {
+        "ar": "سيارة Rayfield Caliburn السوداء",
+        "en": "Free Black Rayfield Caliburn"
+      },
+      "description": {
+        "ar": "داخل نفق الكهف الصحراوي في البادلاندز بعد إكمال مهمة Ghost Town؛ أسرع سيارة خارقة مجانية في اللعبة.",
+        "en": "Hidden inside a shipping container in the Badlands cave tunnel after Ghost Town; fastest free hypercar in Night City."
+      },
+      "imageUrl": "./assets/items/item_rare_vehicle.jpg",
+      "verified": true
+    },
+    {
+      "id": "cp77-secret-001",
+      "category": "secret_location",
+      "specialty": "سلاح ومخبأ سري · واتسون",
+      "x": 2740,
+      "y": 2180,
+      "title": {
+        "ar": "غرفة مطوري نايت سيتي السرية في كابوكي",
+        "en": "Kabuki Secret Dev Lounge Vault"
+      },
+      "description": {
+        "ar": "باب مرآب برمز دخول 605185 في سوق كابوكي يفتح غرفة سرية بشاشات المطورين ومعدات فريدة.",
+        "en": "Code-locked garage (605185) at Kabuki Market revealing a hidden developer room and unique cyberware shards."
+      },
+      "imageUrl": "./assets/items/item_secret_bunker.jpg",
+      "verified": true
+    }
+  ]
+}

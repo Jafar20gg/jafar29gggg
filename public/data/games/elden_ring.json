@@ -1,0 +1,80 @@
+{
+  "gameId": "elden_ring",
+  "title": {
+    "ar": "إيلدن رينغ · الأراضي الوسطى",
+    "en": "Elden Ring · The Lands Between"
+  },
+  "theme": {
+    "accent": "#eab308",
+    "surface": "#12100a",
+    "cardRadius": "10px"
+  },
+  "mapSources": [
+    {
+      "id": "primary-lands-between",
+      "type": "image_overlay",
+      "url": "./assets/maps/elden_lands_between.jpg",
+      "bounds": [[0, 0], [8000, 8000]]
+    },
+    {
+      "id": "backup-shadow-realm",
+      "type": "image_overlay",
+      "url": "./assets/maps/elden_shadow_realm.jpg",
+      "bounds": [[0, 0], [8000, 8000]]
+    }
+  ],
+  "secretDataFeeds": [],
+  "markers": [
+    {
+      "id": "er-secret-001",
+      "category": "secret_location",
+      "specialty": "جدار وهمي · ليورنا",
+      "x": 2880,
+      "y": 3840,
+      "title": {
+        "ar": "ممر السرداب الخفي في أكاديمية رايا لوكاريا",
+        "en": "Raya Lucaria Hidden Courtyard Passage"
+      },
+      "description": {
+        "ar": "اضرب الجدار الوهمي خلف المكتبة السفلية للوصول إلى تعويذة نادرة ومستوى علوي مخفي.",
+        "en": "Strike the illusory bookcase wall to reveal a secret corridor leading to a rare sorcery talisman and upper balcony."
+      },
+      "imageUrl": "./assets/items/item_mystery_anomaly.jpg",
+      "verified": true
+    },
+    {
+      "id": "er-treasure-001",
+      "category": "treasure",
+      "specialty": "كنز أسطوري · ليمغريف",
+      "x": 4120,
+      "y": 6120,
+      "title": {
+        "ar": "سيف الدم الدموي وسحر الرون",
+        "en": "Bloodhound's Fang Evergaol Reward"
+      },
+      "description": {
+        "ar": "هزيمة الزعيم داخل سجن فورلورن هاوند جنوب ليمغريف تمنح واحداً من أقوى السيوف المنحنية في البداية.",
+        "en": "Defeating Darriwil inside Forlorn Hound Evergaol grants one of the strongest early-game curved greatswords."
+      },
+      "imageUrl": "./assets/items/item_treasure_vault.jpg",
+      "verified": true
+    },
+    {
+      "id": "er-boss-001",
+      "category": "boss",
+      "specialty": "زعيم سري · كايليد",
+      "x": 6180,
+      "y": 5440,
+      "title": {
+        "ar": "مبارزة حامي الشجرة المتعفنة الليلي",
+        "en": "Caelid Putrid Avatar Field Boss"
+      },
+      "description": {
+        "ar": "يحرس الشجرة الشرقية ويمنح بلورات تعزيز الهجوم الفوري والمقدس عند القضاء عليه.",
+        "en": "Guards the eastern Minor Erdtree and drops high-tier wondrous physick crystal tears upon defeat."
+      },
+      "imageUrl": "./assets/items/item_secret_bunker.jpg",
+      "verified": true
+    }
+  ]
+}

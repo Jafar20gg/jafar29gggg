@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-07T12:00:00Z",
+  "items": [
+    {
+      "id": "ai_gta6_mxdrbw0k_0",
+      "gameId": "gta6",
+      "category": "secret",
+      "title": {
+        "en": "Hidden Leonida Swamp Vault Holds Rare Classic Supercar",
+        "ar": "قبو سري في مستنقعات ليونيدا يخبئ سيارة خارقة نادرة",
+        "fr": "Un coffre caché dans les marais abrite une supercar rare",
+        "es": "Bóveda oculta en el pantano guarda un superdeportivo raro",
+        "tr": "Leonida Bataklığındaki Gizli Kasada Nadir Süper Araba"
+      },
+      "summary": {
+        "en": "Explore the flooded bunker east of Vice City to unlock the custom retro coupe.",
+        "ar": "استكشف المخبأ المغمور شرق فايس سيتي لفتح السيارة الكلاسيكية المعدلة.",
+        "fr": "Explorez le bunker inondé à l'est de Vice City pour débloquer ce coupé rétro.",
+        "es": "Explora el búnker inundado al este de Vice City para obtener este coupé retro.",
+        "tr": "Özel retro coupe'yi açmak için Vice City'nin doğusundaki sığınağı keşfedin."
+      },
+      "publishedAt": "2026-12-07",
+      "aiGenerated": true
+    },
+    {
+      "id": "ai_gta6_mxdrbw0k_1",
+      "gameId": "gta6",
+      "category": "guide",
+      "title": {
+        "en": "Interactive Map Guide: All 25 Coastal Treasure Stashes",
+        "ar": "دليل الخريطة التفاعلية: جميع مخابئ الكنوز الساحلية الـ 25",
+        "fr": "Guide de la carte : Les 25 trésors côtiers localisés",
+        "es": "Guía del mapa: Los 25 tesoros costeros ocultos",
+        "tr": "Etkileşimli Harita Rehberi: Tüm 25 Kıyı Hazine Noktası"
+      },
+      "summary": {
+        "en": "Pinpoint every submerged chest and hidden reef route across the Keys.",
+        "ar": "حدد موقع كل صندوق مغمور ومسار شعاب مخفي عبر جزر كيز.",
+        "fr": "Repérez chaque coffre immergé et récif caché à travers les Keys.",
+        "es": "Ubica cada cofre sumergido y ruta de arrecife secreta en los Cayos.",
+        "tr": "Keys bölgesindeki tüm batık sandıkları ve gizli resif rotalarını bulun."
+      },
+      "publishedAt": "2026-12-07",
+      "aiGenerated": true
+    },
+    {
+      "id": "news_gta6_leonida_6regions",
+      "gameId": "gta6",
+      "category": "secret",
+      "pinned": true,
+      "publishedAt": "2026-12-07",
+      "imageUrl": "./assets/items/item_rare_vehicle.jpg",
+      "title": {
+        "ar": "GTA 6: أماكن السيارات الخارقة ومخابئ ليونيدا الست الآن على الخريطة",
+        "en": "GTA 6: Neon Hypercar Spawns & All 6 Leonida Region Vaults Live",
+        "fr": "GTA 6 : Hypercars néon et coffres des 6 régions de Leonida en ligne",
+        "es": "GTA 6: Hiperdeportivos y bóvedas en las 6 regiones de Leonida",
+        "tr": "GTA 6: Neon Süper Araç Noktaları ve 6 Leonida Bölge Kasası Yayında"
+      },
+      "summary": {
+        "ar": "نقطة السيارة المصفحة في Vice City، القارب الهوائي في Grassrivers، وملجأ جبل كالاغا.",
+        "en": "Includes Vice City exotic spawn, Grassrivers airboat, Keys sunken yacht & Kalaga bunker.",
+        "fr": "Inclut le garage Vice City, l’hydroglisseur Grassrivers et le bunker du mont Kalaga.",
+        "es": "Incluye aparición nocturna en Vice City, hidrodeslizador y búnker del monte Kalaga.",
+        "tr": "Vice City gece garajı, Grassrivers teknesi ve Mount Kalaga sığınağı haritada."
+      }
+    },
+    {
+      "id": "news_cyberpunk_hypercars_dogtown",
+      "gameId": "cyberpunk2077",
+      "category": "update",
+      "pinned": true,
+      "publishedAt": "2026-12-07",
+      "imageUrl": "./assets/items/item_secret_bunker.jpg",
+      "title": {
+        "ar": "Cyberpunk 2077: خريطة سيارات البادلاندز المجانية ونقاط Relic في دوغتاون",
+        "en": "Cyberpunk 2077: Free Caliburn & Type-66 Hoon Locations Mapped",
+        "fr": "Cyberpunk 2077 : Voitures gratuites Caliburn et Type-66 Hoon cartographiées",
+        "es": "Cyberpunk 2077: Ubicación de los coches gratis Caliburn y Type-66 Hoon",
+        "tr": "Cyberpunk 2077: Ücretsiz Caliburn ve Type-66 Hoon Konumları Eklendi"
+      },
+      "summary": {
+        "ar": "أسرع سيارة مجانية في النفق الصحراوي مع محطات Relic السرية داخل Dogtown.",
+        "en": "Badlands tunnel hypercar, Watson weaponized Hoon car, and Dogtown Relic terminals.",
+        "fr": "Hypercar du tunnel des Badlands, Hoon armée à Watson et terminaux Relic à Dogtown.",
+        "es": "Hiperdeportivo del túnel, coche armado Type-66 Hoon y terminales Relic en Dogtown.",
+        "tr": "Badlands tünelindeki ücretsiz hiper araç ve Dogtown Relic terminalleri."
+      }
+    },
+    {
+      "id": "news_rdr2_frontier_event",
+      "gameId": "rdr2",
+      "category": "event",
+      "publishedAt": "2026-12-06",
+      "imageUrl": "./assets/items/item_frontier_mount.jpg",
+      "title": {
+        "ar": "RDR2: مسار سبائك الذهب المبكرة والحصان العربي الأبيض الأسطوري",
+        "en": "RDR2: Early Gold Bars Route & White Arabian Mount Guide",
+        "fr": "RDR2 : Route rapide de l’or et cheval Arabe Blanc légendaire",
+        "es": "RDR2: Ruta rápida de lingotes de oro y caballo Árabe Blanco",
+        "tr": "RDR2: Hızlı Altın Külçe Rotası ve Efsanevi Beyaz Arap Atı"
+      },
+      "summary": {
+        "ar": "سبيكة Limpany وكهف التماثيل الغريبة (3 سبائك) مع إحداثيات Lake Isabella.",
+        "en": "Limpany sheriff gold, 3 Strange Statues bars, and Lake Isabella elite horse coordinates.",
+        "fr": "Lingot de Limpany, 3 lingots des Statues Étranges et Arabe Blanc au lac Isabella.",
+        "es": "Oro de Limpany, 3 lingotes de las Estatuas Extrañas y montura en Lake Isabella.",
+        "tr": "Limpany altını, Garip Heykeller mağarası ve Lake Isabella at konumu."
+      }
+    },
+    {
+      "id": "news_elden_shadow_update",
+      "gameId": "elden_ring",
+      "category": "update",
+      "publishedAt": "2026-12-06",
+      "imageUrl": "./assets/items/item_mystery_anomaly.jpg",
+      "title": {
+        "ar": "Elden Ring: إضافة شظايا السكادوتري وممرات Shadow Keep السرية",
+        "en": "Elden Ring: Shadow Realm Scadutree Fragments & Early Talismans",
+        "fr": "Elden Ring : Fragments de l’Arbre-Occulte et talismans précoces",
+        "es": "Elden Ring: Fragmentos del Árbol Umbrío y talismanes iniciales",
+        "tr": "Elden Ring: Shadow Realm Scadutree Parçaları ve Erken Tılsımlar"
+      },
+      "summary": {
+        "ar": "شظايا الترقية الأولى وقلعة Fort Faroth والحصان الطيفي Torrent في تبويب الأسرار.",
+        "en": "Includes Lands Between early power trail plus Shadow Keep secret drainage lift.",
+        "fr": "Inclut la route de puissance de l’Entre-terre et le passage secret du Shadow Keep.",
+        "es": "Incluye ruta temprana de poder y ascensor secreto de Shadow Keep.",
+        "tr": "Erken güç rotası ve Shadow Keep gizli geçidi haritada."
+      }
+    },
+    {
+      "id": "news_starfield_mantis_ship",
+      "gameId": "starfield",
+      "category": "guide",
+      "publishedAt": "2026-12-05",
+      "imageUrl": "./assets/items/item_starship_gear.jpg",
+      "title": {
+        "ar": "Starfield: الحصول على سفينة Razorleaf ودرع Mantis الأسطوري",
+        "en": "Starfield: Mantis Lair & Secret Razorleaf Stealth Starship Mapped",
+        "fr": "Starfield : Repaire de Mantis et vaisseau secret Razorleaf",
+        "es": "Starfield: Guarida de Mantis y nave secreta Razorleaf",
+        "tr": "Starfield: Mantis İninde Gizli Razorleaf Uzay Gemisi Konumu"
+      },
+      "summary": {
+        "ar": "حل لغز بلاط Denebola I-b ودرع قبو New Atlantis من بداية اللعبة.",
+        "en": "T-Y-R-A-N-N-I-S puzzle solution plus early Mark I Lodge basement armor.",
+        "fr": "Solution du puzzle T-Y-R-A-N-N-I-S et armure Mark I du sous-sol de la Loge.",
+        "es": "Solución al puzle T-Y-R-A-N-N-I-S y armadura inicial Mark I en la Logia.",
+        "tr": "Denebola I-b bulmaca çözümü ve erken Mark I zırh kasası."
+      }
+    },
+    {
+      "id": "news_arma_fcs_isolation",
+      "gameId": "arma_reforger",
+      "category": "guide",
+      "publishedAt": "2026-12-04",
+      "imageUrl": "./assets/previews/hero_maps.jpg",
+      "title": {
+        "ar": "Arma Reforger: حاسبة الهاون والشبكة التكتيكية لـ 3 خرائط معزولة بالكامل",
+        "en": "Arma Reforger: Ballistic FCS Precision for Everon, Arland & Kolguyev",
+        "fr": "Arma Reforger : Précision balistique FCS sur 3 cartes dédiées",
+        "es": "Arma Reforger: Precisión balística FCS para 3 mapas aislados",
+        "tr": "Arma Reforger: 3 Arazi İçin İzole Balistik Topçu Hesaplayıcısı"
+      },
+      "summary": {
+        "ar": "بيئة تكتيكية مستقلة بالكامل لحسابات السمت والمسافة وخطط النيران.",
+        "en": "Dedicated isolated ballistic computer preserving all grid markers and fire missions.",
+        "fr": "Calculateur d’artillerie isolé conservant tous vos repères et missions de tir.",
+        "es": "Calculadora balística aislada que protege todos tus marcadores y misiones.",
+        "tr": "Tüm ızgara işaretlerinizi koruyan tamamen izole balistik hesaplayıcı."
+      }
+    }
+  ]
+}

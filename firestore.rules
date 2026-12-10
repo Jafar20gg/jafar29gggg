@@ -1,0 +1,230 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /community_markers/{markerId} {
+      allow get: if markerId.size() <= 128;
+      allow list: if request.query.limit != null && request.query.limit <= 200 && resource.data.gameId is string && resource.data.mapId is string;
+
+      allow create: if request.auth != null
+        && request.auth.token.email_verified == true
+        && markerId.size() >= 1 && markerId.size() <= 128
+        && request.resource.data.keys().hasOnly([
+          'gameId', 'mapId', 'title', 'description', 'accessGuide', 'imageUrl',
+          'pinned', 'tipsCount', 'category', 'x', 'z', 'authorUid', 'authorName',
+          'confirmCount', 'rejectCount', 'moderationStatus', 'moderationReason',
+          'localizedTitle', 'localizedDescription', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.gameId is string && request.resource.data.gameId.size() <= 40
+        && request.resource.data.mapId is string && request.resource.data.mapId.size() <= 40
+        && request.resource.data.title is string && request.resource.data.title.size() >= 2 && request.resource.data.title.size() <= 100
+        && request.resource.data.description is string && request.resource.data.description.size() <= 600
+        && request.resource.data.accessGuide is string && request.resource.data.accessGuide.size() <= 500
+        && request.resource.data.imageUrl is string && request.resource.data.imageUrl.size() <= 120000
+        && (request.resource.data.imageUrl == '' || request.resource.data.imageUrl.matches('^https?://.*') || request.resource.data.imageUrl.matches('^\\./.*') || request.resource.data.imageUrl.matches('^data:image/(png|jpeg|webp);base64,.*'))
+        && request.resource.data.category in ['secret', 'treasure', 'mystery', 'rare_vehicle', 'weapon', 'container_poi']
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.confirmCount == 0
+        && request.resource.data.rejectCount == 0
+        && request.resource.data.tipsCount == 0
+        && (request.resource.data.pinned == false || request.auth.token.email == 'jafar20gg@gmail.com')
+        && (!('localizedTitle' in request.resource.data) || request.auth.token.email == 'jafar20gg@gmail.com')
+        && (!('localizedDescription' in request.resource.data) || request.auth.token.email == 'jafar20gg@gmail.com')
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.resource.data.gameId == resource.data.gameId
+        && request.resource.data.mapId == resource.data.mapId
+        && request.resource.data.authorUid == resource.data.authorUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && (
+          (request.auth.token.email == 'jafar20gg@gmail.com'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'accessGuide', 'imageUrl', 'pinned', 'category', 'moderationStatus', 'moderationReason', 'localizedTitle', 'localizedDescription', 'updatedAt']))
+          ||
+          (resource.data.authorUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'accessGuide', 'imageUrl', 'category', 'updatedAt']))
+          ||
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmCount', 'rejectCount', 'updatedAt'])
+            && !exists(/databases/$(database)/documents/community_markers/$(markerId)/votes/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/community_markers/$(markerId)/votes/$(request.auth.uid))
+            && ((request.resource.data.confirmCount == resource.data.confirmCount + 1 && request.resource.data.rejectCount == resource.data.rejectCount)
+              || (request.resource.data.rejectCount == resource.data.rejectCount + 1 && request.resource.data.confirmCount == resource.data.confirmCount)))
+          ||
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tipsCount', 'updatedAt'])
+            && request.resource.data.tipsCount == resource.data.tipsCount + 1)
+        );
+
+      allow delete: if request.auth != null && request.auth.token.email_verified == true && (
+        resource.data.authorUid == request.auth.uid
+        || request.auth.token.email == 'jafar20gg@gmail.com'
+        || (resource.data.pinned == false && resource.data.rejectCount >= 2 && (resource.data.confirmCount - (resource.data.rejectCount + 1)) <= -3)
+      );
+
+      match /votes/{userId} {
+        allow get: if request.auth != null && userId == request.auth.uid;
+        allow list: if request.auth != null && resource.data.userId == request.auth.uid;
+        allow create: if request.auth != null
+          && request.auth.token.email_verified == true
+          && userId == request.auth.uid
+          && request.resource.data.keys().hasOnly(['userId', 'markerId', 'gameId', 'mapId', 'vote', 'updatedAt'])
+          && request.resource.data.userId == userId
+          && request.resource.data.markerId == markerId
+          && request.resource.data.vote in ['confirm', 'reject']
+          && request.resource.data.updatedAt == request.time
+          && exists(/databases/$(database)/documents/community_markers/$(markerId));
+        allow update: if false;
+        allow delete: if request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'jafar20gg@gmail.com';
+      }
+
+      match /tips/{tipId} {
+        allow get: if tipId.size() <= 128;
+        allow list: if request.query.limit != null && request.query.limit <= 50;
+        allow create: if request.auth != null
+          && request.auth.token.email_verified == true
+          && request.resource.data.keys().hasOnly(['markerId', 'gameId', 'mapId', 'authorUid', 'authorName', 'text', 'createdAt'])
+          && request.resource.data.markerId == markerId
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 280
+          && request.resource.data.createdAt == request.time
+          && exists(/databases/$(database)/documents/community_markers/$(markerId));
+        allow update: if false;
+        allow delete: if request.auth != null && request.auth.token.email_verified == true && (resource.data.authorUid == request.auth.uid || request.auth.token.email == 'jafar20gg@gmail.com');
+      }
+    }
+
+    match /custom_games/{gameId} {
+      allow get: if gameId.size() <= 40;
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if request.auth != null
+        && request.auth.token.email_verified == true
+        && gameId.size() <= 40
+        && request.resource.data.keys().hasOnly(['gameId', 'name', 'nameAr', 'shortName', 'badgeText', 'description', 'descriptionAr', 'accentColor', 'themePreset', 'genre', 'releaseYear', 'sortOrder', 'authorUid', 'createdAt', 'updatedAt'])
+        && request.resource.data.gameId == gameId
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if request.auth != null
+        && request.auth.token.email_verified == true
+        && (resource.data.authorUid == request.auth.uid || request.auth.token.email == 'jafar20gg@gmail.com')
+        && request.resource.data.gameId == resource.data.gameId
+        && request.resource.data.authorUid == resource.data.authorUid
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if request.auth != null && request.auth.token.email_verified == true && (resource.data.authorUid == request.auth.uid || request.auth.token.email == 'jafar20gg@gmail.com');
+    }
+
+    match /custom_maps/{mapId} {
+      allow get: if mapId.size() <= 40;
+      allow list: if request.query.limit != null && request.query.limit <= 200;
+      allow create: if request.auth != null
+        && request.auth.token.email_verified == true
+        && mapId.size() <= 40
+        && request.resource.data.keys().hasOnly(['mapId', 'gameId', 'name', 'nameAr', 'description', 'descriptionAr', 'sourceType', 'sourceUrl', 'backupSources', 'dataFiles', 'coordWidth', 'coordHeight', 'minZoom', 'maxNativeZoom', 'maxZoom', 'tileSize', 'chunkCount', 'mimeType', 'authorUid', 'createdAt', 'updatedAt'])
+        && request.resource.data.mapId == mapId
+        && request.resource.data.sourceType in ['image_url', 'xyz_tiles', 'uploaded_image', 'iframe_embed']
+        && request.resource.data.sourceUrl is string && request.resource.data.sourceUrl.size() <= 1000
+        && (request.resource.data.sourceType == 'uploaded_image' || request.resource.data.sourceUrl.matches('^https?://.*') || request.resource.data.sourceUrl.matches('^\\./.*'))
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if request.auth != null
+        && request.auth.token.email_verified == true
+        && (resource.data.authorUid == request.auth.uid || request.auth.token.email == 'jafar20gg@gmail.com')
+        && request.resource.data.gameId == resource.data.gameId
+        && request.resource.data.authorUid == resource.data.authorUid
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if request.auth != null && request.auth.token.email_verified == true && (resource.data.authorUid == request.auth.uid || request.auth.token.email == 'jafar20gg@gmail.com');
+
+      match /chunks/{chunkId} {
+        allow get: if chunkId.size() <= 128;
+        allow list: if request.query.limit != null && request.query.limit <= 30;
+        allow create: if request.auth != null
+          && request.auth.token.email_verified == true
+          && request.resource.data.keys().hasOnly(['mapId', 'index', 'data', 'authorUid'])
+          && request.resource.data.mapId == mapId
+          && request.resource.data.data is string && request.resource.data.data.size() <= 550000
+          && request.resource.data.authorUid == request.auth.uid;
+        allow update: if false;
+        allow delete: if request.auth != null && request.auth.token.email_verified == true && (resource.data.authorUid == request.auth.uid || request.auth.token.email == 'jafar20gg@gmail.com');
+      }
+    }
+
+    match /exploration_routes/{routeId} {
+      allow get: if routeId.size() <= 128;
+      allow list: if request.query.limit != null && request.query.limit <= 50 && resource.data.gameId is string && resource.data.mapId is string;
+      allow create: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(['gameId', 'mapId', 'title', 'description', 'markerIds', 'authorUid', 'authorName', 'createdAt', 'updatedAt'])
+        && request.resource.data.markerIds is list && request.resource.data.markerIds.size() >= 3 && request.resource.data.markerIds.size() <= 5
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if false;
+      allow delete: if request.auth != null && request.auth.token.email_verified == true && (resource.data.authorUid == request.auth.uid || request.auth.token.email == 'jafar20gg@gmail.com');
+    }
+
+    match /game_questions/{questionId} {
+      allow get: if questionId.size() <= 128;
+      allow list: if request.query.limit != null && request.query.limit <= 60 && resource.data.gameId is string;
+      allow create: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(['gameId', 'question', 'authorUid', 'authorName', 'answers', 'helpfulCount', 'createdAt', 'updatedAt'])
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.answers.size() == 0
+        && request.resource.data.helpfulCount == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.resource.data.gameId == resource.data.gameId
+        && request.resource.data.authorUid == resource.data.authorUid
+        && request.resource.data.updatedAt == request.time
+        && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'updatedAt'])
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['helpfulCount', 'updatedAt']));
+      allow delete: if request.auth != null && request.auth.token.email_verified == true && (resource.data.authorUid == request.auth.uid || request.auth.token.email == 'jafar20gg@gmail.com');
+    }
+
+    match /platform_config/{configId} {
+      allow get: if configId in ['catalog', 'ads', 'stats', 'news']
+        || (configId == 'guardrails' && request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'jafar20gg@gmail.com');
+      allow list: if false;
+      allow create, update: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && (
+          (configId in ['catalog', 'ads', 'news', 'guardrails', 'stats'] && request.auth.token.email == 'jafar20gg@gmail.com')
+          || (configId == 'stats' && ((request.method == 'create' && request.resource.data.visitsCount == 1) || (request.method == 'update' && request.resource.data.visitsCount == resource.data.visitsCount + 1)))
+        );
+      allow delete: if false;
+    }
+
+    match /owner_vault/{vaultId} {
+      allow get, create, update, delete: if request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'jafar20gg@gmail.com' && vaultId == 'ai_keys';
+      allow list: if false;
+    }
+
+    match /owner_ai_sections/{sectionId} {
+      allow get, create, update, delete: if request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'jafar20gg@gmail.com';
+      allow list: if request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'jafar20gg@gmail.com' && request.query.limit != null && request.query.limit <= 60;
+
+      match /logs/{entryId} {
+        allow get, create, delete: if request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'jafar20gg@gmail.com';
+        allow list: if request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'jafar20gg@gmail.com' && request.query.limit != null && request.query.limit <= 100;
+        allow update: if false;
+      }
+    }
+
+    match /owner_meeting_rooms/{meetingId} {
+      allow get, create, update, delete: if request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'jafar20gg@gmail.com';
+      allow list: if request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'jafar20gg@gmail.com' && request.query.limit != null && request.query.limit <= 40;
+    }
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "gameId": "gta6",
+  "title": {
+    "ar": "جراند ثفت أوتو 6 · ليونيدا",
+    "en": "Grand Theft Auto VI · Leonida"
+  },
+  "theme": {
+    "accent": "#fbbf24",
+    "surface": "#0b1018",
+    "cardRadius": "10px"
+  },
+  "mapSources": [
+    {
+      "id": "primary-leonida-hd",
+      "type": "image_overlay",
+      "url": "./assets/leonida_map_web.jpg",
+      "bounds": [[0, 0], [7900, 5775]]
+    },
+    {
+      "id": "backup-urban-grid",
+      "type": "image_overlay",
+      "url": "./assets/maps/urban_grid.jpg",
+      "bounds": [[0, 0], [7900, 5775]]
+    },
+    {
+      "id": "backup-hero-aerial",
+      "type": "image_overlay",
+      "url": "./assets/previews/hero_maps.jpg",
+      "bounds": [[0, 0], [7900, 5775]]
+    }
+  ],
+  "secretDataFeeds": [
+    "./data/secrets/gta6-secrets.json",
+    "./data/secrets/gta6-vehicles.json",
+    "./data/secrets/gta6-treasures.json"
+  ],
+  "markers": [
+    {
+      "id": "gta6-secret-001",
+      "category": "secret_location",
+      "specialty": "سر مخفي · ليونيدا",
+      "x": 2320,
+      "y": 5180,
+      "title": {
+        "ar": "مختبر المستنقع السري",
+        "en": "Hidden Swamp Lab"
+      },
+      "description": {
+        "ar": "مبنى مهجور مخفي وسط مستنقعات Grassrivers يفتح بابه ليلاً بين الساعة 01:00 و 03:00 ويحتوي على ملفات سرية وحقيبة أموال.",
+        "en": "Abandoned facility hidden in Grassrivers swamps; unlocks between 01:00 and 03:00 containing secret files and cash."
+      },
+      "imageUrl": "./assets/items/item_secret_bunker.jpg",
+      "verified": true
+    },
+    {
+      "id": "gta6-car-001",
+      "category": "rare_vehicle",
+      "specialty": "سيارة نادرة · سرعة قصوى",
+      "x": 4120,
+      "y": 2940,
+      "title": {
+        "ar": "سيارة Grotti Carbonizzare المعدّلة",
+        "en": "Tuned Grotti Carbonizzare"
+      },
+      "description": {
+        "ar": "تظهر في موقف الميناء الجنوبي بعد إكمال سباقات الليل؛ مزودة بتوربو كامل وطلاء حصري غير متوفر في الورش.",
+        "en": "Spawns at the South Port garage after completing night street races; equipped with full turbo and exclusive paint."
+      },
+      "imageUrl": "./assets/items/item_rare_vehicle.jpg",
+      "verified": true
+    },
+    {
+      "id": "gta6-treasure-001",
+      "category": "treasure",
+      "specialty": "كنز مخفي · جزر ليونيدا كيز",
+      "x": 2150,
+      "y": 6400,
+      "title": {
+        "ar": "صندوق حطام السفينة الغارقة",
+        "en": "Sunken Galleon Chest"
+      },
+      "description": {
+        "ar": "تحت الشعاب المرجانية جنوب Key Lento على عمق 18 متراً؛ يتطلب بدلة غوص ويمنح سبائك ذهبية وقطعة أثرية.",
+        "en": "Beneath the coral reef south of Key Lento at 18m depth; requires scuba gear and rewards gold bars and an artifact."
+      },
+      "imageUrl": "./assets/items/item_treasure_vault.jpg",
+      "verified": true
+    }
+  ]
+}

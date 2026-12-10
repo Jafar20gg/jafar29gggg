@@ -1,0 +1,309 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@layer base {
+  :root {
+    --font-tactical: 'Cairo', 'Noto Sans Arabic', 'Chakra Petch', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+  
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #070b11;
+    color: #e2e8f0;
+    font-family: var(--font-tactical), system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Leaflet styling fixes for Arma Reforger theme */
+.leaflet-container {
+  background-color: #0a0e14 !important;
+  font-family: 'JetBrains Mono', monospace !important;
+  outline: none;
+}
+
+.leaflet-control-zoom {
+  border: 1px solid rgba(59, 130, 246, 0.4) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6) !important;
+  border-radius: 6px !important;
+  overflow: hidden;
+}
+
+.leaflet-control-zoom a {
+  background-color: rgba(15, 23, 42, 0.9) !important;
+  color: #38bdf8 !important;
+  border-bottom: 1px solid rgba(59, 130, 246, 0.2) !important;
+  transition: all 0.15s ease-in-out;
+}
+
+.leaflet-control-zoom a:hover {
+  background-color: rgba(30, 58, 138, 0.9) !important;
+  color: #ffffff !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(11, 15, 20, 0.85) !important;
+  color: #94a3b8 !important;
+  font-size: 10px !important;
+  border-top-left-radius: 4px;
+  padding: 2px 8px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.leaflet-control-attribution a {
+  color: #38bdf8 !important;
+}
+
+/* Tactical Crosshairs & Pulsing Markers */
+@keyframes pulse-weapon {
+  0% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.15); opacity: 0.4; }
+  100% { transform: scale(1); opacity: 0.9; }
+}
+
+@keyframes pulse-target {
+  0% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.2); opacity: 0.3; }
+  100% { transform: scale(1); opacity: 0.9; }
+}
+
+.marker-pulse-weapon {
+  animation: pulse-weapon 2.5s infinite ease-in-out;
+}
+
+.marker-pulse-target {
+  animation: pulse-target 1.8s infinite ease-in-out;
+}
+
+/* Custom Tactical Tooltips */
+.tactical-tooltip {
+  background: rgba(15, 23, 42, 0.92) !important;
+  border: 1px solid #38bdf8 !important;
+  color: #f8fafc !important;
+  border-radius: 4px !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.7) !important;
+  font-family: 'JetBrains Mono', monospace !important;
+  font-size: 11px !important;
+  padding: 4px 8px !important;
+}
+
+.tactical-tooltip::before {
+  border-top-color: #38bdf8 !important;
+}
+
+.poi-label {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em;
+  text-shadow: 0 0 3px #000, 1px 1px 2px #000, -1px -1px 2px #000;
+  pointer-events: none;
+}
+
+/* Tile rendering: standard smooth bilinear interpolation for over-zoom scaling */
+.leaflet-tile {
+  /* Removed image-rendering: pixelated/crisp-edges to prevent blocky artifacts */
+}
+
+/* Marker Touch Optimization */
+.leaflet-marker-icon {
+  touch-action: none !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Ruler Measurement Badge */
+.ruler-badge {
+  background: rgba(15, 23, 42, 0.95) !important;
+  border: 1px solid #f59e0b !important;
+  color: #fbbf24 !important;
+  font-family: 'JetBrains Mono', monospace !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  padding: 3px 6px !important;
+  border-radius: 4px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6) !important;
+  white-space: nowrap !important;
+}
+
+/* Theme Configurations */
+.theme-night-ops {
+  --bg-primary: #050505;
+  --border-primary: #7f1d1d;
+}
+.theme-night-ops .leaflet-container {
+  background-color: #030303 !important;
+}
+
+.theme-forest {
+  --bg-primary: #05100c;
+  --border-primary: #064e3b;
+}
+.theme-forest .leaflet-container {
+  background-color: #040d09 !important;
+}
+
+.theme-desert {
+  --bg-primary: #120c06;
+  --border-primary: #78350f;
+}
+.theme-desert .leaflet-container {
+  background-color: #0e0904 !important;
+}
+
+.theme-high-contrast {
+  --bg-primary: #000000;
+  --border-primary: #38bdf8;
+}
+
+/* Leaflet Dark Custom Popup */
+.leaflet-popup-content-wrapper {
+  background: rgba(15, 23, 42, 0.96) !important;
+  border: 1px solid rgba(56, 189, 248, 0.4) !important;
+  color: #f1f5f9 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.8) !important;
+}
+
+.leaflet-popup-tip {
+  background: rgba(15, 23, 42, 0.96) !important;
+}
+
+
+/* Leaflet icon wrapper for gun/target: transparent, never animated (animating it breaks Leaflet's positioning/dragging) */
+.tac-marker {
+  background: transparent !important;
+  border: none !important;
+}
+
+/* Arabic: readable font + RTL-safe map (Leaflet must always lay out left-to-right) */
+html[lang="ar"] body { font-family: 'Cairo', 'Noto Sans Arabic', system-ui, sans-serif; }
+html[lang="ar"] button, html[lang="ar"] input, html[lang="ar"] select, html[lang="ar"] textarea { font-family: inherit; }
+.leaflet-container { direction: ltr; }
+.leaflet-control-scale-line {
+  background: rgba(15, 23, 42, 0.85) !important;
+  color: #e2e8f0 !important;
+  border-color: #38bdf8 !important;
+  font-size: 10px;
+}
+.grid-axis-label { background: transparent !important; border: none !important; }
+
+/* ---- Phone-friendly settings ---- */
+@media (max-width: 639px) {
+  .settings-header { padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)); }
+  .settings-body { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
+  /* 16px inputs stop iOS from zooming the page; 44px targets are easy to tap */
+  .settings-modal select,
+  .settings-modal input[type="number"],
+  .settings-modal input[type="text"] { font-size: 16px !important; min-height: 44px; }
+  .settings-modal input[type="checkbox"] { width: 24px !important; height: 24px !important; flex-shrink: 0; }
+  .settings-modal label { min-height: 44px; gap: 0.75rem; }
+  .settings-modal button { min-height: 40px; }
+  .settings-close { min-width: 44px; min-height: 44px; }
+  .settings-modal .grid { grid-template-columns: 1fr !important; }
+}
+
+/* Settings: comfortable touch targets and readable text on phones */
+.settings-modal button,
+.settings-modal select,
+.settings-modal input:not([type='checkbox']):not([type='radio']):not([type='range']) {
+  min-height: 40px;
+}
+.settings-modal input[type='checkbox'],
+.settings-modal input[type='radio'] {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---- Per-Game Theme Token Surfaces ---- */
+.game-theme-surface {
+  background-color: var(--game-surface, #070b11);
+  border-color: var(--game-border, rgba(255, 255, 255, 0.12));
+  border-radius: var(--game-radius-card, 8px);
+  box-shadow: var(--game-shadow, none);
+}
+
+.game-theme-card {
+  background-color: var(--game-surface-elevated, #0f172a);
+  border: 1px solid var(--game-border, rgba(255, 255, 255, 0.12));
+  border-radius: var(--game-radius-card, 8px);
+  box-shadow: var(--game-shadow, none);
+}
+
+.game-theme-card[data-double-frame='true'] {
+  outline: 1px solid rgba(217, 119, 6, 0.24);
+  outline-offset: -4px;
+}
+
+.game-theme-card[data-tactical-grid='true'] {
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@keyframes news-marquee-ltr {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes news-marquee-rtl {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(50%, 0, 0);
+  }
+}
+
+.news-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: news-marquee-ltr var(--news-marquee-duration, 36s) linear infinite;
+}
+
+.news-marquee-track[data-rtl='true'] {
+  animation-name: news-marquee-rtl;
+}
+
+.news-marquee-track[data-paused='true'],
+.news-marquee-viewport:hover .news-marquee-track,
+.news-marquee-viewport:focus-within .news-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marker-pulse-weapon,
+  .marker-pulse-target,
+  .news-marquee-track {
+    animation: none !important;
+  }
+  .news-marquee-viewport {
+    overflow-x: auto !important;
+  }
+}
+
+
