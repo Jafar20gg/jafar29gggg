@@ -36,6 +36,10 @@ import {
   StrictAgentChannel,
 } from '../services/strictIsolatedAgentHub';
 import {
+  detectAiProviderFromKey,
+  getAiProviderMeta,
+} from '../services/aiProviderRouter';
+import {
   loadSupervisorIssues,
   SUPERVISOR_ISSUES_EVENT,
   SupervisorIssueReport,
@@ -580,10 +584,17 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
                   </div>
                 ) : (
                   <div className="divide-y divide-white/5 rounded-xl border border-white/10 bg-slate-950/75 px-3">
-                    {selectedRoomKeys.map((k) => (
+                    {selectedRoomKeys.map((k) => {
+                      const pMeta = getAiProviderMeta(k.provider || detectAiProviderFromKey(k.apiKey));
+                      return (
                       <div key={k.id} className="py-2 flex items-center justify-between gap-2 text-xs">
                         <div className="min-w-0">
-                          <div className="font-semibold text-white truncate">{k.accountName}</div>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-semibold text-white truncate">{k.accountName}</span>
+                            <span className={`inline-flex items-center rounded border px-1 py-0 text-[10px] font-semibold ${pMeta.badgeClass}`}>
+                              {pMeta.shortLabel}
+                            </span>
+                          </div>
                           <div dir="ltr" className="font-mono text-[11px] text-slate-400">
                             {maskApiKey(k.apiKey)}
                           </div>
@@ -595,7 +606,8 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
                           <div className="text-slate-500">{k.requestsCount} req</div>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

@@ -43,3 +43,23 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </ErrorBoundary>
 );
+
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloadedForUpdate = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloadedForUpdate) {
+      reloadedForUpdate = true;
+      window.location.reload();
+    }
+  });
+  const checkSwUpdate = () => {
+    navigator.serviceWorker.getRegistration().then((reg) => {
+      reg?.update().catch(() => {});
+    }).catch(() => {});
+  };
+  window.addEventListener('load', checkSwUpdate, { once: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkSwUpdate();
+  });
+}

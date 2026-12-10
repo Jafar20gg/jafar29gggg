@@ -1,6 +1,6 @@
 import { Type } from '@google/genai';
 import type { GameNewsItem, NewsCategory } from '../types';
-import { generateGeminiRestContent } from './geminiAdminService';
+import { callSingleKeyByProvider } from './aiProviderRouter';
 import { publishRepoFilesAtomically } from './githubSyncService';
 import type { SecretMarker } from './silentMapImporter';
 import { normalizeNewsItem } from './staticDataService';
@@ -120,7 +120,7 @@ export async function autoVerifyPlayerMarker(
     return { approved: false, reason: 'Gemini API key is required for AI marker verification.' };
   }
 
-  const response = await generateGeminiRestContent({
+  const response = await callSingleKeyByProvider({
     apiKey: cleanKey,
     model: GEMINI_FREE_MODEL,
     prompt: [
@@ -143,7 +143,7 @@ export async function autoVerifyPlayerMarker(
     },
   });
 
-  const text = response.text?.trim() || '{}';
+  const text = stripJsonCodeFence(response.text?.trim() || '{}');
   const result = JSON.parse(text) as {
     approved?: boolean;
     reason?: string;
