@@ -59,7 +59,11 @@ import {
   shortHeadlinesToGameNewsItems,
   validateAndNormalizeGitHubPat,
 } from './aiCuratorAndSync';
-import { generateContentWithResilientRetry, resetGeminiModelHealthCache } from './geminiAdminService';
+import {
+  generateContentWithResilientRetry,
+  normalizeGeminiModelId,
+  resetGeminiModelHealthCache,
+} from './geminiAdminService';
 import {
   AUTOPILOT_6H_INTERVAL_MS,
   autoHealMapFailureWithGemini,
@@ -75,6 +79,7 @@ import {
   saveAiAutopilotSettings,
 } from './aiAutopilotService';
 import {
+  clearAllIsolatedKeyCooldowns,
   clearIsolatedKeysLocal,
   decryptKeysFromVault,
   encryptKeysForVault,
@@ -87,6 +92,7 @@ import {
   stripJsonCodeFence,
 } from './strictIsolatedAgentHub';
 import {
+  callGeminiWithAgentFallback,
   isSilentFailoverError,
   maskApiKeyLast4,
   resolvePrioritizedAgentKeys,
@@ -1694,14 +1700,14 @@ describe('Multi-Game Strict Isolation', () => {
     }
   });
 
-  it('retries Gemini 503 UNAVAILABLE spikes and fails over silently to gemini-3.1-flash-lite', async () => {
+  it('retries Gemini 503 UNAVAILABLE spikes and fails over silently across official stable models', async () => {
     resetGeminiModelHealthCache();
     const calledModels: string[] = [];
     const mockAi = {
       models: {
         generateContent: vi.fn(async (req: { model: string }) => {
           calledModels.push(req.model);
-          if (req.model === 'gemini-4-hydrogen') {
+          if (req.model === 'gemini-2.5-flash') {
             throw new Error(
               '{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}',
             );
@@ -1716,9 +1722,8 @@ describe('Multi-Game Strict Isolation', () => {
     });
     expect(res.text).toBe('{"ok":true}');
     expect(calledModels).toEqual([
-      'gemini-4-hydrogen',
-      'gemini-4-hydrogen',
-      'gemini-3.1-flash-lite',
+      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
     ]);
 
     const alwaysDownAi = {
@@ -1732,21 +1737,20 @@ describe('Multi-Game Strict Isolation', () => {
     await expect(
       generateContentWithResilientRetry(alwaysDownAi, { contents: 'test prompt' }),
     ).rejects.toThrow(/503/);
-
   });
 
-  it('recovers across extended fallback models (gemini-3.5-flash-lite / gemini-2.5-flash) and scrubs expired 503 key errors', async () => {
+  it('recovers across official chain (gemini-2.5-flash -> gemini-2.5-flash-lite -> gemini-4-hydrogen) and scrubs stale 503 errors', async () => {
     resetGeminiModelHealthCache();
     const deepChainModels: string[] = [];
     const deepFailoverAi = {
       models: {
         generateContent: vi.fn(async (req: { model: string }) => {
           deepChainModels.push(req.model);
-          if (req.model === 'gemini-4-hydrogen') {
+          if (req.model === 'gemini-2.5-flash') {
             throw new Error('503 UNAVAILABLE');
           }
-          if (req.model === 'gemini-3.1-flash-lite' || req.model === 'gemini-3.5-flash-lite') {
-            throw new Error('404 NOT_FOUND: model not enabled for this key');
+          if (req.model === 'gemini-2.5-flash-lite') {
+            throw new Error('429 RESOURCE_EXHAUSTED');
           }
           return { text: '{"ok":"recovered"}' };
         }),
@@ -1758,14 +1762,12 @@ describe('Multi-Game Strict Isolation', () => {
     });
     expect(deepRes.text).toBe('{"ok":"recovered"}');
     expect(deepChainModels).toEqual([
-      'gemini-4-hydrogen',
-      'gemini-4-hydrogen',
-      'gemini-3.1-flash-lite',
-      'gemini-3.5-flash-lite',
       'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
+      'gemini-4-hydrogen',
     ]);
 
-    // Expired transient 503 errors stored on keys are scrubbed automatically on load
+    // Expired or overly long legacy 503 freezes stored on keys are scrubbed automatically on load
     saveIsolatedKeys([
       {
         id: 'sup_stale_503',
@@ -1775,7 +1777,7 @@ describe('Multi-Game Strict Isolation', () => {
         active: true,
         requestsCount: 0,
         lastError: 'خادم Gemini يواجه ضغط طلبات مؤقت (503) حتى بعد المحاولة التلقائية',
-        cooldownUntilMs: Date.now() - 5000,
+        cooldownUntilMs: Date.now() + 85_000,
       },
     ]);
     const cleanedKeys = getIsolatedKeys();
@@ -1787,14 +1789,14 @@ describe('Multi-Game Strict Isolation', () => {
     localStorage.clear();
     resetGeminiModelHealthCache();
 
-    // 1. Sticky model health memory: once gemini-4-hydrogen/3.1/3.5 fail with 503/404,
-    // the second call skips straight to healthy gemini-2.5-flash without hitting 503 again
+    // 1. Sticky model health memory: once gemini-2.5-flash & 2.5-flash-lite fail with 503,
+    // the second call skips straight to healthy gemini-4-hydrogen without hitting 503 again
     const seqModels: string[] = [];
     const stickyAi = {
       models: {
         generateContent: vi.fn(async (req: { model: string }) => {
           seqModels.push(req.model);
-          if (req.model !== 'gemini-2.5-flash') {
+          if (req.model !== 'gemini-4-hydrogen') {
             throw new Error('503 UNAVAILABLE');
           }
           return { text: 'OK' };
@@ -1805,7 +1807,7 @@ describe('Multi-Game Strict Isolation', () => {
     await generateContentWithResilientRetry(stickyAi, { contents: 'first' });
     seqModels.length = 0;
     await generateContentWithResilientRetry(stickyAi, { contents: 'second' });
-    expect(seqModels).toEqual(['gemini-2.5-flash']);
+    expect(seqModels).toEqual(['gemini-4-hydrogen']);
 
     // 2. Built-in personas can be customized, persisted, applied to channel roles, and reset to defaults
     const supAgent = loadAllWorkspaceAgents('ar').find((a) => a.builtInChannel === 'supervisor')!;
@@ -2716,6 +2718,82 @@ describe('Multi-Game Strict Isolation', () => {
     expect(promptBlock).toContain('Custom Atlas Pro');
     expect(promptBlock).toContain('arma_reforger');
     expect(promptBlock).toContain('منع الحرق');
+  });
+
+  it('calls Google Gemini REST API directly in callGeminiWithAgentFallback, switches models silently on 503/429, and heals key stats on success', async () => {
+    localStorage.clear();
+    resetGeminiModelHealthCache();
+
+    expect(normalizeGeminiModelId('gemini-3.5-flash-lite')).toBe('gemini-2.5-flash');
+    expect(normalizeGeminiModelId('gemini-2.0-flash')).toBe('gemini-2.5-flash');
+    expect(normalizeGeminiModelId('gemini-2.5-flash-lite')).toBe('gemini-2.5-flash-lite');
+
+    saveIsolatedKeys([
+      {
+        id: 'sup_rest_1',
+        accountName: 'Supervisor #1',
+        apiKey: 'AIzaSyDirectRestKeyTest0001',
+        channel: 'supervisor',
+        active: true,
+        requestsCount: 0,
+        lastError: 'خادم Gemini يواجه ضغط طلبات مؤقت (503)',
+        cooldownUntilMs: Date.now() + 30_000,
+      },
+    ]);
+
+    const cleared = clearAllIsolatedKeyCooldowns();
+    expect(cleared[0].lastError).toBeUndefined();
+    expect(cleared[0].cooldownUntilMs).toBeUndefined();
+
+    const origFetch = globalThis.fetch;
+    const fetchedUrls: string[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      fetchedUrls.push(url);
+      if (url.includes('models/gemini-2.5-flash:')) {
+        return new Response(
+          JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'High demand' } }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('models/gemini-2.5-flash-lite:')) {
+        return new Response(
+          JSON.stringify({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'Rate limited' } }),
+          { status: 429, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: 'REST_RECOVERY_OK' }] } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as unknown as typeof fetch;
+
+    try {
+      const res = await callGeminiWithAgentFallback({
+        channel: 'supervisor',
+        prompt: 'Check health',
+        allowBackupFallback: false,
+        allowEnvFallback: false,
+        allowServerFallback: false,
+      });
+      expect(res.text).toBe('REST_RECOVERY_OK');
+      expect(res.modelUsed).toBe('gemini-4-hydrogen');
+      expect(fetchedUrls).toHaveLength(3);
+      expect(fetchedUrls[0]).toContain('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyDirectRestKeyTest0001');
+      expect(fetchedUrls[1]).toContain('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=AIzaSyDirectRestKeyTest0001');
+      expect(fetchedUrls[2]).toContain('https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent?key=AIzaSyDirectRestKeyTest0001');
+
+      const updatedKeys = getIsolatedKeys();
+      expect(updatedKeys[0].requestsCount).toBe(1);
+      expect(updatedKeys[0].lastError).toBeUndefined();
+      expect(updatedKeys[0].cooldownUntilMs).toBeUndefined();
+      expect(updatedKeys[0].lastSuccessAtMs).toBeTypeOf('number');
+      expect(updatedKeys[0].lastHealthyModel).toBe('gemini-4-hydrogen');
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });
 

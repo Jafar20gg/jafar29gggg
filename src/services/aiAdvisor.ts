@@ -88,7 +88,8 @@ export async function askAdvisor(ai: AiSettings, input: AdvisorInput): Promise<A
     } else {
       // Google sometimes answers 503 ("high demand") or 429 (too many requests). That is temporary and not the key's fault,
       // so retry once and then fall back to other models. 404 = this model name is not available for this key.
-      const models = Array.from(new Set([ai.model || 'gemini-3.5-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite']));
+      const requestedModel = ai.model && !/^gemini-(3\.|2\.0|1\.5)/.test(ai.model) ? ai.model : 'gemini-2.5-flash';
+      const models = Array.from(new Set([requestedModel, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-4-hydrogen']));
       const body = JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: 'user', parts: [{ text: userPayload(input) }] }],
@@ -105,7 +106,7 @@ export async function askAdvisor(ai: AiSettings, input: AdvisorInput): Promise<A
           );
           if (last.ok || last.status === 401 || last.status === 403) break outer;
           if (busy(last.status) && attempt === 0) {
-            await new Promise((r) => setTimeout(r, 1500));
+            await new Promise((r) => setTimeout(r, 800));
             continue;
           }
           break; // 404 or still busy -> next model

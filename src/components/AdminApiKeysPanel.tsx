@@ -45,14 +45,14 @@ import {
   updateSupervisorIssueStatus,
 } from '../services/supervisorAgent';
 import {
-  createGeminiClient,
   formatGeminiFriendlyError,
-  generateContentWithResilientRetry,
+  generateGeminiRestContent,
   getLastHealthyGeminiModel,
   resetGeminiModelHealthCache,
 } from '../services/geminiAdminService';
 import {
   CHANNEL_ROLE_DEFINITIONS,
+  clearAllIsolatedKeyCooldowns,
   getChannelSummaryStats,
   getIsolatedKeys,
   ISOLATED_KEYS_EVENT,
@@ -321,34 +321,45 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
   };
 
   const handleTestAndHealAllKeys = async () => {
-    const activeList = keys.filter((k) => k.active && k.apiKey.trim().length >= 10);
+    resetGeminiModelHealthCache();
+    const unfrozenKeys = clearAllIsolatedKeyCooldowns();
+    setKeys(unfrozenKeys);
+
+    const activeList = unfrozenKeys.filter((k) => k.active && k.apiKey.trim().length >= 10);
     if (activeList.length === 0) {
+      await syncKeysWithOptionalCloud(unfrozenKeys);
       emitFeedback(
         'err',
-        isAr ? 'لا توجد مفاتيح مفعّلة للفحص حالياً.' : 'No active API keys to test.',
+        isAr
+          ? 'تم تصفير التجميد، ولا توجد مفاتيح مفعّلة للفحص حالياً.'
+          : 'Cooldowns cleared, and no active API keys to test.',
       );
       return;
     }
     setTestingKeysBusy(true);
-    resetGeminiModelHealthCache();
     let passed = 0;
     let failed = 0;
-    const nextKeys: IsolatedApiKey[] = [...keys];
+    let lastSuccessModel: string | null = null;
+    const nextKeys: IsolatedApiKey[] = [...unfrozenKeys];
     for (const item of activeList) {
       try {
-        const ai = createGeminiClient(item.apiKey);
-        await generateContentWithResilientRetry(ai, {
-          contents: 'Reply with OK',
+        const res = await generateGeminiRestContent({
+          apiKey: item.apiKey,
+          prompt: 'Reply with OK',
         });
         passed += 1;
+        lastSuccessModel = res.model;
+        const now = Date.now();
         const idx = nextKeys.findIndex((x) => x.id === item.id);
         if (idx >= 0) {
+          const { lastError: _dropErr, cooldownUntilMs: _dropCd, ...rest } = nextKeys[idx];
           nextKeys[idx] = {
-            ...nextKeys[idx],
-            lastError: undefined,
-            cooldownUntilMs: undefined,
+            ...rest,
+            active: true,
             requestsCount: (nextKeys[idx].requestsCount || 0) + 1,
-            lastUsedAtMs: Date.now(),
+            lastUsedAtMs: now,
+            lastSuccessAtMs: now,
+            lastHealthyModel: res.model,
           };
         }
       } catch (err) {
@@ -356,8 +367,9 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
         const friendly = formatGeminiFriendlyError(err);
         const idx = nextKeys.findIndex((x) => x.id === item.id);
         if (idx >= 0) {
+          const { cooldownUntilMs: _dropCd, ...rest } = nextKeys[idx];
           nextKeys[idx] = {
-            ...nextKeys[idx],
+            ...rest,
             lastError: friendly.message.slice(0, 140),
           };
         }
@@ -365,20 +377,20 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
     }
     await syncKeysWithOptionalCloud(nextKeys);
     setTestingKeysBusy(false);
-    const healthyModel = getLastHealthyGeminiModel();
+    const healthyModel = lastSuccessModel || getLastHealthyGeminiModel();
     if (passed > 0) {
       emitFeedback(
         'ok',
         isAr
-          ? `تم فحص وإصلاح المفاتيح: ${passed} يعمل بنجاح${failed > 0 ? ` · ${failed} تعذر` : ''}${healthyModel ? ` (النموذج المستقر: ${healthyModel})` : ''}.`
-          : `Keys tested & healed: ${passed} healthy${failed > 0 ? ` · ${failed} failed` : ''}${healthyModel ? ` (stable model: ${healthyModel})` : ''}.`,
+          ? `تم تصفير التجميد واختبار المفاتيح: ${passed} سليم ومفعل${failed > 0 ? ` · ${failed} تعذر` : ''}${healthyModel ? ` (النموذج: ${healthyModel})` : ''}.`
+          : `Cooldowns cleared & keys tested: ${passed} healthy & active${failed > 0 ? ` · ${failed} failed` : ''}${healthyModel ? ` (model: ${healthyModel})` : ''}.`,
       );
     } else {
       emitFeedback(
         'err',
         isAr
-          ? `تعذر الاتصال بجميع المفاتيح المفحوصة (${failed}). تأكد من صلاحية المفتاح في Google AI Studio.`
-          : `All ${failed} tested key(s) failed. Verify key validity in Google AI Studio.`,
+          ? `تم تصفير التجميد لكن تعذر الاتصال بـ (${failed}) مفتاح. تأكد من صلاحية المفتاح في Google AI Studio.`
+          : `Cooldowns cleared, but ${failed} tested key(s) failed. Verify key validity in Google AI Studio.`,
       );
     }
   };
@@ -804,11 +816,11 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
               <span>
                 {testingKeysBusy
                   ? isAr
-                    ? 'جارٍ الفحص والإصلاح...'
-                    : 'Testing & Healing...'
+                    ? 'جارٍ التصفير والاختبار...'
+                    : 'Resetting & Testing...'
                   : isAr
-                    ? 'فحص وإصلاح المفاتيح الآن'
-                    : 'Test & Heal Keys'}
+                    ? 'تصفير التجميد واختبار المفاتيح الآن'
+                    : 'Reset Cooldown & Test Keys Now'}
               </span>
             </button>
             <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
@@ -927,9 +939,39 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
                             {isAr ? `طلبات: ${k.requestsCount}` : `Requests: ${k.requestsCount}`}
                           </span>
                           <span aria-hidden="true" className="text-slate-600">·</span>
-                          <span className={k.active ? 'text-emerald-400' : 'text-slate-500'}>
-                            {k.active ? (isAr ? 'مفعّل' : 'Active') : isAr ? 'معطّل' : 'Paused'}
+                          <span
+                            className={
+                              !k.active
+                                ? 'text-slate-500'
+                                : k.lastError
+                                  ? 'text-amber-300'
+                                  : 'text-emerald-400 font-semibold'
+                            }
+                          >
+                            {!k.active
+                              ? isAr
+                                ? 'معطّل'
+                                : 'Paused'
+                              : k.lastError
+                                ? isAr
+                                  ? 'مفعّل (تحتاج فحص)'
+                                  : 'Active (needs check)'
+                                : k.requestsCount > 0 || k.lastSuccessAtMs
+                                  ? isAr
+                                    ? 'سليم ومفعل'
+                                    : 'Healthy & Active'
+                                  : isAr
+                                    ? 'مفعّل'
+                                    : 'Active'}
                           </span>
+                          {k.lastHealthyModel && !k.lastError && (
+                            <>
+                              <span aria-hidden="true" className="text-slate-600">·</span>
+                              <span dir="ltr" className="font-mono text-[10px] text-emerald-300/80">
+                                {k.lastHealthyModel}
+                              </span>
+                            </>
+                          )}
                           {k.lastError && (
                             <>
                               <span aria-hidden="true" className="text-slate-600">·</span>

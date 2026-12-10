@@ -1,11 +1,13 @@
-import { GoogleGenAI, Schema } from '@google/genai';
+import type { Schema } from '@google/genai';
 import type { User } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { handleFirestoreError, OperationType } from './communityMarkersService';
 import {
   formatGeminiFriendlyError,
-  generateContentWithResilientRetry,
+  generateGeminiRestContent,
+  isStaticHostingEnvironment,
+  normalizeGeminiModelId,
 } from './geminiAdminService';
 import { isOwnerAdminEmail } from '../config/backendConfig';
 import { loadOwnerGeminiKey } from './staticDataService';
@@ -103,6 +105,8 @@ export interface IsolatedApiKey {
   lastError?: string;
   cooldownUntilMs?: number;
   lastUsedAtMs?: number;
+  lastSuccessAtMs?: number;
+  lastHealthyModel?: string;
 }
 
 export interface EncryptedOwnerVaultDoc {
@@ -300,12 +304,14 @@ export function getIsolatedKeys(): IsolatedApiKey[] {
           msg.includes('503') ||
           msg.includes('429') ||
           msg.includes('unavailable') ||
+          msg.includes('overloaded') ||
           msg.includes('ضغط طلبات') ||
           msg.includes('حصة');
-        const cooldownExpired = !k.cooldownUntilMs || now >= k.cooldownUntilMs;
-        if (isTransientMsg && cooldownExpired) {
+        const cooldownExpiredOrStaleLong =
+          !k.cooldownUntilMs || now >= k.cooldownUntilMs || k.cooldownUntilMs - now > 10_000;
+        if ((isTransientMsg && cooldownExpiredOrStaleLong) || (k.cooldownUntilMs && cooldownExpiredOrStaleLong)) {
           const { lastError: _dropErr, cooldownUntilMs: _dropCd, ...rest } = k;
-          return rest;
+          return isTransientMsg ? rest : { ...rest, ...(k.lastError ? { lastError: k.lastError } : {}) };
         }
         return k;
       });
@@ -341,6 +347,66 @@ export function clearIsolatedKeysLocal(): void {
     // ignore
   }
 }
+
+export function clearAllIsolatedKeyCooldowns(): IsolatedApiKey[] {
+  const currentAll = getIsolatedKeys();
+  const cleaned = currentAll.map((k) => {
+    const { lastError: _dropErr, cooldownUntilMs: _dropCd, ...rest } = k;
+    return rest;
+  });
+  return saveIsolatedKeys(cleaned);
+}
+
+export function markIsolatedKeySuccess(keyId: string, model?: string): void {
+  const now = Date.now();
+  const currentAll = getIsolatedKeys();
+  let changed = false;
+  const updated = currentAll.map((k) => {
+    if (k.id !== keyId) return k;
+    changed = true;
+    const { lastError: _dropErr, cooldownUntilMs: _dropCd, ...rest } = k;
+    return {
+      ...rest,
+      active: true,
+      requestsCount: (k.requestsCount || 0) + 1,
+      lastUsedAtMs: now,
+      lastSuccessAtMs: now,
+      ...(model ? { lastHealthyModel: model } : {}),
+    };
+  });
+  if (changed) {
+    saveIsolatedKeys(updated);
+  }
+}
+
+export function markIsolatedKeyFailure(
+  keyId: string,
+  friendly: Error,
+  isTransient: boolean,
+  hasSiblingKeys: boolean,
+): void {
+  const currentAll = getIsolatedKeys();
+  let changed = false;
+  const updated = currentAll.map((k) => {
+    if (k.id !== keyId) return k;
+    changed = true;
+    const { lastError: _dropErr, cooldownUntilMs: _dropCd, ...rest } = k;
+    if (isTransient) {
+      // Never freeze a key for long periods; only apply a tiny 3s rotation hint if siblings exist
+      return hasSiblingKeys
+        ? { ...rest, cooldownUntilMs: Date.now() + 3_000 }
+        : rest;
+    }
+    return {
+      ...rest,
+      lastError: friendly.message.slice(0, 140),
+    };
+  });
+  if (changed) {
+    saveIsolatedKeys(updated);
+  }
+}
+
 
 export function maskApiKey(key: string): string {
   const clean = (key || '').trim();
@@ -683,19 +749,15 @@ export async function runOnIsolatedChannel(
 
       const preferredOverride =
         channelRole.preferredModel && channelRole.preferredModel !== 'auto'
-          ? channelRole.preferredModel
+          ? normalizeGeminiModelId(channelRole.preferredModel)
           : undefined;
-      const ai = new GoogleGenAI({ apiKey: candidate.apiKey });
-      const response = await generateContentWithResilientRetry(ai, {
+      const response = await generateGeminiRestContent({
+        apiKey: candidate.apiKey,
         model: opts.model || preferredOverride,
-        contents: prompt,
-        config: {
-          ...(mergedSystemInstruction ? { systemInstruction: mergedSystemInstruction } : {}),
-          ...(opts.jsonOutput || opts.responseSchema
-            ? { responseMimeType: 'application/json' }
-            : {}),
-          ...(opts.responseSchema ? { responseSchema: opts.responseSchema } : {}),
-        },
+        prompt,
+        systemInstruction: mergedSystemInstruction || undefined,
+        jsonOutput: Boolean(opts.jsonOutput || opts.responseSchema),
+        responseSchema: opts.responseSchema,
       });
 
       const text = response.text?.trim();
@@ -704,20 +766,7 @@ export async function runOnIsolatedChannel(
       }
 
       if (!candidate.isFallbackLegacy) {
-        const currentAll = getIsolatedKeys();
-        saveIsolatedKeys(
-          currentAll.map((k) =>
-            k.id === candidate.id
-              ? {
-                  ...k,
-                  requestsCount: (k.requestsCount || 0) + 1,
-                  lastError: undefined,
-                  cooldownUntilMs: undefined,
-                  lastUsedAtMs: Date.now(),
-                }
-              : k,
-          ),
-        );
+        markIsolatedKeySuccess(candidate.id, response.model);
       }
 
       return {
@@ -740,18 +789,7 @@ export async function runOnIsolatedChannel(
         lower.includes('حصة');
 
       if (!candidate.isFallbackLegacy) {
-        const currentAll = getIsolatedKeys();
-        saveIsolatedKeys(
-          currentAll.map((k) =>
-            k.id === candidate.id
-              ? {
-                  ...k,
-                  lastError: isCooldown ? undefined : friendly.message.slice(0, 140),
-                  ...(isCooldown ? { cooldownUntilMs: Date.now() + 25_000 } : {}),
-                }
-              : k,
-          ),
-        );
+        markIsolatedKeyFailure(candidate.id, friendly, isCooldown, candidates.length > 1);
       }
 
       opts.onChannelFailure?.({
@@ -899,7 +937,7 @@ export async function runChannelWithServerFallback(
     }
   }
 
-  if (opts.allowServerFallback !== false && typeof fetch === 'function') {
+  if (!isStaticHostingEnvironment() && opts.allowServerFallback !== false && typeof fetch === 'function') {
     const roleDef = getEffectiveChannelRole(channel);
     const guardrailsBlock = buildGuardrailsSystemPromptBlock();
     const roleInstruction = [roleDef?.systemInstruction, guardrailsBlock, opts.systemInstruction]

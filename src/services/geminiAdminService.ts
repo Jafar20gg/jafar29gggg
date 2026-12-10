@@ -14,24 +14,59 @@ import {
   stripJsonCodeFence,
 } from './strictIsolatedAgentHub';
 
-const GEMINI_FREE_MODEL = 'gemini-4-hydrogen';
-const GEMINI_FALLBACK_FREE_MODEL = 'gemini-3.1-flash-lite';
-const GEMINI_BACKUP_MODEL_CHAIN = [
-  GEMINI_FALLBACK_FREE_MODEL,
-  'gemini-3.5-flash-lite',
+export const GEMINI_OFFICIAL_MODEL_CHAIN = [
   'gemini-2.5-flash',
   'gemini-2.5-flash-lite',
+  'gemini-4-hydrogen',
 ] as const;
+
+const GEMINI_FREE_MODEL = GEMINI_OFFICIAL_MODEL_CHAIN[0];
+const GEMINI_FALLBACK_FREE_MODEL = GEMINI_OFFICIAL_MODEL_CHAIN[1];
+const GEMINI_BACKUP_MODEL_CHAIN = [
+  GEMINI_FALLBACK_FREE_MODEL,
+  GEMINI_OFFICIAL_MODEL_CHAIN[2],
+] as const;
+
+const DEPRECATED_OR_EXPERIMENTAL_MODELS = new Set([
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-3.6-flash',
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-lite',
+  'gemini-2.0-pro',
+  'gemini-1.5-flash',
+  'gemini-1.5-pro',
+]);
+
+export function normalizeGeminiModelId(model?: string): string {
+  const clean = (model || '').trim();
+  if (!clean || clean === 'auto' || DEPRECATED_OR_EXPERIMENTAL_MODELS.has(clean)) {
+    return GEMINI_FREE_MODEL;
+  }
+  return clean;
+}
+
+export function isStaticHostingEnvironment(): boolean {
+  if (typeof window === 'undefined' || !window.location) return false;
+  const host = (window.location.hostname || '').toLowerCase();
+  return (
+    host.endsWith('.pages.dev') ||
+    host.endsWith('.github.io') ||
+    host.endsWith('.netlify.app') ||
+    host.endsWith('.surge.sh')
+  );
+}
 
 export const GEMINI_SELECTABLE_MODELS = [
   { id: 'auto', labelAr: 'تلقائي ذكي (يتفادى الضغط 503 تلقائياً)', labelEn: 'Smart Auto (503-resilient failover)' },
-  { id: 'gemini-4-hydrogen', labelAr: 'Gemini 4 Hydrogen (سريع)', labelEn: 'Gemini 4 Hydrogen (Fast)' },
-  { id: 'gemini-3.5-flash-lite', labelAr: 'Gemini 3.5 Flash Lite (خفيف)', labelEn: 'Gemini 3.5 Flash Lite (Lite)' },
-  { id: 'gemini-2.5-flash', labelAr: 'Gemini 2.5 Flash (مستقر جداً)', labelEn: 'Gemini 2.5 Flash (Highly Stable)' },
-  { id: 'gemini-2.5-flash-lite', labelAr: 'Gemini 2.5 Flash Lite (احتياط موثوق)', labelEn: 'Gemini 2.5 Flash Lite (Reliable Backup)' },
+  { id: 'gemini-2.5-flash', labelAr: 'Gemini 2.5 Flash (الأساسي المستقر)', labelEn: 'Gemini 2.5 Flash (Primary Stable)' },
+  { id: 'gemini-2.5-flash-lite', labelAr: 'Gemini 2.5 Flash Lite (خفيف وسريع)', labelEn: 'Gemini 2.5 Flash Lite (Fast & Lite)' },
+  { id: 'gemini-4-hydrogen', labelAr: 'Gemini 4 Hydrogen (احتياطي مستقر)', labelEn: 'Gemini 4 Hydrogen (Stable Backup)' },
 ] as const;
 
-const MODEL_COOLDOWN_MS = 180_000;
+const MODEL_COOLDOWN_MS = 15_000;
+const MODEL_SWITCH_DELAY_MS = 800;
 const modelCooldownUntil = new Map<string, number>();
 let lastHealthyModel: string | null = null;
 
@@ -164,16 +199,9 @@ export function formatGeminiFriendlyError(err: unknown): Error {
   return err instanceof Error ? err : new Error(raw);
 }
 
-export async function generateContentWithResilientRetry(
-  ai: GoogleGenAI,
-  request: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'> & {
-    model?: string;
-  },
-) {
-  const requestedModel = request.model && request.model !== 'auto' ? request.model : GEMINI_FREE_MODEL;
-  const allCandidates = Array.from(new Set([requestedModel, ...GEMINI_BACKUP_MODEL_CHAIN]));
-
-  // Put currently healthy models first (preferring lastHealthyModel if primary is cooling)
+function buildOrderedGeminiModels(requested?: string): string[] {
+  const requestedModel = normalizeGeminiModelId(requested);
+  const allCandidates = Array.from(new Set([requestedModel, ...GEMINI_OFFICIAL_MODEL_CHAIN]));
   const healthyCandidates = allCandidates.filter((m) => !isModelCoolingDown(m));
   const coolingCandidates = allCandidates.filter((m) => isModelCoolingDown(m));
   const orderedModels = [...healthyCandidates, ...coolingCandidates];
@@ -185,71 +213,219 @@ export async function generateContentWithResilientRetry(
       orderedModels.unshift(lastHealthyModel);
     }
   }
+  return orderedModels;
+}
 
-  const primaryCandidate = orderedModels[0] || requestedModel;
-  const remainingCandidates = orderedModels.slice(1);
-  const backupDelays = [250, 350, 450, 550];
+export interface DirectGeminiRestRequest {
+  apiKey: string;
+  model?: string;
+  prompt: string;
+  systemInstruction?: string;
+  jsonOutput?: boolean;
+  responseSchema?: unknown;
+  temperature?: number;
+  maxOutputTokens?: number;
+  delayBetweenModelsMs?: number;
+}
 
-  const attempts: Array<{ model: string; delayBeforeMs: number }> = [
-    { model: primaryCandidate, delayBeforeMs: 0 },
-    ...(!isModelCoolingDown(primaryCandidate)
-      ? [{ model: primaryCandidate, delayBeforeMs: 650 }]
-      : []),
-    ...remainingCandidates.map((model, idx) => ({
-      model,
-      delayBeforeMs: backupDelays[idx] ?? 550,
-    })),
-  ];
+export interface DirectGeminiRestResponse {
+  text: string;
+  model: string;
+}
+
+/**
+ * Direct browser-compatible call to the official Google Gemini REST API:
+ * https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key=...
+ * On 503/429/404 it waits 800ms and switches silently to the next stable model on the SAME key.
+ */
+export async function generateGeminiRestContent(
+  req: DirectGeminiRestRequest,
+): Promise<DirectGeminiRestResponse> {
+  const cleanKey = (req.apiKey || '').trim();
+  if (cleanKey.length < 10) {
+    throw new Error('Please enter a valid Gemini API key first.');
+  }
+  if (typeof fetch !== 'function') {
+    throw new Error('Fetch API is unavailable in this environment.');
+  }
+
+  const orderedModels = buildOrderedGeminiModels(req.model);
+  const switchDelayMs =
+    typeof req.delayBetweenModelsMs === 'number' && req.delayBetweenModelsMs >= 0
+      ? req.delayBetweenModelsMs
+      : MODEL_SWITCH_DELAY_MS;
 
   let lastError: unknown = null;
   let lastTransientError: unknown = null;
-  const skipModels = new Set<string>();
   let dropSchema = false;
 
-  for (let i = 0; i < attempts.length; i += 1) {
-    const attempt = attempts[i];
-    if (skipModels.has(attempt.model)) continue;
-
-    if (attempt.delayBeforeMs > 0) {
-      await new Promise((resolve) => setTimeout(resolve, attempt.delayBeforeMs));
+  for (let i = 0; i < orderedModels.length; i += 1) {
+    const model = orderedModels[i];
+    if (i > 0 && switchDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, switchDelayMs));
     }
-    try {
-      const effectiveConfig =
-        dropSchema && request.config && typeof request.config === 'object'
-          ? (() => {
-              const { responseSchema: _omit, ...restConfig } = request.config as Record<string, unknown>;
-              return restConfig;
-            })()
-          : request.config;
 
-      const res = await ai.models.generateContent({
-        ...request,
-        ...(effectiveConfig ? { config: effectiveConfig } : {}),
-        model: attempt.model,
-      });
-      markModelHealthy(attempt.model);
-      return res;
-    } catch (err) {
-      lastError = err;
-      if (isGeminiAuthError(err)) {
+    for (let schemaRetry = 0; schemaRetry < 2; schemaRetry += 1) {
+      const payload: Record<string, unknown> = {
+        contents: [{ role: 'user', parts: [{ text: req.prompt }] }],
+      };
+      if (req.systemInstruction && req.systemInstruction.trim()) {
+        payload.systemInstruction = { parts: [{ text: req.systemInstruction.trim() }] };
+      }
+      const generationConfig: Record<string, unknown> = {};
+      if (typeof req.temperature === 'number') {
+        generationConfig.temperature = req.temperature;
+      }
+      if (typeof req.maxOutputTokens === 'number') {
+        generationConfig.maxOutputTokens = req.maxOutputTokens;
+      }
+      if (req.jsonOutput || req.responseSchema) {
+        generationConfig.responseMimeType = 'application/json';
+      }
+      if (!dropSchema && req.responseSchema) {
+        generationConfig.responseSchema = req.responseSchema;
+      }
+      if (Object.keys(generationConfig).length > 0) {
+        payload.generationConfig = generationConfig;
+      }
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) {
+          const rawBody = await res.text().catch(() => '');
+          let detail = rawBody.slice(0, 220);
+          let apiStatus = '';
+          try {
+            const parsedErr = JSON.parse(rawBody) as { error?: { message?: string; status?: string; code?: number } };
+            if (parsedErr?.error?.message) detail = parsedErr.error.message;
+            if (parsedErr?.error?.status) apiStatus = parsedErr.error.status;
+          } catch {
+            // keep rawBody snippet
+          }
+          const err = new Error(`HTTP ${res.status} ${apiStatus}: ${detail}`.trim());
+          lastError = err;
+
+          if (res.status === 401 || res.status === 403 || isGeminiAuthError(err)) {
+            throw formatGeminiFriendlyError(err);
+          }
+
+          if (
+            res.status === 400 &&
+            !dropSchema &&
+            req.responseSchema &&
+            (detail.toLowerCase().includes('schema') || detail.toLowerCase().includes('invalid') || apiStatus === 'INVALID_ARGUMENT')
+          ) {
+            dropSchema = true;
+            continue; // retry same model immediately without responseSchema
+          }
+
+          if (
+            res.status === 503 ||
+            res.status === 429 ||
+            res.status === 500 ||
+            res.status === 502 ||
+            res.status === 504 ||
+            res.status === 404 ||
+            isTransientGeminiOverload(err) ||
+            isGeminiModelSkipImmediate(err)
+          ) {
+            lastTransientError = err;
+            markModelCoolingDown(model);
+            break; // advance to next model in chain after 800ms
+          }
+
+          throw formatGeminiFriendlyError(err);
+        }
+
+        const data = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const text = (data?.candidates?.[0]?.content?.parts || [])
+          .map((part) => (typeof part?.text === 'string' ? part.text : ''))
+          .join('')
+          .trim();
+
+        if (!text) {
+          throw new Error('استجابة فارغة من النموذج.');
+        }
+
+        markModelHealthy(model);
+        return { text, model };
+      } catch (err) {
+        lastError = err;
+        if (isGeminiAuthError(err)) {
+          throw formatGeminiFriendlyError(err);
+        }
+        if (isTransientGeminiOverload(err) || isGeminiModelSkipImmediate(err)) {
+          lastTransientError = err;
+          markModelCoolingDown(model);
+          break; // try next model on same key after 800ms
+        }
         throw formatGeminiFriendlyError(err);
       }
-      if (isTransientGeminiOverload(err)) {
-        lastTransientError = err;
-        markModelCoolingDown(attempt.model);
-        continue;
+    }
+  }
+
+  throw formatGeminiFriendlyError(lastTransientError ?? lastError);
+}
+
+export async function generateContentWithResilientRetry(
+  ai: GoogleGenAI,
+  request: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'> & {
+    model?: string;
+  },
+) {
+  const orderedModels = buildOrderedGeminiModels(request.model);
+  let lastError: unknown = null;
+  let lastTransientError: unknown = null;
+  let dropSchema = false;
+
+  for (let i = 0; i < orderedModels.length; i += 1) {
+    const model = orderedModels[i];
+    if (i > 0) {
+      await new Promise((resolve) => setTimeout(resolve, MODEL_SWITCH_DELAY_MS));
+    }
+    for (let schemaRetry = 0; schemaRetry < 2; schemaRetry += 1) {
+      try {
+        const effectiveConfig =
+          dropSchema && request.config && typeof request.config === 'object'
+            ? (() => {
+                const { responseSchema: _omit, ...restConfig } = request.config as Record<string, unknown>;
+                return restConfig;
+              })()
+            : request.config;
+
+        const res = await ai.models.generateContent({
+          ...request,
+          ...(effectiveConfig ? { config: effectiveConfig } : {}),
+          model,
+        });
+        markModelHealthy(model);
+        return res;
+      } catch (err) {
+        lastError = err;
+        if (isGeminiAuthError(err)) {
+          throw formatGeminiFriendlyError(err);
+        }
+        const errText = extractGeminiErrorText(err).toLowerCase();
+        if (!dropSchema && request.config && (errText.includes('400') || errText.includes('schema') || errText.includes('invalid_argument'))) {
+          dropSchema = true;
+          continue;
+        }
+        if (isTransientGeminiOverload(err) || isGeminiModelSkipImmediate(err)) {
+          lastTransientError = err;
+          markModelCoolingDown(model);
+          break;
+        }
+        throw formatGeminiFriendlyError(err);
       }
-      if (isGeminiModelSkipImmediate(err)) {
-        markModelCoolingDown(attempt.model);
-        skipModels.add(attempt.model);
-        continue;
-      }
-      const errText = extractGeminiErrorText(err).toLowerCase();
-      if (!dropSchema && request.config && (errText.includes('400') || errText.includes('schema') || errText.includes('invalid_argument'))) {
-        dropSchema = true;
-        continue;
-      }
-      throw formatGeminiFriendlyError(err);
     }
   }
   throw formatGeminiFriendlyError(lastTransientError ?? lastError);

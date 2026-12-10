@@ -1345,7 +1345,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           <button
                             key={pv}
                             type="button"
-                            onClick={() => onUpdateAi({ provider: pv, model: pv === 'gemini' ? 'gemini-3.5-flash' : 'claude-sonnet-5-5' })}
+                            onClick={() => onUpdateAi({ provider: pv, model: pv === 'gemini' ? 'gemini-2.5-flash' : 'claude-sonnet-5-5' })}
                             className={`p-2 rounded border font-bold ${aiSettings.provider === pv ? 'bg-violet-600 border-violet-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-300'}`}
                           >
                             {pv === 'gemini' ? 'Google Gemini' : 'Anthropic Claude'}

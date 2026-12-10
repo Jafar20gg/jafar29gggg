@@ -262,7 +262,7 @@ export function sanitizeMortars(raw: unknown): CustomMortarConfig[] {
 
 export const DEFAULT_TUNING: WeaponTuning = { rangeScalePct: 0, elevationOffsetMils: 0, minElevationLockDeg: 0, closingAngleDeg: 0 };
 
-export const AI_DEFAULT_MODEL = { gemini: 'gemini-3.5-flash', anthropic: 'claude-sonnet-5-5' } as const;
+export const AI_DEFAULT_MODEL = { gemini: 'gemini-2.5-flash', anthropic: 'claude-sonnet-5-5' } as const;
 export const DEFAULT_AI: AiSettings = { method: 'math', provider: 'gemini', apiKey: '', model: AI_DEFAULT_MODEL.gemini };
 
 export function sanitizeAi(raw: unknown): AiSettings {
@@ -272,7 +272,11 @@ export function sanitizeAi(raw: unknown): AiSettings {
     method: r.method === 'ai' ? 'ai' : 'math',
     provider,
     apiKey: str(r.apiKey, '', 300).trim(),
-    model: str(r.model, AI_DEFAULT_MODEL[provider], 80).trim() || AI_DEFAULT_MODEL[provider],
+    model: (() => {
+      const m = str(r.model, AI_DEFAULT_MODEL[provider], 80).trim() || AI_DEFAULT_MODEL[provider];
+      if (provider === 'gemini' && /^gemini-(3\.|2\.0|1\.5)/.test(m)) return AI_DEFAULT_MODEL.gemini;
+      return m;
+    })(),
   };
 }
 

@@ -10,13 +10,11 @@ const __dirname = path.dirname(__filename);
 
 const PORT = 3000;
 const HOST = '0.0.0.0';
-const PRIMARY_MODEL_ID = 'gemini-4-hydrogen';
-const FALLBACK_MODEL_ID = 'gemini-3.1-flash-lite';
+const PRIMARY_MODEL_ID = 'gemini-2.5-flash';
+const FALLBACK_MODEL_ID = 'gemini-2.5-flash-lite';
 const SERVER_BACKUP_MODEL_IDS = [
   FALLBACK_MODEL_ID,
-  'gemini-3.5-flash-lite',
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
+  'gemini-4-hydrogen',
 ] as const;
 const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const ADMIN_SESSION_SECRET =
@@ -427,10 +425,9 @@ async function startServer() {
 
     const attempts: Array<{ model: string; delayMs: number }> = [
       { model: PRIMARY_MODEL_ID, delayMs: 0 },
-      { model: PRIMARY_MODEL_ID, delayMs: 700 },
-      ...SERVER_BACKUP_MODEL_IDS.map((model, idx) => ({
+      ...SERVER_BACKUP_MODEL_IDS.map((model) => ({
         model,
-        delayMs: [350, 500, 700, 900][idx] ?? 750,
+        delayMs: 800,
       })),
     ];
 

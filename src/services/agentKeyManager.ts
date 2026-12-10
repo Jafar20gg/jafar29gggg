@@ -1,13 +1,16 @@
-import { GoogleGenAI, Schema } from '@google/genai';
+import type { Schema } from '@google/genai';
 import {
   formatGeminiFriendlyError,
-  generateContentWithResilientRetry,
+  generateGeminiRestContent,
+  isStaticHostingEnvironment,
+  normalizeGeminiModelId,
 } from './geminiAdminService';
 import { loadOwnerGeminiKey } from './staticDataService';
 import {
-  CHANNEL_ROLE_DEFINITIONS,
+  getEffectiveChannelRole,
   getIsolatedKeys,
-  saveIsolatedKeys,
+  markIsolatedKeyFailure,
+  markIsolatedKeySuccess,
   StrictAgentChannel,
 } from './strictIsolatedAgentHub';
 
@@ -46,6 +49,7 @@ export interface CallGeminiAgentFallbackResult {
   tier: AgentKeyTier;
   maskedKey: string;
   failoverCount: number;
+  modelUsed?: string;
 }
 
 /**
@@ -219,27 +223,28 @@ export async function callGeminiWithAgentFallback(
     allowEnvFallback: params.allowEnvFallback,
   });
 
-  const channelRole = CHANNEL_ROLE_DEFINITIONS[params.channel];
+  const channelRole = getEffectiveChannelRole(params.channel);
   const mergedSystemInstruction = [channelRole?.systemInstruction, params.systemInstruction]
     .filter(Boolean)
     .join('\n\n');
+
+  const preferredOverride =
+    channelRole.preferredModel && channelRole.preferredModel !== 'auto'
+      ? normalizeGeminiModelId(channelRole.preferredModel)
+      : undefined;
 
   let failoverCount = 0;
   let lastError: unknown = null;
 
   for (const candidate of candidates) {
     try {
-      const ai = new GoogleGenAI({ apiKey: candidate.apiKey });
-      const response = await generateContentWithResilientRetry(ai, {
-        model: params.model,
-        contents: params.prompt,
-        config: {
-          ...(mergedSystemInstruction ? { systemInstruction: mergedSystemInstruction } : {}),
-          ...(params.jsonOutput || params.responseSchema
-            ? { responseMimeType: 'application/json' }
-            : {}),
-          ...(params.responseSchema ? { responseSchema: params.responseSchema } : {}),
-        },
+      const response = await generateGeminiRestContent({
+        apiKey: candidate.apiKey,
+        model: params.model || preferredOverride,
+        prompt: params.prompt,
+        systemInstruction: mergedSystemInstruction || undefined,
+        jsonOutput: Boolean(params.jsonOutput || params.responseSchema),
+        responseSchema: params.responseSchema,
       });
 
       const text = response.text?.trim();
@@ -248,20 +253,7 @@ export async function callGeminiWithAgentFallback(
       }
 
       if (candidate.tier === 'dedicated') {
-        const currentAll = getIsolatedKeys();
-        saveIsolatedKeys(
-          currentAll.map((k) =>
-            k.id === candidate.id
-              ? {
-                  ...k,
-                  requestsCount: (k.requestsCount || 0) + 1,
-                  lastError: undefined,
-                  cooldownUntilMs: undefined,
-                  lastUsedAtMs: Date.now(),
-                }
-              : k,
-          ),
-        );
+        markIsolatedKeySuccess(candidate.id, response.model);
       }
 
       return {
@@ -271,6 +263,7 @@ export async function callGeminiWithAgentFallback(
         tier: candidate.tier,
         maskedKey: candidate.maskedKey,
         failoverCount,
+        modelUsed: response.model,
       };
     } catch (err) {
       failoverCount += 1;
@@ -279,24 +272,13 @@ export async function callGeminiWithAgentFallback(
       const silentCooldown = isSilentFailoverError(err) || isSilentFailoverError(friendly);
 
       if (candidate.tier === 'dedicated') {
-        const currentAll = getIsolatedKeys();
-        saveIsolatedKeys(
-          currentAll.map((k) =>
-            k.id === candidate.id
-              ? {
-                  ...k,
-                  lastError: silentCooldown ? undefined : friendly.message.slice(0, 140),
-                  ...(silentCooldown ? { cooldownUntilMs: Date.now() + 90_000 } : {}),
-                }
-              : k,
-          ),
-        );
+        markIsolatedKeyFailure(candidate.id, friendly, silentCooldown, candidates.length > 1);
       }
     }
   }
 
-  // Final silent fallback: backend Express endpoint holding private GEMINI_API_KEY
-  if (params.allowServerFallback !== false && typeof fetch === 'function') {
+  // Final silent fallback: backend Express endpoint only when NOT running on static hosting
+  if (!isStaticHostingEnvironment() && params.allowServerFallback !== false && typeof fetch === 'function') {
     try {
       const res = await fetch('/api/ai-agents/chat', {
         method: 'POST',
@@ -312,10 +294,11 @@ export async function callGeminiWithAgentFallback(
         }),
       });
       const contentType = res.headers.get('content-type') || '';
-      const data = contentType.includes('application/json')
-        ? ((await res.json().catch(() => ({}))) as { reply?: string; error?: string })
+      const isJsonRes = contentType.includes('application/json');
+      const data = isJsonRes
+        ? ((await res.json().catch(() => ({}))) as { reply?: string; error?: string; model?: string })
         : {};
-      if (res.ok && typeof data.reply === 'string' && data.reply.trim()) {
+      if (res.ok && isJsonRes && typeof data.reply === 'string' && data.reply.trim()) {
         return {
           text: data.reply.trim(),
           accountUsed: 'خادم المنصة الآمن (ENV)',
@@ -323,9 +306,10 @@ export async function callGeminiWithAgentFallback(
           tier: 'server_secret',
           maskedKey: '••••SERV',
           failoverCount,
+          modelUsed: data.model,
         };
       }
-      if (!lastError && data.error) {
+      if (!lastError && isJsonRes && data.error) {
         lastError = new Error(data.error);
       }
     } catch (serverErr) {

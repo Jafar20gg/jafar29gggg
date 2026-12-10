@@ -1,4 +1,5 @@
 import type { PlatformLocale } from '../types';
+import { isStaticHostingEnvironment, normalizeGeminiModelId } from './geminiAdminService';
 import {
   CHANNEL_ROLE_DEFINITIONS,
   getEffectiveChannelRole,
@@ -626,7 +627,9 @@ export async function sendAgentWorkspaceMessage(params: {
   };
 
   const preferredModelOpt =
-    agent.preferredModel && agent.preferredModel !== 'auto' ? agent.preferredModel : undefined;
+    agent.preferredModel && agent.preferredModel !== 'auto'
+      ? normalizeGeminiModelId(agent.preferredModel)
+      : undefined;
 
   const runClientChannel = async (allowLegacyFallback: boolean): Promise<AiActivityLogEntry> => {
     const fallback = await runChannelWithServerFallback(targetChannel, buildPromptWithHistory(), {
@@ -673,8 +676,8 @@ export async function sendAgentWorkspaceMessage(params: {
     status: number;
     errorMessage?: string;
   }> => {
-    if (typeof fetch !== 'function') {
-      return { status: 404, errorMessage: 'Fetch unavailable' };
+    if (isStaticHostingEnvironment() || typeof fetch !== 'function') {
+      return { status: 404, errorMessage: 'Static host — direct Gemini REST used' };
     }
     const res = await fetch('/api/ai-agents/chat', {
       method: 'POST',
@@ -711,7 +714,7 @@ export async function sendAgentWorkspaceMessage(params: {
         summary,
         content: replyText,
         durationMs,
-        model: data.model || 'gemini-4-hydrogen',
+        model: data.model || 'gemini-2.5-flash',
       });
 
       if (!agent.isBuiltIn) {
@@ -730,7 +733,7 @@ export async function sendAgentWorkspaceMessage(params: {
           summary,
           content: replyText,
           durationMs,
-          model: data.model || 'gemini-4-hydrogen',
+          model: data.model || 'gemini-2.5-flash',
         },
       };
     }

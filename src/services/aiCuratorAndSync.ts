@@ -1,6 +1,6 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { Type } from '@google/genai';
 import type { GameNewsItem, NewsCategory } from '../types';
-import { generateContentWithResilientRetry } from './geminiAdminService';
+import { generateGeminiRestContent } from './geminiAdminService';
 import { publishRepoFilesAtomically } from './githubSyncService';
 import type { SecretMarker } from './silentMapImporter';
 import { normalizeNewsItem } from './staticDataService';
@@ -10,7 +10,7 @@ import {
   stripJsonCodeFence,
 } from './strictIsolatedAgentHub';
 
-const GEMINI_FREE_MODEL = 'gemini-4-hydrogen';
+const GEMINI_FREE_MODEL = 'gemini-2.5-flash';
 
 export interface ShortNewsHeadline {
   id: string;
@@ -86,7 +86,7 @@ export function validateAndNormalizeGitHubPat(rawToken: string): GitHubPatCheckR
 
 /**
  * Audits and cleans player-submitted markers using local coordinate proximity checks
- * + Gemini AI quality verification (`gemini-4-hydrogen`), rejecting spam or near-duplicates.
+ * + Gemini AI quality verification (`gemini-2.5-flash`), rejecting spam or near-duplicates.
  */
 export async function autoVerifyPlayerMarker(
   geminiKey: string,
@@ -120,28 +120,26 @@ export async function autoVerifyPlayerMarker(
     return { approved: false, reason: 'Gemini API key is required for AI marker verification.' };
   }
 
-  const ai = new GoogleGenAI({ apiKey: cleanKey });
-  const response = await generateContentWithResilientRetry(ai, {
+  const response = await generateGeminiRestContent({
+    apiKey: cleanKey,
     model: GEMINI_FREE_MODEL,
-    contents: [
+    prompt: [
       `Verify this community game map marker for authenticity, clarity, and absence of spam/gibberish.`,
       `Input JSON: ${JSON.stringify(candidate)}`,
       `Return JSON with approved (boolean), reason (short summary), cleanTitleAr, cleanTitleEn, cleanDescAr, cleanDescEn.`,
     ].join('\n'),
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          approved: { type: Type.BOOLEAN },
-          reason: { type: Type.STRING },
-          cleanTitleAr: { type: Type.STRING },
-          cleanTitleEn: { type: Type.STRING },
-          cleanDescAr: { type: Type.STRING },
-          cleanDescEn: { type: Type.STRING },
-        },
-        required: ['approved', 'reason', 'cleanTitleAr', 'cleanTitleEn', 'cleanDescAr', 'cleanDescEn'],
+    jsonOutput: true,
+    responseSchema: {
+      type: Type.OBJECT,
+      properties: {
+        approved: { type: Type.BOOLEAN },
+        reason: { type: Type.STRING },
+        cleanTitleAr: { type: Type.STRING },
+        cleanTitleEn: { type: Type.STRING },
+        cleanDescAr: { type: Type.STRING },
+        cleanDescEn: { type: Type.STRING },
       },
+      required: ['approved', 'reason', 'cleanTitleAr', 'cleanTitleEn', 'cleanDescAr', 'cleanDescEn'],
     },
   });
 

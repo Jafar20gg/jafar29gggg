@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { Type } from '@google/genai';
 import {
   CommunityMarkerCategory,
   CommunityMarkerRecord,
@@ -9,14 +9,13 @@ import {
   ModerationStatus,
   PlatformLocale,
 } from '../types';
-import { generateContentWithResilientRetry } from './geminiAdminService';
 import { recordExternalAiActivity } from './aiWorkspaceService';
 import {
   runChannelWithServerFallback,
   stripJsonCodeFence,
 } from './strictIsolatedAgentHub';
 
-const GEMINI_FREE_MODEL = 'gemini-4-hydrogen';
+const GEMINI_FREE_MODEL = 'gemini-2.5-flash';
 const RATE_LIMIT_KEY = 'multigame_visitor_submit_timestamps_v1';
 
 const ALLOWED_CATEGORIES: readonly CommunityMarkerCategory[] = [
