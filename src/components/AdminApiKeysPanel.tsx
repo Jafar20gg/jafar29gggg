@@ -83,6 +83,18 @@ import {
 } from '../services/aiCuratorAndSync';
 import { saveNewsFeedToCloud } from '../services/platformCatalogService';
 import { runDataSecretsAction } from '../services/autoMapSecretsInjector';
+import {
+  BACKUP_PROVIDER_EVENT,
+  BackupAiProvider,
+  BackupProviderConfig,
+  callBackupProviderChat,
+  clearBackupProviderConfig,
+  detectBackupProviderFromKey,
+  GROQ_FREE_MODELS,
+  loadBackupProviderConfig,
+  OPENROUTER_FREE_MODELS,
+  saveBackupProviderConfig,
+} from '../services/fallbackProviderService';
 import { AiMeetingRoomPanel } from './AiMeetingRoomPanel';
 import { SectionAiBar } from './SectionAiBar';
 
@@ -153,6 +165,20 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
     auto_coding: { accountName: '', apiKey: '', showKey: false },
     health_guard: { accountName: '', apiKey: '', showKey: false },
   });
+
+  // Free Backup Provider (Groq / OpenRouter) State
+  const [backupProviderCfg, setBackupProviderCfg] = useState<BackupProviderConfig | null>(() =>
+    loadBackupProviderConfig(),
+  );
+  const [backupProviderType, setBackupProviderType] = useState<BackupAiProvider>(
+    () => loadBackupProviderConfig()?.provider || 'groq',
+  );
+  const [backupProviderKeyInput, setBackupProviderKeyInput] = useState('');
+  const [backupProviderModelInput, setBackupProviderModelInput] = useState(
+    () => loadBackupProviderConfig()?.model || '',
+  );
+  const [showBackupProviderKey, setShowBackupProviderKey] = useState(false);
+  const [backupProviderBusy, setBackupProviderBusy] = useState(false);
 
   // Encrypted Cloud Vault State
   const [vaultPassphrase, setVaultPassphrase] = useState(() => loadRememberedVaultPassphrase());
@@ -229,11 +255,14 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
     if (typeof window === 'undefined') return;
     const onKeysUpdate = () => setKeys(getIsolatedKeys());
     const onIssuesUpdate = () => setIssues(loadSupervisorIssues());
+    const onBackupUpdate = () => setBackupProviderCfg(loadBackupProviderConfig());
     window.addEventListener(ISOLATED_KEYS_EVENT, onKeysUpdate);
     window.addEventListener(SUPERVISOR_ISSUES_EVENT, onIssuesUpdate);
+    window.addEventListener(BACKUP_PROVIDER_EVENT, onBackupUpdate);
     return () => {
       window.removeEventListener(ISOLATED_KEYS_EVENT, onKeysUpdate);
       window.removeEventListener(SUPERVISOR_ISSUES_EVENT, onIssuesUpdate);
+      window.removeEventListener(BACKUP_PROVIDER_EVENT, onBackupUpdate);
     };
   }, []);
 
@@ -407,6 +436,74 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
   const handleDeleteKey = async (id: string) => {
     const updated = keys.filter((k) => k.id !== id);
     await syncKeysWithOptionalCloud(updated);
+  };
+
+  const handleSaveAndTestBackupProvider = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const rawKey = backupProviderKeyInput.trim() || backupProviderCfg?.apiKey || '';
+    if (rawKey.length < 10) {
+      emitFeedback(
+        'err',
+        isAr
+          ? 'أدخل مفتاح Groq أو OpenRouter صالحاً أولاً.'
+          : 'Enter a valid Groq or OpenRouter API key first.',
+      );
+      return;
+    }
+    const detected = detectBackupProviderFromKey(rawKey);
+    const provider = detected || backupProviderType;
+    setBackupProviderType(provider);
+    const draft: BackupProviderConfig = {
+      provider,
+      apiKey: rawKey,
+      ...(backupProviderModelInput.trim() ? { model: backupProviderModelInput.trim() } : {}),
+      enabled: true,
+      requestsCount: backupProviderCfg?.requestsCount || 0,
+    };
+    const saved = saveBackupProviderConfig(draft);
+    setBackupProviderCfg(saved);
+    setBackupProviderKeyInput('');
+    setBackupProviderBusy(true);
+    try {
+      const res = await callBackupProviderChat({
+        prompt: 'Reply with OK',
+      });
+      setBackupProviderCfg(loadBackupProviderConfig());
+      emitFeedback(
+        'ok',
+        isAr
+          ? `تم تفعيل واختبار المزود الاحتياطي (${res.provider.toUpperCase()}) بنجاح — سليم ومفعل (${res.model}).`
+          : `Backup provider (${res.provider.toUpperCase()}) verified & active (${res.model}).`,
+      );
+    } catch (err) {
+      setBackupProviderCfg(loadBackupProviderConfig());
+      emitFeedback(
+        'err',
+        err instanceof Error ? err.message : 'Backup provider verification failed.',
+      );
+    } finally {
+      setBackupProviderBusy(false);
+    }
+  };
+
+  const handleToggleBackupProviderEnabled = () => {
+    if (!backupProviderCfg) return;
+    const next = saveBackupProviderConfig({
+      ...backupProviderCfg,
+      enabled: !backupProviderCfg.enabled,
+      lastError: undefined,
+    });
+    setBackupProviderCfg(next);
+  };
+
+  const handleDeleteBackupProvider = () => {
+    clearBackupProviderConfig();
+    setBackupProviderCfg(null);
+    setBackupProviderKeyInput('');
+    emitFeedback(
+      'ok',
+      isAr ? 'تم حذف مفتاح المزود الاحتياطي.' : 'Backup provider key removed.',
+    );
   };
 
   const handleToggleHubSetting = (patch: Partial<typeof hubSettings>) => {
@@ -1295,6 +1392,159 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
             );
           })}
         </div>
+      </div>
+
+      {/* 1.5 Optional Free Backup Provider (Groq / OpenRouter) */}
+      <div className="space-y-3 rounded-xl border border-cyan-500/30 bg-slate-900/50 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-bold text-cyan-300">
+              {isAr
+                ? 'مزود احتياطي مجاني عند تعطل Gemini (Groq / OpenRouter)'
+                : 'Free Backup AI Provider on Gemini 503 (Groq / OpenRouter)'}
+            </h4>
+            <p className="mt-0.5 text-xs text-slate-400">
+              {isAr
+                ? 'اختياري: إذا واجهت كل مفاتيح ونماذج Gemini ضغطاً أو خطأً، يتحوّل الموقع تلقائياً وبصمت إلى Groq أو OpenRouter مجاناً.'
+                : 'Optional: If all Gemini keys/models fail or return 503, requests silently fall back to Groq or OpenRouter.'}
+            </p>
+          </div>
+          {backupProviderCfg && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-mono text-slate-300" dir="ltr">
+                {backupProviderCfg.provider.toUpperCase()} · {maskApiKey(backupProviderCfg.apiKey)}
+              </span>
+              <span className="text-slate-400 tabular-nums">
+                {isAr
+                  ? `طلبات: ${backupProviderCfg.requestsCount}`
+                  : `Requests: ${backupProviderCfg.requestsCount}`}
+              </span>
+              <span
+                className={
+                  !backupProviderCfg.enabled
+                    ? 'text-slate-500'
+                    : backupProviderCfg.lastError
+                      ? 'text-rose-400'
+                      : 'text-emerald-400 font-semibold'
+                }
+              >
+                {!backupProviderCfg.enabled
+                  ? isAr
+                    ? 'معطّل'
+                    : 'Paused'
+                  : backupProviderCfg.lastError
+                    ? isAr
+                      ? 'يحتاج مراجعة'
+                      : 'Needs Check'
+                    : isAr
+                      ? 'سليم ومفعل'
+                      : 'Healthy & Active'}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <form onSubmit={(e) => void handleSaveAndTestBackupProvider(e)} className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {(['groq', 'openrouter'] as const).map((pv) => (
+              <button
+                key={pv}
+                type="button"
+                onClick={() => setBackupProviderType(pv)}
+                className={`min-h-[34px] rounded-lg border px-3 py-1 text-xs font-semibold cursor-pointer ${
+                  backupProviderType === pv
+                    ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
+                    : 'border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                {pv === 'groq' ? 'Groq (gsk_...)' : 'OpenRouter (sk-or-...)'}
+              </button>
+            ))}
+            <input
+              type="text"
+              dir="ltr"
+              value={backupProviderModelInput}
+              onChange={(e) => setBackupProviderModelInput(e.target.value)}
+              placeholder={
+                backupProviderType === 'groq'
+                  ? `${GROQ_FREE_MODELS[0]} (تلقائي)`
+                  : `${OPENROUTER_FREE_MODELS[0]} (تلقائي)`
+              }
+              className="flex-1 min-w-[200px] min-h-[34px] rounded-lg border border-slate-700 bg-slate-950 px-3 py-1 text-xs font-mono text-slate-200"
+            />
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1">
+              <input
+                type={showBackupProviderKey ? 'text' : 'password'}
+                dir="ltr"
+                value={backupProviderKeyInput}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setBackupProviderKeyInput(val);
+                  const detected = detectBackupProviderFromKey(val);
+                  if (detected) setBackupProviderType(detected);
+                }}
+                placeholder={
+                  backupProviderCfg
+                    ? isAr
+                      ? `مفتاح محفوظ (${maskApiKey(backupProviderCfg.apiKey)}) — الصق مفتاحاً جديداً للاستبدال`
+                      : `Saved (${maskApiKey(backupProviderCfg.apiKey)}) — paste to replace`
+                    : backupProviderType === 'groq'
+                      ? 'gsk_...'
+                      : 'sk-or-v1-...'
+                }
+                className="w-full min-h-[38px] rounded-lg border border-slate-700 bg-slate-950 ps-3 pe-9 py-1.5 text-xs font-mono text-slate-100"
+              />
+              <button
+                type="button"
+                onClick={() => setShowBackupProviderKey((v) => !v)}
+                aria-label={showBackupProviderKey ? 'Hide backup key' : 'Show backup key'}
+                className="absolute inset-y-0 end-2 flex items-center text-slate-400 hover:text-white cursor-pointer"
+              >
+                {showBackupProviderKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+            <button
+              type="submit"
+              disabled={backupProviderBusy || (!backupProviderKeyInput.trim() && !backupProviderCfg)}
+              className="min-h-[38px] shrink-0 rounded-lg bg-cyan-400 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-300 disabled:opacity-50 whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${backupProviderBusy ? 'animate-spin' : ''}`} />
+              <span>
+                {backupProviderBusy
+                  ? isAr
+                    ? 'جارٍ الاختبار...'
+                    : 'Testing...'
+                  : isAr
+                    ? 'حفظ واختبار الاحتياط'
+                    : 'Save & Test Backup'}
+              </span>
+            </button>
+            {backupProviderCfg && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleToggleBackupProviderEnabled}
+                  className="min-h-[38px] rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+                >
+                  {backupProviderCfg.enabled ? (isAr ? 'تعطيل' : 'Pause') : isAr ? 'تفعيل' : 'Enable'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeleteBackupProvider}
+                  className="min-h-[38px] rounded-lg border border-rose-900/60 px-3 py-1.5 text-xs text-rose-400 hover:bg-rose-950/50 whitespace-nowrap cursor-pointer"
+                >
+                  {isAr ? 'حذف' : 'Delete'}
+                </button>
+              </>
+            )}
+          </div>
+          {backupProviderCfg?.lastError && (
+            <p className="text-[11px] text-rose-400">{backupProviderCfg.lastError}</p>
+          )}
+        </form>
       </div>
 
       {/* 2. Supervisor Issue Triage Table */}

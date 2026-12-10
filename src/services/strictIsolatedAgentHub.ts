@@ -12,6 +12,7 @@ import {
 import { isOwnerAdminEmail } from '../config/backendConfig';
 import { loadOwnerGeminiKey } from './staticDataService';
 import { buildGuardrailsSystemPromptBlock } from './platformGuardrailsService';
+import { callBackupProviderChat, loadBackupProviderConfig } from './fallbackProviderService';
 
 export type StrictAgentChannel =
   | 'supervisor'
@@ -392,10 +393,9 @@ export function markIsolatedKeyFailure(
     changed = true;
     const { lastError: _dropErr, cooldownUntilMs: _dropCd, ...rest } = k;
     if (isTransient) {
-      // Never freeze a key for long periods; only apply a tiny 3s rotation hint if siblings exist
-      return hasSiblingKeys
-        ? { ...rest, cooldownUntilMs: Date.now() + 3_000 }
-        : rest;
+      // Never freeze keys on 503/429; keep key active & clear any prior error/cooldown
+      void hasSiblingKeys;
+      return rest;
     }
     return {
       ...rest,
@@ -1021,6 +1021,33 @@ export async function runChannelWithServerFallback(
         };
       } catch (err) {
         clientError = err;
+      }
+    }
+  }
+
+  // Ultimate silent rescue: Free Groq / OpenRouter backup provider configured by owner
+  if (allowBackup) {
+    const backupCfg = loadBackupProviderConfig();
+    if (backupCfg && backupCfg.enabled) {
+      try {
+        const roleDef = getEffectiveChannelRole(channel);
+        const guardrailsBlock = buildGuardrailsSystemPromptBlock();
+        const roleInstruction = [roleDef?.systemInstruction, guardrailsBlock, opts.systemInstruction]
+          .filter(Boolean)
+          .join('\n\n');
+        const backupRes = await callBackupProviderChat({
+          prompt,
+          systemInstruction: roleInstruction || undefined,
+          jsonOutput: Boolean(opts.jsonOutput || opts.responseSchema),
+        });
+        return {
+          result: backupRes.text,
+          accountUsed: backupRes.accountUsed,
+          keyId: `backup_${backupRes.provider}`,
+          source: 'server_secret',
+        };
+      } catch {
+        // Preserve original Gemini diagnostic error if backup also fails
       }
     }
   }

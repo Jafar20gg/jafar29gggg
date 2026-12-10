@@ -71,7 +71,7 @@ export const GEMINI_SELECTABLE_MODELS = [
 ] as const;
 
 const MODEL_COOLDOWN_MS = 45_000;
-const MODEL_SWITCH_DELAY_MS = 800;
+const MODEL_SWITCH_DELAY_MS = 200;
 const modelCooldownUntil = new Map<string, number>();
 let lastHealthyModel: string | null = null;
 
@@ -154,21 +154,43 @@ export function isNetworkFetchFailure(err: unknown): boolean {
   );
 }
 
+export function extractHttpStatusFromError(err: unknown): number | null {
+  const raw = extractGeminiErrorText(err);
+  const m = raw.match(/\bHTTP\s+(4\d\d|5\d\d)\b/i) || raw.match(/"code"\s*:\s*(4\d\d|5\d\d)/i);
+  if (m && m[1]) return Number(m[1]);
+  return null;
+}
+
 export function isTransientGeminiOverload(err: unknown): boolean {
+  const httpCode = extractHttpStatusFromError(err);
+  if (httpCode === 400 || httpCode === 401 || httpCode === 403 || httpCode === 404 || httpCode === 429) {
+    return false;
+  }
   const msg = extractGeminiErrorText(err).toLowerCase();
+  if (
+    msg.includes('api_key_invalid') ||
+    msg.includes('api key not valid') ||
+    msg.includes('permission_denied') ||
+    msg.includes('invalid_argument') ||
+    msg.includes('not_found') ||
+    msg.includes('not found')
+  ) {
+    return false;
+  }
   return (
+    httpCode === 503 ||
+    httpCode === 500 ||
+    httpCode === 502 ||
+    httpCode === 504 ||
     msg.includes('503') ||
     msg.includes('500') ||
     msg.includes('502') ||
     msg.includes('504') ||
-    msg.includes('unavailable') ||
     msg.includes('high demand') ||
     msg.includes('overloaded') ||
-    msg.includes('temporarily') ||
-    msg.includes('econnreset') ||
-    msg.includes('timeout') ||
     msg.includes('bad gateway') ||
-    msg.includes('gateway timeout')
+    msg.includes('gateway timeout') ||
+    msg.includes('unavailable')
   );
 }
 
@@ -198,25 +220,42 @@ function isGeminiModelSkipImmediate(err: unknown): boolean {
 export function formatGeminiFriendlyError(err: unknown, diagnostics?: string[]): Error {
   const raw = extractGeminiErrorText(err);
   const lower = raw.toLowerCase();
-  const diagSuffix = diagnostics && diagnostics.length > 0 ? ` [${diagnostics.join(' | ')}]` : '';
+  const httpCode = extractHttpStatusFromError(err);
+  const diagSuffix =
+    diagnostics && diagnostics.length > 0
+      ? ` [${diagnostics.join(' | ')}]`
+      : raw && !raw.includes('خادم Gemini')
+        ? ` [${raw.slice(0, 180)}]`
+        : '';
+
   if (isNetworkFetchFailure(err)) {
     return new Error(
       `تعذر الوصول إلى خادم Google Gemini من المتصفح (تحقق من الإنترنت أو مانع الإعلانات/الشبكة).${diagSuffix}`,
     );
   }
+  if (httpCode === 401 || httpCode === 403 || lower.includes('api_key_invalid') || lower.includes('api key not valid') || lower.includes('permission_denied')) {
+    return new Error(
+      `مفتاح Gemini API غير صالح أو مرفوض الصلاحية (HTTP ${httpCode || 403}).${diagSuffix}`,
+    );
+  }
+  if (httpCode === 400 || lower.includes('invalid_argument')) {
+    return new Error(
+      `رفض Google الطلب بسبب صيغة البيانات أو المفتاح (HTTP 400).${diagSuffix}`,
+    );
+  }
+  if (httpCode === 404 || lower.includes('not_found') || lower.includes('not found')) {
+    return new Error(
+      `النموذج المطلوب غير متاح لهذا المفتاح في Google (HTTP 404).${diagSuffix}`,
+    );
+  }
+  if (httpCode === 429 || lower.includes('429') || lower.includes('resource_exhausted') || lower.includes('quota')) {
+    return new Error(
+      `تم تجاوز حصة الطلبات لمفتاح Gemini (HTTP 429).${diagSuffix}`,
+    );
+  }
   if (isTransientGeminiOverload(err)) {
     return new Error(
-      `خادم Gemini يواجه ضغط طلبات مؤقت (503) حتى بعد المحاولة التلقائية بالبديل — انتظر ثوانٍ وأعد المحاولة. (Gemini temporary high demand 503; please retry shortly.)${diagSuffix}`,
-    );
-  }
-  if (lower.includes('429') || lower.includes('resource_exhausted') || lower.includes('quota')) {
-    return new Error(
-      `تم تجاوز حصة الطلبات المؤقتة لمفتاح Gemini (429). انتظر قليلاً أو فعّل الفوترة للمفتاح في إعدادات الذكاء الاصطناعي.${diagSuffix}`,
-    );
-  }
-  if (lower.includes('401') || lower.includes('403') || lower.includes('api_key_invalid') || lower.includes('permission_denied')) {
-    return new Error(
-      `مفتاح Gemini API غير صالح أو يفتقر للصلاحية (401/403). تأكد من المفتاح في خزينة المالك.${diagSuffix}`,
+      `خادم Gemini يواجه ضغط طلبات مؤقت (503) حتى بعد المحاولة التلقائية بالبديل — انتظر ثوانٍ وأعد المحاولة.${diagSuffix}`,
     );
   }
   return err instanceof Error ? err : new Error(`${raw}${diagSuffix}`);
@@ -276,29 +315,28 @@ export async function generateGeminiRestContent(
   }
 
   const orderedModels = buildOrderedGeminiModels(req.model, true);
-  const defaultDelays = [0, 800, 800, 400, 400];
+  const switchDelay =
+    typeof req.delayBetweenModelsMs === 'number' && req.delayBetweenModelsMs >= 0
+      ? req.delayBetweenModelsMs
+      : MODEL_SWITCH_DELAY_MS;
 
   let lastError: unknown = null;
-  let priorityOverloadOrQuotaError: unknown = null;
+  let lastNon404Error: unknown = null;
   const attemptDiagnostics: string[] = [];
   let dropSchema = false;
+  let foldSystemInstruction = false;
 
   for (let i = 0; i < orderedModels.length; i += 1) {
     const model = orderedModels[i];
-    const delayMs =
-      i === 0
-        ? 0
-        : typeof req.delayBetweenModelsMs === 'number' && req.delayBetweenModelsMs >= 0
-          ? req.delayBetweenModelsMs
-          : (defaultDelays[i] ?? 400);
-    if (delayMs > 0) {
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    if (i > 0 && switchDelay > 0) {
+      await new Promise((resolve) => setTimeout(resolve, switchDelay));
     }
 
     const isGemmaModel = model.toLowerCase().startsWith('gemma-');
 
-    for (let schemaRetry = 0; schemaRetry < 2; schemaRetry += 1) {
-      const effectivePrompt = isGemmaModel
+    for (let compatRetry = 0; compatRetry < 2; compatRetry += 1) {
+      const shouldFold = isGemmaModel || foldSystemInstruction;
+      const effectivePrompt = shouldFold
         ? [
             req.systemInstruction?.trim() ? `[System Instructions]\n${req.systemInstruction.trim()}` : '',
             req.jsonOutput || req.responseSchema
@@ -313,7 +351,7 @@ export async function generateGeminiRestContent(
       const payload: Record<string, unknown> = {
         contents: [{ role: 'user', parts: [{ text: effectivePrompt }] }],
       };
-      if (!isGemmaModel && req.systemInstruction && req.systemInstruction.trim()) {
+      if (!shouldFold && req.systemInstruction && req.systemInstruction.trim()) {
         payload.systemInstruction = { parts: [{ text: req.systemInstruction.trim() }] };
       }
       const generationConfig: Record<string, unknown> = {};
@@ -347,31 +385,47 @@ export async function generateGeminiRestContent(
 
         if (!res.ok) {
           const rawBody = await res.text().catch(() => '');
-          let detail = rawBody.slice(0, 220);
+          let detail = rawBody.slice(0, 220) || res.statusText || 'Unknown error';
           let apiStatus = '';
           try {
-            const parsedErr = JSON.parse(rawBody) as { error?: { message?: string; status?: string; code?: number } };
-            if (parsedErr?.error?.message) detail = parsedErr.error.message;
-            if (parsedErr?.error?.status) apiStatus = parsedErr.error.status;
+            const parsedErr = JSON.parse(rawBody) as {
+              error?: { message?: string; status?: string; code?: number };
+            };
+            if (parsedErr?.error?.message) detail = parsedErr.error.message.trim();
+            if (parsedErr?.error?.status) apiStatus = parsedErr.error.status.trim();
           } catch {
             // keep rawBody snippet
           }
-          const err = new Error(`HTTP ${res.status} ${apiStatus}: ${detail}`.trim());
+          const err = new Error(
+            `HTTP ${res.status}${apiStatus ? ` ${apiStatus}` : ''}: ${detail}`.trim(),
+          );
           lastError = err;
-          attemptDiagnostics.push(`${model}:${res.status}`);
+          attemptDiagnostics.push(`${model} -> HTTP ${res.status}: ${detail.slice(0, 85)}`);
 
           if (res.status === 401 || res.status === 403 || isGeminiAuthError(err)) {
             throw formatGeminiFriendlyError(err, attemptDiagnostics);
           }
 
-          if (
-            res.status === 400 &&
-            !dropSchema &&
-            req.responseSchema &&
-            (detail.toLowerCase().includes('schema') || detail.toLowerCase().includes('invalid') || apiStatus === 'INVALID_ARGUMENT')
-          ) {
-            dropSchema = true;
-            continue;
+          if (res.status === 400) {
+            const lowerDetail = detail.toLowerCase();
+            if (!dropSchema && req.responseSchema && (lowerDetail.includes('schema') || lowerDetail.includes('response_schema'))) {
+              dropSchema = true;
+              continue;
+            }
+            if (!foldSystemInstruction && req.systemInstruction && (lowerDetail.includes('system') || lowerDetail.includes('instruction') || lowerDetail.includes('developer'))) {
+              foldSystemInstruction = true;
+              continue;
+            }
+            if (lowerDetail.includes('api key') || lowerDetail.includes('api_key')) {
+              throw formatGeminiFriendlyError(err, attemptDiagnostics);
+            }
+            lastNon404Error = err;
+            break; // try next model cleanly without ever turning 400 into 503
+          }
+
+          if (res.status === 404) {
+            markModelCoolingDown(model);
+            break; // advance immediately to next model; never mask 404 as 503
           }
 
           if (
@@ -380,15 +434,11 @@ export async function generateGeminiRestContent(
             res.status === 500 ||
             res.status === 502 ||
             res.status === 504 ||
-            res.status === 404 ||
-            isTransientGeminiOverload(err) ||
-            isGeminiModelSkipImmediate(err)
+            isTransientGeminiOverload(err)
           ) {
-            if (res.status !== 404 && !priorityOverloadOrQuotaError) {
-              priorityOverloadOrQuotaError = err;
-            }
+            lastNon404Error = err;
             markModelCoolingDown(model);
-            break;
+            break; // move immediately to next model without freezing the key
           }
 
           throw formatGeminiFriendlyError(err, attemptDiagnostics);
@@ -410,20 +460,18 @@ export async function generateGeminiRestContent(
         return { text, model };
       } catch (err) {
         lastError = err;
-        if (isGeminiAuthError(err)) {
+        if (isGeminiAuthError(err) || extractHttpStatusFromError(err) === 400) {
           throw formatGeminiFriendlyError(err, attemptDiagnostics);
         }
         if (isNetworkFetchFailure(err)) {
-          attemptDiagnostics.push(`${model}:net`);
-          if (!priorityOverloadOrQuotaError) {
-            priorityOverloadOrQuotaError = err;
-          }
+          attemptDiagnostics.push(`${model} -> Network: ${extractGeminiErrorText(err).slice(0, 70)}`);
+          lastNon404Error = err;
           break;
         }
         if (isTransientGeminiOverload(err) || isGeminiModelSkipImmediate(err)) {
-          attemptDiagnostics.push(`${model}:retry`);
-          if (!priorityOverloadOrQuotaError) {
-            priorityOverloadOrQuotaError = err;
+          attemptDiagnostics.push(`${model} -> ${extractGeminiErrorText(err).slice(0, 80)}`);
+          if (extractHttpStatusFromError(err) !== 404) {
+            lastNon404Error = err;
           }
           markModelCoolingDown(model);
           break;
@@ -435,7 +483,7 @@ export async function generateGeminiRestContent(
     }
   }
 
-  throw formatGeminiFriendlyError(priorityOverloadOrQuotaError ?? lastError, attemptDiagnostics);
+  throw formatGeminiFriendlyError(lastNon404Error ?? lastError, attemptDiagnostics);
 }
 
 export async function generateContentWithResilientRetry(

@@ -60,6 +60,10 @@ import {
   validateAndNormalizeGitHubPat,
 } from './aiCuratorAndSync';
 import {
+  clearBackupProviderConfig,
+  saveBackupProviderConfig,
+} from './fallbackProviderService';
+import {
   formatGeminiFriendlyError,
   generateContentWithResilientRetry,
   normalizeGeminiModelId,
@@ -2887,5 +2891,91 @@ describe('Multi-Game Strict Isolation', () => {
       globalThis.fetch = origFetch;
     }
   }, 15_000);
+
+  it('never masks 400/401/403/404 as 503, does not freeze keys on 503/429, and falls back silently to Groq/OpenRouter when configured', async () => {
+    localStorage.clear();
+    clearBackupProviderConfig();
+    resetGeminiModelHealthCache();
+
+    // 1. 400 / 401 / 403 / 404 preserve real HTTP code & message and NEVER turn into 503
+    const err400 = formatGeminiFriendlyError(
+      new Error('HTTP 400 INVALID_ARGUMENT: API key expired or payload unavailable'),
+    );
+    expect(err400.message).toContain('HTTP 400');
+    expect(err400.message).toContain('API key expired');
+    expect(err400.message).not.toContain('503');
+
+    const err404 = formatGeminiFriendlyError(
+      new Error('HTTP 404 NOT_FOUND: models/unknown is temporarily not found'),
+    );
+    expect(err404.message).toContain('HTTP 404');
+    expect(err404.message).not.toContain('503');
+
+    const err403 = formatGeminiFriendlyError(
+      new Error('HTTP 403 PERMISSION_DENIED: Generative Language API has not been used'),
+    );
+    expect(err403.message).toContain('HTTP 403');
+    expect(err403.message).not.toContain('503');
+
+    // 2. 503 across all Gemini models does NOT freeze the key, and silently falls back to Groq when configured
+    saveIsolatedKeys([
+      {
+        id: 'sup_groq_test_1',
+        accountName: 'Supervisor #1',
+        apiKey: 'AIzaSyGemini503KeyTest3333',
+        channel: 'supervisor',
+        active: true,
+        requestsCount: 0,
+      },
+    ]);
+
+    saveBackupProviderConfig({
+      provider: 'groq',
+      apiKey: 'gsk_testGroqFallbackKey9999',
+      enabled: true,
+      requestsCount: 0,
+    });
+
+    const origFetch = globalThis.fetch;
+    const calledEndpoints: string[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      calledEndpoints.push(url);
+      if (url.includes('generativelanguage.googleapis.com')) {
+        return new Response(
+          JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'Backend overloaded' } }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('api.groq.com/openai/v1/chat/completions')) {
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: 'GROQ_SILENT_RESCUE_OK' } }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('Not found', { status: 404 });
+    }) as unknown as typeof fetch;
+
+    try {
+      const res = await callGeminiWithAgentFallback({
+        channel: 'supervisor',
+        prompt: 'Status check',
+        allowServerFallback: false,
+      });
+      expect(res.text).toBe('GROQ_SILENT_RESCUE_OK');
+      expect(res.accountUsed).toContain('Groq Backup');
+      expect(calledEndpoints.some((u) => u.includes('api.groq.com/openai/v1/chat/completions'))).toBe(true);
+
+      // Key must NOT be frozen with cooldownUntilMs after 503
+      const keysAfter = getIsolatedKeys();
+      expect(keysAfter[0].cooldownUntilMs).toBeUndefined();
+      expect(keysAfter[0].lastError).toBeUndefined();
+    } finally {
+      globalThis.fetch = origFetch;
+      clearBackupProviderConfig();
+    }
+  }, 10_000);
 });
 

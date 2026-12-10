@@ -13,6 +13,7 @@ import {
   markIsolatedKeySuccess,
   StrictAgentChannel,
 } from './strictIsolatedAgentHub';
+import { callBackupProviderChat, loadBackupProviderConfig } from './fallbackProviderService';
 
 export type AgentKeyTier = 'dedicated' | 'general_backup' | 'env_fallback' | 'server_secret';
 
@@ -322,6 +323,33 @@ export async function callGeminiWithAgentFallback(
     } catch (serverErr) {
       if (!lastError) {
         lastError = serverErr;
+      }
+    }
+  }
+
+  // Free Backup Provider (Groq / OpenRouter) fallback when Gemini keys are all overloaded or unavailable
+  if (params.allowBackupFallback !== false) {
+    const backupCfg = loadBackupProviderConfig();
+    if (backupCfg && backupCfg.enabled) {
+      try {
+        const backupRes = await callBackupProviderChat({
+          prompt: params.prompt,
+          systemInstruction: mergedSystemInstruction || undefined,
+          jsonOutput: Boolean(params.jsonOutput || params.responseSchema),
+        });
+        return {
+          text: backupRes.text,
+          accountUsed: backupRes.accountUsed,
+          keyId: `backup_${backupRes.provider}`,
+          tier: 'server_secret',
+          maskedKey: backupCfg.apiKey.length > 4 ? `••••${backupCfg.apiKey.slice(-4)}` : '••••',
+          failoverCount,
+          modelUsed: backupRes.model,
+        };
+      } catch (backupErr) {
+        if (!lastError) {
+          lastError = backupErr;
+        }
       }
     }
   }
