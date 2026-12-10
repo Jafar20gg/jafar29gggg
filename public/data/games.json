@@ -129,6 +129,24 @@
           "maxZoom": 3,
           "description": "Interactive exploration map covering Vice City, Leonida Keys, Grassrivers, Port Gellhorn, Ambrosia & Mount Kalaga.",
           "descriptionAr": "خريطة استكشاف تفاعلية تشمل فايس سيتي، جزر ليونيدا كيز، جراس ريفرز، بورت جيلهورن، أمبروزيا، وجبل كالاغا."
+        },
+        {
+          "gameId": "gta6",
+          "mapId": "https_map_gtadb_org_eldsk",
+          "name": "https://map.gtadb.org/",
+          "nameAr": "https://map.gtadb.org/",
+          "dataFile": "./data/maps/gta6_https_map_gtadb_org_eldsk.json",
+          "sourceType": "iframe_embed",
+          "imageUrl": "https://map.gtadb.org/#VI,-4000.000,2000.000,1.000",
+          "sourceUrl": "https://map.gtadb.org/#VI,-4000.000,2000.000,1.000",
+          "coordWidth": 8000,
+          "coordHeight": 8000,
+          "minZoom": -3,
+          "maxNativeZoom": 5,
+          "maxZoom": 7,
+          "tileSize": 256,
+          "description": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي",
+          "descriptionAr": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي"
         }
       ]
     },
