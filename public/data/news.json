@@ -1,5 +1,668 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T21:07:28.172Z",
-  "items": []
+  "updatedAt": "2026-12-10T21:20:12.617Z",
+  "items": [
+    {
+      "id": "news_gta6_leonida_6regions",
+      "gameId": "gta6",
+      "category": "secret",
+      "title": {
+        "en": "GTA 6: Neon Hypercar Spawns & All 6 Leonida Region Vaults Live",
+        "ar": "GTA 6: أماكن السيارات الخارقة ومخابئ ليونيدا الست الآن على الخريطة",
+        "fr": "GTA 6 : Hypercars néon et coffres des 6 régions de Leonida en ligne",
+        "es": "GTA 6: Hiperdeportivos y bóvedas en las 6 regiones de Leonida",
+        "tr": "GTA 6: Neon Süper Araç Noktaları ve 6 Leonida Bölge Kasası Yayında"
+      },
+      "summary": {
+        "en": "Includes Vice City exotic spawn, Grassrivers airboat, Keys sunken yacht & Kalaga bunker.",
+        "ar": "نقطة السيارة المصفحة في Vice City، القارب الهوائي في Grassrivers، وملجأ جبل كالاغا.",
+        "fr": "Inclut le garage Vice City, l’hydroglisseur Grassrivers et le bunker du mont Kalaga.",
+        "es": "Incluye aparición nocturna en Vice City, hidrodeslizador y búnker del monte Kalaga.",
+        "tr": "Vice City gece garajı, Grassrivers teknesi ve Mount Kalaga sığınağı haritada."
+      },
+      "imageUrl": "./assets/items/item_rare_vehicle.jpg",
+      "publishedAt": "2026-12-07",
+      "pinned": true
+    },
+    {
+      "id": "news_cyberpunk_hypercars_dogtown",
+      "gameId": "cyberpunk2077",
+      "category": "update",
+      "title": {
+        "en": "Cyberpunk 2077: Free Caliburn & Type-66 Hoon Locations Mapped",
+        "ar": "Cyberpunk 2077: خريطة سيارات البادلاندز المجانية ونقاط Relic في دوغتاون",
+        "fr": "Cyberpunk 2077 : Voitures gratuites Caliburn et Type-66 Hoon cartographiées",
+        "es": "Cyberpunk 2077: Ubicación de los coches gratis Caliburn y Type-66 Hoon",
+        "tr": "Cyberpunk 2077: Ücretsiz Caliburn ve Type-66 Hoon Konumları Eklendi"
+      },
+      "summary": {
+        "en": "Badlands tunnel hypercar, Watson weaponized Hoon car, and Dogtown Relic terminals.",
+        "ar": "أسرع سيارة مجانية في النفق الصحراوي مع محطات Relic السرية داخل Dogtown.",
+        "fr": "Hypercar du tunnel des Badlands, Hoon armée à Watson et terminaux Relic à Dogtown.",
+        "es": "Hiperdeportivo del túnel, coche armado Type-66 Hoon y terminales Relic en Dogtown.",
+        "tr": "Badlands tünelindeki ücretsiz hiper araç ve Dogtown Relic terminalleri."
+      },
+      "imageUrl": "./assets/items/item_secret_bunker.jpg",
+      "publishedAt": "2026-12-07",
+      "pinned": true
+    },
+    {
+      "id": "ai_gta6_mxf29e3o_0",
+      "gameId": "gta6",
+      "category": "update",
+      "title": {
+        "en": "New GTA 6 Update Patches Major Money Glitch",
+        "ar": "تحديث GTA 6 الجديد يصلح ثغرة كلج الفلوس",
+        "fr": "Mise à jour GTA 6 : un glitch d'argent corrigé",
+        "es": "Nuevo parche de GTA 6 corrige el glitch de dinero",
+        "tr": "Yeni GTA 6 Güncellemesi Para Hatasını Düzeltti"
+      },
+      "summary": {
+        "en": "Hotfix on 2026-12-08 closes infinite cash exploits and balances economy.",
+        "ar": "تصحيح عاجل بتاريخ 2026-12-08 يغلق ثغرات كسب المال غير المشروع.",
+        "fr": "Le correctif du 2026-12-08 bloque les failles d'argent infini.",
+        "es": "El parche del 2026-12-08 cierra los exploits de dinero infinito.",
+        "tr": "2026-12-08 yaması sınırsız para açığını kapatıp ekonomiyi dengeliyor."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "ai_gta6_mxf29e3o_1",
+      "gameId": "gta6",
+      "category": "update",
+      "title": {
+        "en": "GTA 6 Patch Delivers Key Bug Fixes and Stability",
+        "ar": "تحسينات أداء وإصلاح أخطاء شاملة في GTA 6",
+        "fr": "GTA 6 : corrections de bugs et stabilité améliorée",
+        "es": "GTA 6 recibe mejoras de estabilidad y errores",
+        "tr": "GTA 6 Yaması Hataları Giderdi ve Performansı Artırdı"
+      },
+      "summary": {
+        "en": "New Dec 8 update resolves gameplay crashes and network sync issues.",
+        "ar": "التحديث الجديد يعالج عدة أعطال تقنية لضمان تجربة لعب أكثر استقراراً.",
+        "fr": "La mise à jour du 8 déc. résout divers crashs et bugs de réseau.",
+        "es": "La actualización del 8 dic. soluciona cierres y fallos de conexión.",
+        "tr": "8 Aralık güncellemesi çökme sorunlarını ve ağ hatalarını gideriyor."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf269ic_0",
+      "gameId": "gtav",
+      "category": "promo",
+      "title": {
+        "en": "Rare armored Pegassi Ignus spawns near Vinewood Hills after new map tweak.",
+        "ar": "ظهور سيارة بيغاسي إغنوس المدرعة النادرة قرب تلال فاينوود بعد التعديل الجديد."
+      },
+      "summary": {
+        "en": "Rare armored Pegassi Ignus spawns near Vinewood Hills after new map tweak.",
+        "ar": "ظهور سيارة بيغاسي إغنوس المدرعة النادرة قرب تلال فاينوود بعد التعديل الجديد."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf269ic_1",
+      "gameId": "elden_ring",
+      "category": "secret",
+      "title": {
+        "en": "Hidden illusory wall discovered in Shadow Keep revealing a secret talisman.",
+        "ar": "اكتشاف جدار وهمي مخفي في قلعة الظلال يكشف عن تميمة سرية جديدة."
+      },
+      "summary": {
+        "en": "Hidden illusory wall discovered in Shadow Keep revealing a secret talisman.",
+        "ar": "اكتشاف جدار وهمي مخفي في قلعة الظلال يكشف عن تميمة سرية جديدة."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf269ic_2",
+      "gameId": "rdr2",
+      "category": "secret",
+      "title": {
+        "en": "Lost gold bullion stash uncovered inside the burned cabin north of Valentine.",
+        "ar": "العثور على مخبأ سبائك ذهب مفقودة داخل الكوخ المحترق شمال فالنتين."
+      },
+      "summary": {
+        "en": "Lost gold bullion stash uncovered inside the burned cabin north of Valentine.",
+        "ar": "العثور على مخبأ سبائك ذهب مفقودة داخل الكوخ المحترق شمال فالنتين."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf269ic_3",
+      "gameId": "cyberpunk2077",
+      "category": "guide",
+      "title": {
+        "en": "Patch 2.13 fixes Dogtown fast-travel terminals and restores missing alley loot.",
+        "ar": "التحديث 2.13 يصلح نقاط التنقل في دوغتاون ويعيد غنائم الأزقة المفقودة."
+      },
+      "summary": {
+        "en": "Patch 2.13 fixes Dogtown fast-travel terminals and restores missing alley loot.",
+        "ar": "التحديث 2.13 يصلح نقاط التنقل في دوغتاون ويعيد غنائم الأزقة المفقودة."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf269ic_4",
+      "gameId": "zelda_totk",
+      "category": "update",
+      "title": {
+        "en": "New sky island coordinates mapped above Hebra Peak with three Zonai shrines.",
+        "ar": "تحديد إحداثيات جزيرة سماوية جديدة فوق قمة هيبرا تضم ثلاثة معابد زوناي."
+      },
+      "summary": {
+        "en": "New sky island coordinates mapped above Hebra Peak with three Zonai shrines.",
+        "ar": "تحديد إحداثيات جزيرة سماوية جديدة فوق قمة هيبرا تضم ثلاثة معابد زوناي."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf269ic_5",
+      "gameId": "dayz",
+      "category": "update",
+      "title": {
+        "en": "Sakhal bunker access routes updated with fresh military convoy spawn zones.",
+        "ar": "تحديث طرق الوصول لمخبأ سخال مع مناطق ظهور جديدة للقوافل العسكرية."
+      },
+      "summary": {
+        "en": "Sakhal bunker access routes updated with fresh military convoy spawn zones.",
+        "ar": "تحديث طرق الوصول لمخبأ سخال مع مناطق ظهور جديدة للقوافل العسكرية."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf22o5x_0",
+      "gameId": "gta6",
+      "category": "update",
+      "title": {
+        "en": "New Vice City beachfront safehouse location spotted in map leak.",
+        "ar": "رصد موقع مخبأ جديد على شاطئ فايس سيتي في تسريبات الخريطة."
+      },
+      "summary": {
+        "en": "New Vice City beachfront safehouse location spotted in map leak.",
+        "ar": "رصد موقع مخبأ جديد على شاطئ فايس سيتي في تسريبات الخريطة."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf22o5x_1",
+      "gameId": "rdr2",
+      "category": "secret",
+      "title": {
+        "en": "Hidden gold bar stash uncovered inside abandoned Ambarino mine.",
+        "ar": "اكتشاف مخبأ سري لسبائك الذهب داخل منجم مهجور في أمبارينو."
+      },
+      "summary": {
+        "en": "Hidden gold bar stash uncovered inside abandoned Ambarino mine.",
+        "ar": "اكتشاف مخبأ سري لسبائك الذهب داخل منجم مهجور في أمبارينو."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf22o5x_2",
+      "gameId": "elden_ring",
+      "category": "guide",
+      "title": {
+        "en": "Shadow of the Erdtree map patch adjusts Scadu Altus fast travel.",
+        "ar": "تحديث خريطة إلدن رينغ يعدل نقاط السفر السريع في سكادو ألتوس."
+      },
+      "summary": {
+        "en": "Shadow of the Erdtree map patch adjusts Scadu Altus fast travel.",
+        "ar": "تحديث خريطة إلدن رينغ يعدل نقاط السفر السريع في سكادو ألتوس."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf22o5x_3",
+      "gameId": "gtav",
+      "category": "promo",
+      "title": {
+        "en": "Rare armored SUV spawn added near Vinewood Hills observatory.",
+        "ar": "إضافة ظهور سيارة دفع رباعي مصفحة نادرة قرب مرصد فاينوود هيلز."
+      },
+      "summary": {
+        "en": "Rare armored SUV spawn added near Vinewood Hills observatory.",
+        "ar": "إضافة ظهور سيارة دفع رباعي مصفحة نادرة قرب مرصد فاينوود هيلز."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf22o5x_4",
+      "gameId": "witcher3",
+      "category": "secret",
+      "title": {
+        "en": "Secret submerged treasure chest found off Skellige northern coast.",
+        "ar": "العثور على صندوق كنز غارق سري قبالة الساحل الشمالي لسكيلج."
+      },
+      "summary": {
+        "en": "Secret submerged treasure chest found off Skellige northern coast.",
+        "ar": "العثور على صندوق كنز غارق سري قبالة الساحل الشمالي لسكيلج."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxf22o5x_5",
+      "gameId": "cyberpunk2077",
+      "category": "promo",
+      "title": {
+        "en": "Free secret Rayfield hypercar unlocked inside Dogtown parking vault.",
+        "ar": "فتح سيارة رايفيلد خارقة سرية مجاناً داخل قبو مواقف دوغتاون."
+      },
+      "summary": {
+        "en": "Free secret Rayfield hypercar unlocked inside Dogtown parking vault.",
+        "ar": "فتح سيارة رايفيلد خارقة سرية مجاناً داخل قبو مواقف دوغتاون."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "ai_gta6_mxenqzy4_0",
+      "gameId": "gta6",
+      "category": "update",
+      "title": {
+        "en": "GTA 6 Today's Patch Adds New Leonida Map Markers",
+        "ar": "تحديث GTA 6 اليوم يضيف علامات جديدة لخريطة ليونيدا",
+        "fr": "La MAJ GTA 6 du jour ajoute des repères à Leonida",
+        "es": "El parche de hoy de GTA 6 suma marcadores en Leonida",
+        "tr": "Bugünkü GTA 6 Yaması Yeni Leonida Harita İşaretleri Ekliyor"
+      },
+      "summary": {
+        "en": "Latest GTA 6 update refreshes Vice City hotspots, safehouses, and fast-travel routes.",
+        "ar": "التحديث الجديد يحدث مواقع فايس سيتي والمخابئ وطرق التنقل السريع.",
+        "fr": "Le patch actualise les zones clés de Vice City, les planques et trajets rapides.",
+        "es": "La actualización renueva puntos clave de Vice City, refugios y viajes rápidos.",
+        "tr": "Son güncelleme Vice City noktalarını, sığınakları ve hızlı seyahat rotalarını yeniler."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "ai_gta6_mxenqzy4_1",
+      "gameId": "gta6",
+      "category": "guide",
+      "title": {
+        "en": "New GTA 6 Update Reveals Rare Vehicle Spawn Spots",
+        "ar": "تحديث GTA 6 الجديد يكشف مواقع ظهور المركبات النادرة",
+        "fr": "La mise à jour GTA 6 révèle des spawns de véhicules rares",
+        "es": "La actualización de GTA 6 revela spawns de autos raros",
+        "tr": "Yeni GTA 6 Güncellemesi Nadir Araç Konumlarını Gösteriyor"
+      },
+      "summary": {
+        "en": "Track today's updated supercar spawns and hidden heist gear across the map.",
+        "ar": "تتبع مواقع السيارات الخارقة المحدثة اليوم ومعدات السطو المخفية على الخريطة.",
+        "fr": "Repérez les supercars mises à jour aujourd'hui et l'équipement de braquage caché.",
+        "es": "Rastrea los nuevos puntos de superdeportivos y equipo de atraco oculto hoy.",
+        "tr": "Bugün güncellenen süper araç noktalarını ve gizli soygun ekipmanlarını takip edin."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "ai_gta6_mxenq6ht_0",
+      "gameId": "gta6",
+      "category": "secret",
+      "title": {
+        "en": "Hidden Keys Vault & Rare Hypercar Spawn Found",
+        "ar": "اكتشاف قبو كنوز مخفي وموقع ظهور سيارة خارقة نادرة",
+        "fr": "Coffre secret des Keys et hypercar rare trouvés",
+        "es": "Hallan bóveda secreta en los Cayos y hipercoche raro",
+        "tr": "Keys Gizli Kasası ve Nadir Süper Araba Bulundu"
+      },
+      "summary": {
+        "en": "Players pinpointed a sunken treasure vault and a midnight hypercar spawn near Vice Beach.",
+        "ar": "حدد اللاعبون قبو كنوز غارقاً وموقع ظهور سيارة خارقة ليلاً قرب شاطئ فايس.",
+        "fr": "Un coffre immergé et un point d'apparition d'hypercar nocturne repérés près de Vice Beach.",
+        "es": "Jugadores ubicaron una bóveda sumergida y un hipercoche nocturno cerca de Vice Beach.",
+        "tr": "Oyuncular Vice Beach yakınında batık bir hazine kasası ve gece süper araba noktası buldu."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "ai_gta6_mxenq6ht_1",
+      "gameId": "gta6",
+      "category": "guide",
+      "title": {
+        "en": "New Map Guide: Smuggler Tunnels & Secret Stashes",
+        "ar": "دليل خريطة جديد: أنفاق التهريب والمخابئ السرية",
+        "fr": "Nouveau guide : tunnels de contrebande et planques",
+        "es": "Nueva guía del mapa: túneles y escondites secretos",
+        "tr": "Yeni Harita Rehberi: Kaçakçı Tünelleri ve Zulalar"
+      },
+      "summary": {
+        "en": "Explore updated community routes covering underground bays, stash houses, and escape boats.",
+        "ar": "استكشف مسارات المجتمع المحدثة للخلجان السرية ومنازل التخبئة وقوارب الهروب.",
+        "fr": "Explorez les itinéraires mis à jour couvrant baies souterraines, planques et bateaux.",
+        "es": "Explora rutas actualizadas con bahías ocultas, casas de seguridad y lanchas de escape.",
+        "tr": "Yeraltı koyları, gizli evler ve kaçış teknelerini kapsayan güncel rotaları keşfedin."
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxemtclm_0",
+      "gameId": "gta6",
+      "category": "secret",
+      "title": {
+        "en": "Vice City Beach pier hidden stash locations mapped",
+        "ar": "تحديد مواقع المخبأ السري الجديد في رصيف شاطئ فايس سيتي"
+      },
+      "summary": {
+        "en": "Vice City Beach pier hidden stash locations mapped",
+        "ar": "تحديد مواقع المخبأ السري الجديد في رصيف شاطئ فايس سيتي"
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxemtclm_1",
+      "gameId": "rdr2",
+      "category": "secret",
+      "title": {
+        "en": "Hidden gold bar chest discovered inside Ambarino cave",
+        "ar": "اكتشاف صندوق سبائك ذهب مخفي داخل كهف أمبارينو"
+      },
+      "summary": {
+        "en": "Hidden gold bar chest discovered inside Ambarino cave",
+        "ar": "اكتشاف صندوق سبائك ذهب مخفي داخل كهف أمبارينو"
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxemtclm_2",
+      "gameId": "elden_ring",
+      "category": "update",
+      "title": {
+        "en": "Shadow Keep secret illusory wall path pinned on map",
+        "ar": "تحديد مسار الجدار الوهمي السري في قلعة الظل على الخريطة"
+      },
+      "summary": {
+        "en": "Shadow Keep secret illusory wall path pinned on map",
+        "ar": "تحديد مسار الجدار الوهمي السري في قلعة الظل على الخريطة"
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxemtclm_3",
+      "gameId": "gtav",
+      "category": "promo",
+      "title": {
+        "en": "Rare Declasse Drift Tampa spawns added near LS Docks",
+        "ar": "إضافة مواقع ظهور سيارة ديكلس دريفت تامبا قرب موانئ لوس سانتوس"
+      },
+      "summary": {
+        "en": "Rare Declasse Drift Tampa spawns added near LS Docks",
+        "ar": "إضافة مواقع ظهور سيارة ديكلس دريفت تامبا قرب موانئ لوس سانتوس"
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxemtclm_4",
+      "gameId": "witcher3",
+      "category": "guide",
+      "title": {
+        "en": "Velen sunken treasure markers updated in latest patch",
+        "ar": "تحديث علامات الكنوز الغارقة في فيلين مع التحديث الأخير"
+      },
+      "summary": {
+        "en": "Velen sunken treasure markers updated in latest patch",
+        "ar": "تحديث علامات الكنوز الغارقة في فيلين مع التحديث الأخير"
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxemtclm_5",
+      "gameId": "cyberpunk2077",
+      "category": "update",
+      "title": {
+        "en": "Dogtown hidden iconic weapon crate pin added to map",
+        "ar": "إضافة موقع صندوق الأسلحة الأيقونية المخفي في دوغتاون للخريطة"
+      },
+      "summary": {
+        "en": "Dogtown hidden iconic weapon crate pin added to map",
+        "ar": "إضافة موقع صندوق الأسلحة الأيقونية المخفي في دوغتاون للخريطة"
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxelvdfc_0",
+      "gameId": "gta6",
+      "category": "secret",
+      "title": {
+        "en": "Secret weapon cache discovered in the city center",
+        "ar": "اكتشاف مخبأ أسلحة سري جديد في وسط المدينة"
+      },
+      "summary": {
+        "en": "Secret weapon cache discovered in the city center",
+        "ar": "اكتشاف مخبأ أسلحة سري جديد في وسط المدينة"
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxelvdfc_1",
+      "gameId": "rdr2",
+      "category": "update",
+      "title": {
+        "en": "Updated maps for lost treasures in the Old West",
+        "ar": "تحديث خرائط الكنوز المفقودة في الغرب القديم"
+      },
+      "summary": {
+        "en": "Updated maps for lost treasures in the Old West",
+        "ar": "تحديث خرائط الكنوز المفقودة في الغرب القديم"
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxelvdfc_2",
+      "gameId": "elden_ring",
+      "category": "promo",
+      "title": {
+        "en": "Rare war vehicle dropped into the battlefield",
+        "ar": "إضافة مركبة حربية نادرة إلى ساحة المعركة"
+      },
+      "summary": {
+        "en": "Rare war vehicle dropped into the battlefield",
+        "ar": "إضافة مركبة حربية نادرة إلى ساحة المعركة"
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxelvdfc_3",
+      "gameId": "gtav",
+      "category": "guide",
+      "title": {
+        "en": "Map patches applied to fix terrain gaps and bugs",
+        "ar": "إصلاح فجوات الخريطة وتحسين الأداء العام"
+      },
+      "summary": {
+        "en": "Map patches applied to fix terrain gaps and bugs",
+        "ar": "إصلاح فجوات الخريطة وتحسين الأداء العام"
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxelvdfc_4",
+      "gameId": "witcher3",
+      "category": "secret",
+      "title": {
+        "en": "Rare ancient treasure found buried under ruins",
+        "ar": "العثور على كنز أثري مدفون تحت الأنقاض"
+      },
+      "summary": {
+        "en": "Rare ancient treasure found buried under ruins",
+        "ar": "العثور على كنز أثري مدفون تحت الأنقاض"
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxelvdfc_5",
+      "gameId": "cyberpunk2077",
+      "category": "promo",
+      "title": {
+        "en": "Armored transport vehicle dropped in Night City",
+        "ar": "وصول مركبة النقل المصفحة إلى منطقة نايت سيتي"
+      },
+      "summary": {
+        "en": "Armored transport vehicle dropped in Night City",
+        "ar": "وصول مركبة النقل المصفحة إلى منطقة نايت سيتي"
+      },
+      "publishedAt": "2026-12-08",
+      "aiGenerated": true
+    },
+    {
+      "id": "ai_gta6_mxdrbw0k_0",
+      "gameId": "gta6",
+      "category": "secret",
+      "title": {
+        "en": "Hidden Leonida Swamp Vault Holds Rare Classic Supercar",
+        "ar": "قبو سري في مستنقعات ليونيدا يخبئ سيارة خارقة نادرة",
+        "fr": "Un coffre caché dans les marais abrite une supercar rare",
+        "es": "Bóveda oculta en el pantano guarda un superdeportivo raro",
+        "tr": "Leonida Bataklığındaki Gizli Kasada Nadir Süper Araba"
+      },
+      "summary": {
+        "en": "Explore the flooded bunker east of Vice City to unlock the custom retro coupe.",
+        "ar": "استكشف المخبأ المغمور شرق فايس سيتي لفتح السيارة الكلاسيكية المعدلة.",
+        "fr": "Explorez le bunker inondé à l'est de Vice City pour débloquer ce coupé rétro.",
+        "es": "Explora el búnker inundado al este de Vice City para obtener este coupé retro.",
+        "tr": "Özel retro coupe'yi açmak için Vice City'nin doğusundaki sığınağı keşfedin."
+      },
+      "publishedAt": "2026-12-07",
+      "aiGenerated": true
+    },
+    {
+      "id": "ai_gta6_mxdrbw0k_1",
+      "gameId": "gta6",
+      "category": "guide",
+      "title": {
+        "en": "Interactive Map Guide: All 25 Coastal Treasure Stashes",
+        "ar": "دليل الخريطة التفاعلية: جميع مخابئ الكنوز الساحلية الـ 25",
+        "fr": "Guide de la carte : Les 25 trésors côtiers localisés",
+        "es": "Guía del mapa: Los 25 tesoros costeros ocultos",
+        "tr": "Etkileşimli Harita Rehberi: Tüm 25 Kıyı Hazine Noktası"
+      },
+      "summary": {
+        "en": "Pinpoint every submerged chest and hidden reef route across the Keys.",
+        "ar": "حدد موقع كل صندوق مغمور ومسار شعاب مخفي عبر جزر كيز.",
+        "fr": "Repérez chaque coffre immergé et récif caché à travers les Keys.",
+        "es": "Ubica cada cofre sumergido y ruta de arrecife secreta en los Cayos.",
+        "tr": "Keys bölgesindeki tüm batık sandıkları ve gizli resif rotalarını bulun."
+      },
+      "publishedAt": "2026-12-07",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxdrvyp8_0",
+      "gameId": "gta6",
+      "category": "secret",
+      "title": {
+        "en": "Secret weapon cache discovered in the city center",
+        "ar": "اكتشاف مخبأ أسلحة سري جديد في وسط المدينة"
+      },
+      "summary": {
+        "en": "Secret weapon cache discovered in the city center",
+        "ar": "اكتشاف مخبأ أسلحة سري جديد في وسط المدينة"
+      },
+      "publishedAt": "2026-12-07",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxdrvyp8_1",
+      "gameId": "rdr2",
+      "category": "promo",
+      "title": {
+        "en": "Rare armored stagecoach added to the western map region",
+        "ar": "إضافة عربة مدرعة نادرة إلى منطقة الخريطة الغربية"
+      },
+      "summary": {
+        "en": "Rare armored stagecoach added to the western map region",
+        "ar": "إضافة عربة مدرعة نادرة إلى منطقة الخريطة الغربية"
+      },
+      "publishedAt": "2026-12-07",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxdrvyp8_2",
+      "gameId": "elden_ring",
+      "category": "guide",
+      "title": {
+        "en": "Map update to fix boss arena terrain glitches",
+        "ar": "تحديث الخريطة لإصلاح ثغرات مناطق الزعماء"
+      },
+      "summary": {
+        "en": "Map update to fix boss arena terrain glitches",
+        "ar": "تحديث الخريطة لإصلاح ثغرات مناطق الزعماء"
+      },
+      "publishedAt": "2026-12-07",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxdrvyp8_3",
+      "gameId": "cyberpunk2077",
+      "category": "promo",
+      "title": {
+        "en": "New combat vehicle spotted in the Night City district",
+        "ar": "ظهور مركبة قتالية جديدة في حي نايت سيتي"
+      },
+      "summary": {
+        "en": "New combat vehicle spotted in the Night City district",
+        "ar": "ظهور مركبة قتالية جديدة في حي نايت سيتي"
+      },
+      "publishedAt": "2026-12-07",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxdrvyp8_4",
+      "gameId": "zelda_totk",
+      "category": "secret",
+      "title": {
+        "en": "Hidden cave discovered containing legendary treasures",
+        "ar": "اكتشاف كهف مخفي يحتوي على كنوز أسطورية"
+      },
+      "summary": {
+        "en": "Hidden cave discovered containing legendary treasures",
+        "ar": "اكتشاف كهف مخفي يحتوي على كنوز أسطورية"
+      },
+      "publishedAt": "2026-12-07",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxdrvyp8_5",
+      "gameId": "dayz",
+      "category": "guide",
+      "title": {
+        "en": "Patching camping zones and resource distribution balance",
+        "ar": "إصلاح مناطق التخييم وتوازن توزيع الموارد"
+      },
+      "summary": {
+        "en": "Patching camping zones and resource distribution balance",
+        "ar": "إصلاح مناطق التخييم وتوازن توزيع الموارد"
+      },
+      "publishedAt": "2026-12-07",
+      "aiGenerated": true
+    }
+  ]
 }
