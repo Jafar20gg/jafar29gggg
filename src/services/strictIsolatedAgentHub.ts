@@ -4,11 +4,15 @@ import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { handleFirestoreError, OperationType } from './communityMarkersService';
 import {
-  formatGeminiFriendlyError,
-  generateGeminiRestContent,
   isStaticHostingEnvironment,
   normalizeGeminiModelId,
 } from './geminiAdminService';
+import {
+  AiProviderId,
+  callSingleKeyByProvider,
+  detectAiProviderFromKey,
+  formatMultiProviderError,
+} from './aiProviderRouter';
 import { isOwnerAdminEmail } from '../config/backendConfig';
 import { loadOwnerGeminiKey } from './staticDataService';
 import { buildGuardrailsSystemPromptBlock } from './platformGuardrailsService';
@@ -100,6 +104,7 @@ export interface IsolatedApiKey {
   id: string;
   accountName: string;
   apiKey: string;
+  provider?: AiProviderId;
   channel: StrictAgentChannel;
   active: boolean;
   requestsCount: number;
@@ -300,7 +305,11 @@ export function getIsolatedKeys(): IsolatedApiKey[] {
       .filter((k): k is IsolatedApiKey => Boolean(k && typeof k.id === 'string' && typeof k.apiKey === 'string'))
       .slice(0, 60)
       .map((k) => {
-        const msg = (k.lastError || '').toLowerCase();
+        const withProvider: IsolatedApiKey = {
+          ...k,
+          provider: k.provider || detectAiProviderFromKey(k.apiKey),
+        };
+        const msg = (withProvider.lastError || '').toLowerCase();
         const isTransientMsg =
           msg.includes('503') ||
           msg.includes('429') ||
@@ -309,12 +318,12 @@ export function getIsolatedKeys(): IsolatedApiKey[] {
           msg.includes('ضغط طلبات') ||
           msg.includes('حصة');
         const cooldownExpiredOrStaleLong =
-          !k.cooldownUntilMs || now >= k.cooldownUntilMs || k.cooldownUntilMs - now > 10_000;
-        if ((isTransientMsg && cooldownExpiredOrStaleLong) || (k.cooldownUntilMs && cooldownExpiredOrStaleLong)) {
-          const { lastError: _dropErr, cooldownUntilMs: _dropCd, ...rest } = k;
-          return isTransientMsg ? rest : { ...rest, ...(k.lastError ? { lastError: k.lastError } : {}) };
+          !withProvider.cooldownUntilMs || now >= withProvider.cooldownUntilMs || withProvider.cooldownUntilMs - now > 10_000;
+        if ((isTransientMsg && cooldownExpiredOrStaleLong) || (withProvider.cooldownUntilMs && cooldownExpiredOrStaleLong)) {
+          const { lastError: _dropErr, cooldownUntilMs: _dropCd, ...rest } = withProvider;
+          return isTransientMsg ? rest : { ...rest, ...(withProvider.lastError ? { lastError: withProvider.lastError } : {}) };
         }
-        return k;
+        return withProvider;
       });
   } catch {
     return [];
@@ -328,6 +337,7 @@ export function saveIsolatedKeys(keys: IsolatedApiKey[]): IsolatedApiKey[] {
     ...k,
     accountName: k.accountName.trim().slice(0, 60) || 'API Account',
     apiKey: k.apiKey.trim(),
+    provider: k.provider || detectAiProviderFromKey(k.apiKey),
     requestsCount: Math.max(0, Number(k.requestsCount) || 0),
   }));
   try {
@@ -358,7 +368,11 @@ export function clearAllIsolatedKeyCooldowns(): IsolatedApiKey[] {
   return saveIsolatedKeys(cleaned);
 }
 
-export function markIsolatedKeySuccess(keyId: string, model?: string): void {
+export function markIsolatedKeySuccess(
+  keyId: string,
+  model?: string,
+  provider?: AiProviderId,
+): void {
   const now = Date.now();
   const currentAll = getIsolatedKeys();
   let changed = false;
@@ -373,6 +387,7 @@ export function markIsolatedKeySuccess(keyId: string, model?: string): void {
       lastUsedAtMs: now,
       lastSuccessAtMs: now,
       ...(model ? { lastHealthyModel: model } : {}),
+      ...(provider ? { provider } : {}),
     };
   });
   if (changed) {
@@ -747,12 +762,14 @@ export async function runOnIsolatedChannel(
         .filter(Boolean)
         .join('\n\n');
 
+      const candidateProvider = detectAiProviderFromKey(candidate.apiKey);
       const preferredOverride =
         channelRole.preferredModel && channelRole.preferredModel !== 'auto'
           ? normalizeGeminiModelId(channelRole.preferredModel)
           : undefined;
-      const response = await generateGeminiRestContent({
+      const response = await callSingleKeyByProvider({
         apiKey: candidate.apiKey,
+        provider: candidateProvider,
         model: opts.model || preferredOverride,
         prompt,
         systemInstruction: mergedSystemInstruction || undefined,
@@ -766,7 +783,7 @@ export async function runOnIsolatedChannel(
       }
 
       if (!candidate.isFallbackLegacy) {
-        markIsolatedKeySuccess(candidate.id, response.model);
+        markIsolatedKeySuccess(candidate.id, response.model, response.provider);
       }
 
       return {
@@ -775,7 +792,8 @@ export async function runOnIsolatedChannel(
         keyId: candidate.id,
       };
     } catch (err) {
-      const friendly = formatGeminiFriendlyError(err);
+      const candidateProvider = detectAiProviderFromKey(candidate.apiKey);
+      const friendly = formatMultiProviderError(err, candidateProvider);
       lastErr = friendly;
       const lower = friendly.message.toLowerCase();
       const isCooldown =

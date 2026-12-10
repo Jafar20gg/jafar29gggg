@@ -97,7 +97,9 @@ import {
   stripJsonCodeFence,
 } from './strictIsolatedAgentHub';
 import {
+  callAiWithMultiProviderFallback,
   callGeminiWithAgentFallback,
+  detectAiProviderFromKey,
   isSilentFailoverError,
   maskApiKeyLast4,
   resolvePrioritizedAgentKeys,
@@ -2977,5 +2979,189 @@ describe('Multi-Game Strict Isolation', () => {
       clearBackupProviderConfig();
     }
   }, 10_000);
-});
 
+  it('auto-detects all 6 AI providers from key prefixes while masking strictly to last 4 chars', () => {
+    expect(detectAiProviderFromKey('AIzaSyTestGeminiKey1234qGPA')).toBe('gemini');
+    expect(detectAiProviderFromKey('gsk_liveGroqSecretKey9876ABCD')).toBe('groq');
+    expect(detectAiProviderFromKey('sk-or-v1-openRouterSecret4321WXYZ')).toBe('openrouter');
+    expect(detectAiProviderFromKey('sk-ant-api03-anthropicSecret7777CLDE')).toBe('anthropic');
+    expect(detectAiProviderFromKey('xai-grokSecretKey8888GROK')).toBe('xai');
+    expect(detectAiProviderFromKey('sk-proj-openAiSecret5555OAI1')).toBe('openai');
+
+    expect(maskApiKey('gsk_liveGroqSecretKey9876qGPA')).toBe('••••qGPA');
+    expect(maskApiKeyLast4('sk-ant-api03-secret1234qGPA')).toBe('••••qGPA');
+  });
+
+  it('routes each key prefix to its matching provider endpoint, performs cross-provider silent failover, and exposes real HTTP errors on total failure', async () => {
+    localStorage.clear();
+    clearBackupProviderConfig();
+    resetGeminiModelHealthCache();
+
+    // A) Direct routing for Groq, OpenRouter, OpenAI, xAI Grok, and Anthropic Claude
+    const cases: Array<{ key: string; expectedUrl: string; provider: string; reply: unknown }> = [
+      {
+        key: 'gsk_directGroqKey1234GRQ1',
+        expectedUrl: 'https://api.groq.com/openai/v1/chat/completions',
+        provider: 'groq',
+        reply: { choices: [{ message: { content: 'OK_GROQ' } }] },
+      },
+      {
+        key: 'sk-or-v1-directOpenRouterOPR1',
+        expectedUrl: 'https://openrouter.ai/api/v1/chat/completions',
+        provider: 'openrouter',
+        reply: { choices: [{ message: { content: 'OK_OPENROUTER' } }] },
+      },
+      {
+        key: 'sk-proj-directOpenAiOAI1',
+        expectedUrl: 'https://api.openai.com/v1/chat/completions',
+        provider: 'openai',
+        reply: { choices: [{ message: { content: 'OK_OPENAI' } }] },
+      },
+      {
+        key: 'xai-directXaiGrokXAI1',
+        expectedUrl: 'https://api.x.ai/v1/chat/completions',
+        provider: 'xai',
+        reply: { choices: [{ message: { content: 'OK_XAI' } }] },
+      },
+      {
+        key: 'sk-ant-api03-directClaudeANT1',
+        expectedUrl: 'https://api.anthropic.com/v1/messages',
+        provider: 'anthropic',
+        reply: { content: [{ type: 'text', text: 'OK_ANTHROPIC' }] },
+      },
+    ];
+
+    const origFetch = globalThis.fetch;
+    try {
+      for (const item of cases) {
+        localStorage.clear();
+        saveIsolatedKeys([
+          {
+            id: `test_${item.provider}`,
+            accountName: `Slot ${item.provider}`,
+            apiKey: item.key,
+            channel: 'news_publish',
+            active: true,
+            requestsCount: 0,
+          },
+        ]);
+
+        let capturedUrl = '';
+        let capturedHeaders: Record<string, string> = {};
+        globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          capturedUrl = typeof input === 'string' ? input : input.toString();
+          capturedHeaders = (init?.headers as Record<string, string>) || {};
+          return new Response(JSON.stringify(item.reply), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }) as unknown as typeof fetch;
+
+        const res = await callAiWithMultiProviderFallback({
+          channel: 'news_publish',
+          prompt: 'ping',
+          allowBackupFallback: false,
+          allowEnvFallback: false,
+          allowServerFallback: false,
+        });
+        expect(capturedUrl).toBe(item.expectedUrl);
+        expect(res.providerUsed).toBe(item.provider);
+        expect(res.maskedKey).toBe(`••••${item.key.slice(-4)}`);
+        if (item.provider === 'anthropic') {
+          expect(capturedHeaders['x-api-key']).toBe(item.key);
+          expect(capturedHeaders['anthropic-version']).toBe('2023-06-01');
+        } else {
+          expect(capturedHeaders.Authorization).toBe(`Bearer ${item.key}`);
+        }
+      }
+
+      // B) Silent cross-provider failover: Gemini 503 -> Groq gsk_ dedicated key succeeds & resets errors
+      localStorage.clear();
+      saveIsolatedKeys([
+        {
+          id: 'sup_gem_1',
+          accountName: 'Supervisor Gemini',
+          apiKey: 'AIzaSyGeminiFailingKey503A',
+          channel: 'supervisor',
+          active: true,
+          requestsCount: 0,
+        },
+        {
+          id: 'sup_groq_2',
+          accountName: 'Supervisor Groq',
+          apiKey: 'gsk_supervisorGroqBackupKeyB',
+          channel: 'supervisor',
+          active: true,
+          requestsCount: 0,
+          lastError: 'Old error should clear',
+        },
+      ]);
+
+      globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.includes('generativelanguage.googleapis.com')) {
+          return new Response(
+            JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'Demand spike' } }),
+            { status: 503, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        if (url.includes('api.groq.com/openai/v1/chat/completions')) {
+          return new Response(
+            JSON.stringify({ choices: [{ message: { content: 'MULTI_PROVIDER_FAILOVER_OK' } }] }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        return new Response('Not Found', { status: 404 });
+      }) as unknown as typeof fetch;
+
+      const failoverRes = await callAiWithMultiProviderFallback({
+        channel: 'supervisor',
+        prompt: 'Check status',
+        allowBackupFallback: false,
+        allowEnvFallback: false,
+        allowServerFallback: false,
+      });
+      expect(failoverRes.text).toBe('MULTI_PROVIDER_FAILOVER_OK');
+      expect(failoverRes.providerUsed).toBe('groq');
+      expect(failoverRes.failoverCount).toBe(1);
+      const updatedKeys = getIsolatedKeys();
+      const groqSaved = updatedKeys.find((k) => k.id === 'sup_groq_2')!;
+      expect(groqSaved.provider).toBe('groq');
+      expect(groqSaved.requestsCount).toBe(1);
+      expect(groqSaved.lastError).toBeUndefined();
+      expect(groqSaved.cooldownUntilMs).toBeUndefined();
+
+      // C) Real HTTP error (e.g., 401 from OpenAI) is preserved verbatim, never masked as 503
+      localStorage.clear();
+      saveIsolatedKeys([
+        {
+          id: 'oai_bad_1',
+          accountName: 'Invalid OpenAI',
+          apiKey: 'sk-proj-invalidOpenAiKey401X',
+          channel: 'auto_coding',
+          active: true,
+          requestsCount: 0,
+        },
+      ]);
+      globalThis.fetch = vi.fn(async () => {
+        return new Response(
+          JSON.stringify({ error: { message: 'Incorrect API key provided' } }),
+          { status: 401, headers: { 'Content-Type': 'application/json' } },
+        );
+      }) as unknown as typeof fetch;
+
+      await expect(
+        callAiWithMultiProviderFallback({
+          channel: 'auto_coding',
+          prompt: 'Hello',
+          allowBackupFallback: false,
+          allowEnvFallback: false,
+          allowServerFallback: false,
+        }),
+      ).rejects.toThrow(/HTTP 401.*Incorrect API key provided/);
+    } finally {
+      globalThis.fetch = origFetch;
+      clearBackupProviderConfig();
+    }
+  }, 15_000);
+});

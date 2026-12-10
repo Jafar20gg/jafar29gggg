@@ -1,10 +1,17 @@
 import type { Schema } from '@google/genai';
 import {
-  formatGeminiFriendlyError,
-  generateGeminiRestContent,
   isStaticHostingEnvironment,
   normalizeGeminiModelId,
 } from './geminiAdminService';
+import {
+  AI_PROVIDER_META,
+  AiProviderId,
+  callSingleKeyByProvider,
+  detectAiProviderFromKey,
+  formatMultiProviderError,
+  getAiProviderMeta,
+  isKnownAiProviderPrefix,
+} from './aiProviderRouter';
 import { loadOwnerGeminiKey } from './staticDataService';
 import {
   getEffectiveChannelRole,
@@ -13,7 +20,19 @@ import {
   markIsolatedKeySuccess,
   StrictAgentChannel,
 } from './strictIsolatedAgentHub';
-import { callBackupProviderChat, loadBackupProviderConfig } from './fallbackProviderService';
+import {
+  callBackupProviderChat,
+  loadBackupProviderConfig,
+} from './fallbackProviderService';
+
+export {
+  AI_PROVIDER_META,
+  callSingleKeyByProvider,
+  detectAiProviderFromKey,
+  getAiProviderMeta,
+  isKnownAiProviderPrefix,
+};
+export type { AiProviderId };
 
 export type AgentKeyTier = 'dedicated' | 'general_backup' | 'env_fallback' | 'server_secret';
 
@@ -21,12 +40,13 @@ export interface PrioritizedAgentKeyCandidate {
   id: string;
   accountName: string;
   apiKey: string;
+  provider: AiProviderId;
   channel: StrictAgentChannel;
   tier: AgentKeyTier;
   maskedKey: string;
 }
 
-export interface CallGeminiAgentFallbackParams {
+export interface CallAiMultiProviderParams {
   channel: StrictAgentChannel;
   prompt: string;
   systemInstruction?: string;
@@ -43,7 +63,9 @@ export interface CallGeminiAgentFallbackParams {
   platformSummary?: string;
 }
 
-export interface CallGeminiAgentFallbackResult {
+export type CallGeminiAgentFallbackParams = CallAiMultiProviderParams;
+
+export interface CallAiMultiProviderResult {
   text: string;
   accountUsed: string;
   keyId: string;
@@ -51,7 +73,10 @@ export interface CallGeminiAgentFallbackResult {
   maskedKey: string;
   failoverCount: number;
   modelUsed?: string;
+  providerUsed?: AiProviderId;
 }
+
+export type CallGeminiAgentFallbackResult = CallAiMultiProviderResult;
 
 /**
  * Masks an API key exposing strictly its last 4 characters (`••••qGPA`).
@@ -124,7 +149,7 @@ export function isSilentFailoverError(err: unknown): boolean {
 /**
  * Resolves prioritized API keys for one of the 5 isolated agents in strict order:
  * 1) Dedicated keys assigned to that channel (ready keys first, least used first)
- * 2) General Owner backup key (`loadOwnerGeminiKey()` or explicit `apiKeyOverride`)
+ * 2) General Owner backup key (`loadOwnerGeminiKey()`, explicit `apiKeyOverride`, or owner backup provider key)
  * 3) Environment key fallback (`VITE_GEMINI_API_KEY` / server `GEMINI_API_KEY` when set)
  */
 export function resolvePrioritizedAgentKeys(
@@ -139,13 +164,16 @@ export function resolvePrioritizedAgentKeys(
   const seenKeys = new Set<string>();
   const ordered: PrioritizedAgentKeyCandidate[] = [];
 
-  const pushUnique = (candidate: PrioritizedAgentKeyCandidate) => {
+  const pushUnique = (
+    candidate: Omit<PrioritizedAgentKeyCandidate, 'provider'> & { provider?: AiProviderId },
+  ) => {
     const clean = candidate.apiKey.trim();
     if (clean.length < 10 || seenKeys.has(clean)) return;
     seenKeys.add(clean);
     ordered.push({
       ...candidate,
       apiKey: clean,
+      provider: candidate.provider || detectAiProviderFromKey(clean),
       maskedKey: maskApiKeyLast4(clean),
     });
   };
@@ -166,13 +194,14 @@ export function resolvePrioritizedAgentKeys(
       id: k.id,
       accountName: k.accountName,
       apiKey: k.apiKey,
+      provider: k.provider || detectAiProviderFromKey(k.apiKey),
       channel,
       tier: 'dedicated',
       maskedKey: maskApiKeyLast4(k.apiKey),
     });
   }
 
-  // Priority 2: Explicit override or General Owner Backup Key
+  // Priority 2: Explicit override, General Owner Backup Key, and configured Groq/OpenRouter backup key
   if (opts?.allowBackupFallback !== false) {
     const override = (opts?.apiKeyOverride || '').trim();
     if (override.length >= 10) {
@@ -197,6 +226,7 @@ export function resolvePrioritizedAgentKeys(
         maskedKey: maskApiKeyLast4(generalBackup),
       });
     }
+
   }
 
   // Priority 3: Build/Runtime Environment Key Fallback
@@ -218,18 +248,56 @@ export function resolvePrioritizedAgentKeys(
 }
 
 /**
- * Calls Gemini for a specific isolated agent channel with silent key failover across
- * Dedicated -> General Backup -> Env Key -> `/api/ai-agents/chat` server secret.
- * Rotates automatically on 429/Quota/503 without throwing noisy transient errors.
+ * Multi-provider AI execution engine with automatic provider routing (Gemini, Groq, OpenRouter,
+ * OpenAI, xAI Grok, Anthropic Claude) and silent cross-provider failover across:
+ * 1) Dedicated channel keys -> 2) General & Backup provider keys -> 3) Env key -> 4) Cross-channel healthy keys -> 5) Express server fallback.
  */
-export async function callGeminiWithAgentFallback(
-  params: CallGeminiAgentFallbackParams,
-): Promise<CallGeminiAgentFallbackResult> {
+export async function callAiWithMultiProviderFallback(
+  params: CallAiMultiProviderParams,
+): Promise<CallAiMultiProviderResult> {
   const candidates = resolvePrioritizedAgentKeys(params.channel, {
     apiKeyOverride: params.apiKeyOverride,
     allowBackupFallback: params.allowBackupFallback,
     allowEnvFallback: params.allowEnvFallback,
   });
+
+  // Also append active cross-channel keys as final client safety net when backup fallback is permitted
+  const seenKeyValues = new Set(candidates.map((c) => c.apiKey));
+  if (params.allowBackupFallback !== false) {
+    const crossChannelOrder: StrictAgentChannel[] = [
+      'health_guard',
+      'supervisor',
+      'auto_coding',
+      'data_secrets',
+      'news_publish',
+    ];
+    const crossKeys = getIsolatedKeys()
+      .filter(
+        (k) =>
+          k.active &&
+          k.channel !== params.channel &&
+          k.apiKey.trim().length >= 10 &&
+          !seenKeyValues.has(k.apiKey.trim()),
+      )
+      .sort(
+        (a, b) =>
+          crossChannelOrder.indexOf(a.channel) - crossChannelOrder.indexOf(b.channel),
+      );
+    for (const k of crossKeys) {
+      const clean = k.apiKey.trim();
+      if (seenKeyValues.has(clean)) continue;
+      seenKeyValues.add(clean);
+      candidates.push({
+        id: k.id,
+        accountName: `${k.accountName} (احتياط مشترك)`,
+        apiKey: clean,
+        provider: k.provider || detectAiProviderFromKey(clean),
+        channel: k.channel,
+        tier: 'general_backup',
+        maskedKey: maskApiKeyLast4(clean),
+      });
+    }
+  }
 
   const channelRole = getEffectiveChannelRole(params.channel);
   const mergedSystemInstruction = [channelRole?.systemInstruction, params.systemInstruction]
@@ -243,11 +311,15 @@ export async function callGeminiWithAgentFallback(
 
   let failoverCount = 0;
   let lastError: unknown = null;
+  const attemptNotes: string[] = [];
 
   for (const candidate of candidates) {
+    const provider = candidate.provider || detectAiProviderFromKey(candidate.apiKey);
+    const providerMeta = getAiProviderMeta(provider);
     try {
-      const response = await generateGeminiRestContent({
+      const response = await callSingleKeyByProvider({
         apiKey: candidate.apiKey,
+        provider,
         model: params.model || preferredOverride,
         prompt: params.prompt,
         systemInstruction: mergedSystemInstruction || undefined,
@@ -257,29 +329,31 @@ export async function callGeminiWithAgentFallback(
 
       const text = response.text?.trim();
       if (!text) {
-        throw new Error('استجابة فارغة من النموذج.');
+        throw new Error(`${providerMeta.shortLabel}: استجابة فارغة من النموذج.`);
       }
 
-      if (candidate.tier === 'dedicated') {
-        markIsolatedKeySuccess(candidate.id, response.model);
+      if (candidate.tier === 'dedicated' || candidate.id.startsWith('key_') || getIsolatedKeys().some((k) => k.id === candidate.id)) {
+        markIsolatedKeySuccess(candidate.id, response.model, response.provider);
       }
 
       return {
         text,
-        accountUsed: `${candidate.accountName} (${candidate.maskedKey})`,
+        accountUsed: `${candidate.accountName} (${providerMeta.shortLabel} ${candidate.maskedKey})`,
         keyId: candidate.id,
         tier: candidate.tier,
         maskedKey: candidate.maskedKey,
         failoverCount,
         modelUsed: response.model,
+        providerUsed: response.provider,
       };
     } catch (err) {
       failoverCount += 1;
-      const friendly = formatGeminiFriendlyError(err);
+      const friendly = formatMultiProviderError(err, provider);
       lastError = friendly;
+      attemptNotes.push(`${providerMeta.shortLabel} ${candidate.maskedKey}: ${friendly.message.slice(0, 120)}`);
       const silentCooldown = isSilentFailoverError(err) || isSilentFailoverError(friendly);
 
-      if (candidate.tier === 'dedicated') {
+      if (candidate.tier === 'dedicated' || getIsolatedKeys().some((k) => k.id === candidate.id)) {
         markIsolatedKeyFailure(candidate.id, friendly, silentCooldown, candidates.length > 1);
       }
     }
@@ -315,6 +389,7 @@ export async function callGeminiWithAgentFallback(
           maskedKey: '••••SERV',
           failoverCount,
           modelUsed: data.model,
+          providerUsed: 'gemini',
         };
       }
       if (!lastError && isJsonRes && data.error) {
@@ -327,10 +402,10 @@ export async function callGeminiWithAgentFallback(
     }
   }
 
-  // Free Backup Provider (Groq / OpenRouter) fallback when Gemini keys are all overloaded or unavailable
+  // Explicit configured Groq/OpenRouter backup provider fallback (in case custom model was specified there)
   if (params.allowBackupFallback !== false) {
     const backupCfg = loadBackupProviderConfig();
-    if (backupCfg && backupCfg.enabled) {
+    if (backupCfg && backupCfg.enabled && !seenKeyValues.has(backupCfg.apiKey.trim())) {
       try {
         const backupRes = await callBackupProviderChat({
           prompt: params.prompt,
@@ -341,10 +416,11 @@ export async function callGeminiWithAgentFallback(
           text: backupRes.text,
           accountUsed: backupRes.accountUsed,
           keyId: `backup_${backupRes.provider}`,
-          tier: 'server_secret',
-          maskedKey: backupCfg.apiKey.length > 4 ? `••••${backupCfg.apiKey.slice(-4)}` : '••••',
+          tier: 'general_backup',
+          maskedKey: maskApiKeyLast4(backupCfg.apiKey),
           failoverCount,
           modelUsed: backupRes.model,
+          providerUsed: backupRes.provider,
         };
       } catch (backupErr) {
         if (!lastError) {
@@ -354,7 +430,17 @@ export async function callGeminiWithAgentFallback(
     }
   }
 
-  throw lastError instanceof Error
-    ? lastError
-    : new Error(`تعذرت الاستجابة في قناة (${params.channel}) بعد فحص كافة المفاتيح المتاحة.`);
+  if (lastError instanceof Error) {
+    if (attemptNotes.length > 1 && !lastError.message.includes(attemptNotes[0].slice(0, 30))) {
+      throw new Error(`${lastError.message} (${attemptNotes.join(' || ')})`);
+    }
+    throw lastError;
+  }
+  throw new Error(`تعذرت الاستجابة في قناة (${params.channel}) بعد فحص كافة المفاتيح المتاحة.`);
+}
+
+export async function callGeminiWithAgentFallback(
+  params: CallGeminiAgentFallbackParams,
+): Promise<CallGeminiAgentFallbackResult> {
+  return callAiWithMultiProviderFallback(params);
 }

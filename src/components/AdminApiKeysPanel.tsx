@@ -45,11 +45,16 @@ import {
   updateSupervisorIssueStatus,
 } from '../services/supervisorAgent';
 import {
-  formatGeminiFriendlyError,
-  generateGeminiRestContent,
   getLastHealthyGeminiModel,
   resetGeminiModelHealthCache,
 } from '../services/geminiAdminService';
+import {
+  callSingleKeyByProvider,
+  detectAiProviderFromKey,
+  getAiProviderMeta,
+  isKnownAiProviderPrefix,
+} from '../services/agentKeyManager';
+import { formatMultiProviderError } from '../services/aiProviderRouter';
 import {
   CHANNEL_ROLE_DEFINITIONS,
   clearAllIsolatedKeyCooldowns,
@@ -328,11 +333,14 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
       return;
     }
 
+    const detectedProvider = detectAiProviderFromKey(trimmedKey);
+    const providerMeta = getAiProviderMeta(detectedProvider);
     const existingCount = keys.filter((k) => k.channel === channel).length;
     const nextItem: IsolatedApiKey = {
       id: `${channel}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       accountName: currentInput.accountName.trim() || `${sectionTitle} #${existingCount + 1}`,
       apiKey: trimmedKey,
+      provider: detectedProvider,
       channel,
       active: true,
       requestsCount: 0,
@@ -344,8 +352,8 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
     emitFeedback(
       'ok',
       isAr
-        ? `تم حفظ مفتاح "${nextItem.accountName}" داخل (${sectionTitle}).`
-        : `Saved "${nextItem.accountName}" inside (${sectionTitle}).`,
+        ? `تم حفظ مفتاح "${nextItem.accountName}" (${providerMeta.labelAr}) داخل (${sectionTitle}).`
+        : `Saved "${nextItem.accountName}" (${providerMeta.labelEn}) inside (${sectionTitle}).`,
     );
   };
 
@@ -355,13 +363,17 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
     setKeys(unfrozenKeys);
 
     const activeList = unfrozenKeys.filter((k) => k.active && k.apiKey.trim().length >= 10);
-    if (activeList.length === 0) {
+    const hasEnabledBackup = Boolean(
+      backupProviderCfg && backupProviderCfg.enabled && backupProviderCfg.apiKey.trim().length >= 10,
+    );
+
+    if (activeList.length === 0 && !hasEnabledBackup) {
       await syncKeysWithOptionalCloud(unfrozenKeys);
       emitFeedback(
         'err',
         isAr
-          ? 'تم تصفير التجميد، ولا توجد مفاتيح مفعّلة للفحص حالياً.'
-          : 'Cooldowns cleared, and no active API keys to test.',
+          ? 'تم تصفير الحالة، ولا توجد مفاتيح مفعّلة للفحص حالياً.'
+          : 'Status reset, and no active API keys to test.',
       );
       return;
     }
@@ -371,9 +383,11 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
     let lastSuccessModel: string | null = null;
     const nextKeys: IsolatedApiKey[] = [...unfrozenKeys];
     for (const item of activeList) {
+      const detectedProvider = item.provider || detectAiProviderFromKey(item.apiKey);
       try {
-        const res = await generateGeminiRestContent({
+        const res = await callSingleKeyByProvider({
           apiKey: item.apiKey,
+          provider: detectedProvider,
           prompt: 'Reply with OK',
         });
         passed += 1;
@@ -384,6 +398,7 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
           const { lastError: _dropErr, cooldownUntilMs: _dropCd, ...rest } = nextKeys[idx];
           nextKeys[idx] = {
             ...rest,
+            provider: res.provider,
             active: true,
             requestsCount: (nextKeys[idx].requestsCount || 0) + 1,
             lastUsedAtMs: now,
@@ -393,17 +408,31 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
         }
       } catch (err) {
         failed += 1;
-        const friendly = formatGeminiFriendlyError(err);
+        const friendly = formatMultiProviderError(err, detectedProvider);
         const idx = nextKeys.findIndex((x) => x.id === item.id);
         if (idx >= 0) {
           const { cooldownUntilMs: _dropCd, ...rest } = nextKeys[idx];
           nextKeys[idx] = {
             ...rest,
+            provider: detectedProvider,
             lastError: friendly.message.slice(0, 140),
           };
         }
       }
     }
+
+    if (hasEnabledBackup) {
+      try {
+        const bRes = await callBackupProviderChat({ prompt: 'Reply with OK' });
+        passed += 1;
+        lastSuccessModel = bRes.model;
+        setBackupProviderCfg(loadBackupProviderConfig());
+      } catch {
+        failed += 1;
+        setBackupProviderCfg(loadBackupProviderConfig());
+      }
+    }
+
     await syncKeysWithOptionalCloud(nextKeys);
     setTestingKeysBusy(false);
     const healthyModel = lastSuccessModel || getLastHealthyGeminiModel();
@@ -411,15 +440,15 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
       emitFeedback(
         'ok',
         isAr
-          ? `تم تصفير التجميد واختبار المفاتيح: ${passed} سليم ومفعل${failed > 0 ? ` · ${failed} تعذر` : ''}${healthyModel ? ` (النموذج: ${healthyModel})` : ''}.`
-          : `Cooldowns cleared & keys tested: ${passed} healthy & active${failed > 0 ? ` · ${failed} failed` : ''}${healthyModel ? ` (model: ${healthyModel})` : ''}.`,
+          ? `تم فحص وتصفير حالة المفاتيح: ${passed} سليم ومفعل${failed > 0 ? ` · ${failed} تعذر` : ''}${healthyModel ? ` (النموذج: ${healthyModel})` : ''}.`
+          : `All keys tested & reset: ${passed} healthy & active${failed > 0 ? ` · ${failed} failed` : ''}${healthyModel ? ` (model: ${healthyModel})` : ''}.`,
       );
     } else {
       emitFeedback(
         'err',
         isAr
-          ? `تم تصفير التجميد لكن تعذر الاتصال بـ (${failed}) مفتاح. تأكد من صلاحية المفتاح في Google AI Studio.`
-          : `Cooldowns cleared, but ${failed} tested key(s) failed. Verify key validity in Google AI Studio.`,
+          ? `تم تصفير الحالة لكن تعذر الاتصال بـ (${failed}) مفتاح. راجع السبب الظاهر في بطاقة كل مفتاح.`
+          : `Status reset, but ${failed} tested key(s) failed. Check each key card for exact error details.`,
       );
     }
   };
@@ -913,11 +942,11 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
               <span>
                 {testingKeysBusy
                   ? isAr
-                    ? 'جارٍ التصفير والاختبار...'
-                    : 'Resetting & Testing...'
+                    ? 'جارٍ الفحص وتصفير الحالة...'
+                    : 'Testing & Resetting...'
                   : isAr
-                    ? 'تصفير التجميد واختبار المفاتيح الآن'
-                    : 'Reset Cooldown & Test Keys Now'}
+                    ? 'فحص وتصفير حالة جميع المفاتيح'
+                    : 'Test & Reset All Keys Status'}
               </span>
             </button>
             <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
@@ -944,6 +973,14 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
             const sectionKeys = keys.filter((k) => k.channel === ch);
             const stats = channelStats[ch];
             const formVal = inputsByChannel[ch];
+            const trimmedFormKey = formVal.apiKey.trim();
+            const detectedFormProvider =
+              trimmedFormKey.length >= 3 ? detectAiProviderFromKey(trimmedFormKey) : null;
+            const detectedFormMeta = detectedFormProvider
+              ? getAiProviderMeta(detectedFormProvider)
+              : null;
+            const knownFormPrefix =
+              trimmedFormKey.length >= 3 && isKnownAiProviderPrefix(trimmedFormKey);
 
             return (
               <div
@@ -1011,6 +1048,28 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
                   </button>
                 </form>
 
+                {detectedFormMeta && (
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    {knownFormPrefix ? (
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-semibold ${detectedFormMeta.badgeClass}`}
+                      >
+                        <span>
+                          {isAr
+                            ? `تم التعرف تلقائياً: ${detectedFormMeta.labelAr}`
+                            : `Auto-detected: ${detectedFormMeta.labelEn}`}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">
+                        {isAr
+                          ? 'سيتم التعرف تلقائياً على المزود من بادئة المفتاح (AIza · gsk_ · sk-or- · sk-ant- · xai- · sk-)'
+                          : 'Provider is auto-detected from prefix (AIza · gsk_ · sk-or- · sk-ant- · xai- · sk-)'}
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 {/* Saved keys belonging exclusively to this section */}
                 <div className="divide-y divide-slate-800/80 rounded-lg border border-slate-800 bg-slate-950/75 px-3">
                   {sectionKeys.length === 0 ? (
@@ -1020,13 +1079,21 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
                         : 'No key saved for this section yet.'}
                     </p>
                   ) : (
-                    sectionKeys.map((k) => (
+                    sectionKeys.map((k) => {
+                      const keyProvider = k.provider || detectAiProviderFromKey(k.apiKey);
+                      const providerMeta = getAiProviderMeta(keyProvider);
+                      return (
                       <div
                         key={k.id}
                         className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
                       >
                         <div className="flex flex-wrap items-center gap-2 min-w-0">
                           <span className="font-medium text-slate-100">{k.accountName}</span>
+                          <span
+                            className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold ${providerMeta.badgeClass}`}
+                          >
+                            {providerMeta.shortLabel}
+                          </span>
                           <span aria-hidden="true" className="text-slate-600">·</span>
                           <span dir="ltr" className="font-mono text-slate-400">
                             {maskApiKey(k.apiKey)}
@@ -1095,7 +1162,8 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
                           </button>
                         </div>
                       </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
 
