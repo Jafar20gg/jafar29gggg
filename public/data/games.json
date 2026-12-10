@@ -147,6 +147,33 @@
           "tileSize": 256,
           "description": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي",
           "descriptionAr": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي"
+        },
+        {
+          "gameId": "gta6",
+          "mapId": "https_map_gtadb_org_yf2nk",
+          "name": "https://map.gtadb.org/",
+          "nameAr": "https://map.gtadb.org/",
+          "dataFile": "./data/maps/gta6_https_map_gtadb_org_yf2nk.json",
+          "dataFiles": [
+            "https://map.gtadb.org/"
+          ],
+          "sourceType": "iframe_embed",
+          "imageUrl": "https://map.gtadb.org/",
+          "sourceUrl": "https://map.gtadb.org/",
+          "backupSources": [
+            {
+              "sourceType": "iframe_embed",
+              "sourceUrl": "https://map.gtadb.org/"
+            }
+          ],
+          "coordWidth": 8000,
+          "coordHeight": 8000,
+          "minZoom": -3,
+          "maxNativeZoom": 5,
+          "maxZoom": 7,
+          "tileSize": 256,
+          "description": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي",
+          "descriptionAr": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي"
         }
       ]
     },
