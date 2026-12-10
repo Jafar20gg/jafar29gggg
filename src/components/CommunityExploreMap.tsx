@@ -30,16 +30,10 @@ import {
   ChevronRight,
   Ruler,
   Minus,
-  Link2,
   Sparkles,
-  Search,
-  Maximize2,
-  Minimize2,
-  Eye,
-  EyeOff,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Users,
+  LayoutGrid,
+  Link2,
+  BookmarkCheck,
 } from 'lucide-react';
 import {
   CommunityMarkerCategory,
@@ -67,7 +61,7 @@ import {
   getPlatformText,
   isRtlLocale,
   pickLocalizedText,
-} from '../i18n';
+} from '../i18n/platformI18n';
 import {
   checkBrowserSubmissionRateLimit,
   evaluateMarkerSubmissionRules,
@@ -75,11 +69,9 @@ import {
 import { uploadImageWithWebpAndCdn } from '../services/storageMeshService';
 import {
   getMarkerVerificationStatus,
-  loadFoundMarkerIds,
   loadScopedJson,
   saveScopedJson,
   shouldAutoDeleteMarker,
-  toggleFoundMarkerId,
 } from '../services/gameIsolation';
 import {
   castSingleVote,
@@ -111,15 +103,8 @@ import {
   autoAuditPendingMarkers,
   isAiAutopilotReady,
 } from '../services/aiAutopilotService';
-import { isOwnerAdminEmail, resolveActiveBackendProvider } from '../config/backendConfig';
-import { suggestMarkersAndSourcesWithGemini } from '../services/geminiAdminService';
-import { resolveChannelKeyCandidates } from '../services/strictIsolatedAgentHub';
-import {
-  importGameDataFromUrl,
-  loadUnifiedGameMap,
-  saveImportUrlForGame,
-  UnifiedGameMapPayload,
-} from '../services/urlAutoImporter';
+import { autoImportGameFromUrl } from '../services/autonomousSiteController';
+import { resolveActiveBackendProvider } from '../config/backendConfig';
 import {
   addVisitorMarker,
   addVisitorRoute,
@@ -132,10 +117,8 @@ import {
   getMarkerCooldownRemainingMs,
   getOrCreateVisitorUid,
   hideStaticMarker,
-  importVisitorMarkersBatch,
   incrementLocalAutoDeletedCount,
   loadHiddenStaticMarkerIds,
-  loadOwnerGeminiKey,
   loadPinnedStaticMarkerOverrides,
   loadVisitorMarkers,
   loadVisitorRoutes,
@@ -154,6 +137,16 @@ import {
   fetchSupabaseMapMarkers,
   updateSupabaseMarkerVoteCounts,
 } from '../services/supabaseAdapter';
+import {
+  buildUnifiedMapPayload,
+  CATALOG_UPDATED_EVENT,
+  discoverAndInjectNewSecrets,
+  loadUnifiedGameMap,
+  persistDiscoveredSecretsToGameStores,
+  saveUnifiedGameMap,
+  UnifiedGameMapPayload,
+} from '../services/autoMapSecretsInjector';
+import { UnifiedGameMapCanvas } from './UnifiedGameMapCanvas';
 
 export interface ExploreFocusRequest {
   markerId?: string;
@@ -177,31 +170,31 @@ interface CommunityExploreMapProps {
   onQuickMapOnly?: () => void;
   onQuickRestoreDefault?: () => void;
   onSelectPlatformLang?: (next: PlatformLocale) => void;
+  onAiUpdateNow?: () => Promise<void> | void;
+  aiUpdateBusy?: boolean;
+  onAutoImportUrl?: (url: string) => Promise<void> | void;
+  urlImportBusy?: boolean;
   hasPortalTabs?: boolean;
 }
 
 interface ExploreFilters {
-  categories?: CommunityMarkerCategory[];
-  category?: CommunityMarkerCategory | 'all';
+  category: CommunityMarkerCategory | 'all';
   status: MarkerVerificationStatus | 'all';
 }
 
-const ALL_CATEGORY_IDS: CommunityMarkerCategory[] = COMMUNITY_CATEGORIES.map((c) => c.id);
-
 const DEFAULT_FILTERS: ExploreFilters = {
-  categories: ALL_CATEGORY_IDS,
   category: 'all',
   status: 'all',
 };
 
-function resolveSelectedCategories(filters: ExploreFilters): CommunityMarkerCategory[] {
-  if (Array.isArray(filters.categories)) {
-    return filters.categories;
+function readFoundMarkerIds(gameId: string): string[] {
+  try {
+    const raw = localStorage.getItem(`found_markers_${gameId}`);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
   }
-  if (filters.category && filters.category !== 'all') {
-    return [filters.category];
-  }
-  return ALL_CATEGORY_IDS;
 }
 
 function escapeHtml(raw: string): string {
@@ -211,6 +204,46 @@ function escapeHtml(raw: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function mountTacticalGridLayer(map: L.Map): L.GridLayer {
+  const GridLayerClass = L.GridLayer.extend({
+    createTile(coords: L.Coords) {
+      const tile = document.createElement('canvas');
+      const size = this.getTileSize();
+      tile.width = size.x;
+      tile.height = size.y;
+      const ctx = tile.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#0b1220';
+        ctx.fillRect(0, 0, size.x, size.y);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = 1;
+        const step = 40;
+        for (let x = 0; x < size.x; x += step) {
+          ctx.beginPath();
+          ctx.moveTo(x + 0.5, 0);
+          ctx.lineTo(x + 0.5, size.y);
+          ctx.stroke();
+        }
+        for (let y = 0; y < size.y; y += step) {
+          ctx.beginPath();
+          ctx.moveTo(0, y + 0.5);
+          ctx.lineTo(size.x, y + 0.5);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.16)';
+        ctx.strokeRect(0.5, 0.5, size.x - 1, size.y - 1);
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillText(`${coords.x},${coords.y}`, 8, 16);
+      }
+      return tile;
+    },
+  });
+  const layer = new (GridLayerClass as unknown as new () => L.GridLayer)();
+  layer.addTo(map);
+  return layer;
 }
 
 export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
@@ -228,6 +261,10 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
   onQuickMapOnly,
   onQuickRestoreDefault,
   onSelectPlatformLang,
+  onAiUpdateNow,
+  aiUpdateBusy = false,
+  onAutoImportUrl,
+  urlImportBusy = false,
   hasPortalTabs = false,
 }) => {
   const isAr = isRtlLocale(lang);
@@ -249,78 +286,39 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     ? pickLocalizedText({ en: activeGame.name, ar: activeGame.nameAr }, lang, activeGame.name)
     : mapConfig.gameId;
   const dateLocale =
-    lang === 'ar'
-      ? 'ar-EG'
-      : lang === 'fr'
-      ? 'fr-FR'
-      : lang === 'es'
-      ? 'es-ES'
-      : lang === 'tr'
-      ? 'tr-TR'
-      : lang === 'ru'
-      ? 'ru-RU'
-      : 'en-US';
+    lang === 'ar' ? 'ar-EG' : lang === 'fr' ? 'fr-FR' : lang === 'es' ? 'es-ES' : lang === 'tr' ? 'tr-TR' : 'en-US';
   const mapTitle = pickLocalizedText({ en: mapConfig.name, ar: mapConfig.nameAr }, lang, mapConfig.name);
-  const workspaceRootRef = useRef<HTMLDivElement | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const routesLayerRef = useRef<L.LayerGroup | null>(null);
   const rulerLayerRef = useRef<L.LayerGroup | null>(null);
   const boundsRef = useRef<L.LatLngBounds | null>(null);
-  const baseZoomRef = useRef<number>(0);
 
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState<boolean>(false);
   const [isMyMarkersOnly, setIsMyMarkersOnly] = useState<boolean>(false);
   const [isRulerActive, setIsRulerActive] = useState<boolean>(false);
   const [rulerPoints, setRulerPoints] = useState<Array<{ x: number; z: number }>>([]);
-  const isOwner = Boolean(user && isOwnerAdminEmail(user.email));
-  const [urlImportOpen, setUrlImportOpen] = useState<boolean>(false);
-  const [quickImportUrl, setQuickImportUrl] = useState<string>('');
-  const [quickImportMode, setQuickImportMode] = useState<'secrets' | 'map' | 'both'>('both');
-  const [quickImportBusy, setQuickImportBusy] = useState<boolean>(false);
-  const [quickImportFeedback, setQuickImportFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [quickFetchBusy, setQuickFetchBusy] = useState<boolean>(false);
 
-  // OP.GG Sidebar, Search, Community Pins, Focus Mode, Fullscreen & Live Telemetry
-  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState<boolean>(() =>
-    loadScopedJson<boolean>(mapConfig.gameId, mapConfig.mapId, 'sidebar_open', true),
-  );
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [isCommunityPinsOnly, setIsCommunityPinsOnly] = useState<boolean>(false);
-  const [focusMode, setFocusMode] = useState<boolean>(false);
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [cursorCoords, setCursorCoords] = useState<{ x: number; z: number } | null>(null);
-  const [zoomPercent, setZoomPercent] = useState<number>(100);
-
-  // Scoped per-game, per-map UI filter preferences + collapsible state + player "Found" tracker
+  // Scoped per-game, per-map UI filter preferences + collapsible state
   const [filters, setFilters] = useState<ExploreFilters>(() =>
     loadScopedJson<ExploreFilters>(mapConfig.gameId, mapConfig.mapId, 'filters', DEFAULT_FILTERS),
   );
   const [filtersOpen, setFiltersOpen] = useState<boolean>(() =>
-    loadScopedJson<boolean>(mapConfig.gameId, mapConfig.mapId, 'filters_open', false),
+    loadScopedJson<boolean>(mapConfig.gameId, mapConfig.mapId, 'filters_open', true),
   );
-  const [foundMarkerIds, setFoundMarkerIds] = useState<string[]>(() =>
-    loadFoundMarkerIds(mapConfig.gameId, mapConfig.mapId),
+  const [foundIds, setFoundIds] = useState<string[]>(() =>
+    readFoundMarkerIds(mapConfig.gameId),
   );
-  const [isFoundOnly, setIsFoundOnly] = useState<boolean>(false);
 
   useEffect(() => {
     setFilters(
       loadScopedJson<ExploreFilters>(mapConfig.gameId, mapConfig.mapId, 'filters', DEFAULT_FILTERS),
     );
     setFiltersOpen(
-      loadScopedJson<boolean>(mapConfig.gameId, mapConfig.mapId, 'filters_open', false),
+      loadScopedJson<boolean>(mapConfig.gameId, mapConfig.mapId, 'filters_open', true),
     );
-    setDesktopSidebarOpen(
-      loadScopedJson<boolean>(mapConfig.gameId, mapConfig.mapId, 'sidebar_open', true),
-    );
-    setMobileDrawerOpen(false);
-    setSearchQuery('');
-    setIsCommunityPinsOnly(false);
-    setFoundMarkerIds(loadFoundMarkerIds(mapConfig.gameId, mapConfig.mapId));
-    setIsFoundOnly(false);
+    setFoundIds(readFoundMarkerIds(mapConfig.gameId));
   }, [mapConfig.gameId, mapConfig.mapId]);
 
   const updateFilters = useCallback(
@@ -333,14 +331,6 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     },
     [mapConfig.gameId, mapConfig.mapId],
   );
-
-  const toggleDesktopSidebar = useCallback(() => {
-    setDesktopSidebarOpen((prev) => {
-      const next = !prev;
-      saveScopedJson(mapConfig.gameId, mapConfig.mapId, 'sidebar_open', next);
-      return next;
-    });
-  }, [mapConfig.gameId, mapConfig.mapId]);
 
   const toggleFiltersOpen = useCallback(() => {
     setFiltersOpen((prev) => {
@@ -369,8 +359,13 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [imageReady, setImageReady] = useState<boolean>(false);
   const [imageFailed, setImageFailed] = useState<boolean>(false);
-  const [dismissedFallbackNotice, setDismissedFallbackNotice] = useState<boolean>(false);
-  const [sourceErrorMsg, setSourceErrorMsg] = useState<string | null>(null);
+  const [usingGridFallback, setUsingGridFallback] = useState<boolean>(false);
+  const [unifiedCanvasMode, setUnifiedCanvasMode] = useState<boolean>(false);
+  const [scanningSecrets, setScanningSecrets] = useState<boolean>(false);
+  const [localAiBusy, setLocalAiBusy] = useState<boolean>(false);
+  const [localUrlImportBusy, setLocalUrlImportBusy] = useState<boolean>(false);
+  const [urlImportBarOpen, setUrlImportBarOpen] = useState<boolean>(false);
+  const [urlImportInput, setUrlImportInput] = useState<string>('');
   const [fallbackIframeUrl, setFallbackIframeUrl] = useState<string | null>(null);
 
   // Interaction & rich form states
@@ -392,6 +387,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [moderationToast, setModerationToast] = useState<string | null>(null);
+  const [moderationToastIsError, setModerationToastIsError] = useState<boolean>(true);
 
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
   const [selectedImageBroken, setSelectedImageBroken] = useState<boolean>(false);
@@ -469,14 +465,8 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     [markers, selectedMarkerId],
   );
 
-  const selectedCategories = useMemo(() => resolveSelectedCategories(filters), [filters]);
-  const selectedCategorySet = useMemo(() => new Set(selectedCategories), [selectedCategories]);
-
   const activeFilterCount =
-    (selectedCategories.length < ALL_CATEGORY_IDS.length ? 1 : 0) +
-    (filters.status !== 'all' ? 1 : 0) +
-    (isCommunityPinsOnly ? 1 : 0) +
-    (searchQuery.trim() ? 1 : 0);
+    (filters.category !== 'all' ? 1 : 0) + (filters.status !== 'all' ? 1 : 0);
 
   // Cooldown ticker
   useEffect(() => {
@@ -501,6 +491,19 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     setActiveRouteId(null);
     setRouteDraftMode(false);
     setRouteDraftIds([]);
+    const savedUnified = loadUnifiedGameMap(mapConfig.gameId);
+    if (savedUnified?.markers?.length) {
+      persistDiscoveredSecretsToGameStores(
+        {
+          gameId: mapConfig.gameId,
+          mapId: mapConfig.mapId,
+          items: savedUnified.markers,
+          coordWidth: mapConfig.coordWidth,
+          coordHeight: mapConfig.coordHeight,
+        },
+        { emitEvent: false },
+      );
+    }
     setVisitorMarkers(loadVisitorMarkers(mapConfig.gameId, mapConfig.mapId));
     setVisitorRoutes(loadVisitorRoutes(mapConfig.gameId, mapConfig.mapId));
     setVisitorVotes(loadVisitorVotes(mapConfig.gameId, mapConfig.mapId));
@@ -566,6 +569,16 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     };
   }, [mapConfig.gameId, mapConfig.mapId, mapConfig.dataFile, mapConfig.dataFiles]);
 
+  // Refresh local visitor markers cleanly when external AI tools discover secrets
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onCatalogUpdate = () => {
+      setVisitorMarkers(loadVisitorMarkers(mapConfig.gameId, mapConfig.mapId));
+    };
+    window.addEventListener(CATALOG_UPDATED_EVENT, onCatalogUpdate);
+    return () => window.removeEventListener(CATALOG_UPDATED_EVENT, onCatalogUpdate);
+  }, [mapConfig.gameId, mapConfig.mapId]);
+
   // Reset user vote cache when user signs out / changes account
   useEffect(() => {
     setUserVotesByMarker({});
@@ -612,149 +625,18 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     };
   }, [selectedMarker, user?.uid, mapConfig.gameId, mapConfig.mapId]);
 
-  // Filtered markers (including OP.GG multi-select categories, instant search, community pins & Found tracker)
-  const foundSet = useMemo(() => new Set(foundMarkerIds), [foundMarkerIds]);
-
-  const communityPinsCount = useMemo(
-    () => markers.filter((m) => m.sourceScope !== 'static').length,
-    [markers],
-  );
-
+  // Filtered markers (including optional My Saved Pins filter)
   const filteredMarkers = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     return markers.filter((m) => {
       if (isMyMarkersOnly && m.authorUid !== myExplorerUid) return false;
-      if (isFoundOnly && !foundSet.has(m.id)) return false;
-      if (isCommunityPinsOnly && m.sourceScope === 'static') return false;
-      if (!selectedCategorySet.has(m.category)) return false;
+      if (filters.category !== 'all' && m.category !== filters.category) return false;
       if (filters.status !== 'all') {
         const status = getMarkerVerificationStatus(m.confirmCount, m.rejectCount);
         if (status !== filters.status) return false;
       }
-      if (q) {
-        const locTitle = pickLocalizedText(m.localizedTitle as LocalizedTextMap | undefined, lang, m.title);
-        const locDesc = pickLocalizedText(m.localizedDescription as LocalizedTextMap | undefined, lang, m.description);
-        const haystack = `${m.title} ${locTitle} ${m.description} ${locDesc} ${m.accessGuide || ''} ${m.authorName}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
       return true;
     });
-  }, [
-    markers,
-    filters.status,
-    selectedCategorySet,
-    isMyMarkersOnly,
-    myExplorerUid,
-    isFoundOnly,
-    foundSet,
-    isCommunityPinsOnly,
-    searchQuery,
-    lang,
-  ]);
-
-  const handleToggleCategory = useCallback(
-    (catId: CommunityMarkerCategory) => {
-      const next = selectedCategorySet.has(catId)
-        ? selectedCategories.filter((id) => id !== catId)
-        : [...selectedCategories, catId];
-      updateFilters({ categories: next, category: next.length === ALL_CATEGORY_IDS.length ? 'all' : next[0] || 'all' });
-    },
-    [selectedCategories, selectedCategorySet, updateFilters],
-  );
-
-  const handleSelectAllCategories = useCallback(() => {
-    updateFilters({ categories: ALL_CATEGORY_IDS, category: 'all' });
-  }, [updateFilters]);
-
-  const handleDeselectAllCategories = useCallback(() => {
-    updateFilters({ categories: [], category: 'all' });
-  }, [updateFilters]);
-
-  const handleToggleFoundMarker = useCallback(
-    (markerId: string) => {
-      const res = toggleFoundMarkerId(mapConfig.gameId, mapConfig.mapId, markerId);
-      setFoundMarkerIds(res.foundIds);
-    },
-    [mapConfig.gameId, mapConfig.mapId],
-  );
-
-  const handleOwnerQuickFetchSecrets = useCallback(async () => {
-    if (!isOwner || mapConfig.gameId === 'arma_reforger' || quickFetchBusy) return;
-    const key =
-      resolveChannelKeyCandidates('data_secrets')[0]?.apiKey ||
-      loadOwnerGeminiKey().trim();
-    if (!key) {
-      setUrlImportOpen(true);
-      setQuickImportFeedback({
-        type: 'err',
-        text: isAr
-          ? 'أضف مفتاح قسم الخرائط والأسرار في لوحة المالك أولاً، أو استخدم رابط صفحة مباشرة أدناه.'
-          : 'Add a Data & Secrets API key in Owner Panel first, or import directly from a URL below.',
-      });
-      return;
-    }
-
-    setQuickFetchBusy(true);
-    setQuickImportFeedback(null);
-    try {
-      const existingSnippet = markers
-        .slice(0, 15)
-        .map((m) => m.title)
-        .filter(Boolean)
-        .join(', ');
-      const res = await suggestMarkersAndSourcesWithGemini({
-        apiKey: key,
-        gameId: mapConfig.gameId,
-        gameName: gameDisplayName,
-        mapId: mapConfig.mapId,
-        mapName: mapTitle,
-        coordWidth: mapConfig.coordWidth || 8000,
-        coordHeight: mapConfig.coordHeight || 8000,
-        promptHint: existingSnippet
-          ? `Suggest 4 to 6 brand-new secrets, treasures, mysteries, or rare vehicles avoiding these existing titles: ${existingSnippet}`
-          : 'Suggest 4 to 6 exciting secrets, treasures, mysteries, or rare vehicles with accurate map coordinates and access guides.',
-      });
-      const added = importVisitorMarkersBatch(
-        mapConfig.gameId,
-        mapConfig.mapId,
-        res.suggestedMarkers || [],
-        'Secrets AI',
-        { mode: 'merge' },
-      );
-      setVisitorMarkers(loadVisitorMarkers(mapConfig.gameId, mapConfig.mapId));
-      setUrlImportOpen(true);
-      setQuickImportFeedback({
-        type: 'ok',
-        text: isAr
-          ? `تم جلب وإضافة +${added.length} مكان سري/كنز جديد بدون تكرار.`
-          : `Fetched and added +${added.length} new non-duplicate secret spots.`,
-      });
-    } catch (err) {
-      setUrlImportOpen(true);
-      setQuickImportFeedback({
-        type: 'err',
-        text:
-          err instanceof Error
-            ? err.message
-            : isAr
-            ? 'تعذر جلب الأماكن السرية الآن.'
-            : 'Could not fetch new secrets right now.',
-      });
-    } finally {
-      setQuickFetchBusy(false);
-    }
-  }, [
-    isOwner,
-    mapConfig.gameId,
-    mapConfig.mapId,
-    mapConfig.coordWidth,
-    mapConfig.coordHeight,
-    quickFetchBusy,
-    isAr,
-    gameDisplayName,
-    mapTitle,
-    markers,
-  ]);
+  }, [markers, filters, isMyMarkersOnly, myExplorerUid]);
 
   const rulerTotalDistance = useMemo(() => {
     if (rulerPoints.length < 2) return 0;
@@ -779,8 +661,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
 
     setImageReady(false);
     setImageFailed(false);
-    setDismissedFallbackNotice(false);
-    setSourceErrorMsg(null);
+    setUsingGridFallback(false);
     setFallbackIframeUrl(null);
 
     const bounds = L.latLngBounds(
@@ -798,108 +679,6 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
 
     const handleResize = () => {
       safeInvalidateSize(activeMap);
-    };
-
-    const attachCoordinateGridLayer = (targetMap: L.Map) => {
-      const accentColor = effectiveTheme.accent || '#38bdf8';
-      const TacticalGridLayer = L.GridLayer.extend({
-        createTile: (coords: L.Coords) => {
-          const tile = document.createElement('canvas');
-          const size = 256;
-          tile.width = size;
-          tile.height = size;
-          const ctx = tile.getContext('2d');
-          if (!ctx) return tile;
-
-          ctx.fillStyle = '#080e18';
-          ctx.fillRect(0, 0, size, size);
-
-          // Subtle sub-grid lines every 64px
-          ctx.strokeStyle = 'rgba(148, 163, 184, 0.11)';
-          ctx.lineWidth = 1;
-          for (let pos = 64; pos < size; pos += 64) {
-            ctx.beginPath();
-            ctx.moveTo(pos + 0.5, 0);
-            ctx.lineTo(pos + 0.5, size);
-            ctx.stroke();
-
-            ctx.beginPath();
-            ctx.moveTo(0, pos + 0.5);
-            ctx.lineTo(size, pos + 0.5);
-            ctx.stroke();
-          }
-
-          // Major tactical grid border + subtle coordinate crosshair
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.24)';
-          ctx.strokeRect(0.5, 0.5, size - 1, size - 1);
-
-          ctx.fillStyle = accentColor;
-          ctx.globalAlpha = 0.55;
-          ctx.font = '600 10px monospace';
-          ctx.fillText(`Z${coords.z} [${coords.x},${coords.y}]`, 8, 16);
-          ctx.globalAlpha = 1;
-          return tile;
-        },
-      });
-      const grid = new (TacticalGridLayer as unknown as new (opts?: L.GridLayerOptions) => L.GridLayer)({
-        tileSize: 256,
-        bounds,
-        noWrap: true,
-      });
-      grid.addTo(targetMap);
-      return grid;
-    };
-
-    const createBaseLeafletMap = (isXyzMode: boolean, tileSize = 256) => {
-      const worldSpan = Math.max(mapConfig.coordWidth, mapConfig.coordHeight);
-      const crs = isXyzMode
-        ? L.extend({}, L.CRS.Simple, {
-            transformation: new L.Transformation(
-              tileSize / worldSpan,
-              0,
-              -(tileSize / worldSpan),
-              tileSize,
-            ),
-          })
-        : L.CRS.Simple;
-
-      const map = L.map(container, {
-        crs,
-        minZoom: mapConfig.minZoom ?? (isXyzMode ? 0 : -4),
-        maxZoom: mapConfig.maxZoom ?? (isXyzMode ? 6 : 3),
-        zoomSnap: 0.25,
-        zoomDelta: 0.5,
-        wheelPxPerZoomLevel: 80,
-        zoomControl: false,
-        attributionControl: false,
-        maxBounds: bounds.pad(0.08),
-        maxBoundsViscosity: 0.85,
-      });
-
-      activeMap = map;
-      mapInstanceRef.current = map;
-
-      const routesGroup = L.layerGroup().addTo(map);
-      routesLayerRef.current = routesGroup;
-
-      const markersGroup = L.layerGroup().addTo(map);
-      markersLayerRef.current = markersGroup;
-
-      const rulerGroup = L.layerGroup().addTo(map);
-      rulerLayerRef.current = rulerGroup;
-
-      return map;
-    };
-
-    const finalizeMapMount = (map: L.Map) => {
-      map.fitBounds(bounds, { padding: [0, 0] });
-      baseZoomRef.current = map.getZoom();
-      setZoomPercent(100);
-      invalidateRafId = requestAnimationFrame(() => {
-        invalidateRafId = null;
-        safeInvalidateSize(map);
-      });
-      window.addEventListener('resize', handleResize);
     };
 
     const mountMap = async () => {
@@ -923,31 +702,51 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
         );
         if (cancelled) return;
 
-        if (!bestSource) {
-          const gridMap = createBaseLeafletMap(false);
-          attachCoordinateGridLayer(gridMap);
-          finalizeMapMount(gridMap);
-          setImageFailed(true);
-          setSourceErrorMsg(mapConfig.sourceUrl || mapConfig.imageUrl);
-          setImageReady(true);
-          return;
-        }
-
-        if (bestSource.sourceType === 'iframe_embed') {
+        if (bestSource?.sourceType === 'iframe_embed') {
           setFallbackIframeUrl(bestSource.sourceUrl);
           setImageReady(true);
           return;
         }
 
-        const isXyz = bestSource.sourceType === 'xyz_tiles';
-        const resolvedUrl = bestSource.sourceUrl;
+        const isXyz = bestSource?.sourceType === 'xyz_tiles';
+        const resolvedUrl = bestSource?.sourceUrl || '';
         const tileSize = mapConfig.tileSize || 256;
-        const map = createBaseLeafletMap(isXyz, tileSize);
+        const worldSpan = Math.max(mapConfig.coordWidth, mapConfig.coordHeight);
 
-        if (isXyz) {
+        const crs = isXyz
+          ? L.extend({}, L.CRS.Simple, {
+              transformation: new L.Transformation(
+                tileSize / worldSpan,
+                0,
+                -(tileSize / worldSpan),
+                tileSize,
+              ),
+            })
+          : L.CRS.Simple;
+
+        const map = L.map(container, {
+          crs,
+          minZoom: mapConfig.minZoom ?? (isXyz ? 0 : -4),
+          maxZoom: mapConfig.maxZoom ?? (isXyz ? 6 : 3),
+          zoomSnap: 0.25,
+          zoomDelta: 0.5,
+          wheelPxPerZoomLevel: 80,
+          zoomControl: false,
+          attributionControl: false,
+          maxBounds: bounds.pad(0.08),
+          maxBoundsViscosity: 0.85,
+        });
+
+        activeMap = map;
+        mapInstanceRef.current = map;
+
+        if (!bestSource || !resolvedUrl) {
+          mountTacticalGridLayer(map);
+          setUsingGridFallback(true);
+          setImageReady(true);
+        } else if (isXyz) {
           let loadedTiles = 0;
           let failedTiles = 0;
-          let switchedToGrid = false;
           const tileLayer = L.tileLayer(resolvedUrl, {
             minZoom: mapConfig.minZoom ?? 0,
             maxNativeZoom: mapConfig.maxNativeZoom ?? 4,
@@ -968,11 +767,9 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           });
           tileLayer.on('tileerror', () => {
             failedTiles += 1;
-            if (!cancelled && !switchedToGrid && loadedTiles === 0 && failedTiles >= 6) {
-              switchedToGrid = true;
+            if (!cancelled && loadedTiles === 0 && failedTiles >= 6) {
               recordProviderFailure(resolvedUrl);
               const safeImg = resolveRelativeAssetUrl(mapConfig.imageUrl || './assets/maps/urban_grid.jpg');
-              map.removeLayer(tileLayer);
               if (safeImg && safeImg !== resolvedUrl) {
                 emitCircuitFailover({
                   resourceKind: 'map',
@@ -984,21 +781,20 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
                   circuitTripped: true,
                   timestampMs: Date.now(),
                 });
-                const backupOverlay = L.imageOverlay(safeImg, bounds, { interactive: false }).addTo(map);
-                backupOverlay.on('error', () => {
+                map.removeLayer(tileLayer);
+                const fallbackOverlay = L.imageOverlay(safeImg, bounds, { interactive: false }).addTo(map);
+                fallbackOverlay.on('error', () => {
                   if (!cancelled) {
-                    map.removeLayer(backupOverlay);
-                    attachCoordinateGridLayer(map);
-                    setImageFailed(true);
-                    setSourceErrorMsg(resolvedUrl);
-                    setImageReady(true);
+                    map.removeLayer(fallbackOverlay);
+                    mountTacticalGridLayer(map);
+                    setUsingGridFallback(true);
                   }
                 });
                 setImageReady(true);
               } else {
-                attachCoordinateGridLayer(map);
-                setImageFailed(true);
-                setSourceErrorMsg(resolvedUrl);
+                map.removeLayer(tileLayer);
+                mountTacticalGridLayer(map);
+                setUsingGridFallback(true);
                 setImageReady(true);
               }
             }
@@ -1007,7 +803,6 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
             if (!cancelled) setImageReady(true);
           }, 900);
         } else {
-          let triedLocalBackup = false;
           const overlay = L.imageOverlay(resolvedUrl, bounds, {
             interactive: false,
           }).addTo(map);
@@ -1022,48 +817,73 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
             if (!cancelled) setImageReady(true);
           });
           overlay.on('error', () => {
-            if (cancelled) return;
-            recordProviderFailure(resolvedUrl);
-            const fallbackLocal = resolveRelativeAssetUrl(
-              activeGame?.genre === 'action_rpg'
-                ? './assets/maps/medieval_continent.jpg'
-                : './assets/maps/urban_grid.jpg',
-            );
-            if (!triedLocalBackup && fallbackLocal && fallbackLocal !== resolvedUrl) {
-              triedLocalBackup = true;
-              emitCircuitFailover({
-                resourceKind: 'map',
-                gameId: mapConfig.gameId,
-                mapId: mapConfig.mapId,
-                fromUrl: resolvedUrl,
-                toUrl: fallbackLocal,
-                usedBackupIndex: 0,
-                circuitTripped: true,
-                timestampMs: Date.now(),
-              });
-              overlay.setUrl(fallbackLocal);
-              setImageReady(true);
-            } else {
-              map.removeLayer(overlay);
-              attachCoordinateGridLayer(map);
-              setImageFailed(true);
-              setSourceErrorMsg(resolvedUrl);
-              setImageReady(true);
+            if (!cancelled) {
+              recordProviderFailure(resolvedUrl);
+              const fallbackLocal = resolveRelativeAssetUrl(
+                activeGame?.genre === 'action_rpg'
+                  ? './assets/maps/medieval_continent.jpg'
+                  : './assets/maps/urban_grid.jpg',
+              );
+              if (fallbackLocal && fallbackLocal !== resolvedUrl) {
+                emitCircuitFailover({
+                  resourceKind: 'map',
+                  gameId: mapConfig.gameId,
+                  mapId: mapConfig.mapId,
+                  fromUrl: resolvedUrl,
+                  toUrl: fallbackLocal,
+                  usedBackupIndex: 0,
+                  circuitTripped: true,
+                  timestampMs: Date.now(),
+                });
+                overlay.setUrl(fallbackLocal);
+                setImageReady(true);
+              } else {
+                map.removeLayer(overlay);
+                mountTacticalGridLayer(map);
+                setUsingGridFallback(true);
+                setImageReady(true);
+              }
             }
           });
         }
 
-        finalizeMapMount(map);
-      } catch (err) {
+        const routesGroup = L.layerGroup().addTo(map);
+        routesLayerRef.current = routesGroup;
+
+        const markersGroup = L.layerGroup().addTo(map);
+        markersLayerRef.current = markersGroup;
+
+        const rulerGroup = L.layerGroup().addTo(map);
+        rulerLayerRef.current = rulerGroup;
+
+        map.fitBounds(bounds, { padding: [0, 0] });
+        invalidateRafId = requestAnimationFrame(() => {
+          invalidateRafId = null;
+          safeInvalidateSize(map);
+        });
+        window.addEventListener('resize', handleResize);
+      } catch {
         if (!cancelled) {
-          const gridMap = activeMap || createBaseLeafletMap(false);
-          attachCoordinateGridLayer(gridMap);
-          finalizeMapMount(gridMap);
-          setImageFailed(true);
-          setSourceErrorMsg(
-            err instanceof Error ? err.message : mapConfig.sourceUrl || mapConfig.imageUrl,
-          );
-          setImageReady(true);
+          try {
+            const fallbackMap = L.map(container, {
+              crs: L.CRS.Simple,
+              minZoom: -4,
+              maxZoom: 3,
+              zoomControl: false,
+              attributionControl: false,
+            });
+            activeMap = fallbackMap;
+            mapInstanceRef.current = fallbackMap;
+            mountTacticalGridLayer(fallbackMap);
+            routesLayerRef.current = L.layerGroup().addTo(fallbackMap);
+            markersLayerRef.current = L.layerGroup().addTo(fallbackMap);
+            rulerLayerRef.current = L.layerGroup().addTo(fallbackMap);
+            fallbackMap.fitBounds(bounds, { padding: [0, 0] });
+            setUsingGridFallback(true);
+            setImageReady(true);
+          } catch {
+            setImageFailed(true);
+          }
         }
       }
     };
@@ -1118,36 +938,6 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     };
   }, [isAddMode, isRulerActive, mapConfig.coordWidth, mapConfig.coordHeight, imageReady]);
 
-  // 3b. Live Cursor X / Y & Zoom % HUD telemetry
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map) return;
-
-    const onMouseMove = (e: L.LeafletMouseEvent) => {
-      const x = Math.round(Math.max(0, Math.min(mapConfig.coordWidth, e.latlng.lng)));
-      const z = Math.round(Math.max(0, Math.min(mapConfig.coordHeight, e.latlng.lat)));
-      setCursorCoords({ x, z });
-    };
-    const onMouseOut = () => {
-      setCursorCoords(null);
-    };
-    const onZoomEnd = () => {
-      const base = baseZoomRef.current;
-      const current = map.getZoom();
-      const pct = Math.round(Math.pow(2, current - base) * 100);
-      setZoomPercent(Math.max(10, Math.min(1600, pct)));
-    };
-
-    map.on('mousemove', onMouseMove);
-    map.on('mouseout', onMouseOut);
-    map.on('zoomend', onZoomEnd);
-    return () => {
-      map.off('mousemove', onMouseMove);
-      map.off('mouseout', onMouseOut);
-      map.off('zoomend', onZoomEnd);
-    };
-  }, [mapConfig.coordWidth, mapConfig.coordHeight, imageReady]);
-
   // Cursor feedback for Add Mode & Ruler Mode
   useEffect(() => {
     const container = mapContainerRef.current;
@@ -1185,9 +975,11 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
       const cat = CATEGORY_META_BY_ID[marker.category] || COMMUNITY_CATEGORIES[0];
       const status = getMarkerVerificationStatus(marker.confirmCount, marker.rejectCount);
       const isSelected = marker.id === selectedMarkerId;
+      const isDiscovered = foundIds.includes(marker.id);
 
-      const statusRing =
-        status === 'verified'
+      const statusRing = isDiscovered
+        ? '#22c55e'
+        : status === 'verified'
           ? '#10b981'
           : status === 'disputed'
           ? '#ef4444'
@@ -1200,6 +992,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           border-radius: 9999px;
           background: ${cat.color};
           border: 2.5px solid ${marker.pinned ? '#38bdf8' : statusRing};
+          opacity: ${isDiscovered ? 0.78 : 1};
           box-shadow: 0 3px 12px rgba(0,0,0,0.75)${isSelected ? ', 0 0 0 4px rgba(251,191,36,0.35)' : ''};
           display: flex;
           align-items: center;
@@ -1209,7 +1002,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           font-size: ${isSelected ? 14 : 12}px;
           font-family: 'JetBrains Mono', monospace;
           transition: transform 0.15s ease;
-        ">${escapeHtml(cat.glyph)}</div>
+        ">${isDiscovered ? '✓' : escapeHtml(cat.glyph)}</div>
       `;
 
       const icon = L.divIcon({
@@ -1250,7 +1043,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
 
       leafletMarker.addTo(group);
     });
-  }, [filteredMarkers, selectedMarkerId, imageReady, routeDraftMode, lang]);
+  }, [filteredMarkers, selectedMarkerId, foundIds, imageReady, routeDraftMode, lang]);
 
   // 5b. Render active Exploration Route or Draft Route polyline + numbered step badges
   useEffect(() => {
@@ -1413,70 +1206,6 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     }
   }, []);
 
-  const handleResetAllFilters = useCallback(() => {
-    updateFilters(DEFAULT_FILTERS);
-    setSearchQuery('');
-    setIsFoundOnly(false);
-    setIsCommunityPinsOnly(false);
-    setIsMyMarkersOnly(false);
-    handleFitMap();
-  }, [updateFilters, handleFitMap]);
-
-  const handleToggleFullscreen = useCallback(() => {
-    const root = workspaceRootRef.current;
-    if (!root) return;
-    if (document.fullscreenElement === root) {
-      void document.exitFullscreen?.().catch(() => setIsFullscreen(false));
-      return;
-    }
-    if (typeof root.requestFullscreen === 'function') {
-      void root.requestFullscreen().catch(() => setIsFullscreen((v) => !v));
-    } else {
-      setIsFullscreen((v) => !v);
-    }
-  }, []);
-
-  useEffect(() => {
-    const onFsChange = () => {
-      const root = workspaceRootRef.current;
-      setIsFullscreen(Boolean(root && document.fullscreenElement === root));
-    };
-    document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'f' && e.key !== 'F') return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      e.preventDefault();
-      handleToggleFullscreen();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleToggleFullscreen]);
-
-  // Reflow Leaflet viewport whenever OP.GG sidebar, focus mode, or fullscreen changes
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const map = mapInstanceRef.current;
-      if (map && map.getPane('mapPane')) {
-        map.invalidateSize();
-      }
-    }, 80);
-    return () => window.clearTimeout(timer);
-  }, [desktopSidebarOpen, focusMode, isFullscreen]);
-
   const handleZoomIn = useCallback(() => {
     mapInstanceRef.current?.zoomIn();
   }, []);
@@ -1493,6 +1222,140 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
       return next;
     });
   }, []);
+
+  const unifiedPayload = useMemo<UnifiedGameMapPayload>(
+    () =>
+      buildUnifiedMapPayload({
+        game: activeGame || {
+          id: mapConfig.gameId,
+          name: mapConfig.name,
+          nameAr: mapConfig.nameAr,
+          shortName: mapConfig.gameId,
+          badgeText: mapConfig.gameId,
+          mode: 'community_explore',
+          storageNamespace: mapConfig.gameId,
+        },
+        mapConfig,
+        markers,
+        lang: lang === 'tr' ? 'en' : lang,
+      }),
+    [activeGame, mapConfig, markers, lang],
+  );
+
+  const handleDiscoverNewSecrets = useCallback(async () => {
+    if (mapConfig.gameId === 'arma_reforger' || scanningSecrets) return;
+    setScanningSecrets(true);
+    try {
+      const langKey = lang === 'tr' ? 'en' : lang;
+      const { addedCount, newMarkers } = await discoverAndInjectNewSecrets(unifiedPayload, langKey);
+      setModerationToastIsError(false);
+      if (addedCount > 0) {
+        setVisitorMarkers(loadVisitorMarkers(mapConfig.gameId, mapConfig.mapId));
+        const preview = newMarkers
+          .slice(0, 4)
+          .map((m) => m.title[langKey] || m.title.ar || m.title.en)
+          .join(' · ');
+        setModerationToast(
+          isAr
+            ? `تم اكتشاف وإضافة ${addedCount} مكان سري جديد على الخريطة (${preview}).`
+            : `Discovered and added ${addedCount} new secret spot(s) to the map (${preview}).`,
+        );
+      } else {
+        setModerationToast(
+          isAr
+            ? 'تم الفحص؛ لا توجد أماكن سرية جديدة إضافية حالياً.'
+            : 'Scan complete; no additional new secrets found right now.',
+        );
+      }
+      setTimeout(() => setModerationToast(null), 5000);
+    } catch (err) {
+      setModerationToastIsError(true);
+      setModerationToast(
+        err instanceof Error
+          ? err.message
+          : isAr
+            ? 'تعذر جلب الأماكن السرية الجديدة حالياً.'
+            : 'Failed to scan for new secret spots.',
+      );
+      setTimeout(() => setModerationToast(null), 6000);
+    } finally {
+      setScanningSecrets(false);
+    }
+  }, [mapConfig.gameId, mapConfig.mapId, scanningSecrets, lang, unifiedPayload, isAr]);
+
+  const handleToggleDiscovered = useCallback(
+    (markerId: string) => {
+      const key = `found_markers_${mapConfig.gameId}`;
+      const current = readFoundMarkerIds(mapConfig.gameId);
+      const next = current.includes(markerId)
+        ? current.filter((id) => id !== markerId)
+        : [...current, markerId];
+      try {
+        localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      setFoundIds(next);
+    },
+    [mapConfig.gameId],
+  );
+
+  const effectiveAiUpdateBusy = aiUpdateBusy || localAiBusy;
+  const effectiveUrlImportBusy = urlImportBusy || localUrlImportBusy;
+
+  const handleTriggerAiUpdateNow = useCallback(async () => {
+    if (mapConfig.gameId === 'arma_reforger' || effectiveAiUpdateBusy) return;
+    if (onAiUpdateNow) {
+      await onAiUpdateNow();
+      return;
+    }
+    setLocalAiBusy(true);
+    try {
+      await handleDiscoverNewSecrets();
+    } finally {
+      setLocalAiBusy(false);
+    }
+  }, [mapConfig.gameId, effectiveAiUpdateBusy, onAiUpdateNow, handleDiscoverNewSecrets]);
+
+  const handleTriggerAutoImportUrl = useCallback(
+    async (rawUrl: string) => {
+      if (mapConfig.gameId === 'arma_reforger' || effectiveUrlImportBusy) return;
+      if (onAutoImportUrl) {
+        await onAutoImportUrl(rawUrl);
+        return;
+      }
+      setLocalUrlImportBusy(true);
+      try {
+        const res = await autoImportGameFromUrl({
+          url: rawUrl,
+          user,
+          skipGitHubPush: true,
+        });
+        setVisitorMarkers(loadVisitorMarkers(mapConfig.gameId, mapConfig.mapId));
+        setModerationToastIsError(false);
+        setModerationToast(
+          isAr
+            ? `تم فك الرابط واستيراد ${res.markersAdded} موقعاً لـ ${res.game.nameAr || res.game.name}.`
+            : `Unwrapped URL and imported ${res.markersAdded} spot(s) for ${res.game.name}.`,
+        );
+        setTimeout(() => setModerationToast(null), 5000);
+      } catch (err) {
+        setModerationToastIsError(true);
+        setModerationToast(
+          err instanceof Error
+            ? err.message
+            : isAr
+              ? 'تعذر الاستيراد التلقائي من الرابط.'
+              : 'Failed to auto-import URL.',
+        );
+        setTimeout(() => setModerationToast(null), 6000);
+        throw err;
+      } finally {
+        setLocalUrlImportBusy(false);
+      }
+    },
+    [mapConfig.gameId, mapConfig.mapId, effectiveUrlImportBusy, onAutoImportUrl, user, isAr],
+  );
 
   const handleDraftImageFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1883,244 +1746,13 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     );
   };
 
-  const foundInCurrentMapCount = useMemo(
-    () => foundMarkerIds.filter((id) => markers.some((m) => m.id === id)).length,
-    [foundMarkerIds, markers],
-  );
-
-  const renderFilterSidebarBody = (isMobileDrawer: boolean) => (
-    <div
-      data-testid={isMobileDrawer ? 'opgg-mobile-drawer-body' : 'opgg-desktop-sidebar'}
-      className="flex flex-col h-full min-h-0 bg-[#090D14]/95 text-slate-100"
-    >
-      {/* Sidebar Header */}
-      <div className="px-3.5 py-3 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
-        <div className="min-w-0">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-            {gameDisplayName}
-          </div>
-          <div className="text-sm font-bold text-white truncate flex items-center gap-2">
-            <span className="truncate">{mapTitle}</span>
-            <span className="font-mono text-xs text-amber-300 tabular-nums shrink-0">
-              {filteredMarkers.length}/{markers.length}
-            </span>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => (isMobileDrawer ? setMobileDrawerOpen(false) : toggleDesktopSidebar())}
-          aria-label={t.dismissLabel}
-          className="min-w-[44px] min-h-[44px] rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-300 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
-        >
-          {isMobileDrawer ? <X className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
-        {/* Live Instant Search */}
-        <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={
-              isAr ? 'ابحث في النقاط والأسرار...' : 'Search secrets, loot, spots...'
-            }
-            data-testid="opgg-map-search-input"
-            className="w-full min-h-[44px] ps-9 pe-9 rounded-xl bg-slate-900/90 border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label={t.dismissLabel}
-              className="absolute top-1/2 -translate-y-1/2 end-2 p-1.5 text-slate-400 hover:text-white cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        {/* All / Deselect All / Reset */}
-        <div className="grid grid-cols-3 gap-1.5">
-          <button
-            type="button"
-            data-testid="opgg-select-all-btn"
-            onClick={handleSelectAllCategories}
-            className={`min-h-[44px] px-2 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
-              selectedCategories.length === ALL_CATEGORY_IDS.length
-                ? 'bg-amber-400 text-slate-950 border-amber-300'
-                : 'bg-slate-900 hover:bg-slate-800 text-slate-200 border-white/10'
-            }`}
-          >
-            {isAr ? 'الكل' : 'All'}
-          </button>
-          <button
-            type="button"
-            data-testid="opgg-deselect-all-btn"
-            onClick={handleDeselectAllCategories}
-            className={`min-h-[44px] px-2 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
-              selectedCategories.length === 0
-                ? 'bg-rose-500/20 text-rose-200 border-rose-400/40'
-                : 'bg-slate-900 hover:bg-slate-800 text-slate-200 border-white/10'
-            }`}
-          >
-            {isAr ? 'إلغاء الكل' : 'None'}
-          </button>
-          <button
-            type="button"
-            data-testid="opgg-reset-all-btn"
-            onClick={handleResetAllFilters}
-            className="min-h-[44px] px-2 rounded-xl text-[11px] font-bold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-white/10 transition-colors flex items-center justify-center gap-1 cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3 text-amber-400 shrink-0" />
-            <span>{isAr ? 'إعادة تعيين' : 'Reset'}</span>
-          </button>
-        </div>
-
-        {/* Category Multi-Select List (6 Categories + Counts) */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400 px-0.5">
-            <span>{t.exploreFilterCategory}</span>
-            <span className="font-mono tabular-nums">
-              {selectedCategories.length}/{ALL_CATEGORY_IDS.length}
-            </span>
-          </div>
-          <div className="space-y-1.5">
-            {COMMUNITY_CATEGORIES.map((cat) => {
-              const active = selectedCategorySet.has(cat.id);
-              const count = markers.filter((m) => m.category === cat.id).length;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  data-testid={`opgg-cat-${cat.id}`}
-                  onClick={() => handleToggleCategory(cat.id)}
-                  className={`w-full min-h-[44px] px-3 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-slate-800/90 text-white border-white/20'
-                      : 'bg-slate-950/60 text-slate-400 border-white/5 hover:bg-slate-900/70 hover:text-slate-200'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: cat.color, opacity: active ? 1 : 0.35 }}
-                    />
-                    <span className="truncate">{getCategoryLabel(cat.id, lang)}</span>
-                  </span>
-                  <span className="font-mono text-[11px] tabular-nums shrink-0 text-slate-300">
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Special Views: Community Pins & Found Tracker */}
-        <div className="space-y-1.5 pt-2 border-t border-white/10">
-          <button
-            type="button"
-            data-testid="opgg-community-pins-btn"
-            onClick={() => setIsCommunityPinsOnly((v) => !v)}
-            className={`w-full min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-              isCommunityPinsOnly
-                ? 'bg-sky-500/20 text-sky-200 border-sky-400/50'
-                : 'bg-slate-900/80 text-slate-200 border-white/10 hover:bg-slate-800'
-            }`}
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              <Users className="w-4 h-4 text-sky-400 shrink-0" />
-              <span className="truncate">{isAr ? 'دبابيس المجتمع' : 'Community Pins'}</span>
-            </span>
-            <span className="font-mono text-[11px] tabular-nums">{communityPinsCount}</span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="map-found-filter-btn"
-            onClick={() => setIsFoundOnly((v) => !v)}
-            className={`w-full min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-              isFoundOnly
-                ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
-                : 'bg-slate-900/80 text-emerald-300 border-emerald-500/25 hover:bg-slate-800'
-            }`}
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span className="truncate">{isAr ? 'مكتشفة' : 'Found'}</span>
-            </span>
-            <span className="font-mono text-[11px] tabular-nums">
-              {foundInCurrentMapCount}/{markers.length}
-            </span>
-          </button>
-        </div>
-
-        {/* Verification Status Select */}
-        <div className="space-y-1.5 pt-2 border-t border-white/10">
-          <label
-            htmlFor={isMobileDrawer ? 'opgg-status-mobile' : 'opgg-status-desktop'}
-            className="text-[11px] font-semibold text-slate-400 block"
-          >
-            {t.exploreFilterStatus}
-          </label>
-          <select
-            id={isMobileDrawer ? 'opgg-status-mobile' : 'opgg-status-desktop'}
-            aria-label={t.exploreFilterStatus}
-            value={filters.status}
-            onChange={(e) =>
-              updateFilters({ status: e.target.value as MarkerVerificationStatus | 'all' })
-            }
-            className="w-full min-h-[44px] px-3 rounded-xl bg-slate-900 border border-white/10 text-xs font-semibold text-slate-100 focus:outline-none focus:border-amber-400"
-          >
-            <option value="all">{t.exploreAllStatuses}</option>
-            <option value="verified">{t.exploreStatusVerified}</option>
-            <option value="pending">{t.exploreStatusPending}</option>
-            <option value="disputed">{t.exploreStatusDisputed}</option>
-          </select>
-        </div>
-      </div>
-    </div>
-  );
-
   return (
     <div
-      ref={workspaceRootRef}
       style={themeVars}
-      className={`flex flex-row flex-1 min-h-0 w-full bg-[#070b11] overflow-hidden select-none ${
-        isFullscreen ? 'fixed inset-0 z-[1200] h-dvh' : 'relative h-full'
-      }`}
+      className="relative flex-1 min-h-0 h-full w-full bg-[#070b11] overflow-hidden select-none"
       dir={isAr ? 'rtl' : 'ltr'}
     >
-      {/* Desktop OP.GG Filter Sidebar (Open by default >= lg, hidden in Focus Mode) */}
-      {!focusMode && desktopSidebarOpen && ui.showFilterBar && mapConfig.gameId !== 'arma_reforger' && (
-        <aside className="hidden lg:flex w-[280px] shrink-0 h-full border-e border-white/10 z-[810] flex-col">
-          {renderFilterSidebarBody(false)}
-        </aside>
-      )}
-
-      {/* Mobile Slide-Over Filter Drawer (< lg) */}
-      {!focusMode && mobileDrawerOpen && mapConfig.gameId !== 'arma_reforger' && (
-        <div className="lg:hidden fixed inset-0 z-[1025] flex" role="dialog" aria-modal="true">
-          <div
-            className="w-[300px] max-w-[86vw] h-full border-e border-white/10 shadow-2xl flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {renderFilterSidebarBody(true)}
-          </div>
-          <div
-            className="flex-1 bg-slate-950/70 backdrop-blur-xs"
-            onClick={() => setMobileDrawerOpen(false)}
-          />
-        </div>
-      )}
-
-      {/* Main Map Viewport Pane */}
-      <div className="relative flex-1 min-w-0 h-full overflow-hidden bg-[#070b11]">
       {/* Unified Quick Control Menu across all games */}
-      {!focusMode && (
       <ThreeDotMenu
         isOpen={isQuickMenuOpen}
         onToggle={() => setIsQuickMenuOpen((v) => !v)}
@@ -2143,7 +1775,8 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
         }}
         onQuickRestoreDefault={() => {
           onQuickRestoreDefault?.();
-          handleResetAllFilters();
+          setIsMyMarkersOnly(false);
+          updateFilters(DEFAULT_FILTERS);
         }}
         onToggleRuler={handleToggleRuler}
         isRulerActive={isRulerActive}
@@ -2164,58 +1797,70 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           setExplorersOpen((v) => !v);
           setRoutesOpen(false);
         }}
+        onAiUpdateNow={mapConfig.gameId !== 'arma_reforger' ? handleTriggerAiUpdateNow : undefined}
+        aiUpdateBusy={effectiveAiUpdateBusy}
+        onAutoImportUrl={mapConfig.gameId !== 'arma_reforger' ? handleTriggerAutoImportUrl : undefined}
+        urlImportBusy={effectiveUrlImportBusy}
       />
-      )}
 
-      {/* Full-Screen Leaflet Canvas (or Automatic Fallback Iframe if all image sources fell back to iframe) */}
-      <div ref={mapContainerRef} className={`w-full h-full z-0 ${fallbackIframeUrl ? 'hidden' : ''}`} />
-      {fallbackIframeUrl && (
-        <iframe
-          src={fallbackIframeUrl}
-          title={mapTitle}
-          sandbox="allow-scripts allow-same-origin allow-popups"
-          referrerPolicy="no-referrer-when-downgrade"
-          className="w-full h-full border-0 bg-[#070b11] z-0"
-        />
-      )}
-
-      {/* Initial Map Loading Overlay */}
-      {!imageReady && !imageFailed && (
-        <div className="absolute inset-0 z-[500] flex items-center justify-center bg-[#070b11]/80 pointer-events-none">
-          <div className="px-4 py-2.5 rounded-2xl bg-slate-950/85 backdrop-blur-xl border border-white/10 text-xs font-semibold text-slate-200 shadow-2xl">
-            {t.exploreStatusLoadingMap}
-          </div>
-        </div>
-      )}
-
-      {/* Non-blocking Coordinate Grid Fallback Banner (never blocks Reset, markers, or zoom) */}
-      {imageFailed && !dismissedFallbackNotice && (
+      {/* Full-Screen Leaflet Canvas (or Automatic Fallback Iframe / Unified Canvas) */}
+      {unifiedCanvasMode || imageFailed ? (
         <div
-          data-testid="map-grid-fallback-banner"
-          className="absolute bottom-[74px] start-3 z-[790] pointer-events-none max-w-[calc(100vw-5rem)] sm:max-w-sm"
+          className={`w-full h-full overflow-y-auto bg-[#070b11] px-3 sm:px-6 pb-6 ${
+            hasPortalTabs || !ui.showTopBar ? 'pt-14 sm:pt-16' : 'pt-28 sm:pt-32'
+          }`}
         >
-          <div className="pointer-events-auto rounded-xl bg-slate-950/92 backdrop-blur-xl border border-amber-500/40 px-3 py-2 shadow-xl flex items-center gap-2 text-[11px] text-amber-100">
-            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-            <div className="min-w-0 flex-1">
-              <div className="font-bold text-white truncate">
-                {t.exploreMapFallbackNotice}
-              </div>
-              {sourceErrorMsg && (
-                <div className="text-[10px] text-slate-400 truncate" dir="ltr">
-                  {sourceErrorMsg}
-                </div>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setDismissedFallbackNotice(true)}
-              className="p-1 rounded-md text-slate-400 hover:text-white cursor-pointer shrink-0"
-              aria-label={t.dismissLabel}
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+          <div className="max-w-5xl mx-auto">
+            <UnifiedGameMapCanvas
+              mapData={unifiedPayload}
+              lang={lang === 'tr' ? 'en' : lang}
+              heightClassName="h-[62vh] min-h-[380px]"
+              onAiUpdateNow={mapConfig.gameId !== 'arma_reforger' ? handleTriggerAiUpdateNow : undefined}
+              aiUpdateBusy={effectiveAiUpdateBusy}
+              onAutoImportUrl={mapConfig.gameId !== 'arma_reforger' ? handleTriggerAutoImportUrl : undefined}
+              urlImportBusy={effectiveUrlImportBusy}
+              onMapChange={(updated) => {
+                saveUnifiedGameMap(updated);
+                persistDiscoveredSecretsToGameStores({
+                  gameId: mapConfig.gameId,
+                  mapId: mapConfig.mapId,
+                  items: updated.markers,
+                  coordWidth: mapConfig.coordWidth,
+                  coordHeight: mapConfig.coordHeight,
+                });
+                setVisitorMarkers(loadVisitorMarkers(mapConfig.gameId, mapConfig.mapId));
+              }}
+            />
           </div>
         </div>
+      ) : (
+        <>
+          <div ref={mapContainerRef} className={`w-full h-full z-0 ${fallbackIframeUrl ? 'hidden' : ''}`} />
+          {fallbackIframeUrl && (
+            <iframe
+              src={fallbackIframeUrl}
+              title={mapTitle}
+              sandbox="allow-scripts allow-same-origin allow-popups"
+              referrerPolicy="no-referrer-when-downgrade"
+              className="w-full h-full border-0 bg-[#070b11] z-0"
+            />
+          )}
+
+          {/* Initial Map Loading Overlay */}
+          {!imageReady && (
+            <div className="absolute inset-0 z-[500] flex items-center justify-center bg-[#070b11]/80 pointer-events-none">
+              <div className="px-4 py-2.5 rounded-2xl bg-slate-950/85 backdrop-blur-xl border border-white/10 text-xs font-semibold text-slate-200 shadow-2xl">
+                {t.exploreStatusLoadingMap}
+              </div>
+            </div>
+          )}
+
+          {usingGridFallback && (
+            <div className="pointer-events-none absolute bottom-20 start-3 sm:start-4 z-[600] rounded-lg border border-slate-700/80 bg-slate-950/85 px-2.5 py-1 text-[11px] font-mono text-slate-300 backdrop-blur-md">
+              {isAr ? 'وضع شبكة الإحداثيات التكتيكية' : 'Tactical Coordinate Grid Mode'}
+            </div>
+          )}
+        </>
       )}
 
       {/* Explore Ruler Banner */}
@@ -2258,32 +1903,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
         </div>
       )}
 
-      {/* Focus Mode Exit Floating Control */}
-      {focusMode && (
-        <div className="absolute top-3 start-3 z-[850] flex items-center gap-2">
-          <button
-            type="button"
-            data-testid="map-focus-exit-btn"
-            onClick={() => setFocusMode(false)}
-            className="min-h-[44px] px-3.5 rounded-xl bg-slate-950/90 hover:bg-slate-900 backdrop-blur-xl border border-amber-400/50 text-amber-300 text-xs font-bold shadow-2xl flex items-center gap-2 cursor-pointer"
-          >
-            <Eye className="w-4 h-4 shrink-0" />
-            <span>{isAr ? 'إنهاء وضع التركيز' : 'Exit Focus Mode'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleToggleFullscreen}
-            aria-label="Fullscreen (F)"
-            className="min-w-[44px] min-h-[44px] px-3 rounded-xl bg-slate-950/90 hover:bg-slate-900 backdrop-blur-xl border border-white/10 text-slate-200 text-xs font-bold shadow-2xl flex items-center gap-1.5 cursor-pointer"
-          >
-            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-            <span className="font-mono text-[11px]">F</span>
-          </button>
-        </div>
-      )}
-
-      {/* Top OP.GG Toolbar, Routes & Explorer Leaderboard */}
-      {!focusMode && (
+      {/* Collapsible Floating Filter, Routes & Explorer Leaderboard below GlassTopBar */}
       <div
         className={`absolute ${
           hasPortalTabs || !ui.showTopBar ? 'top-3 sm:top-4' : 'top-[68px] sm:top-[72px]'
@@ -2291,69 +1911,30 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
       >
         {(ui.showFilterBar || isMyMarkersOnly) && (
           <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-            {ui.showFilterBar && mapConfig.gameId !== 'arma_reforger' && (
-              <>
-                <button
-                  type="button"
-                  data-testid="opgg-desktop-sidebar-toggle"
-                  onClick={toggleDesktopSidebar}
-                  className="hidden lg:inline-flex min-h-[44px] px-3.5 rounded-xl bg-slate-950/85 hover:bg-slate-900 backdrop-blur-xl border border-white/10 text-xs font-bold text-slate-100 shadow-lg items-center gap-2 transition-colors cursor-pointer"
-                >
-                  {desktopSidebarOpen ? (
-                    <PanelLeftClose className="w-4 h-4 shrink-0" style={{ color: effectiveTheme.accent }} />
-                  ) : (
-                    <PanelLeftOpen className="w-4 h-4 shrink-0" style={{ color: effectiveTheme.accent }} />
-                  )}
-                  <span>{t.exploreFiltersLabel}</span>
-                  {activeFilterCount > 0 && (
-                    <span className="font-mono text-[11px] tabular-nums" style={{ color: effectiveTheme.accent }}>
-                      ({activeFilterCount})
-                    </span>
-                  )}
-                  <span className="text-slate-400 font-mono text-[11px] tabular-nums">
-                    · {filteredMarkers.length}/{markers.length}
+            {ui.showFilterBar && (
+              <button
+                type="button"
+                onClick={toggleFiltersOpen}
+                aria-expanded={filtersOpen}
+                className="min-h-[38px] px-3.5 rounded-xl bg-slate-950/75 hover:bg-slate-900/90 backdrop-blur-xl border border-white/10 text-xs font-bold text-slate-100 shadow-lg flex items-center gap-2 transition-colors cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" style={{ color: effectiveTheme.accent }} />
+                <span>{t.exploreFiltersLabel}</span>
+                {activeFilterCount > 0 && (
+                  <span className="font-mono text-[11px] tabular-nums" style={{ color: effectiveTheme.accent }}>
+                    ({activeFilterCount})
                   </span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="opgg-mobile-drawer-toggle"
-                  onClick={() => setMobileDrawerOpen(true)}
-                  className="lg:hidden inline-flex min-h-[44px] px-3.5 rounded-xl bg-slate-950/85 hover:bg-slate-900 backdrop-blur-xl border border-white/10 text-xs font-bold text-slate-100 shadow-lg items-center gap-2 transition-colors cursor-pointer"
-                >
-                  <SlidersHorizontal className="w-4 h-4 shrink-0" style={{ color: effectiveTheme.accent }} />
-                  <span>{t.exploreFiltersLabel}</span>
-                  <span className="text-slate-400 font-mono text-[11px] tabular-nums">
-                    · {filteredMarkers.length}/{markers.length}
-                  </span>
-                </button>
-              </>
+                )}
+                <span className="text-slate-400 font-mono text-[11px] tabular-nums">
+                  · {filteredMarkers.length}/{markers.length}
+                </span>
+                {filtersOpen ? (
+                  <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                )}
+              </button>
             )}
-
-            <button
-              type="button"
-              data-testid="map-focus-mode-btn"
-              onClick={() => setFocusMode(true)}
-              className="min-h-[44px] px-3 rounded-xl bg-slate-950/80 hover:bg-slate-900 backdrop-blur-xl border border-white/10 text-xs font-bold text-slate-100 shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <EyeOff className="w-3.5 h-3.5 shrink-0 text-amber-300" />
-              <span className="hidden sm:inline">{isAr ? 'وضع التركيز' : 'Focus'}</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="map-fullscreen-btn"
-              onClick={handleToggleFullscreen}
-              aria-label="Fullscreen (F)"
-              className="min-h-[44px] px-3 rounded-xl bg-slate-950/80 hover:bg-slate-900 backdrop-blur-xl border border-white/10 text-xs font-bold text-slate-100 shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              {isFullscreen ? (
-                <Minimize2 className="w-3.5 h-3.5 shrink-0 text-sky-300" />
-              ) : (
-                <Maximize2 className="w-3.5 h-3.5 shrink-0 text-sky-300" />
-              )}
-              <span className="font-mono text-[11px] text-slate-400">F</span>
-            </button>
 
             {ui.showFilterBar && ui.showRoutesBar && (
               <button
@@ -2367,10 +1948,10 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
                     ? { backgroundColor: effectiveTheme.accent, color: '#090d14', borderColor: effectiveTheme.accent }
                     : undefined
                 }
-                className={`min-h-[44px] px-3 rounded-xl backdrop-blur-xl border text-xs font-bold shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+                className={`min-h-[38px] px-3 rounded-xl backdrop-blur-xl border text-xs font-bold shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
                   routesOpen || activeRouteId
                     ? ''
-                    : 'bg-slate-950/80 hover:bg-slate-900 text-slate-100 border-white/10'
+                    : 'bg-slate-950/75 hover:bg-slate-900/90 text-slate-100 border-white/10'
                 }`}
               >
                 <RouteIcon className="w-3.5 h-3.5 shrink-0" />
@@ -2388,10 +1969,10 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
                   setExplorersOpen((v) => !v);
                   setRoutesOpen(false);
                 }}
-                className={`min-h-[44px] px-3 rounded-xl backdrop-blur-xl border text-xs font-bold shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+                className={`min-h-[38px] px-3 rounded-xl backdrop-blur-xl border text-xs font-bold shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
                   explorersOpen
                     ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                    : 'bg-slate-950/80 hover:bg-slate-900 text-slate-100 border-white/10'
+                    : 'bg-slate-950/75 hover:bg-slate-900/90 text-slate-100 border-white/10'
                 }`}
               >
                 <Award className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
@@ -2404,42 +1985,77 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
               </button>
             )}
 
-            {isOwner && mapConfig.gameId !== 'arma_reforger' && (
+            {ui.showFilterBar && mapConfig.gameId !== 'arma_reforger' && (
               <>
                 <button
                   type="button"
-                  data-testid="map-owner-url-import-btn"
-                  onClick={() => {
-                    setUrlImportOpen((v) => !v);
-                    setRoutesOpen(false);
-                    setExplorersOpen(false);
-                    setQuickImportFeedback(null);
-                  }}
-                  className={`min-h-[44px] px-3 rounded-xl backdrop-blur-xl border text-xs font-bold shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
-                    urlImportOpen
-                      ? 'bg-amber-400 text-slate-950 border-amber-300'
-                      : 'bg-slate-950/80 hover:bg-slate-900 text-amber-300 border-amber-400/35'
+                  disabled={scanningSecrets}
+                  onClick={() => void handleDiscoverNewSecrets()}
+                  className="min-h-[38px] px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-400 text-xs font-bold shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {scanningSecrets
+                      ? isAr
+                        ? 'جاري البحث...'
+                        : 'Scanning...'
+                      : isAr
+                        ? '+ جلب وإضافة أماكن سرية جديدة'
+                        : '+ Scan New Secrets'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={effectiveAiUpdateBusy}
+                  onClick={() => void handleTriggerAiUpdateNow()}
+                  className="min-h-[38px] px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-300 text-xs font-bold shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {effectiveAiUpdateBusy
+                      ? isAr
+                        ? 'جاري التحديث...'
+                        : 'Updating...'
+                      : isAr
+                        ? 'تحديث الآن بالذكاء الاصطناعي'
+                        : 'AI Update Now'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setUrlImportBarOpen((v) => !v)}
+                  className={`min-h-[38px] px-3 rounded-xl backdrop-blur-xl border text-xs font-bold shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    urlImportBarOpen
+                      ? 'bg-sky-500 text-slate-950 border-sky-400'
+                      : 'bg-slate-950/75 hover:bg-slate-900/90 text-slate-100 border-white/10'
                   }`}
                 >
                   <Link2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>{lang === 'ar' ? 'استيراد من رابط' : 'Import URL'}</span>
+                  <span className="hidden sm:inline">
+                    {isAr ? 'الاستيراد التلقائي من رابط' : 'Auto-Import URL'}
+                  </span>
                 </button>
+
                 <button
                   type="button"
-                  disabled={quickFetchBusy}
-                  data-testid="map-owner-fetch-secrets-btn"
-                  onClick={() => void handleOwnerQuickFetchSecrets()}
-                  className="min-h-[44px] px-3 rounded-xl backdrop-blur-xl border border-emerald-400/35 bg-slate-950/80 hover:bg-emerald-950/40 text-emerald-300 text-xs font-bold shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-55 whitespace-nowrap shrink-0"
+                  onClick={() => setUnifiedCanvasMode((v) => !v)}
+                  className={`min-h-[38px] px-3 rounded-xl backdrop-blur-xl border text-xs font-bold shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    unifiedCanvasMode
+                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                      : 'bg-slate-950/75 hover:bg-slate-900/90 text-slate-100 border-white/10'
+                  }`}
                 >
-                  <Sparkles className={`w-3.5 h-3.5 shrink-0 ${quickFetchBusy ? 'animate-spin' : ''}`} />
-                  <span>
-                    {quickFetchBusy
+                  <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">
+                    {unifiedCanvasMode
                       ? isAr
-                        ? 'جارٍ الجلب...'
-                        : 'Fetching...'
+                        ? 'الخريطة التفاعلية'
+                        : 'Interactive Map'
                       : isAr
-                      ? '+ جلب وإضافة أماكن سرية جديدة'
-                      : '+ Fetch New Secrets'}
+                        ? 'العارض الموحّد'
+                        : 'Unified Canvas'}
                   </span>
                 </button>
               </>
@@ -2450,23 +2066,126 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
                 type="button"
                 onClick={() => setIsMyMarkersOnly(false)}
                 style={{ borderColor: effectiveTheme.accent, color: effectiveTheme.accent }}
-                className="min-h-[44px] px-3 rounded-xl bg-slate-950/85 backdrop-blur-xl border text-xs font-semibold shadow-lg flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[38px] px-3 rounded-xl bg-slate-950/85 backdrop-blur-xl border text-xs font-semibold shadow-lg flex items-center gap-1.5 cursor-pointer"
               >
                 <span>{t.qcMyMarkersBtn}</span>
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
 
-            {ui.showFilterBar && (activeFilterCount > 0 || isFoundOnly) && (
+            {ui.showFilterBar && activeFilterCount > 0 && !filtersOpen && (
               <button
                 type="button"
-                onClick={handleResetAllFilters}
+                onClick={() => updateFilters(DEFAULT_FILTERS)}
                 style={{ color: effectiveTheme.accent }}
-                className="min-h-[44px] px-3 rounded-xl bg-slate-950/80 hover:bg-slate-900 backdrop-blur-xl border border-white/10 text-xs font-semibold shadow-lg cursor-pointer"
+                className="min-h-[38px] px-3 rounded-xl bg-slate-950/75 hover:bg-slate-900/90 backdrop-blur-xl border border-white/10 text-xs font-semibold shadow-lg cursor-pointer"
               >
                 {t.exploreResetFilters}
               </button>
             )}
+          </div>
+        )}
+
+        {urlImportBarOpen && mapConfig.gameId !== 'arma_reforger' && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const raw = urlImportInput.trim();
+              if (!raw || effectiveUrlImportBusy) return;
+              try {
+                await handleTriggerAutoImportUrl(raw);
+                setUrlImportInput('');
+                setUrlImportBarOpen(false);
+              } catch {
+                // error toast already displayed
+              }
+            }}
+            className="pointer-events-auto w-full max-w-2xl rounded-2xl bg-slate-950/90 backdrop-blur-xl border border-sky-400/30 p-2.5 shadow-2xl flex flex-wrap items-center gap-2"
+          >
+            <input
+              type="url"
+              required
+              dir="ltr"
+              value={urlImportInput}
+              onChange={(e) => setUrlImportInput(e.target.value)}
+              placeholder="https://www.google.com/url?q=https://..."
+              className="min-w-[200px] flex-1 min-h-[38px] px-3 rounded-xl bg-slate-900 border border-white/15 text-xs text-white focus:outline-none focus:border-sky-400"
+            />
+            <button
+              type="submit"
+              disabled={effectiveUrlImportBusy || !urlImportInput.trim()}
+              className="min-h-[38px] px-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold cursor-pointer disabled:opacity-50"
+            >
+              {effectiveUrlImportBusy
+                ? isAr
+                  ? 'جاري الاستيراد...'
+                  : 'Importing...'
+                : isAr
+                  ? 'فك الرابط واستيراد'
+                  : 'Unwrap & Import'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setUrlImportBarOpen(false)}
+              aria-label={t.dismissLabel}
+              className="min-h-[38px] min-w-[38px] rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </form>
+        )}
+
+        {filtersOpen && (
+          <div className="pointer-events-auto w-full rounded-2xl bg-slate-950/80 backdrop-blur-xl border border-white/10 p-2 shadow-2xl flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button
+              type="button"
+              onClick={() => updateFilters({ category: 'all' })}
+              className={`min-h-[38px] px-3 rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer border ${
+                filters.category === 'all'
+                  ? 'bg-amber-400 text-slate-950 border-amber-300 shadow'
+                  : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
+              }`}
+            >
+              {t.exploreAllCategories} ({markers.length})
+            </button>
+
+            {COMMUNITY_CATEGORIES.map((cat) => {
+              const active = filters.category === cat.id;
+              const count = markers.filter((m) => m.category === cat.id).length;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => updateFilters({ category: active ? 'all' : cat.id })}
+                  className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer border ${
+                    active
+                      ? 'bg-slate-100 text-slate-950 border-white shadow'
+                      : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
+                  }`}
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: cat.color }}
+                  />
+                  <span>{getCategoryLabel(cat.id, lang)}</span>
+                  <span className={`font-mono tabular-nums text-[11px] ${active ? 'text-slate-700' : 'text-slate-400'}`}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+
+            <select
+              aria-label={t.exploreFilterStatus}
+              value={filters.status}
+              onChange={(e) => updateFilters({ status: e.target.value as MarkerVerificationStatus | 'all' })}
+              className="min-h-[38px] px-2.5 rounded-xl bg-slate-900/90 border border-white/10 text-xs font-semibold text-slate-200 shrink-0 focus:outline-none focus:border-amber-400"
+            >
+              <option value="all">{t.exploreAllStatuses}</option>
+              <option value="verified">{t.exploreStatusVerified}</option>
+              <option value="pending">{t.exploreStatusPending}</option>
+              <option value="disputed">{t.exploreStatusDisputed}</option>
+            </select>
           </div>
         )}
 
@@ -2613,143 +2332,6 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           </div>
         )}
 
-        {isOwner && urlImportOpen && mapConfig.gameId !== 'arma_reforger' && (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!quickImportUrl.trim()) return;
-              setQuickImportBusy(true);
-              setQuickImportFeedback(null);
-              try {
-                const payload: UnifiedGameMapPayload =
-                  loadUnifiedGameMap(mapConfig.gameId, mapConfig.mapId) || {
-                    gameId: mapConfig.gameId,
-                    gameTitle: gameDisplayName,
-                    mapId: mapConfig.mapId,
-                    markers,
-                    sources: [
-                      ...(mapConfig.sourceUrl || mapConfig.imageUrl
-                        ? [
-                            {
-                              id: 'primary',
-                              name: mapConfig.name,
-                              type:
-                                mapConfig.sourceType === 'xyz_tiles'
-                                  ? ('xyz_tiles' as const)
-                                  : ('image_url' as const),
-                              urlTemplate: mapConfig.sourceUrl || mapConfig.imageUrl,
-                              priority: 1,
-                            },
-                          ]
-                        : []),
-                    ],
-                  };
-                const res = await importGameDataFromUrl({
-                  sourceUrl: quickImportUrl,
-                  mode: quickImportMode,
-                  gameMap: payload,
-                  baseMapConfig: mapConfig,
-                  gameDef: activeGame,
-                });
-                saveImportUrlForGame(mapConfig.gameId, res.cleanUrl, quickImportMode);
-                setVisitorMarkers(loadVisitorMarkers(mapConfig.gameId, mapConfig.mapId));
-                setQuickImportUrl('');
-                setQuickImportFeedback({
-                  type: 'ok',
-                  text:
-                    lang === 'ar'
-                      ? `تمت الإضافة بنجاح: +${res.addedSecrets} مكان سري · +${res.addedSources} مصدر خريطة.`
-                      : `Imported: +${res.addedSecrets} secrets · +${res.addedSources} map sources.`,
-                });
-              } catch (err) {
-                setQuickImportFeedback({
-                  type: 'err',
-                  text:
-                    err instanceof Error
-                      ? err.message
-                      : lang === 'ar'
-                      ? 'فشل الاستيراد من الرابط.'
-                      : 'Failed to import from URL.',
-                });
-              } finally {
-                setQuickImportBusy(false);
-              }
-            }}
-            className="pointer-events-auto w-full sm:w-[400px] rounded-2xl bg-slate-950/92 backdrop-blur-xl border border-amber-400/35 p-3.5 shadow-2xl space-y-2.5"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  {lang === 'ar'
-                    ? 'استيراد سريع للمالك من رابط'
-                    : 'Owner Quick URL Auto-Import'}
-                </span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setUrlImportOpen(false)}
-                className="p-1 rounded-md text-slate-400 hover:text-white cursor-pointer"
-                aria-label={t.dismissLabel}
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <input
-              type="url"
-              dir="ltr"
-              required
-              value={quickImportUrl}
-              onChange={(e) => setQuickImportUrl(e.target.value)}
-              placeholder="https://mapgenie.io/... or https://..."
-              className="w-full min-h-[38px] px-3 rounded-xl bg-slate-900 border border-white/10 text-xs font-mono text-white focus:outline-none focus:border-amber-400"
-            />
-            <div className="flex items-center gap-2">
-              <select
-                value={quickImportMode}
-                onChange={(e) =>
-                  setQuickImportMode(e.target.value as 'secrets' | 'map' | 'both')
-                }
-                className="flex-1 min-h-[38px] px-2.5 rounded-xl bg-slate-900 border border-white/10 text-xs text-white font-semibold"
-              >
-                <option value="both">
-                  {lang === 'ar' ? 'الكل (أسرار + خريطة)' : 'Both (Secrets + Map)'}
-                </option>
-                <option value="secrets">
-                  {lang === 'ar' ? 'أماكن سرية فقط' : 'Secrets Only'}
-                </option>
-                <option value="map">
-                  {lang === 'ar' ? 'خريطة فقط' : 'Map Sources Only'}
-                </option>
-              </select>
-              <button
-                type="submit"
-                disabled={quickImportBusy}
-                className="min-h-[38px] px-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-bold text-xs cursor-pointer"
-              >
-                {quickImportBusy
-                  ? lang === 'ar'
-                    ? 'جارٍ الاستيراد...'
-                    : 'Importing...'
-                  : lang === 'ar'
-                  ? 'استيراد الآن'
-                  : 'Import'}
-              </button>
-            </div>
-            {quickImportFeedback && (
-              <p
-                className={`text-[11px] rounded-lg px-2.5 py-1.5 border ${
-                  quickImportFeedback.type === 'ok'
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
-                    : 'bg-rose-500/10 border-rose-500/30 text-rose-200'
-                }`}
-              >
-                {quickImportFeedback.text}
-              </p>
-            )}
-          </form>
-        )}
-
         {/* Add-mode prompt banner */}
         {isAddMode && (
           <div className="pointer-events-auto bg-amber-400 text-slate-950 px-3.5 py-2 rounded-xl shadow-lg flex items-center gap-3 text-xs font-bold">
@@ -2766,7 +2348,13 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
         )}
 
         {moderationToast && (
-          <div className="pointer-events-auto bg-rose-950/95 border border-rose-500/40 text-rose-200 px-3.5 py-2 rounded-xl text-xs font-semibold shadow-lg">
+          <div
+            className={`pointer-events-auto border px-3.5 py-2 rounded-xl text-xs font-semibold shadow-lg ${
+              moderationToastIsError
+                ? 'bg-rose-950/95 border-rose-500/40 text-rose-200'
+                : 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200'
+            }`}
+          >
             {moderationToast}
           </div>
         )}
@@ -2777,10 +2365,9 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           </div>
         )}
       </div>
-      )}
 
       {/* Active Route Step-Through Floating Bar */}
-      {!focusMode && ui.showRoutesBar && activeRoute && activeRouteStops.length > 0 && !selectedMarker && !draftCoords && (
+      {ui.showRoutesBar && activeRoute && activeRouteStops.length > 0 && !selectedMarker && !draftCoords && (
         <div className="absolute bottom-20 inset-x-3 sm:inset-x-auto sm:start-1/2 sm:-translate-x-1/2 z-[820] pointer-events-none flex justify-center">
           <div className="pointer-events-auto rounded-2xl bg-slate-950/92 backdrop-blur-xl border border-amber-400/40 px-3.5 py-2 shadow-2xl flex items-center gap-3 max-w-md w-full sm:w-auto">
             <button
@@ -2830,37 +2417,8 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
         </div>
       )}
 
-      {/* Live X / Y & Zoom % Telemetry HUD (Visible in normal and Focus Mode) */}
-      {!fallbackIframeUrl && (
-        <div
-          data-testid="map-live-telemetry"
-          dir="ltr"
-          className={`absolute ${
-            focusMode ? 'bottom-4 end-3 sm:end-4' : 'bottom-20 end-14 sm:end-16'
-          } z-[800] pointer-events-none px-3 min-h-[38px] rounded-xl bg-slate-950/88 backdrop-blur-xl border border-white/10 text-[11px] font-mono text-slate-200 shadow-xl flex items-center gap-2.5 tabular-nums`}
-        >
-          <span>
-            X:{' '}
-            <strong className="text-amber-300">
-              {cursorCoords ? cursorCoords.x : '--'}
-            </strong>
-          </span>
-          <span className="text-slate-600">/</span>
-          <span>
-            Y:{' '}
-            <strong className="text-amber-300">
-              {cursorCoords ? cursorCoords.z : '--'}
-            </strong>
-          </span>
-          <span className="text-slate-600">|</span>
-          <span>
-            ZOOM <strong className="text-sky-300">{zoomPercent}%</strong>
-          </span>
-        </div>
-      )}
-
       {/* Map Zoom +/- Controls (toggled from Quick Control Panel) */}
-      {!focusMode && ui.showZoomControls && !fallbackIframeUrl && (
+      {ui.showZoomControls && !fallbackIframeUrl && (
         <div className="absolute bottom-20 end-3 sm:end-4 z-[800] flex flex-col bg-slate-950/85 backdrop-blur-xl border border-white/10 rounded-xl p-1 shadow-xl">
           <button
             type="button"
@@ -2883,7 +2441,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
       )}
 
       {/* Bottom Floating Controls (Fit Map & Add Marker CTA) */}
-      {!focusMode && ui.showBottomControls && (
+      {ui.showBottomControls && (
         <div className="absolute bottom-4 inset-x-3 sm:bottom-5 sm:inset-x-4 z-[800] flex items-center justify-between pointer-events-none">
           <button
             type="button"
@@ -2994,6 +2552,8 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
                         : selectedMarker.imageUrl
                     }
                     alt={selectedMarker.title}
+                    loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     onError={() => setSelectedImageBroken(true)}
                     className="w-full max-h-44 object-cover"
@@ -3024,49 +2584,38 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
               </div>
             )}
 
-            {/* Trust Badge Row */}
-            <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
+            {/* Trust Badge Row + Mark as Discovered */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs">
               {renderVerificationSummary(selectedMarker.confirmCount, selectedMarker.rejectCount)}
-              <span className="text-slate-400 font-mono tabular-nums">
-                {new Date(selectedMarker.createdAtMs).toLocaleDateString(
-                  dateLocale,
-                  { month: 'short', day: 'numeric' },
-                )}
-              </span>
-            </div>
-
-            {/* Per-Player Local "Mark as Found" Discovery Toggle */}
-            {mapConfig.gameId !== 'arma_reforger' && (() => {
-              const isMarkedFound = foundSet.has(selectedMarker.id);
-              return (
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  data-testid="marker-found-toggle-btn"
-                  onClick={() => handleToggleFoundMarker(selectedMarker.id)}
-                  className={`w-full min-h-[44px] px-3.5 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-between gap-2 transition-colors border cursor-pointer ${
-                    isMarkedFound
-                      ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/30'
-                      : 'bg-slate-900 hover:bg-slate-800 border-white/10 text-slate-200'
+                  onClick={() => handleToggleDiscovered(selectedMarker.id)}
+                  className={`min-h-[34px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    foundIds.includes(selectedMarker.id)
+                      ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300'
+                      : 'bg-slate-900 hover:bg-slate-800 border-white/15 text-slate-200'
                   }`}
                 >
-                  <span className="inline-flex items-center gap-2">
-                    <CheckCircle2 className={`w-4 h-4 shrink-0 ${isMarkedFound ? 'text-emerald-400' : 'text-slate-400'}`} />
-                    <span>
-                      {isMarkedFound
-                        ? isAr
-                          ? 'تم الاكتشاف ✓ (اضغط للإلغاء)'
-                          : 'Marked as Found ✓ (Tap to undo)'
-                        : isAr
+                  <BookmarkCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {foundIds.includes(selectedMarker.id)
+                      ? isAr
+                        ? '✓ تم الاكتشاف'
+                        : '✓ Discovered'
+                      : isAr
                         ? 'تحديد كـ مكتشف'
-                        : 'Mark as Found'}
-                    </span>
-                  </span>
-                  <span className="text-[11px] font-mono tabular-nums text-slate-400">
-                    {foundMarkerIds.filter((id) => markers.some((m) => m.id === id)).length}/{markers.length}
+                        : 'Mark as Discovered'}
                   </span>
                 </button>
-              );
-            })()}
+                <span className="text-slate-400 font-mono tabular-nums">
+                  {new Date(selectedMarker.createdAtMs).toLocaleDateString(
+                    dateLocale,
+                    { month: 'short', day: 'numeric' },
+                  )}
+                </span>
+              </div>
+            </div>
 
             {/* Community Voting Actions (Single Vote Lock) */}
             {(() => {
@@ -3170,7 +2719,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
                             <span className="font-semibold text-slate-200">{tip.authorName}</span>
                             <span className="font-mono tabular-nums">
                               {new Date(tip.createdAtMs).toLocaleDateString(
-                                dateLocale,
+                                isAr ? 'ar-EG' : 'en-US',
                                 { month: 'short', day: 'numeric' },
                               )}
                             </span>
@@ -3398,6 +2947,8 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
                   <img
                     src={draftImageUrl.startsWith('./') ? resolveRelativeAssetUrl(draftImageUrl) : draftImageUrl}
                     alt="Preview"
+                    loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className="w-full max-h-28 object-cover"
                   />
@@ -3469,7 +3020,6 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           </form>
         </div>
       )}
-      </div>
     </div>
   );
 };

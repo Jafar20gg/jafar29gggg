@@ -40,10 +40,12 @@ import {
   MessageSquare,
   Clock,
   Compass,
+  Bot,
+  ExternalLink,
+  Globe,
+  Search,
   Cpu,
   Sliders,
-  Terminal,
-  Users,
 } from 'lucide-react';
 import {
   AdBannerMode,
@@ -71,18 +73,26 @@ import {
 } from '../types';
 import {
   authorizeGoogleDriveAccess,
+  formatFirebaseAuthError,
   getInMemoryDriveAccessToken,
-  requestEmailVerification,
-  sendOwnerPasswordResetEmail,
-  signInWithOwnerEmailPassword,
+  isEmbeddedIframe,
+  sendAdminPasswordReset,
+  signInAdminWithEmail,
 } from '../firebase';
-import { isOwnerAdminEmail } from '../config/backendConfig';
+import {
+  claimServerAdminPassword,
+  fetchServerAdminStatus,
+  loginWithServerAdminPasscode,
+  type ServerAdminAuthStatus,
+  type ServerAdminSession,
+} from '../services/adminServerAuthService';
+import { BACKEND_CONFIG, isOwnerAdminEmail } from '../config/backendConfig';
 import {
   formatNewsDate,
   getNewsCategoryLabel,
   isRtlLocale,
   pickLocalizedText,
-} from '../i18n';
+} from '../i18n/platformI18n';
 import { GAME_THEME_PRESET_OPTIONS, resolveGameTheme } from '../services/gameThemeService';
 import { getMarkerVerificationStatus } from '../services/gameIsolation';
 import {
@@ -189,7 +199,6 @@ import {
   hasAnyConfiguredAiKey,
   loadAiAutopilotLog,
   loadAiAutopilotSettings,
-  runAutonomousGamesAndRanking,
   runFullSiteAutopilotCycle,
   saveAiAutopilotSettings,
 } from '../services/aiAutopilotService';
@@ -198,17 +207,19 @@ import {
   StrictAgentChannel,
 } from '../services/strictIsolatedAgentHub';
 import {
-  loadSupervisorIssues,
-  SUPERVISOR_ISSUES_EVENT,
-  SupervisorIssueReport,
-} from '../services/supervisorAgent';
-import {
   fetchGuardrailsFromFirestore,
-  GUARDRAILS_UPDATED_EVENT,
   loadPlatformGuardrails,
   savePlatformGuardrails,
   syncGuardrailsWithFirestore,
 } from '../services/platformGuardrailsService';
+import {
+  buildUnifiedMapPayload,
+  discoverAndInjectNewSecrets,
+} from '../services/autoMapSecretsInjector';
+import {
+  loadSupervisorIssues,
+  supervisorInspectAndDispatch,
+} from '../services/supervisorAgent';
 import {
   buildAtlasDriveSnapshot,
   downloadDriveSnapshot,
@@ -223,56 +234,29 @@ import {
   testGitHubConnection,
 } from '../services/githubSyncService';
 import {
-  importGameDataFromUrl,
-  loadSavedImportUrls,
-  loadUnifiedGameMap,
-  removeSavedImportUrlForGame,
-  SavedImportUrlEntry,
-  saveImportUrlForGame,
-  UnifiedGameMapPayload,
-} from '../services/urlAutoImporter';
+  loadOwnerSeoSiteUrl,
+  resolveEffectiveSiteUrl,
+  saveOwnerSeoSiteUrl,
+} from '../services/seoService';
 import { AdBannerBar } from './AdBannerBar';
-import { AgentKeysManagerPanel } from './AdminApiKeysPanel';
-import { AiMeetingRoomPanel } from './AiMeetingRoomPanel';
+import { AdminApiKeysPanel } from './AdminApiKeysPanel';
+import { AiWorkspacePanel } from './AiWorkspacePanel';
+import { AdminAccountSecurityPanel } from './AdminAccountSecurityPanel';
 import { IsometricHqBlueprint } from './IsometricHqBlueprint';
+import { SectionAiBar } from './SectionAiBar';
 
-export type HqTabId =
+export type AdminModalTab =
+  | 'analytics'
   | 'live_blueprint'
-  | 'maps'
-  | 'secrets'
-  | 'ai_news'
+  | 'ai_workspace'
   | 'agents'
-  | 'meeting_room'
   | 'guardrails'
-  | 'developer';
-
-export type AdminModalTab = HqTabId | 'analytics' | 'games' | 'ads' | 'backup';
-
-function normalizeHqTab(tab: AdminModalTab | undefined): HqTabId {
-  switch (tab) {
-    case 'maps':
-    case 'games':
-      return 'maps';
-    case 'secrets':
-      return 'secrets';
-    case 'ai_news':
-      return 'ai_news';
-    case 'agents':
-      return 'agents';
-    case 'meeting_room':
-      return 'meeting_room';
-    case 'guardrails':
-      return 'guardrails';
-    case 'developer':
-    case 'analytics':
-    case 'ads':
-    case 'backup':
-      return 'developer';
-    case 'live_blueprint':
-    default:
-      return 'live_blueprint';
-  }
-}
+  | 'account_access'
+  | 'maps'
+  | 'games'
+  | 'ads'
+  | 'ai_news'
+  | 'backup';
 
 interface PlatformAdminModalProps {
   isOpen: boolean;
@@ -295,7 +279,10 @@ interface PlatformAdminModalProps {
   onAdSlotsChange?: (next: AdSlotItem[]) => void;
   lang: PlatformLocale;
   user: User | null;
+  serverAdminSession?: ServerAdminSession | null;
+  onServerAdminLogin?: (session: ServerAdminSession) => void;
   authError?: string | null;
+  onClearAuthError?: () => void;
   onRequestSignIn: () => Promise<User | null>;
   onSignOut: () => Promise<void>;
   onSelectExploreMap: (gameId: string, mapId: string) => void;
@@ -359,7 +346,7 @@ function parseDataFilesInput(rawText: string): string[] {
 export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   isOpen,
   onClose,
-  initialTab = 'live_blueprint',
+  initialTab = 'analytics',
   initialGameId,
   games,
   customMaps,
@@ -377,7 +364,10 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   onAdSlotsChange,
   lang,
   user,
+  serverAdminSession = null,
+  onServerAdminLogin,
   authError = null,
+  onClearAuthError,
   onRequestSignIn,
   onSignOut,
   onSelectExploreMap,
@@ -387,10 +377,12 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
 }) => {
   const isAr = lang === 'ar';
   const isRtl = isRtlLocale(lang);
-  const isOwner = Boolean(user && isOwnerAdminEmail(user.email));
+  const isOwner = Boolean(
+    (user && isOwnerAdminEmail(user.email)) || serverAdminSession?.authenticated,
+  );
 
   // ALL Hooks MUST live above `if (!isOpen) return null;` (fixes React Error #310)
-  const [tab, setTab] = useState<HqTabId>(() => normalizeHqTab(initialTab));
+  const [tab, setTab] = useState<AdminModalTab>(initialTab);
   const [focusedAgentChannel, setFocusedAgentChannel] = useState<StrictAgentChannel | null>(null);
   const [guardrailsCfg, setGuardrailsCfg] = useState<OwnerPlatformGuardrails>(() =>
     loadPlatformGuardrails(),
@@ -398,13 +390,6 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   const [guardrailRuleTitle, setGuardrailRuleTitle] = useState('');
   const [guardrailRuleDesc, setGuardrailRuleDesc] = useState('');
   const [guardrailsSyncBusy, setGuardrailsSyncBusy] = useState(false);
-  const [openHqIssues, setOpenHqIssues] = useState<SupervisorIssueReport[]>(() =>
-    loadSupervisorIssues().filter((i) => i.status !== 'resolved'),
-  );
-  const [standaloneEscalation, setStandaloneEscalation] = useState<{
-    issue: SupervisorIssueReport;
-    seq: number;
-  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [copiedTarget, setCopiedTarget] = useState<'map' | 'games' | 'news' | null>(null);
@@ -413,10 +398,15 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   // --- Owner Auth Gate State ---
   const [authGateBusy, setAuthGateBusy] = useState(false);
   const [authGateError, setAuthGateError] = useState<string | null>(null);
-  const [authGateOkNotice, setAuthGateOkNotice] = useState<string | null>(null);
-  const [ownerEmailInput, setOwnerEmailInput] = useState('');
-  const [ownerPasswordInput, setOwnerPasswordInput] = useState('');
-  const [showOwnerPassword, setShowOwnerPassword] = useState(false);
+  const [authGateNotice, setAuthGateNotice] = useState<string | null>(null);
+  const [adminEmailInput, setAdminEmailInput] = useState(BACKEND_CONFIG.ownerAdminEmail);
+  const [adminPasswordInput, setAdminPasswordInput] = useState('');
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
+  const [serverAuthStatus, setServerAuthStatus] = useState<ServerAdminAuthStatus | null>(null);
+  const [serverPasscodeInput, setServerPasscodeInput] = useState('');
+  const [serverConfirmPasscodeInput, setServerConfirmPasscodeInput] = useState('');
+  const [showServerPasscode, setShowServerPasscode] = useState(false);
+  const [showFirebaseEmailLogin, setShowFirebaseEmailLogin] = useState(false);
 
   // --- Analytics & Moderation State ---
   const [cloudAnalyticsMarkers, setCloudAnalyticsMarkers] = useState<CommunityMarkerRecord[]>([]);
@@ -464,15 +454,6 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   const [extraDataFilesText, setExtraDataFilesText] = useState('');
   const [preparedUpload, setPreparedUpload] = useState<PreparedUploadedImage | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  // --- URL Auto-Importer State ---
-  const [urlImportInput, setUrlImportInput] = useState('');
-  const [urlImportMode, setUrlImportMode] = useState<'secrets' | 'map' | 'both'>('both');
-  const [urlImportSaveRecurring, setUrlImportSaveRecurring] = useState(true);
-  const [urlImportBusy, setUrlImportBusy] = useState(false);
-  const [savedImportUrls, setSavedImportUrls] = useState<SavedImportUrlEntry[]>(() =>
-    loadSavedImportUrls(mapTargetGameId)[mapTargetGameId] || [],
-  );
 
   // --- Multi-Slot Ad Manager State ---
   const [draftAdSlots, setDraftAdSlots] = useState<AdSlotItem[]>(() =>
@@ -543,6 +524,9 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   // --- Owner-Only GitHub Auto-Sync, Google Drive Backup & Media CDN State ---
   const [githubCfg, setGithubCfg] = useState<GitHubSyncSettings>(() => loadOwnerGitHubConfig());
   const [githubTokenInput, setGithubTokenInput] = useState(() => loadOwnerGitHubToken());
+  const [seoSiteUrlInput, setSeoSiteUrlInput] = useState(
+    () => loadOwnerSeoSiteUrl() || resolveEffectiveSiteUrl({ githubCfg: loadOwnerGitHubConfig() }),
+  );
   const [showGitHubToken, setShowGitHubToken] = useState(false);
   const [githubSyncBusy, setGithubSyncBusy] = useState(false);
   const [lastSyncResult, setLastSyncResult] = useState<GitHubPublishResult | null>(null);
@@ -605,24 +589,24 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
     }
   };
 
-  // Sync modal props, draft ads, guardrails, and owner vault secrets on open
+  // Sync modal props, draft ads, and owner vault secrets on open
   useEffect(() => {
     if (isOpen) {
-      setTab(normalizeHqTab(initialTab));
+      setTab(initialTab);
+      setFocusedAgentChannel(null);
       setNotice(null);
       setAuthGateError(null);
+      setAuthGateNotice(null);
       setDraftAdSlots(adSlots || adsConfigToSlotList(adsConfig));
       setGeminiKeyInput(loadOwnerGeminiKey());
       setGithubCfg(loadOwnerGitHubConfig());
       setGithubTokenInput(loadOwnerGitHubToken());
       setSyncStatusRecord(loadOwnerGitHubSyncStatus());
       setLastMutationMs(loadLastLocalMutationAtMs());
-      setSavedImportUrls(loadSavedImportUrls(mapTargetGameId)[mapTargetGameId] || []);
       setMediaCdnCfg(loadOwnerMediaCdnSettings());
       setAutopilotCfg(loadAiAutopilotSettings());
       setAutopilotLog(loadAiAutopilotLog());
       setGuardrailsCfg(loadPlatformGuardrails());
-      setOpenHqIssues(loadSupervisorIssues().filter((i) => i.status !== 'resolved'));
       setDriveConnected(Boolean(getInMemoryDriveAccessToken()));
       setPendingDriveRestore(null);
       if (initialGameId && initialGameId !== 'arma_reforger') {
@@ -641,21 +625,21 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   }, [isOpen, initialTab, initialGameId, adsConfig, adSlots, activeGameId, activeMapId]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const onGuardrailsUpdate = () => setGuardrailsCfg(loadPlatformGuardrails());
-    const onIssuesUpdate = () =>
-      setOpenHqIssues(loadSupervisorIssues().filter((i) => i.status !== 'resolved'));
-    window.addEventListener(GUARDRAILS_UPDATED_EVENT, onGuardrailsUpdate);
-    window.addEventListener(SUPERVISOR_ISSUES_EVENT, onIssuesUpdate);
+    if (!isOpen || isOwner) return;
+    let cancelled = false;
+    void fetchServerAdminStatus().then((status) => {
+      if (!cancelled) {
+        setServerAuthStatus(status);
+      }
+    });
     return () => {
-      window.removeEventListener(GUARDRAILS_UPDATED_EVENT, onGuardrailsUpdate);
-      window.removeEventListener(SUPERVISOR_ISSUES_EVENT, onIssuesUpdate);
+      cancelled = true;
     };
-  }, []);
+  }, [isOpen, isOwner]);
 
-  // Fetch analytics markers when authenticated owner views Secrets Moderation or Developer KPIs
+  // Fetch analytics markers when authenticated owner views Analytics
   useEffect(() => {
-    if (!isOpen || !isOwner || (tab !== 'secrets' && tab !== 'developer')) return;
+    if (!isOpen || !isOwner || tab !== 'analytics') return;
     let cancelled = false;
     setAnalyticsLoading(true);
     void fetchAllCloudMarkersForAnalytics()
@@ -730,109 +714,153 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
 
   if (!isOpen) return null;
 
-  // --- Owner Auth Gate Handlers (Google Sign-In + Email/Password + Password Reset) ---
+  // --- Owner Auth Gate Handler (Google Sign-In Primary) ---
   const handleOwnerGoogleSignIn = async () => {
     setAuthGateBusy(true);
     setAuthGateError(null);
-    setAuthGateOkNotice(null);
+    onClearAuthError?.();
     try {
       const signedIn = await onRequestSignIn();
       if (signedIn && !isOwnerAdminEmail(signedIn.email)) {
         setAuthGateError(
           isAr
-            ? 'هذا الحساب لا يملك صلاحية المالك — سجّل الدخول بحساب المالك المصرح به.'
-            : 'This Google account does not have owner permissions — sign in with the authorized owner account.',
+            ? `الحساب (${signedIn.email || ''}) لا يملك صلاحية المالك — سجّل الدخول بحساب مصرح له أو استخدم كلمة مرور الخادم.`
+            : `This Google account (${signedIn.email || ''}) does not have owner permissions — sign in with an authorized account or use Server Owner Passcode.`,
         );
       }
     } catch (err) {
+      setAuthGateError(formatFirebaseAuthError(err, lang));
+    } finally {
+      setAuthGateBusy(false);
+    }
+  };
+
+  // --- Server-Verified Owner Passcode / First-Run Setup Handler ---
+  const handleServerPasscodeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanPass = serverPasscodeInput.trim();
+    if (cleanPass.length < 6) {
       setAuthGateError(
-        err instanceof Error && err.message
+        isAr
+          ? 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.'
+          : 'Owner password must be at least 6 characters.',
+      );
+      return;
+    }
+
+    const isClaimMode = serverAuthStatus?.mode === 'needs_claim';
+    if (isClaimMode && cleanPass !== serverConfirmPasscodeInput.trim()) {
+      setAuthGateError(
+        isAr ? 'كلمتا المرور غير متطابقتين.' : 'Password and confirmation do not match.',
+      );
+      return;
+    }
+
+    setAuthGateBusy(true);
+    setAuthGateError(null);
+    setAuthGateNotice(null);
+    onClearAuthError?.();
+    try {
+      const session = isClaimMode
+        ? await claimServerAdminPassword(cleanPass)
+        : await loginWithServerAdminPasscode(cleanPass);
+      setServerPasscodeInput('');
+      setServerConfirmPasscodeInput('');
+      onServerAdminLogin?.(session);
+      setServerAuthStatus({ available: true, mode: 'passcode_ready', source: session.source });
+    } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err ? String(err.code) : '';
+      if (code === 'NEEDS_CLAIM') {
+        setServerAuthStatus({ available: true, mode: 'needs_claim', source: 'unclaimed' });
+      }
+      setAuthGateError(
+        err instanceof Error
           ? err.message
           : isAr
-          ? 'تعذر إتمام تسجيل الدخول بحساب Google، يرجى المحاولة مجدداً.'
-          : 'Could not complete Google Sign-In. Please try again.',
+            ? 'تعذر التحقق من كلمة مرور المالك.'
+            : 'Could not verify owner password.',
       );
     } finally {
       setAuthGateBusy(false);
     }
   };
 
+  // --- Owner Email & Password Sign-In Handler ---
   const handleOwnerEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanEmail = adminEmailInput.trim();
+    if (!isOwnerAdminEmail(cleanEmail)) {
+      setAuthGateError(
+        isAr
+          ? `الدخول كمسؤول محصور بالبريد المصرح به (${BACKEND_CONFIG.ownerAdminEmail}) فقط.`
+          : `Admin login is restricted to the authorized owner email (${BACKEND_CONFIG.ownerAdminEmail}).`,
+      );
+      return;
+    }
+    if (adminPasswordInput.length < 6) {
+      setAuthGateError(
+        isAr
+          ? 'يرجى إدخال كلمة المرور (6 أحرف على الأقل).'
+          : 'Please enter your password (at least 6 characters).',
+      );
+      return;
+    }
+
     setAuthGateBusy(true);
     setAuthGateError(null);
-    setAuthGateOkNotice(null);
+    onClearAuthError?.();
     try {
-      const signedIn = await signInWithOwnerEmailPassword(
-        ownerEmailInput,
-        ownerPasswordInput,
-        lang,
-      );
-      if (!isOwnerAdminEmail(signedIn.email)) {
+      const signedIn = await signInAdminWithEmail(cleanEmail, adminPasswordInput);
+      if (signedIn && !isOwnerAdminEmail(signedIn.email)) {
         setAuthGateError(
           isAr
-            ? 'هذا البريد لا يملك صلاحية المالك المصرح بها.'
-            : 'This email does not belong to the authorized platform owner.',
+            ? 'هذا الحساب لا يملك صلاحية المالك.'
+            : 'This account does not have owner permissions.',
         );
       } else {
-        setOwnerPasswordInput('');
+        setAdminPasswordInput('');
       }
     } catch (err) {
-      setAuthGateError(
-        err instanceof Error && err.message
-          ? err.message
-          : isAr
-          ? 'تعذر تسجيل الدخول بالبريد وكلمة المرور.'
-          : 'Could not sign in with email and password.',
-      );
+      setAuthGateError(formatFirebaseAuthError(err, lang));
     } finally {
       setAuthGateBusy(false);
     }
   };
 
-  const handleSendOwnerPasswordReset = async () => {
+  const handleSendGatePasswordReset = async () => {
+    const cleanEmail = adminEmailInput.trim();
+    if (!isOwnerAdminEmail(cleanEmail)) {
+      setAuthGateError(
+        isAr
+          ? `أدخل البريد المصرح به (${BACKEND_CONFIG.ownerAdminEmail}) أولاً.`
+          : `Enter an authorized admin email (${BACKEND_CONFIG.ownerAdminEmail}) first.`,
+      );
+      return;
+    }
     setAuthGateBusy(true);
     setAuthGateError(null);
-    setAuthGateOkNotice(null);
+    setAuthGateNotice(null);
     try {
-      await sendOwnerPasswordResetEmail(ownerEmailInput, lang);
-      setAuthGateOkNotice(
+      await sendAdminPasswordReset(cleanEmail);
+      setAuthGateNotice(
         isAr
-          ? `تم إرسال رابط إعادة تعيين كلمة المرور إلى (${ownerEmailInput.trim()}). تفقد بريدك الوارد.`
-          : `Password reset email sent to (${ownerEmailInput.trim()}). Check your inbox.`,
+          ? `تم إرسال رابط تعيين / تغيير كلمة المرور إلى ${cleanEmail}. افتحه مباشرة في المتصفح.`
+          : `Password reset/setup link sent to ${cleanEmail}. Open it directly in your browser.`,
       );
     } catch (err) {
+      const raw = err instanceof Error ? err.message : String(err);
       setAuthGateError(
-        err instanceof Error && err.message
-          ? err.message
+        raw.includes('auth/operation-not-allowed') || raw.includes('PASSWORD_LOGIN_DISABLED')
+          ? isAr
+            ? 'مزود Email/Password غير مفعّل في Firebase Console — يمكنك الدخول مباشرة عبر زر Google أعلاه.'
+            : 'Email/Password provider is disabled in Firebase Console — sign in directly with Google above.'
           : isAr
-          ? 'تعذر إرسال رسالة استعادة كلمة المرور.'
-          : 'Could not send password reset email.',
+          ? 'تعذر إرسال رابط التعيين حالياً. تأكد من إعدادات البريد في Firebase أو استخدم Google للدخول.'
+          : 'Could not send reset link right now. Check Firebase Auth settings or sign in with Google.',
       );
     } finally {
       setAuthGateBusy(false);
-    }
-  };
-
-  const handleSendOwnerVerification = async () => {
-    if (!user) return;
-    setBusy(true);
-    setNotice(null);
-    try {
-      await requestEmailVerification(user);
-      setNotice({
-        type: 'ok',
-        text: isAr
-          ? 'تم إرسال رسالة تأكيد البريد الإلكتروني. بعد التأكيد أعد تحميل الصفحة لمزامنة السحابة.'
-          : 'Verification email sent. Once verified, refresh the page to enable cloud sync.',
-      });
-    } catch (err) {
-      setNotice({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'Verification request failed.',
-      });
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -984,16 +1012,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   };
 
   const handleBatchGeminiAuditMarkers = async () => {
-    const key = geminiKeyInput.trim();
-    if (!key) {
-      setNotice({
-        type: 'err',
-        text: isAr
-          ? 'أدخل مفتاح Gemini API في تبويب الذكاء الاصطناعي أولاً.'
-          : 'Save your Gemini API key in the AI & News tab first.',
-      });
-      return;
-    }
+    const key = geminiKeyInput.trim() || undefined;
     const pending = moderationList.filter(
       (m) => m.sourceScope !== 'static' && m.moderationStatus === 'pending_review',
     );
@@ -1140,6 +1159,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
         newsItems: options.overrides?.newsItems ?? newsItems,
         changedMap: effectiveChangedMap,
         commitMessage: options.commitMessage,
+        siteUrl: seoSiteUrlInput,
       });
       setLastSyncResult(res);
       const completedAtMs = Math.max(Date.now(), loadLastLocalMutationAtMs());
@@ -1151,7 +1171,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
         commitUrl: res.commitUrl,
         filesCount: res.filesCount,
         commitMessage: options.commitMessage,
-        repoFullName: `${githubCfg.owner.trim() || 'Jafar20gg'}/${githubCfg.repo.trim() || 'GTA6'}`,
+        repoFullName: `${githubCfg.owner.trim() || 'Jafar20gg'}/${githubCfg.repo.trim() || 'jafar29gggg'}`,
         branch: githubCfg.branch.trim() || 'main',
         ...(res.ok ? {} : { error: res.error || 'GitHub publish failed.' }),
       });
@@ -1181,7 +1201,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   const handleSaveGitHubVault = () => {
     const cleanedCfg: GitHubSyncSettings = {
       owner: githubCfg.owner.trim() || 'Jafar20gg',
-      repo: githubCfg.repo.trim() || 'GTA6',
+      repo: githubCfg.repo.trim() || 'jafar29gggg',
       branch: githubCfg.branch.trim() || 'main',
       autoSyncOnSave: Boolean(githubCfg.autoSyncOnSave),
     };
@@ -1426,17 +1446,8 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
 
   const handleGenerateGamePortalWithAi = async () => {
     const title = aiGameTitleInput.trim();
-    const key = geminiKeyInput.trim();
+    const key = geminiKeyInput.trim() || undefined;
     if (!title) return;
-    if (!key) {
-      setNotice({
-        type: 'err',
-        text: isAr
-          ? 'أدخل مفتاح Gemini API في تبويب الذكاء الاصطناعي أولاً.'
-          : 'Enter and save your Gemini API key in the AI & News tab first.',
-      });
-      return;
-    }
 
     setAiBusy(true);
     setNotice(null);
@@ -1789,123 +1800,6 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
     }
   };
 
-  const handleRunUrlAutoImport = async (
-    overrideUrl?: string,
-    overrideMode?: 'secrets' | 'map' | 'both',
-  ) => {
-    const rawUrl = (overrideUrl ?? urlImportInput).trim();
-    const effectiveMode = overrideMode ?? urlImportMode;
-    if (!rawUrl) {
-      setNotice({
-        type: 'err',
-        text: isAr ? 'أدخل رابط صفحة أو موقع أولاً.' : 'Enter a webpage or map URL first.',
-      });
-      return;
-    }
-
-    const targetGame = games.find((g) => g.id === mapTargetGameId) || exploreGames[0];
-    if (!targetGame || targetGame.mode === 'tactical_fcs' || targetGame.id === 'arma_reforger') {
-      setNotice({
-        type: 'err',
-        text: isAr
-          ? 'اختر لعبة استكشافية صالحة (Arma Reforger معزولة تماماً).'
-          : 'Select a valid explore game (Arma Reforger is strictly isolated).',
-      });
-      return;
-    }
-
-    const targetMap =
-      (activeExploreMap && activeExploreMap.gameId === targetGame.id ? activeExploreMap : null) ||
-      targetGame.maps?.[0] ||
-      null;
-    const targetMapId = targetMap?.mapId || 'world';
-    const cachedPayload = loadUnifiedGameMap(targetGame.id, targetMapId);
-    const seedMarkers =
-      activeExploreMap?.gameId === targetGame.id && activeExploreMap?.mapId === targetMapId
-        ? activeMapMarkers
-        : loadVisitorMarkers(targetGame.id, targetMapId);
-
-    const gameMapPayload: UnifiedGameMapPayload = cachedPayload || {
-      gameId: targetGame.id,
-      gameTitle: isAr ? targetGame.nameAr : targetGame.name,
-      mapId: targetMapId,
-      markers: seedMarkers,
-      sources: [
-        ...(targetMap?.sourceUrl || targetMap?.imageUrl
-          ? [
-              {
-                id: 'primary',
-                name: targetMap.name,
-                type:
-                  targetMap.sourceType === 'xyz_tiles'
-                    ? ('xyz_tiles' as const)
-                    : ('image_url' as const),
-                urlTemplate: targetMap.sourceUrl || targetMap.imageUrl,
-                priority: 1,
-              },
-            ]
-          : []),
-      ],
-    };
-
-    setUrlImportBusy(true);
-    setNotice(null);
-    try {
-      const res = await importGameDataFromUrl({
-        sourceUrl: rawUrl,
-        mode: effectiveMode,
-        gameMap: gameMapPayload,
-        baseMapConfig: targetMap,
-        gameDef: targetGame,
-      });
-
-      if (urlImportSaveRecurring || overrideUrl) {
-        const nextSaved = saveImportUrlForGame(targetGame.id, res.cleanUrl, effectiveMode);
-        setSavedImportUrls(nextSaved);
-      }
-      if (!overrideUrl) {
-        setUrlImportInput('');
-      }
-
-      onLocalCatalogChange?.();
-      refreshLocalSyncClock(true);
-
-      const ghRes = await triggerGitHubPublish({
-        manual: false,
-        commitMessage: `URL auto-import for ${targetGame.id}/${targetMapId}`,
-        overrides: targetMap
-          ? {
-              changedMap: {
-                mapConfig: targetMap,
-                markers: res.updatedMap.markers,
-              },
-            }
-          : undefined,
-      });
-
-      setNotice({
-        type: 'ok',
-        text:
-          (isAr
-            ? `اكتمل الاستيراد من الرابط: +${res.addedSecrets} مكان سري · +${res.addedSources} مصدر خريطة.`
-            : `URL import complete: +${res.addedSecrets} secrets · +${res.addedSources} map sources.`) +
-          (ghRes?.ok ? (isAr ? ' · تم التحديث في GitHub' : ' · Synced to GitHub') : ''),
-      });
-    } catch (err) {
-      setNotice({
-        type: 'err',
-        text:
-          err instanceof Error
-            ? err.message
-            : isAr
-            ? 'تعذر الاستيراد التلقائي من الرابط.'
-            : 'Automatic URL import failed.',
-      });
-    } finally {
-      setUrlImportBusy(false);
-    }
-  };
-
   const handleDeleteMap = async (m: ExploreMapConfig) => {
     setBusy(true);
     setNotice(null);
@@ -2103,16 +1997,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   };
 
   const handleGenerateAiNews = async () => {
-    const key = geminiKeyInput.trim();
-    if (!key) {
-      setNotice({
-        type: 'err',
-        text: isAr
-          ? 'أدخل مفتاح Gemini API المجاني واحفظه أولاً.'
-          : 'Enter and save your free Gemini API key first.',
-      });
-      return;
-    }
+    const key = geminiKeyInput.trim() || undefined;
     const targetGame = games.find((g) => g.id === aiTargetGameId) || games[0];
     setAiBusy(true);
     setNotice(null);
@@ -2129,8 +2014,8 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
       await persistNewsFeedUpdate(
         combined,
         isAr
-          ? `تم توليد ونشر ${generated.length} أخبار بـ 5 لغات عبر Gemini AI.`
-          : `Generated & published ${generated.length} 5-language news items via Gemini AI.`,
+          ? `تم توليد ونشر ${generated.length} أخبار بـ 5 لغات عبر قسم الأخبار.`
+          : `Generated & published ${generated.length} 5-language news items via News AI.`,
         `AI update: ${generated.length} news items for ${targetGame?.id || 'platform'}`,
       );
       setAiNewsPrompt('');
@@ -2146,15 +2031,6 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
 
   const handleGenerateBriefHeadlines = async () => {
     const key = geminiKeyInput.trim();
-    if (!key) {
-      setNotice({
-        type: 'err',
-        text: isAr
-          ? 'أدخل مفتاح Gemini API المجاني واحفظه أولاً.'
-          : 'Enter and save your free Gemini API key first.',
-      });
-      return;
-    }
     setAiBusy(true);
     setNotice(null);
     try {
@@ -2253,14 +2129,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   };
 
   const handleSuggestMarkersWithAi = async () => {
-    const key = geminiKeyInput.trim();
-    if (!key) {
-      setNotice({
-        type: 'err',
-        text: isAr ? 'أدخل مفتاح Gemini API أولاً.' : 'Enter your Gemini API key first.',
-      });
-      return;
-    }
+    const key = geminiKeyInput.trim() || undefined;
     const targetGame = exploreGames.find((g) => g.id === aiTargetGameId) || exploreGames[0];
     const targetMap =
       targetGame?.maps?.find((m) => m.mapId === aiMapTargetId) || targetGame?.maps?.[0];
@@ -2875,6 +2744,156 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
     }
   };
 
+  // --- Section-Specific Embedded AI Quick Handlers ---
+  const sectionPlatformSummary = `Games: ${games.length}, Active game: ${activeGameId}, Active map: ${activeMapId}, Pending markers: ${
+    moderationList.filter((m) => m.moderationStatus === 'pending_review').length
+  }, News: ${newsItems.length}, Questions: ${questions.length}`;
+
+  const handleAnalyticsSupervisorCheck = async () => {
+    setAiBusy(true);
+    setNotice(null);
+    try {
+      const pendingCount = moderationList.filter(
+        (m) => m.moderationStatus === 'pending_review',
+      ).length;
+      const report = await supervisorInspectAndDispatch({
+        domain: pendingCount > 0 ? 'approvals' : 'key_failure',
+        sourceChannelOrKey: 'analytics_supervisor_check',
+        errorMessage: `فحص المشرف: ${pendingCount} علامات معلقة · ${loadSupervisorIssues().filter((i) => i.status !== 'resolved').length} بلاغات مفتوحة`,
+        contextDetails: sectionPlatformSummary,
+      });
+      setNotice({
+        type: 'ok',
+        text: isAr
+          ? `فحص المشرف: ${report.resolutionNote || report.dispatchInstruction}`
+          : `Supervisor check: ${report.resolutionNote || report.dispatchInstruction}`,
+      });
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Supervisor check failed.',
+      });
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const handleMapsScanSecrets = async (overrideGameId?: string) => {
+    const preferredId = overrideGameId || mapTargetGameId;
+    const targetGame = exploreGames.find((g) => g.id === preferredId) || exploreGames[0];
+    if (!targetGame || targetGame.id === 'arma_reforger') return;
+    setAiBusy(true);
+    setNotice(null);
+    try {
+      const targetMap = targetGame.maps?.[0] || null;
+      const payload = buildUnifiedMapPayload({
+        game: targetGame,
+        mapConfig: targetMap,
+        markers: targetGame.id === activeGameId ? activeMapMarkers : [],
+        lang: lang === 'tr' ? 'en' : lang,
+      });
+      const res = await discoverAndInjectNewSecrets(payload, lang === 'tr' ? 'en' : lang);
+      onLocalCatalogChange?.();
+      const preview = res.newMarkers
+        .slice(0, 4)
+        .map((m) => (isAr ? m.title.ar || m.title.en : m.title.en || m.title.ar))
+        .join(' · ');
+      setNotice({
+        type: 'ok',
+        text:
+          res.addedCount > 0
+            ? isAr
+              ? `قسم الأسرار (${targetGame.nameAr}): تمت إضافة ${res.addedCount} موقع سري جديد (${preview}).`
+              : `Data & Secrets (${targetGame.name}): added ${res.addedCount} new secret location(s) (${preview}).`
+            : isAr
+              ? `تم فحص (${targetGame.nameAr})؛ لم يتم العثور على نقاط جديدة مختلفة حالياً.`
+              : `Scanned (${targetGame.name}); no additional unique secret spots found right now.`,
+      });
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Map secrets scan failed.',
+      });
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const handleMapsHealthSweep = async () => {
+    const targetGame = exploreGames.find((g) => g.id === mapTargetGameId) || exploreGames[0];
+    if (!targetGame || targetGame.id === 'arma_reforger') return;
+    setAiBusy(true);
+    setNotice(null);
+    try {
+      const report = await supervisorInspectAndDispatch({
+        domain: 'secrets_maps',
+        sourceChannelOrKey: `health_guard:${targetGame.id}`,
+        errorMessage: `فحص سلامة مصادر الخرائط والبيانات للعبة ${targetGame.name}`,
+        contextDetails: `Maps count: ${targetGame.maps?.length || 0}`,
+      });
+      setNotice({
+        type: 'ok',
+        text: isAr
+          ? `حارس الأداء (${targetGame.nameAr}): ${report.resolutionNote || report.dispatchInstruction}`
+          : `Health Guard (${targetGame.name}): ${report.resolutionNote || report.dispatchInstruction}`,
+      });
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Health Guard check failed.',
+      });
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  // --- Gemini AI Q&A Verified Answer Generator ---
+  const handleAiAnswerQuestion = async (q: GameQuestionRecord) => {
+    const key = geminiKeyInput.trim() || undefined;
+    setQaAiBusyId(q.id);
+    setNotice(null);
+    try {
+      const targetGame = games.find((g) => g.id === q.gameId);
+      const answerText = await draftQuestionAnswerWithGemini({
+        apiKey: key,
+        gameName: targetGame?.name || q.gameId,
+        question: q.question,
+        locale: lang,
+      });
+
+      if (user && q.sourceScope === 'cloud') {
+        await addCloudGameAnswer(q.id, answerText, user, {
+          isVerified: true,
+          isAiAssisted: true,
+        });
+      } else {
+        addAnswerToLocalQuestion({
+          gameId: q.gameId,
+          questionId: q.id,
+          text: answerText,
+          authorName: isAr ? 'المساعد التكتيكي (Gemini)' : 'Atlas AI Moderator',
+          authorUid: user?.uid || 'owner_ai',
+          isVerified: true,
+          isAiAssisted: true,
+        });
+        onLocalCatalogChange?.();
+      }
+      setNotice({
+        type: 'ok',
+        text: isAr
+          ? 'تم توليد ونشر إجابة AI موثقة على سؤال اللاعب.'
+          : 'Generated and published a verified AI answer to the player question.',
+      });
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Could not draft AI answer.',
+      });
+    } finally {
+      setQaAiBusyId(null);
+    }
+  };
+
   // --- Guardrails & Identity Handlers (Local + Verified Owner Firestore Sync) ---
   const handleUpdateGuardrailsLocal = (patch: Partial<OwnerPlatformGuardrails>) => {
     const next = savePlatformGuardrails(patch);
@@ -2974,91 +2993,19 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
     setGuardrailsSyncBusy(true);
     setNotice(null);
     try {
-      const cloud = await fetchGuardrailsFromFirestore();
-      setGuardrailsCfg(cloud);
+      const latest = await fetchGuardrailsFromFirestore();
+      setGuardrailsCfg(latest);
       setNotice({
         type: 'ok',
-        text: isAr
-          ? 'تمت مزامنة أحدث القواعد من السحابة.'
-          : 'Synced latest guardrails from Firestore.',
+        text: isAr ? 'تم جلب أحدث قواعد وهوية المنصة من السحابة.' : 'Fetched latest guardrails from Firestore.',
       });
     } catch (err) {
       setNotice({
         type: 'err',
-        text: err instanceof Error ? err.message : 'Could not fetch cloud guardrails.',
+        text: err instanceof Error ? err.message : 'Could not fetch guardrails from Firestore.',
       });
     } finally {
       setGuardrailsSyncBusy(false);
-    }
-  };
-
-  const handleRunAutonomousRanking = () => {
-    const res = runAutonomousGamesAndRanking(games, catalogOrder);
-    onOrderChanged(res.order);
-    onLocalCatalogChange?.();
-    setAutopilotLog(loadAiAutopilotLog());
-    setSyncStatusRecord(loadOwnerGitHubSyncStatus());
-    setNotice({
-      type: 'ok',
-      text: isAr
-        ? `تم ترتيب الألعاب تلقائياً (${res.order.length} لعبة) مع تثبيت وعزل Arma Reforger بالكامل.`
-        : `Autonomous catalog ranking updated (${res.order.length} games) with Arma Reforger preserved.`,
-    });
-  };
-
-  // --- Gemini AI Q&A Verified Answer Generator ---
-  const handleAiAnswerQuestion = async (q: GameQuestionRecord) => {
-    const key = geminiKeyInput.trim();
-    if (!key) {
-      setNotice({
-        type: 'err',
-        text: isAr
-          ? 'أدخل مفتاح Gemini API أولاً لتوليد إجابات ذكية.'
-          : 'Enter and save your Gemini API key first.',
-      });
-      return;
-    }
-    setQaAiBusyId(q.id);
-    setNotice(null);
-    try {
-      const targetGame = games.find((g) => g.id === q.gameId);
-      const answerText = await draftQuestionAnswerWithGemini({
-        apiKey: key,
-        gameName: targetGame?.name || q.gameId,
-        question: q.question,
-        locale: lang,
-      });
-
-      if (user && q.sourceScope === 'cloud') {
-        await addCloudGameAnswer(q.id, answerText, user, {
-          isVerified: true,
-          isAiAssisted: true,
-        });
-      } else {
-        addAnswerToLocalQuestion({
-          gameId: q.gameId,
-          questionId: q.id,
-          text: answerText,
-          authorName: isAr ? 'المساعد التكتيكي (Gemini)' : 'Atlas AI Moderator',
-          authorUid: user?.uid || 'owner_ai',
-          isVerified: true,
-          isAiAssisted: true,
-        });
-        onLocalCatalogChange?.();
-      }
-      setNotice({
-        type: 'ok',
-        text: isAr
-          ? 'تم توليد ونشر إجابة AI موثقة على سؤال اللاعب.'
-          : 'Generated and published a verified AI answer to the player question.',
-      });
-    } catch (err) {
-      setNotice({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'Could not draft AI answer.',
-      });
-    } finally {
-      setQaAiBusyId(null);
     }
   };
 
@@ -3070,7 +3017,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-7xl max-h-[94vh] bg-[#080b11] border border-white/10 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+        className="w-full sm:max-w-5xl max-h-[92vh] bg-[#0b1018] border border-white/10 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden"
       >
         {/* Header */}
         <div className="px-4 sm:px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
@@ -3084,7 +3031,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
               </h2>
               <p className="text-xs text-slate-400 truncate">
                 {isOwner
-                  ? `${user?.email} · ${isAr ? 'جلسة مشرف موثقة' : 'Verified Owner Session'}`
+                  ? `${user?.email || (isAr ? 'جلسة الخادم' : 'Server Session')} · ${isAr ? 'جلسة مشرف موثقة' : 'Verified Owner Session'}`
                   : isAr
                   ? 'الوصول مقصور على مالك الموقع فقط'
                   : 'Restricted to verified platform owner only'}
@@ -3127,8 +3074,8 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                 </h3>
                 <p className="text-xs text-slate-400 leading-relaxed">
                   {isAr
-                    ? 'الوصول مخصّص لمالك المنصة فقط عبر Google أو البريد الإلكتروني وكلمة المرور.'
-                    : 'Access is restricted to the platform owner via Google Sign-In or Email & Password.'}
+                    ? 'سجّل الدخول بحساب Google المصرّح به أو بكلمة مرور المالك المعتمدة على الخادم.'
+                    : 'Sign in with an authorized Google account or the server-verified owner password.'}
                 </p>
               </div>
 
@@ -3137,7 +3084,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                   <p>
                     {isAr
                       ? `الحساب الحالي (${user.email}) لا يملك صلاحية الإدارة.`
-                      : `Signed in as (${user.email}), which is not the platform owner.`}
+                      : `Signed in as (${user.email}), which is not an authorized admin email.`}
                   </p>
                   <button
                     type="button"
@@ -3150,20 +3097,27 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
               )}
 
               {(authGateError || authError) && (
-                <p
-                  data-testid="admin-auth-error"
-                  className="text-xs text-rose-300 bg-rose-950/40 border border-rose-900/50 rounded-xl px-3.5 py-2.5 text-center leading-relaxed"
+                <div
+                  role="alert"
+                  className="text-xs text-rose-200 bg-rose-950/50 border border-rose-500/40 rounded-xl px-3.5 py-2.5 space-y-2"
                 >
-                  {authGateError || authError}
-                </p>
+                  <p>{authGateError || authError}</p>
+                  {isEmbeddedIframe() && typeof window !== 'undefined' && (
+                    <a
+                      href={window.location.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block underline text-amber-300 font-semibold"
+                    >
+                      {isAr ? 'فتح الصفحة في تبويب مستقل' : 'Open in a standalone tab'}
+                    </a>
+                  )}
+                </div>
               )}
 
-              {authGateOkNotice && (
-                <p
-                  data-testid="admin-auth-ok"
-                  className="text-xs text-emerald-300 bg-emerald-950/40 border border-emerald-800/60 rounded-xl px-3.5 py-2.5 text-center leading-relaxed"
-                >
-                  {authGateOkNotice}
+              {authGateNotice && (
+                <p className="text-xs text-emerald-300 bg-emerald-950/40 border border-emerald-900/50 rounded-xl px-3.5 py-2.5 text-center">
+                  {authGateNotice}
                 </p>
               )}
 
@@ -3172,83 +3126,214 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                 disabled={authGateBusy}
                 onClick={() => void handleOwnerGoogleSignIn()}
                 data-testid="admin-google-signin-btn"
-                className="w-full min-h-[48px] rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-amber-500/15 transition-colors"
+                className="w-full min-h-[46px] rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/15 flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
                 <LogIn className="w-4 h-4 shrink-0" />
                 <span>
-                  {authGateBusy
-                    ? isAr
-                      ? 'جارٍ التحقق عبر Google...'
-                      : 'Verifying via Google...'
-                    : isAr
-                    ? 'تسجيل الدخول عبر Google للمالك'
-                    : 'Sign In with Owner Google Account'}
+                  {isAr ? 'تسجيل الدخول عبر Google' : 'Sign In with Google'}
                 </span>
               </button>
 
-              <div className="flex items-center gap-3 text-[11px] text-slate-500">
-                <div className="flex-1 h-px bg-white/10" />
-                <span>{isAr ? 'أو بالبريد وكلمة المرور' : 'or Email & Password'}</span>
-                <div className="flex-1 h-px bg-white/10" />
+              {/* Secondary Option: Server-Verified Owner Passcode / First-Run Claim */}
+              {serverAuthStatus?.available && (
+                <form
+                  onSubmit={(e) => void handleServerPasscodeSubmit(e)}
+                  className="rounded-xl bg-slate-950/80 border border-white/15 p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                      <KeyRound className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      <span>
+                        {serverAuthStatus.mode === 'needs_claim'
+                          ? isAr
+                            ? 'إعداد كلمة مرور المالك (بديل ثانوي)'
+                            : 'Secondary Owner Password Setup'
+                          : isAr
+                            ? 'الدخول بكلمة مرور المالك (بديل ثانوي)'
+                            : 'Secondary Owner Password Sign-In'}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowServerPasscode((p) => !p)}
+                      className="text-[11px] text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      {showServerPasscode ? (isAr ? 'إخفاء' : 'Hide') : isAr ? 'إظهار' : 'Show'}
+                    </button>
+                  </div>
+
+                  {serverAuthStatus.mode === 'needs_claim' && (
+                    <p className="text-[11px] text-slate-300 leading-relaxed">
+                      {isAr
+                        ? 'لم يتم تعيين كلمة مرور الخادم بعد. يمكنك تعيينها هنا كوسيلة دخول إضافية.'
+                        : 'No server owner password is set yet. You can set one here as a backup sign-in.'}
+                    </p>
+                  )}
+
+                  <input
+                    id="server-admin-passcode"
+                    type={showServerPasscode ? 'text' : 'password'}
+                    dir="ltr"
+                    autoComplete={
+                      serverAuthStatus.mode === 'needs_claim' ? 'new-password' : 'current-password'
+                    }
+                    value={serverPasscodeInput}
+                    onChange={(e) => setServerPasscodeInput(e.target.value)}
+                    placeholder={
+                      serverAuthStatus.mode === 'needs_claim'
+                        ? isAr
+                          ? 'كلمة المرور الجديدة (6 أحرف على الأقل)'
+                          : 'New owner password (6+ chars)'
+                        : isAr
+                          ? 'أدخل كلمة مرور المالك'
+                          : 'Enter owner password'
+                    }
+                    className="w-full min-h-[42px] px-3.5 rounded-xl bg-slate-900 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
+                  />
+
+                  {serverAuthStatus.mode === 'needs_claim' && (
+                    <input
+                      id="server-admin-passcode-confirm"
+                      type={showServerPasscode ? 'text' : 'password'}
+                      dir="ltr"
+                      autoComplete="new-password"
+                      value={serverConfirmPasscodeInput}
+                      onChange={(e) => setServerConfirmPasscodeInput(e.target.value)}
+                      placeholder={
+                        isAr ? 'تأكيد كلمة المرور' : 'Confirm owner password'
+                      }
+                      className="w-full min-h-[42px] px-3.5 rounded-xl bg-slate-900 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
+                    />
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={authGateBusy}
+                    data-testid="admin-server-passcode-btn"
+                    className="w-full min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 disabled:opacity-60 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  >
+                    <ShieldCheck className="w-4 h-4 shrink-0" />
+                    <span>
+                      {authGateBusy
+                        ? isAr
+                          ? 'جارٍ التحقق...'
+                          : 'Verifying...'
+                        : serverAuthStatus.mode === 'needs_claim'
+                          ? isAr
+                            ? 'حفظ كلمة المرور والدخول للإدارة'
+                            : 'Save Password & Enter Admin'
+                          : isAr
+                            ? 'دخول كمسؤول'
+                            : 'Unlock Admin Panel'}
+                    </span>
+                  </button>
+                </form>
+              )}
+
+              <div className="flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowFirebaseEmailLogin((v) => !v)}
+                  className="text-[11px] text-slate-400 hover:text-amber-300 underline cursor-pointer"
+                >
+                  {showFirebaseEmailLogin
+                    ? isAr
+                      ? 'إخفاء الدخول ببريد Firebase'
+                      : 'Hide Firebase Email Sign-In'
+                    : isAr
+                      ? 'الدخول عبر بريد وكلمة مرور Firebase'
+                      : 'Sign in with Firebase Email & Password'}
+                </button>
               </div>
 
-              <form onSubmit={(e) => void handleOwnerEmailSignIn(e)} className="space-y-3">
-                <div>
-                  <input
-                    type="email"
-                    dir="ltr"
-                    required
-                    value={ownerEmailInput}
-                    onChange={(e) => setOwnerEmailInput(e.target.value)}
-                    placeholder={isAr ? 'بريد المالك (example@gmail.com)' : 'Owner email'}
-                    className="w-full min-h-[44px] rounded-xl border border-white/10 bg-slate-950/80 px-3.5 text-xs text-white focus:outline-none focus:border-amber-400"
-                  />
-                </div>
-                <div className="relative">
-                  <input
-                    type={showOwnerPassword ? 'text' : 'password'}
-                    dir="ltr"
-                    required
-                    value={ownerPasswordInput}
-                    onChange={(e) => setOwnerPasswordInput(e.target.value)}
-                    placeholder={isAr ? 'كلمة المرور' : 'Password'}
-                    className="w-full min-h-[44px] rounded-xl border border-white/10 bg-slate-950/80 ps-3.5 pe-10 text-xs text-white focus:outline-none focus:border-amber-400"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowOwnerPassword((v) => !v)}
-                    aria-label={showOwnerPassword ? 'Hide password' : 'Show password'}
-                    className="absolute inset-y-0 end-3 flex items-center text-slate-400 hover:text-white cursor-pointer"
-                  >
-                    {showOwnerPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
+              {showFirebaseEmailLogin && (
+                <form onSubmit={(e) => void handleOwnerEmailSignIn(e)} className="space-y-3 pt-1">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="owner-admin-email"
+                      className="block text-[11px] font-semibold text-slate-300"
+                    >
+                      {isAr ? 'بريد المسؤول المصرح به' : 'Authorized Admin Email'}
+                    </label>
+                    <input
+                      id="owner-admin-email"
+                      type="email"
+                      dir="ltr"
+                      autoComplete="email"
+                      value={adminEmailInput}
+                      onChange={(e) => setAdminEmailInput(e.target.value)}
+                      placeholder={BACKEND_CONFIG.ownerAdminEmail}
+                      className="w-full min-h-[42px] px-3.5 rounded-xl bg-slate-950 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
 
-                <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <button
-                    type="button"
-                    disabled={authGateBusy}
-                    onClick={() => void handleSendOwnerPasswordReset()}
-                    data-testid="admin-forgot-password-btn"
-                    className="text-[11px] font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-2 cursor-pointer disabled:opacity-50"
-                  >
-                    {isAr ? 'نسيت كلمة المرور؟' : 'Forgot password?'}
-                  </button>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="owner-admin-password"
+                        className="block text-[11px] font-semibold text-slate-300"
+                      >
+                        {isAr ? 'كلمة المرور' : 'Password'}
+                      </label>
+                      <button
+                        type="button"
+                        disabled={authGateBusy}
+                        onClick={() => void handleSendGatePasswordReset()}
+                        className="text-[11px] text-amber-300 hover:text-amber-200 underline cursor-pointer disabled:opacity-50"
+                      >
+                        {isAr ? 'إرسال رابط إعادة التعيين' : 'Send Reset Link'}
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <input
+                        id="owner-admin-password"
+                        type={showAdminPassword ? 'text' : 'password'}
+                        dir="ltr"
+                        autoComplete="current-password"
+                        value={adminPasswordInput}
+                        onChange={(e) => setAdminPasswordInput(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full min-h-[42px] ps-3.5 pe-10 rounded-xl bg-slate-950 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowAdminPassword((p) => !p)}
+                        aria-label={isAr ? 'إظهار أو إخفاء كلمة المرور' : 'Toggle password visibility'}
+                        className="absolute inset-y-0 end-0 px-3 text-slate-400 hover:text-white flex items-center cursor-pointer"
+                      >
+                        {showAdminPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
                   <button
                     type="submit"
                     disabled={authGateBusy}
                     data-testid="admin-email-signin-btn"
-                    className="min-h-[42px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-xs font-bold text-white cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                    className="w-full min-h-[44px] rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 disabled:opacity-60 text-white font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
-                    {isAr ? 'دخول بالبريد' : 'Sign In'}
+                    <LogIn className="w-4 h-4 shrink-0 text-amber-300" />
+                    <span>
+                      {authGateBusy
+                        ? isAr
+                          ? 'جارٍ تسجيل الدخول...'
+                          : 'Signing In...'
+                        : isAr
+                          ? 'دخول كمسؤول بالبريد الإلكتروني'
+                          : 'Sign In as Admin with Email'}
+                    </span>
                   </button>
-                </div>
-              </form>
+                </form>
+              )}
 
               <p className="text-[11px] text-center text-slate-500 leading-relaxed">
                 {isAr
-                  ? 'بوابة خاصة بالمالك — تفتح عبر تسجيل الدخول الموثّق لحساب المالك المصرح له.'
-                  : 'Private owner gate — requires verified sign-in with the authorized owner account.'}
+                  ? 'بوابة خاصة بالمالك — تفتح عبر #owner-gate-99 أو #owner-panel-99 أو 7 نقرات على رقم الإصدار أسفل الصفحة.'
+                  : 'Private owner gate — accessible via #owner-gate-99, #owner-panel-99, or 7 rapid taps on the footer version.'}
               </p>
             </div>
           </div>
@@ -3275,11 +3360,11 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                     syncHealth.state === 'synced'
                       ? 'bg-emerald-400'
                       : syncHealth.state === 'syncing'
-                      ? 'bg-sky-400'
+                      ? 'bg-sky-400 animate-pulse'
                       : syncHealth.state === 'error'
                       ? 'bg-rose-400'
                       : syncHealth.state === 'pending'
-                      ? 'bg-amber-400'
+                      ? 'bg-amber-400 animate-pulse'
                       : 'bg-slate-500'
                   }`}
                 />
@@ -3346,7 +3431,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setTab('developer');
+                    setTab('backup');
                     setNotice(null);
                   }}
                   className="min-h-[28px] px-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-white cursor-pointer"
@@ -3378,458 +3463,406 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
               </div>
             </div>
 
-            {/* Email verification nudge for Email/Password owner sessions whose email isn't verified yet */}
-            {user && !user.emailVerified && (
-              <div className="px-4 sm:px-6 py-2 bg-amber-500/10 border-b border-amber-500/25 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
-                <span>
-                  {isAr
-                    ? 'البريد الإلكتروني غير مؤكَّد بعد — المزامنة السحابية لـ Firestore تتطلب تأكيد البريد.'
-                    : 'Email not verified yet — Firestore cloud sync requires a verified email address.'}
-                </span>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleSendOwnerVerification()}
-                  className="min-h-[30px] px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-[11px] cursor-pointer disabled:opacity-55"
-                >
-                  {isAr ? 'إرسال رابط التأكيد' : 'Send Verification Email'}
-                </button>
-              </div>
-            )}
-
-            {/* Mobile Horizontal HQ Nav (< lg) */}
-            <div className="lg:hidden px-3 py-2.5 border-b border-white/10 bg-[#0b1018] flex items-center gap-1.5 overflow-x-auto shrink-0">
-              {(
-                [
-                  { id: 'live_blueprint', label: isAr ? 'المخطط الحي' : 'Live Blueprint', Icon: Cpu },
-                  { id: 'maps', label: isAr ? 'الخرائط والألعاب' : 'Maps & Games', Icon: Layers },
-                  { id: 'secrets', label: isAr ? 'الأسرار والكنوز' : 'Secrets', Icon: Compass },
-                  { id: 'ai_news', label: isAr ? 'الأخبار والمحتوى' : 'News & Content', Icon: Newspaper },
-                  { id: 'agents', label: isAr ? 'الوكلاء والمفاتيح' : 'Agents & Keys', Icon: KeyRound },
-                  { id: 'meeting_room', label: isAr ? 'غرفة الاجتماعات' : 'Meeting Room', Icon: Users, badge: openHqIssues.length },
-                  { id: 'guardrails', label: isAr ? 'القواعد والمحظورات' : 'Guardrails', Icon: Sliders },
-                  { id: 'developer', label: isAr ? 'التطوير والتشخيص' : 'Developer', Icon: Terminal },
-                ] as const
-              ).map((t) => (
+            {/* Navigation Tabs */}
+            <div className="px-4 sm:px-6 pt-3 pb-2 border-b border-white/10 flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+              {[
+                { id: 'analytics', label: isAr ? 'الإحصائيات والعلامات' : 'Analytics & Markers', Icon: BarChart3 },
+                { id: 'live_blueprint', label: isAr ? 'المخطط الحي' : 'Live Blueprint', Icon: Cpu },
+                { id: 'ai_workspace', label: isAr ? 'قسم الذكاء الاصطناعي' : 'AI Workspace', Icon: Bot },
+                { id: 'agents', label: isAr ? 'الأقسام والمفاتيح' : 'AI Sections & Keys', Icon: KeyRound },
+                { id: 'guardrails', label: isAr ? 'القواعد والمحظورات' : 'Guardrails', Icon: Sliders },
+                { id: 'account_access', label: isAr ? 'الحساب والأشخاص' : 'Account & People', Icon: ShieldCheck },
+                { id: 'maps', label: isAr ? 'إدارة الخرائط والمصادر' : 'Maps & Sources', Icon: Layers },
+                { id: 'games', label: isAr ? 'الألعاب والترتيب' : 'Games & Order', Icon: FolderOpen },
+                { id: 'ads', label: isAr ? 'إدارة الإعلانات' : 'Ad Manager', Icon: Megaphone },
+                { id: 'ai_news', label: isAr ? 'الذكاء الاصطناعي والأخبار' : 'AI & News', Icon: Sparkles },
+                { id: 'backup', label: isAr ? 'نشر GitHub و JSON' : 'GitHub Sync & JSON', Icon: Github },
+              ].map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => {
-                    setTab(t.id);
+                    setTab(t.id as AdminModalTab);
                     if (t.id !== 'agents') setFocusedAgentChannel(null);
                     setNotice(null);
                   }}
-                  className={`min-h-[40px] px-3 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  className={`min-h-[38px] px-3 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
                     tab === t.id
-                      ? 'bg-amber-400 text-slate-950'
+                      ? 'bg-white text-slate-950'
                       : 'bg-white/5 text-slate-300 hover:bg-white/10'
                   }`}
                 >
                   <t.Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{t.label}</span>
-                  {'badge' in t && t.badge ? (
-                    <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-mono tabular-nums">
-                      {t.badge}
-                    </span>
-                  ) : null}
                 </button>
               ))}
             </div>
 
-            <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-              {/* Desktop Obsidian Operations Sidebar (>= lg) */}
-              <aside className="hidden lg:flex lg:flex-col w-60 shrink-0 border-e border-white/10 bg-[#0b1018] p-3 gap-1.5 overflow-y-auto">
-                <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  {isAr ? 'مقر العمليات الذكي' : 'Operations HQ'}
+            {notice && (
+              <div className="px-4 sm:px-6 pt-3 shrink-0">
+                <div
+                  className={`rounded-xl px-3.5 py-2.5 border text-xs flex items-center gap-2 ${
+                    notice.type === 'ok'
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                      : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                  }`}
+                >
+                  {notice.type === 'ok' ? (
+                    <Check className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>{notice.text}</span>
                 </div>
-                {(
-                  [
-                    { id: 'live_blueprint', label: isAr ? 'المخطط الحي' : 'Live Blueprint', Icon: Cpu },
-                    { id: 'maps', label: isAr ? 'الخرائط والألعاب' : 'Maps & Games', Icon: Layers },
-                    { id: 'secrets', label: isAr ? 'الأسرار والكنوز' : 'Secrets & Treasures', Icon: Compass },
-                    { id: 'ai_news', label: isAr ? 'الأخبار والمحتوى' : 'News & Content', Icon: Newspaper },
-                    { id: 'agents', label: isAr ? 'الوكلاء والمفاتيح' : 'Agents & Keys', Icon: KeyRound },
-                    { id: 'meeting_room', label: isAr ? 'غرفة الاجتماعات' : 'Meeting Room', Icon: Users, badge: openHqIssues.length },
-                    { id: 'guardrails', label: isAr ? 'القواعد والمحظورات' : 'Guardrails & Identity', Icon: Sliders },
-                    { id: 'developer', label: isAr ? 'التطوير والتشخيص' : 'Developer & Diagnostics', Icon: Terminal },
-                  ] as const
-                ).map((t) => {
-                  const active = tab === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      data-testid={`hq-nav-${t.id}`}
-                      onClick={() => {
-                        setTab(t.id);
-                        if (t.id !== 'agents') setFocusedAgentChannel(null);
-                        setNotice(null);
-                      }}
-                      className={`w-full min-h-[44px] px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-amber-400/15 text-amber-200 border border-amber-400/40'
-                          : 'text-slate-300 hover:bg-white/5 border border-transparent'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <t.Icon className={`w-4 h-4 shrink-0 ${active ? 'text-amber-300' : 'text-slate-400'}`} />
-                        <span className="truncate">{t.label}</span>
+              </div>
+            )}
+
+            {/* Body */}
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6">
+              {/* TAB: LIVE 2.5D ISOMETRIC HQ BLUEPRINT */}
+              {tab === 'live_blueprint' && (
+                <IsometricHqBlueprint
+                  lang={lang}
+                  onJumpToAgentKeys={(channel) => {
+                    setFocusedAgentChannel(channel);
+                    setTab('agents');
+                    setNotice(null);
+                  }}
+                  onJumpToWorkspace={() => {
+                    setTab('ai_workspace');
+                    setNotice(null);
+                  }}
+                  onJumpToGuardrails={() => {
+                    setTab('guardrails');
+                    setNotice(null);
+                  }}
+                />
+              )}
+
+              {/* TAB: AI-MANAGED WORKSPACE & CONVERSATION LOG */}
+              {tab === 'ai_workspace' && (
+                <AiWorkspacePanel
+                  lang={lang}
+                  user={user}
+                  games={games}
+                  newsItems={newsItems}
+                  onNotice={setNotice}
+                />
+              )}
+
+              {/* TAB: ACCOUNT, PASSWORD, EMAIL & AUTHORIZED PEOPLE */}
+              {tab === 'account_access' && (
+                <AdminAccountSecurityPanel
+                  lang={lang}
+                  user={user}
+                  serverAdminSession={serverAdminSession}
+                  onNotice={setNotice}
+                />
+              )}
+
+              {/* TAB: DEDICATED AI SECTIONS, KEYS & SUPERVISOR */}
+              {tab === 'agents' && (
+                <AdminApiKeysPanel
+                  lang={lang}
+                  user={user}
+                  games={games}
+                  catalogOrder={catalogOrder}
+                  adSlots={draftAdSlots}
+                  adsConfig={adsConfig}
+                  newsItems={newsItems}
+                  focusedChannel={focusedAgentChannel}
+                  onNewsItemsChange={onNewsItemsChange}
+                  onCatalogMutated={() => {
+                    onLocalCatalogChange?.();
+                    setSyncStatusRecord(loadOwnerGitHubSyncStatus());
+                  }}
+                  onNotice={setNotice}
+                />
+              )}
+
+              {/* TAB: PLATFORM GUARDRAILS & IDENTITY */}
+              {tab === 'guardrails' && (
+                <div className="space-y-5">
+                  <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                          <ShieldCheck className="w-4 h-4 text-amber-300 shrink-0" />
+                          <span>
+                            {isAr
+                              ? 'هوية المنصة والنطاقات المحمية (Guardrails)'
+                              : 'Platform Identity & Protected Domains'}
+                          </span>
+                        </h3>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          {isAr
+                            ? 'يُحقن هذا التعريف تلقائياً في توجيهات جميع الوكلاء والأقسام.'
+                            : 'Automatically injected into every AI agent and specialist channel prompt.'}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={guardrailsSyncBusy}
+                          onClick={() => void handleFetchGuardrailsCloud()}
+                          className="min-h-[38px] px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-bold text-slate-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${guardrailsSyncBusy ? 'animate-spin' : ''}`} />
+                          <span>{isAr ? 'جلب من السحابة' : 'Fetch Cloud'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={guardrailsSyncBusy || !user?.emailVerified}
+                          onClick={() => void handleSyncGuardrailsCloud()}
+                          className="min-h-[38px] px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <Cloud className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'مزامنة Firestore' : 'Sync to Firestore'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[11px] text-slate-400 block mb-1">
+                          {isAr ? 'اسم المنصة (العربية)' : 'Platform Name (AR)'}
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={guardrailsCfg.platformNameAr}
+                          onChange={(e) =>
+                            handleUpdateGuardrailsLocal({ platformNameAr: e.target.value })
+                          }
+                          className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-slate-400 block mb-1">
+                          {isAr ? 'اسم المنصة (English)' : 'Platform Name (EN)'}
+                        </label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          maxLength={120}
+                          value={guardrailsCfg.platformNameEn}
+                          onChange={(e) =>
+                            handleUpdateGuardrailsLocal({ platformNameEn: e.target.value })
+                          }
+                          className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-slate-400 block mb-1">
+                          {isAr ? 'رسالة المنصة (العربية)' : 'Platform Mission (AR)'}
+                        </label>
+                        <textarea
+                          rows={2}
+                          maxLength={320}
+                          value={guardrailsCfg.platformMissionAr}
+                          onChange={(e) =>
+                            handleUpdateGuardrailsLocal({ platformMissionAr: e.target.value })
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-slate-400 block mb-1">
+                          {isAr ? 'رسالة المنصة (English)' : 'Platform Mission (EN)'}
+                        </label>
+                        <textarea
+                          rows={2}
+                          dir="ltr"
+                          maxLength={320}
+                          value={guardrailsCfg.platformMissionEn}
+                          onChange={(e) =>
+                            handleUpdateGuardrailsLocal({ platformMissionEn: e.target.value })
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        {isAr ? 'النطاقات المحمية:' : 'Protected Domains:'}
                       </span>
-                      {'badge' in t && t.badge ? (
-                        <span className="px-1.5 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-mono tabular-nums shrink-0">
-                          {t.badge}
+                      {guardrailsCfg.protectedDomains.map((domain) => (
+                        <span
+                          key={domain}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-mono"
+                        >
+                          <Lock className="w-3 h-3 shrink-0" />
+                          <span>{domain}</span>
                         </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-
-                <div className="mt-auto pt-3 border-t border-white/10 px-2 space-y-1.5">
-                  <div className="text-[10px] text-slate-500">
-                    {isAr ? 'الهوية النشطة' : 'Active Identity'}
-                  </div>
-                  <div className="text-xs font-semibold text-white truncate">
-                    {isAr ? guardrailsCfg.platformNameAr : guardrailsCfg.platformNameEn}
-                  </div>
-                  <div className="text-[10px] font-mono text-emerald-300 flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3 shrink-0" />
-                    <span className="truncate">arma_reforger: LOCKED</span>
-                  </div>
-                </div>
-              </aside>
-
-              {/* Main HQ Workspace Column */}
-              <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
-                {notice && (
-                  <div className="px-4 sm:px-6 pt-3 shrink-0">
-                    <div
-                      className={`rounded-xl px-3.5 py-2.5 border text-xs flex items-center gap-2 ${
-                        notice.type === 'ok'
-                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                          : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                      }`}
-                    >
-                      {notice.type === 'ok' ? (
-                        <Check className="w-4 h-4 shrink-0" />
-                      ) : (
-                        <AlertCircle className="w-4 h-4 shrink-0" />
-                      )}
-                      <span>{notice.text}</span>
+                      ))}
                     </div>
                   </div>
-                )}
 
-                <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6">
-                  {/* TAB: LIVE 2.5D ISOMETRIC HQ BLUEPRINT */}
-                  {tab === 'live_blueprint' && (
-                    <IsometricHqBlueprint
-                      lang={lang}
-                      onJumpToAgentKeys={(channel) => {
-                        setFocusedAgentChannel(channel);
-                        setTab('agents');
-                        setNotice(null);
-                      }}
-                      onJumpToMeetingRoom={() => {
-                        setTab('meeting_room');
-                        setNotice(null);
-                      }}
-                      onJumpToGuardrails={() => {
-                        setTab('guardrails');
-                        setNotice(null);
-                      }}
-                    />
-                  )}
+                  <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-4">
+                    <h3 className="text-sm font-bold text-white">
+                      {isAr
+                        ? `قواعد ومحظورات التشغيل الصارمة (${guardrailsCfg.rules.length})`
+                        : `Strict Operational Guardrails (${guardrailsCfg.rules.length})`}
+                    </h3>
 
-                  {/* TAB: AGENTS & KEYS */}
-                  {tab === 'agents' && (
-                    <AgentKeysManagerPanel
-                      lang={lang}
-                      user={user}
-                      games={games}
-                      catalogOrder={catalogOrder}
-                      adSlots={draftAdSlots}
-                      adsConfig={adsConfig}
-                      newsItems={newsItems}
-                      initialFocusChannel={focusedAgentChannel}
-                      hideEmbeddedMeetingRoom
-                      onNewsItemsChange={onNewsItemsChange}
-                      onCatalogMutated={() => {
-                        onLocalCatalogChange?.();
-                        setSyncStatusRecord(loadOwnerGitHubSyncStatus());
-                      }}
-                      onNotice={setNotice}
-                    />
-                  )}
-
-                  {/* TAB: STANDALONE AI MEETING ROOM */}
-                  {tab === 'meeting_room' && (
-                    <div className="space-y-4">
-                      {openHqIssues.length > 0 && (
-                        <div className="rounded-2xl border border-rose-400/30 bg-rose-500/5 p-4 space-y-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="text-xs font-bold text-rose-200 flex items-center gap-2">
-                              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                              <span>
-                                {isAr
-                                  ? `بلاغات المشرف المفتوحة الجاهزة للنقاش (${openHqIssues.length})`
-                                  : `Open Supervisor Incidents Ready for Meeting (${openHqIssues.length})`}
+                    <div className="space-y-2.5">
+                      {guardrailsCfg.rules.map((rule) => (
+                        <div
+                          key={rule.id}
+                          className="rounded-xl bg-slate-950/80 border border-white/10 p-3.5 flex items-start justify-between gap-3"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs sm:text-sm font-bold text-white">
+                                {rule.title}
                               </span>
+                              {rule.locked && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[10px] font-bold">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  <span>{isAr ? 'محمية' : 'Locked'}</span>
+                                </span>
+                              )}
                             </div>
-                          </div>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                            {openHqIssues.slice(0, 6).map((iss) => (
-                              <div
-                                key={iss.id}
-                                className="rounded-xl bg-slate-950/80 border border-white/10 p-3 flex items-center justify-between gap-3"
-                              >
-                                <div className="min-w-0">
-                                  <div className="text-xs font-bold text-white truncate">
-                                    {iss.dispatchInstruction || iss.errorMessage}
-                                  </div>
-                                  <div className="text-[11px] text-slate-400 truncate">
-                                    {iss.assignedTargetChannel} · {iss.domain} · {iss.status}
-                                  </div>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setStandaloneEscalation({ issue: iss, seq: Date.now() })
-                                  }
-                                  className="min-h-[34px] px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer"
-                                >
-                                  {isAr ? 'مناقشة في الغرفة' : 'Discuss in Room'}
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      <AiMeetingRoomPanel
-                        lang={lang}
-                        user={user}
-                        pendingEscalation={standaloneEscalation}
-                        onIssuesUpdated={(nextIssues) =>
-                          setOpenHqIssues(nextIssues.filter((i) => i.status !== 'resolved'))
-                        }
-                        onFeedback={(type, text) => setNotice({ type, text })}
-                      />
-                    </div>
-                  )}
-
-                  {/* TAB: GUARDRAILS & PLATFORM IDENTITY */}
-                  {tab === 'guardrails' && (
-                    <div className="space-y-6">
-                      <div className="rounded-2xl border border-amber-400/25 bg-slate-900/70 p-5 space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div>
-                            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                              <ShieldCheck className="w-4 h-4 text-amber-300 shrink-0" />
-                              <span>
-                                {isAr
-                                  ? 'هوية المنصة والنطاقات المحمية (Guardrails)'
-                                  : 'Platform Identity & Protected Domains'}
-                              </span>
-                            </h3>
-                            <p className="text-[11px] text-slate-400 mt-0.5">
-                              {isAr
-                                ? 'يُحقن هذا التعريف تلقائياً في توجيهات جميع الوكلاء وغرفة الاجتماعات.'
-                                : 'Automatically injected into every AI agent and Meeting Room system prompt.'}
+                            <p className="text-xs text-slate-400 leading-relaxed">
+                              {rule.description}
                             </p>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={guardrailsSyncBusy}
-                              onClick={() => void handleFetchGuardrailsCloud()}
-                              className="min-h-[38px] px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-bold text-slate-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                            >
-                              <RefreshCw className={`w-3.5 h-3.5 ${guardrailsSyncBusy ? 'animate-spin' : ''}`} />
-                              <span>{isAr ? 'جلب من السحابة' : 'Fetch Cloud'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={guardrailsSyncBusy || !isOwner}
-                              onClick={() => void handleSyncGuardrailsCloud()}
-                              className="min-h-[38px] px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                            >
-                              <Cloud className="w-3.5 h-3.5" />
-                              <span>{isAr ? 'مزامنة Firestore' : 'Sync to Firestore'}</span>
-                            </button>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={rule.enabled}
+                                disabled={rule.locked}
+                                onChange={() => handleToggleGuardrailRule(rule.id)}
+                                className="rounded accent-amber-400 disabled:opacity-60"
+                              />
+                              <span>
+                                {rule.enabled
+                                  ? isAr
+                                    ? 'مفعّلة'
+                                    : 'Active'
+                                  : isAr
+                                    ? 'معطّلة'
+                                    : 'Off'}
+                              </span>
+                            </label>
+                            {!rule.locked && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteGuardrailRule(rule.id)}
+                                aria-label={isAr ? 'حذف القاعدة' : 'Delete rule'}
+                                className="min-w-[34px] min-h-[34px] rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 flex items-center justify-center cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </div>
+                      ))}
+                    </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          <div>
-                            <label className="text-[11px] text-slate-400 block mb-1">
-                              {isAr ? 'اسم المنصة (العربية)' : 'Platform Name (AR)'}
-                            </label>
-                            <input
-                              type="text"
-                              maxLength={120}
-                              value={guardrailsCfg.platformNameAr}
-                              onChange={(e) =>
-                                handleUpdateGuardrailsLocal({ platformNameAr: e.target.value })
-                              }
-                              className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[11px] text-slate-400 block mb-1">
-                              {isAr ? 'اسم المنصة (English)' : 'Platform Name (EN)'}
-                            </label>
-                            <input
-                              type="text"
-                              dir="ltr"
-                              maxLength={120}
-                              value={guardrailsCfg.platformNameEn}
-                              onChange={(e) =>
-                                handleUpdateGuardrailsLocal({ platformNameEn: e.target.value })
-                              }
-                              className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[11px] text-slate-400 block mb-1">
-                              {isAr ? 'رسالة المنصة (العربية)' : 'Platform Mission (AR)'}
-                            </label>
-                            <textarea
-                              rows={2}
-                              maxLength={320}
-                              value={guardrailsCfg.platformMissionAr}
-                              onChange={(e) =>
-                                handleUpdateGuardrailsLocal({ platformMissionAr: e.target.value })
-                              }
-                              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[11px] text-slate-400 block mb-1">
-                              {isAr ? 'رسالة المنصة (English)' : 'Platform Mission (EN)'}
-                            </label>
-                            <textarea
-                              rows={2}
-                              dir="ltr"
-                              maxLength={320}
-                              value={guardrailsCfg.platformMissionEn}
-                              onChange={(e) =>
-                                handleUpdateGuardrailsLocal({ platformMissionEn: e.target.value })
-                              }
-                              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
-                            />
-                          </div>
-                        </div>
+                    <form
+                      onSubmit={handleAddGuardrailRule}
+                      className="pt-3 border-t border-white/10 grid grid-cols-1 sm:grid-cols-12 gap-2.5"
+                    >
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={guardrailRuleTitle}
+                        onChange={(e) => setGuardrailRuleTitle(e.target.value)}
+                        placeholder={isAr ? 'عنوان قاعدة صارمة جديدة...' : 'New guardrail title...'}
+                        className="sm:col-span-4 min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
+                      />
+                      <input
+                        type="text"
+                        maxLength={400}
+                        value={guardrailRuleDesc}
+                        onChange={(e) => setGuardrailRuleDesc(e.target.value)}
+                        placeholder={isAr ? 'وصف القاعدة أو القيد المطلوب...' : 'Rule constraint description...'}
+                        className="sm:col-span-6 min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
+                      />
+                      <button
+                        type="submit"
+                        className="sm:col-span-2 min-h-[42px] px-4 rounded-xl bg-white hover:bg-slate-200 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'إضافة قاعدة' : 'Add Rule'}</span>
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              )}
 
-                        <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
-                          <span className="text-[11px] font-semibold text-slate-400">
-                            {isAr ? 'النطاقات المحمية:' : 'Protected Domains:'}
-                          </span>
-                          {guardrailsCfg.protectedDomains.map((domain) => (
-                            <span
-                              key={domain}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-mono"
-                            >
-                              <Lock className="w-3 h-3 shrink-0" />
-                              <span>{domain}</span>
-                            </span>
-                          ))}
-                        </div>
+              {/* TAB 1: ANALYTICS & MARKER MODERATION */}
+              {tab === 'analytics' && (
+                <div className="space-y-6">
+                  <SectionAiBar
+                    channel="supervisor"
+                    lang={lang}
+                    compact
+                    platformSummary={sectionPlatformSummary}
+                    quickActionLabel={isAr ? 'فحص المشرف الآن' : 'Run Supervisor Check'}
+                    quickActionBusy={aiBusy}
+                    onQuickAction={handleAnalyticsSupervisorCheck}
+                    promptPlaceholder={
+                      isAr
+                        ? 'اسأل المشرف العام عن حالة الموافقات أو البلاغات أو المفاتيح...'
+                        : 'Ask Supervisor about approvals, moderation issues, or channel keys...'
+                    }
+                    onNotice={setNotice}
+                  />
+
+                  {/* KPI Stat Cards */}
+                  <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                    <div className="rounded-2xl bg-slate-900/70 border border-white/10 p-4 space-y-1">
+                      <div className="text-[11px] font-semibold text-slate-400 flex items-center gap-1.5">
+                        <Eye className="w-3.5 h-3.5 text-sky-400" />
+                        <span>{isAr ? 'إجمالي الزيارات' : 'Total Visits'}</span>
                       </div>
-
-                      <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-4">
-                        <h3 className="text-sm font-bold text-white">
-                          {isAr
-                            ? `قواعد ومحظورات التشغيل الصارمة (${guardrailsCfg.rules.length})`
-                            : `Strict Operational Guardrails (${guardrailsCfg.rules.length})`}
-                        </h3>
-
-                        <div className="space-y-2.5">
-                          {guardrailsCfg.rules.map((rule) => (
-                            <div
-                              key={rule.id}
-                              className="rounded-xl bg-slate-950/80 border border-white/10 p-3.5 flex items-start justify-between gap-3"
-                            >
-                              <div className="min-w-0 space-y-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="text-xs sm:text-sm font-bold text-white">
-                                    {rule.title}
-                                  </span>
-                                  {rule.locked && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[10px] font-bold">
-                                      <Lock className="w-2.5 h-2.5" />
-                                      <span>{isAr ? 'محمية' : 'Locked'}</span>
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-xs text-slate-400 leading-relaxed">
-                                  {rule.description}
-                                </p>
-                              </div>
-
-                              <div className="flex items-center gap-2 shrink-0">
-                                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 cursor-pointer">
-                                  <input
-                                    type="checkbox"
-                                    checked={rule.enabled}
-                                    disabled={rule.locked}
-                                    onChange={() => handleToggleGuardrailRule(rule.id)}
-                                    className="rounded accent-amber-400 disabled:opacity-60"
-                                  />
-                                  <span>{rule.enabled ? (isAr ? 'مفعّلة' : 'Active') : isAr ? 'معطّلة' : 'Off'}</span>
-                                </label>
-                                {!rule.locked && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteGuardrailRule(rule.id)}
-                                    aria-label={isAr ? 'حذف القاعدة' : 'Delete rule'}
-                                    className="min-w-[34px] min-h-[34px] rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 flex items-center justify-center cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-
-                        <form
-                          onSubmit={handleAddGuardrailRule}
-                          className="pt-3 border-t border-white/10 grid grid-cols-1 sm:grid-cols-12 gap-2.5"
-                        >
-                          <input
-                            type="text"
-                            maxLength={120}
-                            value={guardrailRuleTitle}
-                            onChange={(e) => setGuardrailRuleTitle(e.target.value)}
-                            placeholder={isAr ? 'عنوان قاعدة صارمة جديدة...' : 'New guardrail title...'}
-                            className="sm:col-span-4 min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
-                          />
-                          <input
-                            type="text"
-                            maxLength={400}
-                            value={guardrailRuleDesc}
-                            onChange={(e) => setGuardrailRuleDesc(e.target.value)}
-                            placeholder={isAr ? 'وصف القاعدة أو القيد المطلوب...' : 'Rule constraint description...'}
-                            className="sm:col-span-6 min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
-                          />
-                          <button
-                            type="submit"
-                            className="sm:col-span-2 min-h-[42px] px-4 rounded-xl bg-white hover:bg-slate-200 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>{isAr ? 'إضافة قاعدة' : 'Add Rule'}</span>
-                          </button>
-                        </form>
+                      <div className="text-2xl font-bold text-sky-300 font-mono tabular-nums">
+                        {visitsCount}
                       </div>
                     </div>
-                  )}
+                    <div className="rounded-2xl bg-slate-900/70 border border-white/10 p-4 space-y-1">
+                      <div className="text-[11px] font-semibold text-slate-400">
+                        {isAr ? 'إجمالي العلامات' : 'Total Markers'}
+                      </div>
+                      <div className="text-2xl font-bold text-white font-mono tabular-nums">
+                        {analyticsLoading ? '...' : analyticsDataset.total}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-slate-900/70 border border-white/10 p-4 space-y-1">
+                      <div className="text-[11px] font-semibold text-slate-400">
+                        {isAr ? 'العلامات المؤكدة (5+)' : 'Verified (5+)'}
+                      </div>
+                      <div className="text-2xl font-bold text-emerald-400 font-mono tabular-nums">
+                        {analyticsDataset.verifiedCount}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-slate-900/70 border border-white/10 p-4 space-y-1">
+                      <div className="text-[11px] font-semibold text-slate-400">
+                        {isAr ? 'المحذوفة تلقائياً (-3)' : 'Auto-Deleted (-3)'}
+                      </div>
+                      <div className="text-2xl font-bold text-rose-400 font-mono tabular-nums">
+                        {analyticsDataset.autoDeletedCount}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-slate-900/70 border border-white/10 p-4 space-y-1 col-span-2 lg:col-span-1">
+                      <div className="text-[11px] font-semibold text-slate-400">
+                        {isAr ? 'أكثر الخرائط نشاطاً' : 'Most Active Map'}
+                      </div>
+                      <div className="text-sm font-bold text-amber-300 truncate pt-1">
+                        {analyticsDataset.topMaps[0]
+                          ? `${analyticsDataset.topMaps[0][0]} (${analyticsDataset.topMaps[0][1]})`
+                          : '—'}
+                      </div>
+                    </div>
+                  </div>
 
-                  {/* TAB: SECRETS & TREASURES (BULK IMPORTER + MARKER MODERATION & AI AUDIT) */}
-                  {tab === 'secrets' && (
-                    <div className="space-y-6">
-                      {/* Markers Moderation List */}
-                      <div className="rounded-2xl bg-slate-900/50 border border-white/10 p-4 space-y-3">
+                  {/* Markers Moderation List */}
+                  <div className="rounded-2xl bg-slate-900/50 border border-white/10 p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="text-sm font-bold text-white">
@@ -4033,442 +4066,47 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                       </div>
                     )}
                   </div>
-
-                  {/* Bulk Secrets & Treasures JSON (+ CSV) Importer generating Local Map & Guide State */}
-                  <div className="rounded-2xl border border-amber-400/25 bg-slate-900/60 p-5 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 text-white">
-                        <Upload className="w-5 h-5 text-amber-400 shrink-0" />
-                        <div>
-                          <h3 className="text-sm font-bold">
-                            {isAr
-                              ? 'مستورد JSON المجمع للأسرار والكنوز (توليد حالة الخريطة والدليل محلياً)'
-                              : 'Bulk Secrets & Treasures JSON Importer (Local Map State Generator)'}
-                          </h3>
-                          <p className="text-[11px] text-slate-400">
-                            {isAr
-                              ? 'يقرأ ملفات أو نصوص JSON (secrets / treasures / markers / routes) ويولّد العلامات والأدلة ومسارات الاستكشاف محلياً لكل لعبة باستثناء Arma Reforger.'
-                              : 'Parses uploaded JSON game bundles (secrets, treasures, markers, routes) and generates local map markers, secret guides, and routes per game.'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleLoadSampleBulkJson}
-                        className="min-h-[34px] px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-bold text-amber-300 flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Code2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>{isAr ? 'تحميل نموذج JSON' : 'Load Sample Schema'}</span>
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                      <div>
-                        <label className="text-xs font-semibold text-slate-300 block mb-1">
-                          {isAr ? 'اللعبة المستهدفة' : 'Target Game'}
-                        </label>
-                        <select
-                          value={importTargetGameId}
-                          onChange={(e) => {
-                            const gid = e.target.value;
-                            setImportTargetGameId(gid);
-                            const gObj = exploreGames.find((g) => g.id === gid);
-                            setImportTargetMapId(gObj?.maps?.[0]?.mapId || '');
-                          }}
-                          className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-white text-xs sm:text-sm"
-                        >
-                          {exploreGames.map((g) => (
-                            <option key={g.id} value={g.id}>
-                              {isAr ? g.nameAr : g.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-semibold text-slate-300 block mb-1">
-                          {isAr ? 'الخريطة المستهدفة' : 'Target Map'}
-                        </label>
-                        <select
-                          value={importTargetMapId}
-                          onChange={(e) => setImportTargetMapId(e.target.value)}
-                          className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-white text-xs sm:text-sm"
-                        >
-                          {(exploreGames.find((g) => g.id === importTargetGameId)?.maps || []).map((m) => (
-                            <option key={m.mapId} value={m.mapId}>
-                              {isAr ? m.nameAr : m.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-semibold text-slate-300 block mb-1">
-                          {isAr ? 'تصنيف العناصر' : 'Category Rule'}
-                        </label>
-                        <select
-                          value={importCategoryMode}
-                          onChange={(e) => {
-                            const nextMode = e.target.value as BulkImportCategoryMode;
-                            setImportCategoryMode(nextMode);
-                            if (importJsonText.trim()) {
-                              try {
-                                parseBulkImportPayload(importJsonText, false, { categoryMode: nextMode });
-                              } catch {
-                                // ignore until parsed manually
-                              }
-                            }
-                          }}
-                          className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-white text-xs sm:text-sm"
-                        >
-                          <option value="auto">
-                            {isAr ? 'كشف تلقائي (أسرار + كنوز + مركبات)' : 'Auto-detect (Secrets & Treasures)'}
-                          </option>
-                          <option value="secret">{isAr ? 'تحويل الكل إلى أسرار (Secrets)' : 'Force All as Secrets'}</option>
-                          <option value="treasure">{isAr ? 'تحويل الكل إلى كنوز (Treasures)' : 'Force All as Treasures'}</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-semibold text-slate-300 block mb-1">
-                          {isAr ? 'وضع التحديث المحلي' : 'Local Write Mode'}
-                        </label>
-                        <select
-                          value={importMergeMode}
-                          onChange={(e) => setImportMergeMode(e.target.value as 'merge' | 'replace')}
-                          className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-white text-xs sm:text-sm"
-                        >
-                          <option value="merge">
-                            {isAr ? 'دمج ومنع التكرار (آمن)' : 'Merge & Deduplicate (Safe)'}
-                          </option>
-                          <option value="replace">
-                            {isAr ? 'استبدال الدفعة المحلية للخريطة' : 'Replace Local Map Batch'}
-                          </option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      <textarea
-                        dir="ltr"
-                        rows={5}
-                        value={importJsonText}
-                        onChange={(e) => setImportJsonText(e.target.value)}
-                        placeholder={
-                          isAr
-                            ? 'الصق كود JSON هنا (مثلاً { "secrets": [...], "treasures": [...] }) أو اختر ملف .json من الأسفل...'
-                            : 'Paste JSON here (e.g. { "secrets": [...], "treasures": [...] } or markers array) or upload a file below...'
-                        }
-                        className="w-full rounded-xl bg-slate-950 border border-white/10 px-3 py-2.5 text-[11px] font-mono text-slate-200 focus:outline-none focus:border-amber-400"
-                      />
-
-                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                        <label className="flex-1 border border-dashed border-white/20 hover:border-amber-400/50 rounded-xl p-3 text-center cursor-pointer text-xs text-slate-200 font-semibold">
-                          {isAr ? 'اختر ملف .JSON أو .CSV من جهازك' : 'Upload .json or .csv File'}
-                          <input
-                            ref={importInputRef}
-                            type="file"
-                            accept=".json,.csv,application/json,text/csv"
-                            onChange={(e) => void handleSelectImportFile(e)}
-                            className="hidden"
-                          />
-                        </label>
-
-                        <button
-                          type="button"
-                          onClick={handleParsePastedJson}
-                          disabled={!importJsonText.trim()}
-                          className="min-h-[42px] px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-white font-bold text-xs cursor-pointer disabled:opacity-40 shrink-0"
-                        >
-                          {isAr ? 'تحليل ومعاينة JSON' : 'Parse & Preview JSON'}
-                        </button>
-                      </div>
-                    </div>
-
-                    {pendingBulkImport && (
-                      <div className="rounded-xl border border-emerald-500/30 bg-slate-950/90 p-4 space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="text-xs font-bold text-emerald-300">
-                            {isAr
-                              ? `معاينة جاهزة لـ ${pendingBulkImport.gameId} / ${pendingBulkImport.mapId}`
-                              : `Parsed Preview for ${pendingBulkImport.gameId} / ${pendingBulkImport.mapId}`}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setPendingBulkImport(null)}
-                            className="text-[11px] text-slate-400 hover:text-white underline cursor-pointer"
-                          >
-                            {isAr ? 'إلغاء المعاينة' : 'Clear preview'}
-                          </button>
-                        </div>
-
-                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center">
-                          <div className="rounded-lg bg-amber-500/10 border border-amber-400/20 px-2.5 py-2">
-                            <div className="text-base font-bold text-amber-300 tabular-nums">
-                              {pendingBulkImport.breakdown.secretsCount}
-                            </div>
-                            <div className="text-[10px] text-slate-400">{isAr ? 'أسرار' : 'Secrets'}</div>
-                          </div>
-                          <div className="rounded-lg bg-emerald-500/10 border border-emerald-400/20 px-2.5 py-2">
-                            <div className="text-base font-bold text-emerald-300 tabular-nums">
-                              {pendingBulkImport.breakdown.treasuresCount}
-                            </div>
-                            <div className="text-[10px] text-slate-400">{isAr ? 'كنوز' : 'Treasures'}</div>
-                          </div>
-                          <div className="rounded-lg bg-sky-500/10 border border-sky-400/20 px-2.5 py-2">
-                            <div className="text-base font-bold text-sky-300 tabular-nums">
-                              {pendingBulkImport.breakdown.mysteriesCount + pendingBulkImport.breakdown.vehiclesCount + pendingBulkImport.breakdown.poiCount}
-                            </div>
-                            <div className="text-[10px] text-slate-400">{isAr ? 'مركبات وألغاز' : 'Vehicles / Other'}</div>
-                          </div>
-                          <div className="rounded-lg bg-white/5 border border-white/10 px-2.5 py-2">
-                            <div className="text-base font-bold text-white tabular-nums">
-                              {pendingBulkImport.markers.length}
-                            </div>
-                            <div className="text-[10px] text-slate-400">{isAr ? 'علامات الخريطة' : 'Map Pins'}</div>
-                          </div>
-                          <div className="rounded-lg bg-white/5 border border-white/10 px-2.5 py-2">
-                            <div className="text-base font-bold text-white tabular-nums">
-                              {pendingBulkImport.secretGuides.length}
-                            </div>
-                            <div className="text-[10px] text-slate-400">{isAr ? 'بطاقات الدليل' : 'Guide Cards'}</div>
-                          </div>
-                          <div className="rounded-lg bg-white/5 border border-white/10 px-2.5 py-2">
-                            <div className="text-base font-bold text-slate-300 tabular-nums">
-                              {pendingBulkImport.routes.length}
-                            </div>
-                            <div className="text-[10px] text-slate-400">{isAr ? 'مسارات' : 'Routes'}</div>
-                          </div>
-                        </div>
-
-                        <div className="max-h-44 overflow-y-auto divide-y divide-white/5 rounded-lg border border-white/10 bg-slate-900/50">
-                          {pendingBulkImport.secretGuides.slice(0, 6).map((item) => (
-                            <div key={item.id} className="px-3 py-2 flex items-center justify-between gap-3 text-xs">
-                              <div className="min-w-0">
-                                <div className="font-semibold text-white truncate">
-                                  {isAr ? item.titleAr || item.title : item.title}
-                                </div>
-                                {(item.description || item.unlockSteps) && (
-                                  <div className="text-[11px] text-slate-400 truncate">
-                                    {isAr
-                                      ? item.descriptionAr || item.description || item.unlockStepsAr
-                                      : item.description || item.unlockSteps}
-                                  </div>
-                                )}
-                              </div>
-                              <div className="shrink-0 text-end">
-                                <span
-                                  className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                                    item.category === 'treasure'
-                                      ? 'bg-emerald-500/20 text-emerald-300'
-                                      : 'bg-amber-500/20 text-amber-300'
-                                  }`}
-                                >
-                                  {item.category}
-                                </span>
-                                <div className="text-[10px] font-mono text-slate-500 mt-0.5 tabular-nums">
-                                  X:{Math.round(item.x)} · Z:{Math.round(item.z)}
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={busy || !importTargetGameId || !importTargetMapId}
-                          onClick={() => void handleConfirmImport()}
-                          className="w-full min-h-[44px] px-5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
-                        >
-                          <Check className="w-4 h-4 shrink-0" />
-                          <span>
-                            {isAr
-                              ? `توليد وحفظ ${pendingBulkImport.markers.length} علامة و ${pendingBulkImport.secretGuides.length} دليل في الحالة المحلية`
-                              : `Generate & Apply ${pendingBulkImport.markers.length} Pins + ${pendingBulkImport.secretGuides.length} Guides to Local State`}
-                          </span>
-                        </button>
-                      </div>
-                    )}
-
-                    {lastImportedTarget && !pendingBulkImport && (
-                      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 flex flex-wrap items-center justify-between gap-3">
-                        <div className="text-xs text-emerald-200 space-y-0.5">
-                          <div className="font-bold">
-                            {isAr
-                              ? `تم تحديث (${lastImportedTarget.gameId} / ${lastImportedTarget.mapId}): ${lastImportedTarget.markersCount} علامة و ${lastImportedTarget.guidesCount} دليل.`
-                              : `Applied to (${lastImportedTarget.gameId} / ${lastImportedTarget.mapId}): ${lastImportedTarget.markersCount} pins & ${lastImportedTarget.guidesCount} guides.`}
-                          </div>
-                          {lastImportedTarget.ghSynced && (
-                            <div className="text-[11px] text-emerald-300">
-                              {isAr ? 'تمت المزامنة الآلية مع GitHub ✓' : 'Auto-pushed to GitHub ✓'}
-                            </div>
-                          )}
-                          {lastImportedTarget.ghError && (
-                            <div className="text-[11px] text-amber-300">
-                              GitHub: {lastImportedTarget.ghError}
-                            </div>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectExploreMap(lastImportedTarget.gameId, lastImportedTarget.mapId);
-                            onClose();
-                          }}
-                          className="min-h-[38px] px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0"
-                        >
-                          <Compass className="w-3.5 h-3.5 shrink-0" />
-                          <span>{isAr ? 'الانتقال إلى الخريطة الآن' : 'Jump to Map Now'}</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
                 </div>
               )}
 
               {/* TAB 2: MAPS & MULTI-SOURCE UPLOADER */}
               {tab === 'maps' && (
-                <div className="space-y-6">
-                  {/* URL Auto-Importer Panel */}
-                  <div className="rounded-2xl border border-amber-400/25 bg-slate-900/70 p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="space-y-0.5">
-                        <h3 className="text-sm font-bold text-amber-300 flex items-center gap-1.5">
-                          <Link2 className="w-4 h-4 shrink-0" />
-                          <span>
-                            {isAr
-                              ? 'الاستيراد التلقائي من رابط صفحة أو موقع (URL Auto-Importer)'
-                              : 'URL Auto-Importer (Secrets & Maps)'}
-                          </span>
-                        </h3>
-                        <p className="text-[11px] text-slate-400">
-                          {isAr
-                            ? 'أدخل رابط صفحة ويكي أو خريطة أو دليل أسرار لاستخراج الأماكن السرية ومصادر الخرائط تلقائياً دون تكرار.'
-                            : 'Paste a wiki, guide, or map URL to extract secrets and map sources automatically without duplicates.'}
-                        </p>
-                      </div>
-                      <select
-                        value={mapTargetGameId}
-                        onChange={(e) => {
-                          const nextId = e.target.value;
-                          setMapTargetGameId(nextId);
-                          setSavedImportUrls(loadSavedImportUrls(nextId)[nextId] || []);
-                        }}
-                        className="min-h-[38px] px-3 rounded-xl bg-slate-950 border border-white/10 text-white text-xs font-semibold"
-                      >
-                        {exploreGames.map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {isAr ? g.nameAr : g.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-stretch">
-                      <input
-                        type="url"
-                        dir="ltr"
-                        value={urlImportInput}
-                        onChange={(e) => setUrlImportInput(e.target.value)}
-                        placeholder="https://mapgenie.io/... or https://..."
-                        className="md:col-span-6 min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-white text-xs font-mono focus:outline-none focus:border-amber-400"
-                      />
-                      <select
-                        value={urlImportMode}
-                        onChange={(e) =>
-                          setUrlImportMode(e.target.value as 'secrets' | 'map' | 'both')
-                        }
-                        className="md:col-span-3 min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-white text-xs font-semibold"
-                      >
-                        <option value="both">
-                          {isAr ? 'الكل (أماكن سرية + خريطة)' : 'Both (Secrets + Map)'}
-                        </option>
-                        <option value="secrets">
-                          {isAr ? 'أماكن سرية فقط' : 'Secrets Only'}
-                        </option>
-                        <option value="map">
-                          {isAr ? 'خريطة فقط' : 'Map Sources Only'}
-                        </option>
-                      </select>
-                      <button
-                        type="button"
-                        disabled={urlImportBusy}
-                        onClick={() => void handleRunUrlAutoImport()}
-                        className="md:col-span-3 min-h-[42px] px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                        <span>
-                          {urlImportBusy
-                            ? isAr
-                              ? 'جارٍ الاستيراد...'
-                              : 'Importing...'
-                            : isAr
-                            ? 'استيراد تلقائي الآن'
-                            : 'Auto-Import Now'}
-                        </span>
-                      </button>
-                    </div>
-
-                    <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={urlImportSaveRecurring}
-                        onChange={(e) => setUrlImportSaveRecurring(e.target.checked)}
-                        className="rounded border-white/20 bg-slate-950 text-amber-400"
-                      />
-                      <span>
-                        {isAr
-                          ? 'حفظ الرابط في المصادر الدورية للعبة لإعادة الفحص لاحقاً'
-                          : 'Save URL to recurring game sources for quick re-scans'}
-                      </span>
-                    </label>
-
-                    {savedImportUrls.length > 0 && (
-                      <div className="pt-2 border-t border-white/10 space-y-1.5">
-                        <div className="text-[11px] font-bold text-slate-400">
-                          {isAr ? 'الروابط المحفوظة لهذه اللعبة:' : 'Saved URLs for this game:'}
-                        </div>
-                        <div className="space-y-1.5 max-h-32 overflow-y-auto">
-                          {savedImportUrls.map((entry) => (
-                            <div
-                              key={entry.url}
-                              className="flex items-center justify-between gap-2 rounded-lg bg-slate-950/80 border border-white/10 px-2.5 py-1.5 text-xs"
-                            >
-                              <span dir="ltr" className="truncate font-mono text-slate-300 flex-1">
-                                {entry.url}
-                              </span>
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-amber-300 shrink-0">
-                                {entry.mode}
-                              </span>
-                              <button
-                                type="button"
-                                disabled={urlImportBusy}
-                                onClick={() => void handleRunUrlAutoImport(entry.url, entry.mode)}
-                                title={isAr ? 'إعادة استيراد' : 'Re-scan URL'}
-                                className="p-1.5 rounded-md bg-white/5 hover:bg-white/15 text-slate-200 cursor-pointer shrink-0"
-                              >
-                                <RefreshCw className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setSavedImportUrls(
-                                    removeSavedImportUrlForGame(mapTargetGameId, entry.url),
-                                  )
-                                }
-                                title={isAr ? 'حذف' : 'Remove'}
-                                className="p-1.5 rounded-md bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 cursor-pointer shrink-0"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                    <SectionAiBar
+                      channel="data_secrets"
+                      lang={lang}
+                      compact
+                      platformSummary={sectionPlatformSummary}
+                      games={exploreGames}
+                      targetGameId={mapTargetGameId}
+                      onDataMutated={onLocalCatalogChange}
+                      quickActionLabel={isAr ? 'جلب أسرار للخريطة' : 'Scan Map Secrets'}
+                      quickActionBusy={aiBusy}
+                      onQuickAction={() => handleMapsScanSecrets(mapTargetGameId)}
+                      promptPlaceholder={
+                        isAr
+                          ? 'اطلب جلب بيانات أماكن سرية أو كنوز للعبة المختارة...'
+                          : 'Request secret locations or treasures for the selected game...'
+                      }
+                      onNotice={setNotice}
+                    />
+                    <SectionAiBar
+                      channel="health_guard"
+                      lang={lang}
+                      compact
+                      platformSummary={sectionPlatformSummary}
+                      quickActionLabel={isAr ? 'فحص صحة المصادر' : 'Check Map Health'}
+                      quickActionBusy={aiBusy}
+                      onQuickAction={handleMapsHealthSweep}
+                      promptPlaceholder={
+                        isAr
+                          ? 'اسأل حارس الأداء عن جودة الروابط أو منع التكرار...'
+                          : 'Ask Health Guard about map source health or duplicate prevention...'
+                      }
+                      onNotice={setNotice}
+                    />
                   </div>
-
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                   <form
                     onSubmit={handleSaveMapSubmit}
@@ -4509,11 +4147,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                         </label>
                         <select
                           value={mapTargetGameId}
-                          onChange={(e) => {
-                            const nextId = e.target.value;
-                            setMapTargetGameId(nextId);
-                            setSavedImportUrls(loadSavedImportUrls(nextId)[nextId] || []);
-                          }}
+                          onChange={(e) => setMapTargetGameId(e.target.value)}
                           className="w-full min-h-[44px] px-3 rounded-xl bg-slate-950 border border-white/10 text-white text-xs sm:text-sm"
                         >
                           {exploreGames.map((g) => (
@@ -4864,9 +4498,30 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                     )}
                   </div>
                   </div>
+                </div>
+              )}
 
-                  {/* GAMES & ORDER MANAGER (MERGED INTO MAPS & GAMES TAB) */}
-                  <div className="pt-4 border-t border-white/10 space-y-5">
+              {/* TAB 3: GAMES & ORDER MANAGER */}
+              {tab === 'games' && (
+                <div className="space-y-5">
+                  <SectionAiBar
+                    channel="data_secrets"
+                    lang={lang}
+                    compact
+                    platformSummary={sectionPlatformSummary}
+                    games={exploreGames}
+                    targetGameId={aiTargetGameId}
+                    onDataMutated={onLocalCatalogChange}
+                    quickActionLabel={isAr ? 'جلب أسرار ومعلومات' : 'Fetch Secrets Info'}
+                    quickActionBusy={aiBusy}
+                    onQuickAction={() => handleMapsScanSecrets(aiTargetGameId)}
+                    promptPlaceholder={
+                      isAr
+                        ? 'اكتب مثلاً: جلب بيانات معلومات أماكن سرية للعبة...'
+                        : 'e.g. Fetch secret locations info for a game...'
+                    }
+                    onNotice={setNotice}
+                  />
                   {/* 1-Click Gemini Game Portal Generator */}
                   <div className="rounded-2xl border border-amber-400/25 bg-amber-500/5 p-4 flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
                     <div className="flex-1 space-y-1">
@@ -5185,192 +4840,12 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                     })}
                   </div>
                   </div>
-                  </div>
                 </div>
               )}
 
-              {/* TAB: DEVELOPER & DIAGNOSTICS (KPIs, AUTOPILOT, ADS, GITHUB, DRIVE, EXPORTS) */}
-              {tab === 'developer' && (
-                <div className="space-y-6">
-                  {/* KPI Stat Cards */}
-                  <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-                    <div className="rounded-2xl bg-slate-900/70 border border-white/10 p-4 space-y-1">
-                      <div className="text-[11px] font-semibold text-slate-400 flex items-center gap-1.5">
-                        <Eye className="w-3.5 h-3.5 text-sky-400" />
-                        <span>{isAr ? 'إجمالي الزيارات' : 'Total Visits'}</span>
-                      </div>
-                      <div className="text-2xl font-bold text-sky-300 font-mono tabular-nums">
-                        {visitsCount}
-                      </div>
-                    </div>
-                    <div className="rounded-2xl bg-slate-900/70 border border-white/10 p-4 space-y-1">
-                      <div className="text-[11px] font-semibold text-slate-400">
-                        {isAr ? 'إجمالي العلامات' : 'Total Markers'}
-                      </div>
-                      <div className="text-2xl font-bold text-white font-mono tabular-nums">
-                        {analyticsLoading ? '...' : analyticsDataset.total}
-                      </div>
-                    </div>
-                    <div className="rounded-2xl bg-slate-900/70 border border-white/10 p-4 space-y-1">
-                      <div className="text-[11px] font-semibold text-slate-400">
-                        {isAr ? 'العلامات المؤكدة (5+)' : 'Verified (5+)'}
-                      </div>
-                      <div className="text-2xl font-bold text-emerald-400 font-mono tabular-nums">
-                        {analyticsDataset.verifiedCount}
-                      </div>
-                    </div>
-                    <div className="rounded-2xl bg-slate-900/70 border border-white/10 p-4 space-y-1">
-                      <div className="text-[11px] font-semibold text-slate-400">
-                        {isAr ? 'المحذوفة تلقائياً (-3)' : 'Auto-Deleted (-3)'}
-                      </div>
-                      <div className="text-2xl font-bold text-rose-400 font-mono tabular-nums">
-                        {analyticsDataset.autoDeletedCount}
-                      </div>
-                    </div>
-                    <div className="rounded-2xl bg-slate-900/70 border border-white/10 p-4 space-y-1 col-span-2 lg:col-span-1">
-                      <div className="text-[11px] font-semibold text-slate-400">
-                        {isAr ? 'أكثر الخرائط نشاطاً' : 'Most Active Map'}
-                      </div>
-                      <div className="text-sm font-bold text-amber-300 truncate pt-1">
-                        {analyticsDataset.topMaps[0]
-                          ? `${analyticsDataset.topMaps[0][0]} (${analyticsDataset.topMaps[0][1]})`
-                          : '—'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* AI Full Autopilot Director Control Center (6-Hour Schedule + Immediate GitHub Push) */}
-                  <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/5 p-4 space-y-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <Sparkles className="w-4 h-4 text-emerald-300 shrink-0" />
-                        <div>
-                          <h3 className="text-sm font-bold text-white">
-                            {isAr
-                              ? 'التشغيل التلقائي الكامل (كل 6 ساعات + رفع فوري لـ GitHub)'
-                              : 'Full AI Autopilot Center (Every 6 Hours + Instant GitHub Push)'}
-                          </h3>
-                          <p className="text-[11px] text-slate-400 tabular-nums">
-                            {(() => {
-                              const sched = getAutopilotScheduleInfo();
-                              const lastTxt = sched.lastSweepMs
-                                ? new Date(sched.lastSweepMs).toLocaleTimeString([], {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })
-                                : isAr
-                                ? 'لم يُشغّل بعد'
-                                : 'Not run yet';
-                              return isAr
-                                ? `يجلب الأماكن السرية والأخبار المختصرة ويفحص بلاغات المشرف ويرد على الأسئلة ويرفع لـ GitHub · آخر تشغيل: ${lastTxt}`
-                                : `Curates secrets & brief news, resolves supervisor issues, auto-replies Q&A, and pushes to GitHub · Last run: ${lastTxt}`;
-                            })()}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleRunAutonomousRanking}
-                          className="min-h-[38px] px-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 font-bold text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          <BarChart3 className="w-3.5 h-3.5 text-amber-300" />
-                          <span>{isAr ? 'ترتيب الألعاب تلقائياً' : 'Auto-Rank Games'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={autopilotBusy}
-                          onClick={() => void handleRunFullAiAutopilot()}
-                          data-testid="run-full-autopilot-btn"
-                          className="min-h-[38px] px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
-                        >
-                          <RefreshCw className={`w-3.5 h-3.5 ${autopilotBusy ? 'animate-spin' : ''}`} />
-                          <span>
-                            {autopilotBusy
-                              ? isAr
-                                ? 'جارٍ التشغيل التلقائي...'
-                                : 'Running Autopilot...'
-                              : isAr
-                              ? 'تحديث الآن بالذكاء الاصطناعي'
-                              : 'Update Now with AI'}
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {(
-                        [
-                          ['enabled', isAr ? 'تفعيل الجدول التلقائي كل 6 ساعات' : 'Enable 6-Hour Auto-Pilot'],
-                          ['autoReplyQa', isAr ? 'رد تلقائي على أسئلة اللاعبين' : 'Auto-Reply Player Questions'],
-                          ['autoHealMapIssues', isAr ? 'حل مشاكل الخرائط والمصادر تلقائياً' : 'Auto-Heal Map & Feed Failures'],
-                          ['autoVerifyMarkers', isAr ? 'تدقيق وترجمة علامات اللاعبين تلقائياً' : 'Auto-Verify & Translate Markers'],
-                          ['autoRefreshNews', isAr ? 'تحديث موجز الأخبار تلقائياً' : 'Auto-Refresh Brief Headlines'],
-                          ['autoSyncRepairsToGitHub', isAr ? 'رفع التحديثات تلقائياً إلى GitHub' : 'Auto-Push Updates to GitHub'],
-                        ] as const
-                      ).map(([field, labelText]) => (
-                        <label
-                          key={field}
-                          className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/75 border border-white/10 text-xs text-slate-200 cursor-pointer"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={autopilotCfg[field]}
-                            onChange={(e) => handleToggleAutopilotSetting({ [field]: e.target.checked })}
-                            className="rounded accent-emerald-400"
-                          />
-                          <span>{labelText}</span>
-                        </label>
-                      ))}
-                    </div>
-
-                    {autopilotLog.length > 0 && (
-                      <div className="rounded-xl bg-slate-950/85 border border-white/10 p-3 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold text-slate-300">
-                            {isAr
-                              ? `سجل القرارات التلقائية (${autopilotLog.length})`
-                              : `AI Director Autonomous Log (${autopilotLog.length})`}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              clearAiAutopilotLog();
-                              setAutopilotLog([]);
-                            }}
-                            className="text-[11px] text-slate-400 hover:text-white cursor-pointer"
-                          >
-                            {isAr ? 'مسح السجل' : 'Clear'}
-                          </button>
-                        </div>
-                        <div className="space-y-1.5 max-h-36 overflow-y-auto pe-1">
-                          {autopilotLog.slice(0, 12).map((entry) => (
-                            <div
-                              key={entry.id}
-                              className="flex items-center justify-between gap-2 text-[11px] border-t border-white/5 pt-1.5"
-                            >
-                              <span
-                                className={
-                                  entry.resolvedAutomatically ? 'text-emerald-300' : 'text-amber-300'
-                                }
-                              >
-                                {isAr ? entry.summaryAr : entry.summaryEn}
-                              </span>
-                              <span className="text-slate-500 font-mono tabular-nums shrink-0">
-                                {new Date(entry.timestampMs).toLocaleTimeString([], {
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                })}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Multi-Slot Ad & AdSense Manager */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* TAB 4: MULTI-SLOT AD & ADSENSE MANAGER */}
+              {tab === 'ads' && (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                   <form
                     onSubmit={(e) => void handleSaveAdSlotSubmit(e)}
                     className="lg:col-span-7 rounded-2xl bg-slate-900/55 border border-white/10 p-5 space-y-4"
@@ -5668,7 +5143,6 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                       </div>
                     )}
                   </div>
-                  </div>
                 </div>
               )}
 
@@ -5748,46 +5222,124 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Quick Autopilot Trigger Strip (Full controls in Developer & Diagnostics) */}
-                  <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/5 p-3.5 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Sparkles className="w-4 h-4 text-emerald-300 shrink-0" />
-                      <div className="text-xs text-slate-200 truncate">
-                        {isAr
-                          ? 'الأتمتة الذكية كل 6 ساعات (الأخبار + الأسرار + الردود)'
-                          : '6-Hour AI Autopilot (Brief News + Secrets + Q&A)'}
+                  {/* AI Full Autopilot Director Control Center (6-Hour Schedule + Immediate GitHub Push) */}
+                  <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/5 p-4 space-y-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <Sparkles className="w-4 h-4 text-emerald-300 shrink-0" />
+                        <div>
+                          <h3 className="text-sm font-bold text-white">
+                            {isAr
+                              ? 'التشغيل التلقائي الكامل (كل 6 ساعات + رفع فوري لـ GitHub)'
+                              : 'Full AI Autopilot Center (Every 6 Hours + Instant GitHub Push)'}
+                          </h3>
+                          <p className="text-[11px] text-slate-400 tabular-nums">
+                            {(() => {
+                              const sched = getAutopilotScheduleInfo();
+                              const lastTxt = sched.lastSweepMs
+                                ? new Date(sched.lastSweepMs).toLocaleTimeString([], {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })
+                                : isAr
+                                ? 'لم يُشغّل بعد'
+                                : 'Not run yet';
+                              return isAr
+                                ? `يجلب الأماكن السرية والأخبار المختصرة ويفحص بلاغات المشرف ويرد على الأسئلة ويرفع لـ GitHub · آخر تشغيل: ${lastTxt}`
+                                : `Curates secrets & brief news, resolves supervisor issues, auto-replies Q&A, and pushes to GitHub · Last run: ${lastTxt}`;
+                            })()}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTab('developer');
-                          setNotice(null);
-                        }}
-                        className="min-h-[36px] px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-bold text-slate-200 cursor-pointer"
-                      >
-                        {isAr ? 'إعدادات الأتمتة' : 'Autopilot Settings'}
-                      </button>
                       <button
                         type="button"
                         disabled={autopilotBusy}
                         onClick={() => void handleRunFullAiAutopilot()}
                         data-testid="run-full-autopilot-btn"
-                        className="min-h-[36px] px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-60"
+                        className="min-h-[38px] px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${autopilotBusy ? 'animate-spin' : ''}`} />
                         <span>
                           {autopilotBusy
                             ? isAr
-                              ? 'جارٍ التشغيل...'
-                              : 'Running...'
+                              ? 'جارٍ التحديث بالذكاء الاصطناعي...'
+                              : 'Refreshing with AI...'
                             : isAr
                             ? 'تحديث الآن بالذكاء الاصطناعي'
-                            : 'Update Now with AI'}
+                            : 'Refresh Now with AI'}
                         </span>
                       </button>
                     </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {(
+                        [
+                          ['enabled', isAr ? 'تفعيل الجدول التلقائي كل 6 ساعات' : 'Enable 6-Hour Auto-Pilot'],
+                          ['autoReplyQa', isAr ? 'رد تلقائي على أسئلة اللاعبين' : 'Auto-Reply Player Questions'],
+                          ['autoHealMapIssues', isAr ? 'حل مشاكل الخرائط والمصادر تلقائياً' : 'Auto-Heal Map & Feed Failures'],
+                          ['autoVerifyMarkers', isAr ? 'تدقيق وترجمة علامات اللاعبين تلقائياً' : 'Auto-Verify & Translate Markers'],
+                          ['autoRefreshNews', isAr ? 'تحديث موجز الأخبار تلقائياً' : 'Auto-Refresh Brief Headlines'],
+                          ['autoSyncRepairsToGitHub', isAr ? 'رفع التحديثات تلقائياً إلى GitHub' : 'Auto-Push Updates to GitHub'],
+                        ] as const
+                      ).map(([field, labelText]) => (
+                        <label
+                          key={field}
+                          className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/75 border border-white/10 text-xs text-slate-200 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={autopilotCfg[field]}
+                            onChange={(e) => handleToggleAutopilotSetting({ [field]: e.target.checked })}
+                            className="rounded accent-emerald-400"
+                          />
+                          <span>{labelText}</span>
+                        </label>
+                      ))}
+                    </div>
+
+                    {autopilotLog.length > 0 && (
+                      <div className="rounded-xl bg-slate-950/85 border border-white/10 p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-slate-300">
+                            {isAr
+                              ? `سجل القرارات التلقائية (${autopilotLog.length})`
+                              : `AI Director Autonomous Log (${autopilotLog.length})`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              clearAiAutopilotLog();
+                              setAutopilotLog([]);
+                            }}
+                            className="text-[11px] text-slate-400 hover:text-white cursor-pointer"
+                          >
+                            {isAr ? 'مسح السجل' : 'Clear'}
+                          </button>
+                        </div>
+                        <div className="space-y-1.5 max-h-36 overflow-y-auto pe-1">
+                          {autopilotLog.slice(0, 12).map((entry) => (
+                            <div
+                              key={entry.id}
+                              className="flex items-center justify-between gap-2 text-[11px] border-t border-white/5 pt-1.5"
+                            >
+                              <span
+                                className={
+                                  entry.resolvedAutomatically ? 'text-emerald-300' : 'text-amber-300'
+                                }
+                              >
+                                {isAr ? entry.summaryAr : entry.summaryEn}
+                              </span>
+                              <span className="text-slate-500 font-mono tabular-nums shrink-0">
+                                {new Date(entry.timestampMs).toLocaleTimeString([], {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* News Generator & Q&A Moderation */}
@@ -5795,6 +5347,22 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     {/* AI News Generator + Manual News Form */}
                     <div className="lg:col-span-6 space-y-5">
+                      <SectionAiBar
+                        channel="news_publish"
+                        lang={lang}
+                        compact
+                        platformSummary={sectionPlatformSummary}
+                        quickActionLabel={isAr ? 'تحديث 6 عناوين' : 'Refresh 6 Headlines'}
+                        quickActionBusy={aiBusy}
+                        onQuickAction={handleGenerateBriefHeadlines}
+                        promptPlaceholder={
+                          isAr
+                            ? 'اطلب صياغة عناوين مختصرة للأخبار أو الأحداث...'
+                            : 'Ask News AI to draft concise 1-line headlines...'
+                        }
+                        onNotice={setNotice}
+                      />
+
                       <div className="rounded-2xl border border-white/10 bg-slate-900/55 p-4 space-y-3">
                         <div className="flex items-center gap-2 text-white">
                           <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
@@ -6118,6 +5686,18 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                             {isAr ? `إجابات الاستفسارات بالذكاء الاصطناعي (${questions.length})` : `Q&A AI Answer Generator (${questions.length})`}
                           </h3>
                         </div>
+                        <SectionAiBar
+                          channel="auto_coding"
+                          lang={lang}
+                          compact
+                          platformSummary={sectionPlatformSummary}
+                          promptPlaceholder={
+                            isAr
+                              ? 'وجّه وكيل الردود والبرمجة لصياغة ردود أو أوامر خاصة بالأسئلة...'
+                              : 'Instruct Auto-Coding & Q&A AI directly...'
+                          }
+                          onNotice={setNotice}
+                        />
                         {questions.length === 0 ? (
                           <p className="text-xs text-slate-400">
                             {isAr
@@ -6166,8 +5746,8 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                 </div>
               )}
 
-              {/* DEVELOPER & DIAGNOSTICS: GITHUB AUTO-SYNC, DRIVE BACKUP, MEDIA CDN & STATIC JSON EXPORTS */}
-              {tab === 'developer' && (
+              {/* TAB 6: GITHUB AUTO-SYNC, STATIC EXPORT, COPY CODE & CSV/JSON IMPORT */}
+              {tab === 'backup' && (
                 <div className="space-y-5">
                   {/* Live GitHub REST API Sync Panel */}
                   <div className="rounded-2xl border border-emerald-400/25 bg-emerald-500/5 p-5 space-y-4">
@@ -6410,6 +5990,195 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                       )}
                     </div>
                   </div>
+
+                  {/* Free Vercel Hosting & Google Search Console Indexing Guide */}
+                  {(() => {
+                    const effectiveSiteBase = resolveEffectiveSiteUrl({
+                      customUrl: seoSiteUrlInput,
+                      githubCfg,
+                    });
+                    const sitemapFullUrl = `${effectiveSiteBase}/sitemap.xml`;
+                    const robotsFullUrl = `${effectiveSiteBase}/robots.txt`;
+                    const indexedUrlCount = games.length * 2 + 3;
+                    return (
+                      <div className="rounded-2xl border border-indigo-400/25 bg-indigo-500/5 p-5 space-y-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="flex items-center gap-2.5">
+                            <Globe className="w-5 h-5 text-indigo-300 shrink-0" />
+                            <div>
+                              <h3 className="text-sm font-bold text-white">
+                                {isAr
+                                  ? 'النشر المجاني على Vercel وأرشفة Google Search Console'
+                                  : 'Free Vercel Deployment & Google Search Console Indexing'}
+                              </h3>
+                              <p className="text-[11px] text-slate-400">
+                                {isAr
+                                  ? 'يتم توليد robots.txt و sitemap.xml تلقائياً عند كل بناء وعند كل رفع لبيانات الألعاب أو الأسرار أو الأخبار إلى GitHub ($0 مجاناً بالكامل).'
+                                  : 'robots.txt & sitemap.xml regenerate automatically on every build and every GitHub game/secret/news push ($0 free tier).'}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 tabular-nums">
+                            {indexedUrlCount} {isAr ? 'رابط في Sitemap' : 'Sitemap URLs'}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                          <div className="lg:col-span-2 space-y-1">
+                            <label className="text-[11px] text-slate-400 block">
+                              {isAr ? 'رابط الدومين المنشور (Vercel / Custom Domain)' : 'Published Domain URL (Vercel / GitHub Pages)'}
+                            </label>
+                            <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                              <input
+                                type="url"
+                                dir="ltr"
+                                value={seoSiteUrlInput}
+                                onChange={(e) => setSeoSiteUrlInput(e.target.value)}
+                                placeholder="https://your-project.vercel.app"
+                                className="flex-1 min-h-[38px] px-3 rounded-xl bg-slate-950 border border-white/10 text-white text-xs font-mono"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const saved = saveOwnerSeoSiteUrl(seoSiteUrlInput);
+                                  const resolved = saved || resolveEffectiveSiteUrl({ githubCfg });
+                                  setSeoSiteUrlInput(resolved);
+                                  setNotice({
+                                    type: 'ok',
+                                    text: isAr
+                                      ? `تم حفظ رابط الدومين لتوليد Sitemap: ${resolved}`
+                                      : `Saved site URL for Sitemap generation: ${resolved}`,
+                                  });
+                                }}
+                                className="min-h-[38px] px-3.5 rounded-xl bg-indigo-400 hover:bg-indigo-300 text-slate-950 text-xs font-bold whitespace-nowrap cursor-pointer"
+                              >
+                                {isAr ? 'حفظ الدومين' : 'Save URL'}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-end gap-2">
+                            <a
+                              href="https://vercel.com/dashboard"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex-1 min-h-[38px] px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-white text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                              <span>{isAr ? 'حالة النشر (Vercel)' : 'Vercel Status'}</span>
+                            </a>
+                            <a
+                              href="https://search.google.com/search-console"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex-1 min-h-[38px] px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-200 text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
+                            >
+                              <Search className="w-3.5 h-3.5 shrink-0" />
+                              <span>Search Console</span>
+                            </a>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                          <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-950/75 border border-white/10 px-3 py-2">
+                            <div className="min-w-0">
+                              <div className="text-[10px] text-slate-400">Sitemap XML</div>
+                              <div className="font-mono text-sky-300 truncate" dir="ltr">
+                                {sitemapFullUrl}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void navigator.clipboard?.writeText(sitemapFullUrl);
+                                  setNotice({
+                                    type: 'ok',
+                                    text: isAr ? 'تم نسخ رابط sitemap.xml بنجاح.' : 'Copied sitemap.xml URL.',
+                                  });
+                                }}
+                                className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 cursor-pointer"
+                                title={isAr ? 'نسخ' : 'Copy'}
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                              <a
+                                href={sitemapFullUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 rounded-lg hover:bg-white/10 text-sky-300"
+                                title={isAr ? 'فتح Sitemap' : 'Open Sitemap'}
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-950/75 border border-white/10 px-3 py-2">
+                            <div className="min-w-0">
+                              <div className="text-[10px] text-slate-400">Robots TXT</div>
+                              <div className="font-mono text-emerald-300 truncate" dir="ltr">
+                                {robotsFullUrl}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void navigator.clipboard?.writeText(robotsFullUrl);
+                                  setNotice({
+                                    type: 'ok',
+                                    text: isAr ? 'تم نسخ رابط robots.txt بنجاح.' : 'Copied robots.txt URL.',
+                                  });
+                                }}
+                                className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 cursor-pointer"
+                                title={isAr ? 'نسخ' : 'Copy'}
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                              <a
+                                href={robotsFullUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 rounded-lg hover:bg-white/10 text-emerald-300"
+                                title={isAr ? 'فتح Robots' : 'Open Robots'}
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl bg-slate-950/70 border border-white/10 p-3.5 space-y-1.5 text-xs text-slate-300">
+                          <div className="font-bold text-white">
+                            {isAr ? 'الخطوات السريعة للفحص والأرشفة:' : 'Quick Verification & Indexing Steps:'}
+                          </div>
+                          <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
+                            <li>
+                              {isAr
+                                ? 'اربط المستودع على Vercel (خطة Hobby المجانية) بإعداد Build: npm run build و Output: dist — وسيتم النشر تلقائياً فور كل رفع من هذه اللوحة.'
+                                : 'Connect the GitHub repo to Vercel (free Hobby plan) with Build: npm run build and Output: dist — every push triggers an instant build.'}
+                            </li>
+                            <li>
+                              {isAr
+                                ? 'انسخ رابط الدومين الفعلي من Vercel وضعه أعلاه واضغط «حفظ الدومين»، ثم اضغط «نشر الكل إلى GitHub الآن» لتحديث sitemap.xml و robots.txt بالرابط الصحيح.'
+                                : 'Paste your Vercel domain above, click Save URL, and publish to GitHub so sitemap.xml and robots.txt reference your live domain.'}
+                            </li>
+                            <li>
+                              {isAr
+                                ? 'تحقق من فتح /robots.txt و /sitemap.xml مباشرة من الأزرار أعلاه قبل الإرسال.'
+                                : 'Click the Open links above to verify /robots.txt and /sitemap.xml return valid content.'}
+                            </li>
+                            <li>
+                              {isAr
+                                ? 'ادخل إلى Google Search Console ← أضف رابط الموقع (URL Prefix) ← أرسل رابط sitemap.xml ليتم فهرسة الصفحة الرئيسية وجميع صفحات الألعاب تلقائياً.'
+                                : 'Open Google Search Console -> Add Property (URL Prefix) -> Submit sitemap.xml so home and all game URLs are indexed automatically.'}
+                            </li>
+                          </ol>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Multi-Storage Mesh: Google Drive OAuth Backup & Free Media CDN */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -6806,10 +6575,299 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                       )}
                     </div>
                   </div>
+
+                  {/* Bulk Secrets & Treasures JSON (+ CSV) Importer generating Local Map & Guide State */}
+                  <div className="rounded-2xl border border-amber-400/25 bg-slate-900/60 p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 text-white">
+                        <Upload className="w-5 h-5 text-amber-400 shrink-0" />
+                        <div>
+                          <h3 className="text-sm font-bold">
+                            {isAr
+                              ? 'مستورد JSON المجمع للأسرار والكنوز (توليد حالة الخريطة والدليل محلياً)'
+                              : 'Bulk Secrets & Treasures JSON Importer (Local Map State Generator)'}
+                          </h3>
+                          <p className="text-[11px] text-slate-400">
+                            {isAr
+                              ? 'يقرأ ملفات أو نصوص JSON (secrets / treasures / markers / routes) ويولّد العلامات والأدلة ومسارات الاستكشاف محلياً لكل لعبة باستثناء Arma Reforger.'
+                              : 'Parses uploaded JSON game bundles (secrets, treasures, markers, routes) and generates local map markers, secret guides, and routes per game.'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleLoadSampleBulkJson}
+                        className="min-h-[34px] px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-bold text-amber-300 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Code2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>{isAr ? 'تحميل نموذج JSON' : 'Load Sample Schema'}</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div>
+                        <label className="text-xs font-semibold text-slate-300 block mb-1">
+                          {isAr ? 'اللعبة المستهدفة' : 'Target Game'}
+                        </label>
+                        <select
+                          value={importTargetGameId}
+                          onChange={(e) => {
+                            const gid = e.target.value;
+                            setImportTargetGameId(gid);
+                            const gObj = exploreGames.find((g) => g.id === gid);
+                            setImportTargetMapId(gObj?.maps?.[0]?.mapId || '');
+                          }}
+                          className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-white text-xs sm:text-sm"
+                        >
+                          {exploreGames.map((g) => (
+                            <option key={g.id} value={g.id}>
+                              {isAr ? g.nameAr : g.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-slate-300 block mb-1">
+                          {isAr ? 'الخريطة المستهدفة' : 'Target Map'}
+                        </label>
+                        <select
+                          value={importTargetMapId}
+                          onChange={(e) => setImportTargetMapId(e.target.value)}
+                          className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-white text-xs sm:text-sm"
+                        >
+                          {(exploreGames.find((g) => g.id === importTargetGameId)?.maps || []).map((m) => (
+                            <option key={m.mapId} value={m.mapId}>
+                              {isAr ? m.nameAr : m.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-slate-300 block mb-1">
+                          {isAr ? 'تصنيف العناصر' : 'Category Rule'}
+                        </label>
+                        <select
+                          value={importCategoryMode}
+                          onChange={(e) => {
+                            const nextMode = e.target.value as BulkImportCategoryMode;
+                            setImportCategoryMode(nextMode);
+                            if (importJsonText.trim()) {
+                              try {
+                                parseBulkImportPayload(importJsonText, false, { categoryMode: nextMode });
+                              } catch {
+                                // ignore until parsed manually
+                              }
+                            }
+                          }}
+                          className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-white text-xs sm:text-sm"
+                        >
+                          <option value="auto">
+                            {isAr ? 'كشف تلقائي (أسرار + كنوز + مركبات)' : 'Auto-detect (Secrets & Treasures)'}
+                          </option>
+                          <option value="secret">{isAr ? 'تحويل الكل إلى أسرار (Secrets)' : 'Force All as Secrets'}</option>
+                          <option value="treasure">{isAr ? 'تحويل الكل إلى كنوز (Treasures)' : 'Force All as Treasures'}</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-slate-300 block mb-1">
+                          {isAr ? 'وضع التحديث المحلي' : 'Local Write Mode'}
+                        </label>
+                        <select
+                          value={importMergeMode}
+                          onChange={(e) => setImportMergeMode(e.target.value as 'merge' | 'replace')}
+                          className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 border border-white/10 text-white text-xs sm:text-sm"
+                        >
+                          <option value="merge">
+                            {isAr ? 'دمج ومنع التكرار (آمن)' : 'Merge & Deduplicate (Safe)'}
+                          </option>
+                          <option value="replace">
+                            {isAr ? 'استبدال الدفعة المحلية للخريطة' : 'Replace Local Map Batch'}
+                          </option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <textarea
+                        dir="ltr"
+                        rows={5}
+                        value={importJsonText}
+                        onChange={(e) => setImportJsonText(e.target.value)}
+                        placeholder={
+                          isAr
+                            ? 'الصق كود JSON هنا (مثلاً { "secrets": [...], "treasures": [...] }) أو اختر ملف .json من الأسفل...'
+                            : 'Paste JSON here (e.g. { "secrets": [...], "treasures": [...] } or markers array) or upload a file below...'
+                        }
+                        className="w-full rounded-xl bg-slate-950 border border-white/10 px-3 py-2.5 text-[11px] font-mono text-slate-200 focus:outline-none focus:border-amber-400"
+                      />
+
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                        <label className="flex-1 border border-dashed border-white/20 hover:border-amber-400/50 rounded-xl p-3 text-center cursor-pointer text-xs text-slate-200 font-semibold">
+                          {isAr ? 'اختر ملف .JSON أو .CSV من جهازك' : 'Upload .json or .csv File'}
+                          <input
+                            ref={importInputRef}
+                            type="file"
+                            accept=".json,.csv,application/json,text/csv"
+                            onChange={(e) => void handleSelectImportFile(e)}
+                            className="hidden"
+                          />
+                        </label>
+
+                        <button
+                          type="button"
+                          onClick={handleParsePastedJson}
+                          disabled={!importJsonText.trim()}
+                          className="min-h-[42px] px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-white font-bold text-xs cursor-pointer disabled:opacity-40 shrink-0"
+                        >
+                          {isAr ? 'تحليل ومعاينة JSON' : 'Parse & Preview JSON'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {pendingBulkImport && (
+                      <div className="rounded-xl border border-emerald-500/30 bg-slate-950/90 p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-xs font-bold text-emerald-300">
+                            {isAr
+                              ? `معاينة جاهزة لـ ${pendingBulkImport.gameId} / ${pendingBulkImport.mapId}`
+                              : `Parsed Preview for ${pendingBulkImport.gameId} / ${pendingBulkImport.mapId}`}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setPendingBulkImport(null)}
+                            className="text-[11px] text-slate-400 hover:text-white underline cursor-pointer"
+                          >
+                            {isAr ? 'إلغاء المعاينة' : 'Clear preview'}
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center">
+                          <div className="rounded-lg bg-amber-500/10 border border-amber-400/20 px-2.5 py-2">
+                            <div className="text-base font-bold text-amber-300 tabular-nums">
+                              {pendingBulkImport.breakdown.secretsCount}
+                            </div>
+                            <div className="text-[10px] text-slate-400">{isAr ? 'أسرار' : 'Secrets'}</div>
+                          </div>
+                          <div className="rounded-lg bg-emerald-500/10 border border-emerald-400/20 px-2.5 py-2">
+                            <div className="text-base font-bold text-emerald-300 tabular-nums">
+                              {pendingBulkImport.breakdown.treasuresCount}
+                            </div>
+                            <div className="text-[10px] text-slate-400">{isAr ? 'كنوز' : 'Treasures'}</div>
+                          </div>
+                          <div className="rounded-lg bg-sky-500/10 border border-sky-400/20 px-2.5 py-2">
+                            <div className="text-base font-bold text-sky-300 tabular-nums">
+                              {pendingBulkImport.breakdown.mysteriesCount + pendingBulkImport.breakdown.vehiclesCount + pendingBulkImport.breakdown.poiCount}
+                            </div>
+                            <div className="text-[10px] text-slate-400">{isAr ? 'مركبات وألغاز' : 'Vehicles / Other'}</div>
+                          </div>
+                          <div className="rounded-lg bg-white/5 border border-white/10 px-2.5 py-2">
+                            <div className="text-base font-bold text-white tabular-nums">
+                              {pendingBulkImport.markers.length}
+                            </div>
+                            <div className="text-[10px] text-slate-400">{isAr ? 'علامات الخريطة' : 'Map Pins'}</div>
+                          </div>
+                          <div className="rounded-lg bg-white/5 border border-white/10 px-2.5 py-2">
+                            <div className="text-base font-bold text-white tabular-nums">
+                              {pendingBulkImport.secretGuides.length}
+                            </div>
+                            <div className="text-[10px] text-slate-400">{isAr ? 'بطاقات الدليل' : 'Guide Cards'}</div>
+                          </div>
+                          <div className="rounded-lg bg-white/5 border border-white/10 px-2.5 py-2">
+                            <div className="text-base font-bold text-slate-300 tabular-nums">
+                              {pendingBulkImport.routes.length}
+                            </div>
+                            <div className="text-[10px] text-slate-400">{isAr ? 'مسارات' : 'Routes'}</div>
+                          </div>
+                        </div>
+
+                        <div className="max-h-44 overflow-y-auto divide-y divide-white/5 rounded-lg border border-white/10 bg-slate-900/50">
+                          {pendingBulkImport.secretGuides.slice(0, 6).map((item) => (
+                            <div key={item.id} className="px-3 py-2 flex items-center justify-between gap-3 text-xs">
+                              <div className="min-w-0">
+                                <div className="font-semibold text-white truncate">
+                                  {isAr ? item.titleAr || item.title : item.title}
+                                </div>
+                                {(item.description || item.unlockSteps) && (
+                                  <div className="text-[11px] text-slate-400 truncate">
+                                    {isAr
+                                      ? item.descriptionAr || item.description || item.unlockStepsAr
+                                      : item.description || item.unlockSteps}
+                                  </div>
+                                )}
+                              </div>
+                              <div className="shrink-0 text-end">
+                                <span
+                                  className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                    item.category === 'treasure'
+                                      ? 'bg-emerald-500/20 text-emerald-300'
+                                      : 'bg-amber-500/20 text-amber-300'
+                                  }`}
+                                >
+                                  {item.category}
+                                </span>
+                                <div className="text-[10px] font-mono text-slate-500 mt-0.5 tabular-nums">
+                                  X:{Math.round(item.x)} · Z:{Math.round(item.z)}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={busy || !importTargetGameId || !importTargetMapId}
+                          onClick={() => void handleConfirmImport()}
+                          className="w-full min-h-[44px] px-5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
+                        >
+                          <Check className="w-4 h-4 shrink-0" />
+                          <span>
+                            {isAr
+                              ? `توليد وحفظ ${pendingBulkImport.markers.length} علامة و ${pendingBulkImport.secretGuides.length} دليل في الحالة المحلية`
+                              : `Generate & Apply ${pendingBulkImport.markers.length} Pins + ${pendingBulkImport.secretGuides.length} Guides to Local State`}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+
+                    {lastImportedTarget && !pendingBulkImport && (
+                      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                        <div className="text-xs text-emerald-200 space-y-0.5">
+                          <div className="font-bold">
+                            {isAr
+                              ? `تم تحديث (${lastImportedTarget.gameId} / ${lastImportedTarget.mapId}): ${lastImportedTarget.markersCount} علامة و ${lastImportedTarget.guidesCount} دليل.`
+                              : `Applied to (${lastImportedTarget.gameId} / ${lastImportedTarget.mapId}): ${lastImportedTarget.markersCount} pins & ${lastImportedTarget.guidesCount} guides.`}
+                          </div>
+                          {lastImportedTarget.ghSynced && (
+                            <div className="text-[11px] text-emerald-300">
+                              {isAr ? 'تمت المزامنة الآلية مع GitHub ✓' : 'Auto-pushed to GitHub ✓'}
+                            </div>
+                          )}
+                          {lastImportedTarget.ghError && (
+                            <div className="text-[11px] text-amber-300">
+                              GitHub: {lastImportedTarget.ghError}
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSelectExploreMap(lastImportedTarget.gameId, lastImportedTarget.mapId);
+                            onClose();
+                          }}
+                          className="min-h-[38px] px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0"
+                        >
+                          <Compass className="w-3.5 h-3.5 shrink-0" />
+                          <span>{isAr ? 'الانتقال إلى الخريطة الآن' : 'Jump to Map Now'}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
-                </div>
-              </div>
             </div>
           </>
         )}

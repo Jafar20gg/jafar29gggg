@@ -10,6 +10,11 @@ import {
   PlatformLocale,
 } from '../types';
 import { generateContentWithResilientRetry } from './geminiAdminService';
+import { recordExternalAiActivity } from './aiWorkspaceService';
+import {
+  runChannelWithServerFallback,
+  stripJsonCodeFence,
+} from './strictIsolatedAgentHub';
 
 const GEMINI_FREE_MODEL = 'gemini-4-hydrogen';
 const RATE_LIMIT_KEY = 'multigame_visitor_submit_timestamps_v1';
@@ -192,20 +197,15 @@ export interface GeminiMarkerAuditItem {
  * for pending community markers.
  */
 export async function auditMarkersWithGemini(params: {
-  apiKey: string;
+  apiKey?: string;
   gameName: string;
   coordWidth: number;
   coordHeight: number;
   markers: CommunityMarkerRecord[];
 }): Promise<GeminiMarkerAuditItem[]> {
-  const cleanKey = params.apiKey.trim();
-  if (cleanKey.length < 10) {
-    throw new Error('Please enter a valid Gemini API key in Owner Settings first.');
-  }
   const targets = params.markers.slice(0, 12);
   if (targets.length === 0) return [];
 
-  const ai = new GoogleGenAI({ apiKey: cleanKey });
   const payload = targets.map((m) => ({
     id: m.id,
     title: m.title,
@@ -216,77 +216,79 @@ export async function auditMarkersWithGemini(params: {
     z: m.z,
   }));
 
-  const response = await generateContentWithResilientRetry(ai, {
+  const promptText = [
+    `You are the automated quality moderator for "${params.gameName}" (map bounds x: 0..${params.coordWidth}, z: 0..${params.coordHeight}).`,
+    `Evaluate each submitted map location below for plausibility, non-spam relevance to "${params.gameName}", valid bounds, and assign the best category.`,
+    `Translate each title and short description into ALL 5 languages: ar, en, fr, es, tr.`,
+    `Return strict JSON matching {"results": [...]}.`,
+    `Submissions JSON:\n${JSON.stringify(payload)}`,
+  ].join('\n');
+
+  const { result, accountUsed } = await runChannelWithServerFallback('data_secrets', promptText, {
     model: GEMINI_FREE_MODEL,
-    contents: [
-      `You are the automated quality moderator for "${params.gameName}" (map bounds x: 0..${params.coordWidth}, z: 0..${params.coordHeight}).`,
-      `Evaluate each submitted map location below for plausibility, non-spam relevance to "${params.gameName}", valid bounds, and assign the best category.`,
-      `Translate each title and short description into ALL 6 languages: ar, en, fr, es, tr, ru.`,
-      `Submissions JSON:\n${JSON.stringify(payload)}`,
-    ].join('\n'),
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          results: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                id: { type: Type.STRING },
-                status: {
-                  type: Type.STRING,
-                  enum: ['verified', 'pending_review', 'rejected'],
-                },
-                reason: { type: Type.STRING },
-                category: {
-                  type: Type.STRING,
-                  enum: ['secret', 'treasure', 'mystery', 'rare_vehicle', 'weapon', 'container_poi'],
-                },
-                localizedTitle: {
-                  type: Type.OBJECT,
-                  properties: {
-                    ar: { type: Type.STRING },
-                    en: { type: Type.STRING },
-                    fr: { type: Type.STRING },
-                    es: { type: Type.STRING },
-                    tr: { type: Type.STRING },
-                    ru: { type: Type.STRING },
-                  },
-                  required: ['ar', 'en', 'fr', 'es', 'tr', 'ru'],
-                },
-                localizedDescription: {
-                  type: Type.OBJECT,
-                  properties: {
-                    ar: { type: Type.STRING },
-                    en: { type: Type.STRING },
-                    fr: { type: Type.STRING },
-                    es: { type: Type.STRING },
-                    tr: { type: Type.STRING },
-                    ru: { type: Type.STRING },
-                  },
-                  required: ['ar', 'en', 'fr', 'es', 'tr', 'ru'],
-                },
+    apiKeyOverride: params.apiKey,
+    allowLegacyFallback: true,
+    allowServerFallback: true,
+    jsonOutput: true,
+    responseSchema: {
+      type: Type.OBJECT,
+      properties: {
+        results: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              id: { type: Type.STRING },
+              status: {
+                type: Type.STRING,
+                enum: ['verified', 'pending_review', 'rejected'],
               },
-              required: ['id', 'status', 'reason', 'category', 'localizedTitle', 'localizedDescription'],
+              reason: { type: Type.STRING },
+              category: {
+                type: Type.STRING,
+                enum: ['secret', 'treasure', 'mystery', 'rare_vehicle', 'weapon', 'container_poi'],
+              },
+              localizedTitle: {
+                type: Type.OBJECT,
+                properties: {
+                  ar: { type: Type.STRING },
+                  en: { type: Type.STRING },
+                  fr: { type: Type.STRING },
+                  es: { type: Type.STRING },
+                  tr: { type: Type.STRING },
+                },
+                required: ['ar', 'en', 'fr', 'es', 'tr'],
+              },
+              localizedDescription: {
+                type: Type.OBJECT,
+                properties: {
+                  ar: { type: Type.STRING },
+                  en: { type: Type.STRING },
+                  fr: { type: Type.STRING },
+                  es: { type: Type.STRING },
+                  tr: { type: Type.STRING },
+                },
+                required: ['ar', 'en', 'fr', 'es', 'tr'],
+              },
             },
+            required: ['id', 'status', 'reason', 'category', 'localizedTitle', 'localizedDescription'],
           },
         },
-        required: ['results'],
       },
+      required: ['results'],
     },
   });
 
-  const parsed = JSON.parse((response.text || '{}').trim()) as {
+  const parsed = JSON.parse(stripJsonCodeFence(result || '{}')) as {
     results?: Array<Partial<GeminiMarkerAuditItem>>;
   };
-  return (parsed.results || [])
+  const out: GeminiMarkerAuditItem[] = (parsed.results || [])
     .filter((r): r is GeminiMarkerAuditItem => Boolean(r && r.id))
     .map((r) => ({
       id: String(r.id),
-      status:
-        r.status === 'verified' || r.status === 'rejected' ? r.status : 'pending_review',
+      status: (r.status === 'verified' || r.status === 'rejected'
+        ? r.status
+        : 'pending_review') as ModerationStatus,
       reason: typeof r.reason === 'string' ? r.reason.slice(0, 180) : 'Audited by Gemini',
       category: ALLOWED_CATEGORIES.includes(r.category as CommunityMarkerCategory)
         ? (r.category as CommunityMarkerCategory)
@@ -294,22 +296,25 @@ export async function auditMarkersWithGemini(params: {
       localizedTitle: r.localizedTitle as Record<PlatformLocale, string>,
       localizedDescription: r.localizedDescription as Record<PlatformLocale, string>,
     }));
+
+  recordExternalAiActivity({
+    agentChannel: 'data_secrets',
+    summary: `تدقيق وترجمة ${out.length} علامة للعبة ${params.gameName} (${accountUsed})`,
+    content: out.map((x) => `${x.id}: ${x.status}`).join(' · '),
+    status: 'completed',
+  });
+  return out;
 }
 
 /**
- * Generates an accurate curated Q&A answer for a community question using Gemini 4 Hydrogen.
+ * Generates an accurate curated Q&A answer for a community question via auto_coding channel.
  */
 export async function draftQuestionAnswerWithGemini(params: {
-  apiKey: string;
+  apiKey?: string;
   gameName: string;
   question: string;
   locale: PlatformLocale;
 }): Promise<string> {
-  const cleanKey = params.apiKey.trim();
-  if (cleanKey.length < 10) {
-    throw new Error('Please enter a valid Gemini API key in Owner Settings first.');
-  }
-  const ai = new GoogleGenAI({ apiKey: cleanKey });
   const langName =
     params.locale === 'ar'
       ? 'Arabic'
@@ -319,106 +324,117 @@ export async function draftQuestionAnswerWithGemini(params: {
       ? 'Spanish'
       : params.locale === 'tr'
       ? 'Turkish'
-      : params.locale === 'ru'
-      ? 'Russian'
       : 'English';
 
-  const response = await generateContentWithResilientRetry(ai, {
-    model: GEMINI_FREE_MODEL,
-    contents: `You are a concise, helpful veteran player guide for "${params.gameName}". Answer the following player question clearly in ${langName} (max 3 short sentences, actionable and accurate):\nQuestion: ${params.question}`,
-  });
+  const { result, accountUsed } = await runChannelWithServerFallback(
+    'auto_coding',
+    `You are a concise, helpful veteran player guide for "${params.gameName}". Answer the following player question clearly in ${langName} (max 3 short sentences, actionable and accurate):\nQuestion: ${params.question}`,
+    {
+      model: GEMINI_FREE_MODEL,
+      apiKeyOverride: params.apiKey,
+      allowLegacyFallback: true,
+      allowServerFallback: true,
+      jsonOutput: false,
+      lang: params.locale === 'ar' ? 'ar' : 'en',
+    },
+  );
 
-  const text = response.text?.trim();
+  const text = result.trim();
   if (!text) throw new Error('Gemini returned an empty answer.');
+  recordExternalAiActivity({
+    agentChannel: 'auto_coding',
+    summary: `رد على سؤال في ${params.gameName} (${accountUsed})`,
+    content: `${params.question.slice(0, 90)} -> ${text.slice(0, 180)}`,
+    status: 'completed',
+  });
   return text.slice(0, 900);
 }
 
 /**
- * One-click Gemini game portal generator for Admins adding any new game.
+ * One-click Gemini game portal generator for Admins adding any new game (routed via data_secrets).
  */
 export async function generateGamePortalWithGemini(params: {
-  apiKey: string;
+  apiKey?: string;
   gameTitle: string;
 }): Promise<{
   game: Omit<GameDefinition, 'isBuiltIn' | 'authorUid' | 'sortOrder'>;
   secrets: GameSecretGuide[];
   settingsGuide: GameSettingEntry[];
 }> {
-  const cleanKey = params.apiKey.trim();
-  if (cleanKey.length < 10) {
-    throw new Error('Please enter a valid Gemini API key in Owner Settings first.');
-  }
-  const ai = new GoogleGenAI({ apiKey: cleanKey });
-  const slug = params.gameTitle
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_|_$/g, '')
-    .slice(0, 32) || `game_${Date.now().toString(36)}`;
+  const slug =
+    params.gameTitle
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '')
+      .slice(0, 32) || `game_${Date.now().toString(36)}`;
 
-  const response = await generateContentWithResilientRetry(ai, {
+  const promptText = [
+    `Create a structured game portal dataset for the video game "${params.gameTitle}".`,
+    `Include concise English and Arabic descriptions, an appropriate hex accentColor, 3 famous exploration secrets (map coords in 0..8000), and 3 optimization settings with presets for max_fps, best_visuals, console, and low_spec.`,
+    `Return valid JSON matching the schema.`,
+  ].join('\n');
+
+  const { result, accountUsed } = await runChannelWithServerFallback('data_secrets', promptText, {
     model: GEMINI_FREE_MODEL,
-    contents: [
-      `Create a structured game portal dataset for the video game "${params.gameTitle}".`,
-      `Include concise English and Arabic descriptions, an appropriate hex accentColor, 3 famous exploration secrets (map coords in 0..8000), and 3 optimization settings with presets for max_fps, best_visuals, console, and low_spec.`,
-    ].join('\n'),
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          shortName: { type: Type.STRING },
-          badgeText: { type: Type.STRING },
-          description: { type: Type.STRING },
-          descriptionAr: { type: Type.STRING },
-          accentColor: { type: Type.STRING },
-          genre: { type: Type.STRING, enum: ['open_world', 'action_rpg', 'survival_classic'] },
-          secrets: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                title: { type: Type.STRING },
-                titleAr: { type: Type.STRING },
-                description: { type: Type.STRING },
-                descriptionAr: { type: Type.STRING },
-                unlockSteps: { type: Type.STRING },
-                unlockStepsAr: { type: Type.STRING },
-                difficulty: { type: Type.STRING, enum: ['easy', 'medium', 'hard'] },
-                category: {
-                  type: Type.STRING,
-                  enum: ['secret', 'treasure', 'mystery', 'rare_vehicle', 'weapon', 'container_poi'],
-                },
-                x: { type: Type.NUMBER },
-                z: { type: Type.NUMBER },
+    apiKeyOverride: params.apiKey,
+    allowLegacyFallback: true,
+    allowServerFallback: true,
+    jsonOutput: true,
+    responseSchema: {
+      type: Type.OBJECT,
+      properties: {
+        shortName: { type: Type.STRING },
+        badgeText: { type: Type.STRING },
+        description: { type: Type.STRING },
+        descriptionAr: { type: Type.STRING },
+        accentColor: { type: Type.STRING },
+        genre: { type: Type.STRING, enum: ['open_world', 'action_rpg', 'survival_classic'] },
+        secrets: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              titleAr: { type: Type.STRING },
+              description: { type: Type.STRING },
+              descriptionAr: { type: Type.STRING },
+              unlockSteps: { type: Type.STRING },
+              unlockStepsAr: { type: Type.STRING },
+              difficulty: { type: Type.STRING, enum: ['easy', 'medium', 'hard'] },
+              category: {
+                type: Type.STRING,
+                enum: ['secret', 'treasure', 'mystery', 'rare_vehicle', 'weapon', 'container_poi'],
               },
-              required: ['title', 'titleAr', 'description', 'descriptionAr', 'unlockSteps', 'unlockStepsAr', 'difficulty', 'category', 'x', 'z'],
+              x: { type: Type.NUMBER },
+              z: { type: Type.NUMBER },
             },
-          },
-          settingsGuide: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                group: { type: Type.STRING, enum: ['graphics', 'sensitivity', 'audio', 'controls'] },
-                label: { type: Type.STRING },
-                labelAr: { type: Type.STRING },
-                explanation: { type: Type.STRING },
-                explanationAr: { type: Type.STRING },
-                max_fps: { type: Type.STRING },
-                best_visuals: { type: Type.STRING },
-                console: { type: Type.STRING },
-                low_spec: { type: Type.STRING },
-              },
-              required: ['group', 'label', 'labelAr', 'explanation', 'explanationAr', 'max_fps', 'best_visuals', 'console', 'low_spec'],
-            },
+            required: ['title', 'titleAr', 'description', 'descriptionAr', 'unlockSteps', 'unlockStepsAr', 'difficulty', 'category', 'x', 'z'],
           },
         },
-        required: ['shortName', 'badgeText', 'description', 'descriptionAr', 'accentColor', 'genre', 'secrets', 'settingsGuide'],
+        settingsGuide: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              group: { type: Type.STRING, enum: ['graphics', 'sensitivity', 'audio', 'controls'] },
+              label: { type: Type.STRING },
+              labelAr: { type: Type.STRING },
+              explanation: { type: Type.STRING },
+              explanationAr: { type: Type.STRING },
+              max_fps: { type: Type.STRING },
+              best_visuals: { type: Type.STRING },
+              console: { type: Type.STRING },
+              low_spec: { type: Type.STRING },
+            },
+            required: ['group', 'label', 'labelAr', 'explanation', 'explanationAr', 'max_fps', 'best_visuals', 'console', 'low_spec'],
+          },
+        },
       },
+      required: ['shortName', 'badgeText', 'description', 'descriptionAr', 'accentColor', 'genre', 'secrets', 'settingsGuide'],
     },
   });
 
-  const raw = JSON.parse((response.text || '{}').trim()) as Record<string, unknown>;
+  const raw = JSON.parse(stripJsonCodeFence(result || '{}')) as Record<string, unknown>;
   const safeHex =
     typeof raw.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.accentColor)
       ? raw.accentColor
@@ -468,6 +484,13 @@ export async function generateGamePortalWithGemini(params: {
     raw.genre === 'action_rpg' || raw.genre === 'survival_classic'
       ? raw.genre
       : 'open_world';
+
+  recordExternalAiActivity({
+    agentChannel: 'data_secrets',
+    summary: `إنشاء بوابة لعبة "${params.gameTitle.trim()}" (${secrets.length} أسرار) (${accountUsed})`,
+    content: String(raw.descriptionAr || raw.description || params.gameTitle),
+    status: 'completed',
+  });
 
   return {
     game: {

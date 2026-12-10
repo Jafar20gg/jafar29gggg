@@ -16,6 +16,8 @@ import {
 } from 'firebase/firestore';
 import { User } from 'firebase/auth';
 import { db } from '../firebase';
+import { isOwnerAdminEmail } from '../config/backendConfig';
+import { canonicalizeGameId, canonicalizeMapId } from './gameIsolation';
 import {
   AdsConfig,
   AdSlotItem,
@@ -78,13 +80,6 @@ import {
   resolveRelativeAssetUrl,
   sanitizeDirectLinkUrl,
 } from './staticDataService';
-import {
-  canonicalizeMapForGame,
-  mergeGameMapsWithoutDuplicates,
-  normalizeGameSlug,
-} from './gameIsolation';
-
-export { canonicalizeMapForGame, mergeGameMapsWithoutDuplicates, normalizeGameSlug };
 
 const LOCAL_GAME_ORDER_KEY = 'multigame_local_game_order_v1';
 
@@ -213,11 +208,15 @@ export function subscribeToCustomMaps(
         const dataFiles = Array.isArray(d.dataFiles)
           ? d.dataFiles.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 8)
           : [];
+        const canonGame = canonicalizeGameId(String(d.gameId || 'gta6'));
+        const rawName = String(d.name || 'Custom Map');
+        const canonMap = canonicalizeMapId(canonGame, String(d.mapId || docSnap.id), rawName);
+        const isGta6Leonida = canonGame === 'gta6' && canonMap === 'leonida';
         list.push({
-          mapId: String(d.mapId || docSnap.id),
-          gameId: String(d.gameId || 'gta6'),
-          name: String(d.name || 'Custom Map'),
-          nameAr: String(d.nameAr || d.name || 'خريطة مخصصة'),
+          mapId: canonMap,
+          gameId: canonGame,
+          name: isGta6Leonida ? 'Leonida' : rawName,
+          nameAr: isGta6Leonida ? 'ليونيدا' : String(d.nameAr || rawName || 'خريطة مخصصة'),
           description: String(d.description || ''),
           descriptionAr: String(d.descriptionAr || ''),
           sourceType,
@@ -238,7 +237,7 @@ export function subscribeToCustomMaps(
           updatedAtMs: toMillis(d.updatedAt),
         });
       });
-      onUpdate(mergeGameMapsWithoutDuplicates([], list));
+      onUpdate(list);
     },
     (error) => {
       try {
@@ -282,7 +281,7 @@ export async function saveCatalogGameOrder(
   const cleaned = gameOrder.slice(0, 100);
   saveLocalGameOrder(cleaned);
 
-  if (!user || user.email !== 'jafar20gg@gmail.com') {
+  if (!user || !isOwnerAdminEmail(user.email)) {
     return { cloudSaved: false };
   }
 
@@ -406,21 +405,7 @@ export async function createExternalCustomMap(
   input: CreateExternalMapInput,
   user: User,
 ): Promise<string> {
-  const normalizedGameId = normalizeGameSlug(input.gameId);
-  const candidateCanonical = canonicalizeMapForGame({
-    gameId: normalizedGameId,
-    mapId: slugifyId(input.name, 'map'),
-    name: input.name,
-    nameAr: input.nameAr || input.name,
-    description: input.description,
-    descriptionAr: input.descriptionAr,
-    sourceType: input.sourceType,
-    sourceUrl: input.sourceUrl,
-    imageUrl: input.sourceUrl,
-    coordWidth: input.coordWidth,
-    coordHeight: input.coordHeight,
-  });
-  const mapId = candidateCanonical.mapId;
+  const mapId = slugifyId(input.name, 'map');
   const path = `custom_maps/${mapId}`;
   const cleanBackups = sanitizeBackupSources(input.backupSources || []);
   const cleanDataFiles = Array.isArray(input.dataFiles)
@@ -433,9 +418,9 @@ export async function createExternalCustomMap(
   try {
     await setDoc(doc(db, 'custom_maps', mapId), {
       mapId,
-      gameId: normalizedGameId,
-      name: candidateCanonical.name.trim().slice(0, 80),
-      nameAr: (candidateCanonical.nameAr || candidateCanonical.name).trim().slice(0, 80),
+      gameId: input.gameId,
+      name: input.name.trim().slice(0, 80),
+      nameAr: (input.nameAr || input.name).trim().slice(0, 80),
       description: input.description.trim().slice(0, 300),
       descriptionAr: input.descriptionAr.trim().slice(0, 300),
       sourceType: input.sourceType,
@@ -464,7 +449,10 @@ export async function saveCustomGameCloud(
   input: Omit<SaveCustomGameInput, 'sortOrder'> & { gameId: string; sortOrder?: number },
   user: User,
 ): Promise<string> {
-  const gameId = input.gameId.toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 40) || 'custom_game';
+  const gameId = canonicalizeGameId(input.gameId || input.name) || 'custom_game';
+  if (gameId === 'arma_reforger') {
+    throw new Error('Arma Reforger is isolated and cannot be overwritten via custom catalog.');
+  }
   const path = `custom_games/${gameId}`;
   const themePreset = sanitizeThemePreset(input.themePreset) || 'auto';
   const genre = sanitizeGenre(input.genre) || 'open_world';
@@ -518,20 +506,11 @@ export async function saveCustomMapCloud(
   },
   user: User,
 ): Promise<string> {
-  const canonical = canonicalizeMapForGame({
-    gameId: input.gameId,
-    mapId: input.mapId,
-    name: input.name,
-    nameAr: input.nameAr || input.name,
-    description: input.description || '',
-    descriptionAr: input.descriptionAr || '',
-    imageUrl: input.sourceUrl || './assets/maps/urban_grid.jpg',
-    sourceUrl: input.sourceUrl,
-    coordWidth: input.coordWidth,
-    coordHeight: input.coordHeight,
-  });
-  const gameId = canonical.gameId || 'custom_game';
-  const mapId = canonical.mapId || 'world';
+  const gameId = canonicalizeGameId(input.gameId || 'custom_game');
+  if (gameId === 'arma_reforger') {
+    throw new Error('Arma Reforger maps are isolated and cannot be overwritten via custom catalog.');
+  }
+  const mapId = canonicalizeMapId(gameId, input.mapId || 'world', input.name);
   const path = `custom_maps/${mapId}`;
   const cleanBackups = sanitizeBackupSources(input.backupSources || []);
   const cleanDataFiles = Array.isArray(input.dataFiles)
@@ -553,8 +532,8 @@ export async function saveCustomMapCloud(
     await setDoc(ref, {
       mapId,
       gameId,
-      name: canonical.name.trim().slice(0, 80),
-      nameAr: (canonical.nameAr || canonical.name).trim().slice(0, 80),
+      name: input.name.trim().slice(0, 80),
+      nameAr: (input.nameAr || input.name).trim().slice(0, 80),
       description: (input.description || '').trim().slice(0, 300),
       descriptionAr: (input.descriptionAr || '').trim().slice(0, 300),
       sourceType,
@@ -1034,11 +1013,10 @@ function inferBulkCategory(
   if (
     rawCat.includes('weapon') ||
     rawCat.includes('gun') ||
-    rawCat.includes('sword') ||
     rawCat.includes('rifle') ||
-    rawCat.includes('armory') ||
-    rawCat.includes('سلاح') ||
-    rawCat.includes('أسلحة')
+    rawCat.includes('arsenal') ||
+    rawCat.includes('ammo') ||
+    rawCat.includes('sword')
   ) {
     return 'weapon';
   }
@@ -1512,7 +1490,7 @@ export async function saveAdsConfigToCloud(
   config: AdsConfig,
   user: User | null,
 ): Promise<{ cloudSaved: boolean }> {
-  if (!user || !user.email || user.email.toLowerCase() !== 'jafar20gg@gmail.com') {
+  if (!user || !isOwnerAdminEmail(user.email)) {
     return { cloudSaved: false };
   }
   const path = 'platform_config/ads';
@@ -1634,7 +1612,7 @@ export async function saveNewsFeedToCloud(
   items: GameNewsItem[],
   user: User | null,
 ): Promise<{ cloudSaved: boolean }> {
-  if (!user || !user.email || user.email.toLowerCase() !== 'jafar20gg@gmail.com') {
+  if (!user || !isOwnerAdminEmail(user.email)) {
     return { cloudSaved: false };
   }
   const path = 'platform_config/news';

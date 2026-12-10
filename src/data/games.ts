@@ -937,7 +937,7 @@ export const COMMUNITY_CATEGORIES: CategoryMeta[] = [
   {
     id: 'rare_vehicle',
     labelEn: 'Rare Vehicles',
-    labelAr: 'مركبات نادرة',
+    labelAr: 'سيارات نادرة',
     color: '#ec4899',
     glyph: 'V',
   },
@@ -945,15 +945,15 @@ export const COMMUNITY_CATEGORIES: CategoryMeta[] = [
     id: 'weapon',
     labelEn: 'Weapons',
     labelAr: 'أسلحة',
-    color: '#f97316',
+    color: '#ef4444',
     glyph: 'W',
   },
   {
     id: 'container_poi',
-    labelEn: 'Important Places',
-    labelAr: 'أماكن مهمة',
+    labelEn: 'Containers & POIs',
+    labelAr: 'حاويات ومواقع مهمة',
     color: '#10b981',
-    glyph: 'P',
+    glyph: 'C',
   },
 ];
 

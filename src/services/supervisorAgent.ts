@@ -2,16 +2,18 @@ import { Type } from '@google/genai';
 import {
   StrictAgentChannel,
   loadChannelHubSettings,
-  runOnIsolatedChannel,
+  runChannelWithServerFallback,
+  stripJsonCodeFence,
 } from './strictIsolatedAgentHub';
+import { recordExternalAiActivity } from './aiWorkspaceService';
 
 export type IssueDomain =
   | 'news'
   | 'secrets_maps'
   | 'approvals'
   | 'coding_bug'
-  | 'key_failure'
-  | 'github_sync';
+  | 'github_sync'
+  | 'key_failure';
 
 export interface SupervisorIssueReport {
   id: string;
@@ -145,12 +147,14 @@ export async function supervisorInspectAndDispatch(params: {
   };
 
   try {
-    const res = await runOnIsolatedChannel('supervisor', inspectionPrompt, {
+    const res = await runChannelWithServerFallback('supervisor', inspectionPrompt, {
       jsonOutput: true,
+      allowLegacyFallback: true,
+      allowServerFallback: true,
       responseSchema: inspectionSchema,
     });
     supervisorAccount = res.accountUsed;
-    const parsed = JSON.parse(res.result) as {
+    const parsed = JSON.parse(stripJsonCodeFence(res.result)) as {
       verified?: boolean;
       dispatchInstruction?: string;
       canAutoFix?: boolean;
@@ -163,12 +167,14 @@ export async function supervisorInspectAndDispatch(params: {
   } catch {
     if (hubSettings.allowSupervisorHealthBackup) {
       try {
-        const fallbackRes = await runOnIsolatedChannel('health_guard', inspectionPrompt, {
+        const fallbackRes = await runChannelWithServerFallback('health_guard', inspectionPrompt, {
           jsonOutput: true,
+          allowLegacyFallback: true,
+          allowServerFallback: true,
           responseSchema: inspectionSchema,
         });
         supervisorAccount = `${fallbackRes.accountUsed} (احتياط)`;
-        const parsed = JSON.parse(fallbackRes.result) as {
+        const parsed = JSON.parse(stripJsonCodeFence(fallbackRes.result)) as {
           verified?: boolean;
           dispatchInstruction?: string;
           canAutoFix?: boolean;
@@ -201,6 +207,12 @@ export async function supervisorInspectAndDispatch(params: {
 
   const current = loadSupervisorIssues();
   saveSupervisorIssues([report, ...current]);
+  recordExternalAiActivity({
+    agentChannel: 'supervisor',
+    summary: `فحص المشرف: ${report.sourceChannelOrKey} -> ${report.assignedTargetChannel}`,
+    content: report.dispatchInstruction,
+    status: canAutoFix ? 'completed' : 'error',
+  });
 
   if (canAutoFix && params.autoTriggerFix !== false) {
     return (await triggerTargetChannelFix(report)).find((r) => r.id === report.id) || report;
@@ -222,10 +234,10 @@ export async function triggerTargetChannelFix(
   ].join('\n');
 
   try {
-    const { result, accountUsed } = await runOnIsolatedChannel(
+    const { result, accountUsed } = await runChannelWithServerFallback(
       report.assignedTargetChannel,
       fixPrompt,
-      { jsonOutput: false },
+      { jsonOutput: false, allowLegacyFallback: true, allowServerFallback: true },
     );
     const updated = loadSupervisorIssues().map((item) =>
       item.id === report.id
@@ -237,7 +249,14 @@ export async function triggerTargetChannelFix(
           }
         : item,
     );
-    return saveSupervisorIssues(updated);
+    const saved = saveSupervisorIssues(updated);
+    recordExternalAiActivity({
+      agentChannel: report.assignedTargetChannel,
+      summary: `معالجة تلقائية: ${report.sourceChannelOrKey}`,
+      content: result.trim().slice(0, 500),
+      status: 'completed',
+    });
+    return saved;
   } catch (err) {
     const reason = err instanceof Error ? err.message : 'تعذر المعالجة في القسم المختص.';
     const updated = loadSupervisorIssues().map((item) =>
@@ -250,6 +269,13 @@ export async function triggerTargetChannelFix(
           }
         : item,
     );
-    return saveSupervisorIssues(updated);
+    const saved = saveSupervisorIssues(updated);
+    recordExternalAiActivity({
+      agentChannel: report.assignedTargetChannel,
+      summary: `تعذرت المعالجة في ${report.assignedTargetChannel}`,
+      content: reason,
+      status: 'error',
+    });
+    return saved;
   }
 }

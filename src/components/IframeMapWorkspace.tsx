@@ -40,7 +40,7 @@ import {
   getPlatformText,
   isRtlLocale,
   pickLocalizedText,
-} from '../i18n';
+} from '../i18n/platformI18n';
 import {
   getMarkerVerificationStatus,
   shouldAutoDeleteMarker,

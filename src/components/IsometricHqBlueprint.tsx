@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   ArrowUpRight,
+  Bot,
   Cpu,
   KeyRound,
   Layers,
@@ -10,18 +11,16 @@ import {
   Plus,
   RotateCcw,
   ShieldCheck,
-  Users,
   X,
 } from 'lucide-react';
 import type { CoreAgentChannel, PlatformLocale } from '../types';
 import {
-  AI_SECTION_LOGS_EVENT,
-  AI_SECTIONS_EVENT,
-  AiSectionLogEntry,
-  AiSectionRecord,
-  getAllAiSections,
-  loadSectionLogs,
-} from '../services/aiSectionWorkspaceService';
+  AI_WORKSPACE_EVENT,
+  AiActivityLogEntry,
+  AiWorkspaceAgent,
+  loadAiWorkspaceLog,
+  loadAllWorkspaceAgents,
+} from '../services/aiWorkspaceService';
 import {
   GUARDRAILS_UPDATED_EVENT,
   loadPlatformGuardrails,
@@ -45,7 +44,7 @@ import {
 export interface IsometricHqBlueprintProps {
   lang: PlatformLocale;
   onJumpToAgentKeys: (channel: StrictAgentChannel) => void;
-  onJumpToMeetingRoom?: () => void;
+  onJumpToWorkspace?: () => void;
   onJumpToGuardrails?: () => void;
 }
 
@@ -140,67 +139,60 @@ function buildLeftWallPoints(cx: number, cy: number, w: number, h: number, depth
 function buildRightWallPoints(cx: number, cy: number, w: number, h: number, depth: number): string {
   const hw = w / 2;
   const hh = h / 2;
-  return `${cx},${cy + hh} ${cx + hw},${cy} ${cx + hw},${cy + depth} ${cx},${cy + hh + depth}`;
+  return `${cx + hw},${cy} ${cx},${cy + hh} ${cx},${cy + hh + depth} ${cx + hw},${cy + depth}`;
 }
 
 export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
   lang,
   onJumpToAgentKeys,
-  onJumpToMeetingRoom,
+  onJumpToWorkspace,
   onJumpToGuardrails,
 }) => {
   const isAr = lang === 'ar';
   const [keys, setKeys] = useState<IsolatedApiKey[]>(() => getIsolatedKeys());
   const [issues, setIssues] = useState<SupervisorIssueReport[]>(() => loadSupervisorIssues());
-  const [sections, setSections] = useState<AiSectionRecord[]>(() => getAllAiSections(lang));
+  const [agents, setAgents] = useState<AiWorkspaceAgent[]>(() => loadAllWorkspaceAgents(lang));
+  const [workspaceLogs, setWorkspaceLogs] = useState<AiActivityLogEntry[]>(() => loadAiWorkspaceLog());
   const [guardrails, setGuardrails] = useState(() => loadPlatformGuardrails());
   const [selectedRoomId, setSelectedRoomId] = useState<CoreAgentChannel | null>(null);
   const [dockMode, setDockMode] = useState<'live' | 'rooms'>('live');
   const [blueprintZoom, setBlueprintZoom] = useState<number>(1);
-  const [logsRefreshTick, setLogsRefreshTick] = useState<number>(0);
 
   useEffect(() => {
-    setSections(getAllAiSections(lang));
+    setAgents(loadAllWorkspaceAgents(lang));
+    setWorkspaceLogs(loadAiWorkspaceLog());
     if (typeof window === 'undefined') return;
     const onKeys = () => setKeys(getIsolatedKeys());
     const onIssues = () => setIssues(loadSupervisorIssues());
-    const onSections = () => setSections(getAllAiSections(lang));
-    const onLogs = () => setLogsRefreshTick((t) => t + 1);
+    const onWorkspace = () => {
+      setAgents(loadAllWorkspaceAgents(lang));
+      setWorkspaceLogs(loadAiWorkspaceLog());
+    };
     const onGuardrails = () => setGuardrails(loadPlatformGuardrails());
 
     window.addEventListener(ISOLATED_KEYS_EVENT, onKeys);
     window.addEventListener(SUPERVISOR_ISSUES_EVENT, onIssues);
-    window.addEventListener(AI_SECTIONS_EVENT, onSections);
-    window.addEventListener(AI_SECTION_LOGS_EVENT, onLogs);
+    window.addEventListener(AI_WORKSPACE_EVENT, onWorkspace);
     window.addEventListener(GUARDRAILS_UPDATED_EVENT, onGuardrails);
     return () => {
       window.removeEventListener(ISOLATED_KEYS_EVENT, onKeys);
       window.removeEventListener(SUPERVISOR_ISSUES_EVENT, onIssues);
-      window.removeEventListener(AI_SECTIONS_EVENT, onSections);
-      window.removeEventListener(AI_SECTION_LOGS_EVENT, onLogs);
+      window.removeEventListener(AI_WORKSPACE_EVENT, onWorkspace);
       window.removeEventListener(GUARDRAILS_UPDATED_EVENT, onGuardrails);
     };
   }, [lang]);
 
-  const statsMap = useMemo(
-    () => getChannelSummaryStats([...CORE_AGENT_CHANNELS]),
-    [keys],
-  );
-
+  const statsMap = useMemo(() => getChannelSummaryStats(), [keys]);
   const openIssues = useMemo(
     () => issues.filter((i) => i.status !== 'resolved'),
     [issues],
   );
-
   const activeSectionsCount = useMemo(
-    () =>
-      CORE_AGENT_CHANNELS.filter((ch) => (statsMap[ch]?.active || 0) > 0).length,
+    () => CORE_AGENT_CHANNELS.filter((ch) => (statsMap[ch]?.active || 0) > 0).length,
     [statsMap],
   );
-
   const totalRequestsCount = useMemo(
-    () =>
-      CORE_AGENT_CHANNELS.reduce((acc, ch) => acc + (statsMap[ch]?.totalRequests || 0), 0),
+    () => CORE_AGENT_CHANNELS.reduce((acc, ch) => acc + (statsMap[ch]?.totalRequests || 0), 0),
     [statsMap],
   );
 
@@ -208,17 +200,14 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
     () => ROOM_GEOMETRIES.find((r) => r.id === selectedRoomId) || null,
     [selectedRoomId],
   );
-
   const selectedRoomKeys = useMemo(
     () => (selectedRoomId ? keys.filter((k) => k.channel === selectedRoomId) : []),
     [keys, selectedRoomId],
   );
-
-  const selectedRoomSection = useMemo(
-    () => (selectedRoomId ? sections.find((s) => s.sectionId === selectedRoomId) || null : null),
-    [sections, selectedRoomId],
+  const selectedRoomAgent = useMemo(
+    () => (selectedRoomId ? agents.find((a) => a.builtInChannel === selectedRoomId) || null : null),
+    [agents, selectedRoomId],
   );
-
   const selectedRoomIssues = useMemo(
     () =>
       selectedRoomId
@@ -230,12 +219,11 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
         : [],
     [openIssues, selectedRoomId],
   );
-
-  const selectedRoomLogs = useMemo<AiSectionLogEntry[]>(() => {
-    void logsRefreshTick;
+  const selectedRoomLogs = useMemo<AiActivityLogEntry[]>(() => {
     if (!selectedRoomId) return [];
-    return loadSectionLogs(selectedRoomId).slice(-5).reverse();
-  }, [selectedRoomId, logsRefreshTick]);
+    const targetId = `builtin_${selectedRoomId}`;
+    return workspaceLogs.filter((entry) => entry.agentId === targetId).slice(0, 5);
+  }, [workspaceLogs, selectedRoomId]);
 
   const activeGuardrailRules = useMemo(
     () => guardrails.rules.filter((r) => r.enabled),
@@ -259,8 +247,8 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
             </h3>
             <p className="text-[11px] text-slate-400 truncate">
               {isAr
-                ? 'انقر على أي غرفة لمراقبة مفاتيحها المعزولة وبلاغاتها وقواعد التشغيل والانتقال السريع'
-                : 'Select any isolated room to inspect masked keys, active tasks, guardrails & quick navigation'}
+                ? 'اضغط على أي غرفة لعرض حالة الوكيل، المفاتيح المقنّعة، بلاغات المشرف، وسجل التنفيذ'
+                : 'Select any room to inspect agent status, masked keys, incidents, and activity'}
             </p>
           </div>
         </div>
@@ -276,7 +264,6 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
             <span className="text-slate-400">{isAr ? 'الوكلاء:' : 'AGENTS'}</span>
             <span className="font-bold text-white">{activeSectionsCount}/5</span>
           </div>
-
           <div className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-slate-950/80 px-2.5 py-1.5">
             <AlertTriangle
               className={`w-3.5 h-3.5 ${
@@ -286,23 +273,23 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
             <span className="text-slate-400">{isAr ? 'بلاغات:' : 'ISSUES'}</span>
             <span className="font-bold text-white">{openIssues.length}</span>
           </div>
-
           <div className="hidden sm:flex items-center gap-1.5 rounded-lg border border-white/10 bg-slate-950/80 px-2.5 py-1.5">
             <Activity className="w-3.5 h-3.5 text-sky-400" />
             <span className="text-slate-400">{isAr ? 'طلبات:' : 'REQ'}</span>
             <span className="font-bold text-white">{totalRequestsCount}</span>
           </div>
-
-          <button
-            type="button"
-            onClick={() => onJumpToGuardrails?.()}
-            className="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1.5 text-emerald-300 cursor-pointer"
-          >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>
-              {isAr ? `قواعد: ${activeGuardrailRules.length}` : `RULES ${activeGuardrailRules.length}`}
-            </span>
-          </button>
+          {onJumpToGuardrails && (
+            <button
+              type="button"
+              onClick={onJumpToGuardrails}
+              className="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1.5 text-emerald-300 cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>
+                {isAr ? `قواعد: ${activeGuardrailRules.length}` : `RULES ${activeGuardrailRules.length}`}
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -337,10 +324,8 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
                 </filter>
               </defs>
 
-              {/* Background CAD Grid */}
               <rect x="0" y="0" width="920" height="460" fill="url(#hq-iso-grid)" />
 
-              {/* Outer Perimeter Tactical Frame */}
               <polygon
                 points="460,26 886,230 460,434 34,230"
                 fill="none"
@@ -357,7 +342,6 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
                 const hasRoomErr =
                   roomStats.errors > 0 ||
                   openIssues.some((i) => i.assignedTargetChannel === room.id);
-
                 return (
                   <g key={`conduit-${room.id}`}>
                     <line
@@ -388,42 +372,46 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
                   totalRequests: 0,
                   errors: 0,
                 };
-                const sec = sections.find((s) => s.sectionId === room.id);
+                const agentRec = agents.find((a) => a.builtInChannel === room.id);
+                const latestLog = workspaceLogs.find((l) => l.agentId === `builtin_${room.id}`);
                 const roleDef = CHANNEL_ROLE_DEFINITIONS[room.id];
-                const title = isAr
-                  ? sec?.titleAr || roleDef.titleAr
-                  : sec?.titleEn || roleDef.titleEn;
+                const title = agentRec?.name || (isAr ? roleDef.titleAr : roleDef.titleEn);
                 const roomOpenIssues = openIssues.filter(
                   (i) => i.assignedTargetChannel === room.id,
                 ).length;
                 const isSelected = selectedRoomId === room.id;
-                const isWorking = sec?.currentTaskStatus === 'working';
-                const hasIssue = roomOpenIssues > 0 || stats.errors > 0 || sec?.currentTaskStatus === 'error';
-                const isActive = stats.active > 0;
-
-                const statusColor = hasIssue
-                  ? '#fb7185'
-                  : isWorking
-                  ? '#fbbf24'
-                  : isActive
-                  ? '#34d399'
-                  : '#64748b';
-
-                const statusLabel = hasIssue
+                const isPaused = agentRec?.status === 'paused';
+                const isWorking = latestLog?.status === 'running';
+                const hasIssue = roomOpenIssues > 0 || stats.errors > 0 || latestLog?.status === 'error';
+                const isActive = stats.active > 0 && !isPaused;
+                const statusColor = isPaused
+                  ? '#94a3b8'
+                  : hasIssue
+                    ? '#fb7185'
+                    : isWorking
+                      ? '#fbbf24'
+                      : isActive
+                        ? '#34d399'
+                        : '#64748b';
+                const statusLabel = isPaused
                   ? isAr
-                    ? `تنبيه (${roomOpenIssues || stats.errors})`
-                    : `ALERT (${roomOpenIssues || stats.errors})`
-                  : isWorking
-                  ? isAr
-                    ? 'قيد التنفيذ'
-                    : 'WORKING'
-                  : isActive
-                  ? isAr
-                    ? `نشط (${stats.active})`
-                    : `ACTIVE (${stats.active})`
-                  : isAr
-                  ? 'بانتظار مفتاح'
-                  : 'NO KEY';
+                    ? 'متوقف'
+                    : 'PAUSED'
+                  : hasIssue
+                    ? isAr
+                      ? `تنبيه (${roomOpenIssues || stats.errors})`
+                      : `ALERT (${roomOpenIssues || stats.errors})`
+                    : isWorking
+                      ? isAr
+                        ? 'قيد التنفيذ'
+                        : 'WORKING'
+                      : isActive
+                        ? isAr
+                          ? `نشط (${stats.active})`
+                          : `ACTIVE (${stats.active})`
+                        : isAr
+                          ? 'خادم / افتراضي'
+                          : 'STANDBY';
 
                 return (
                   <g
@@ -440,13 +428,10 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
                     }}
                     className="cursor-pointer outline-none"
                   >
-                    {/* Soft Floor Ambient Shadow */}
                     <polygon
                       points={buildDiamondPoints(room.cx, room.cy + room.depth + 6, room.w + 14, room.h + 10)}
                       fill={isSelected ? room.glow : 'rgba(2, 6, 23, 0.55)'}
                     />
-
-                    {/* Extruded Left & Right Walls */}
                     <polygon
                       points={buildLeftWallPoints(room.cx, room.cy, room.w, room.h, room.depth)}
                       fill="#0c121c"
@@ -459,18 +444,14 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
                       stroke={isSelected ? room.accent : 'rgba(255,255,255,0.1)'}
                       strokeWidth="1.2"
                     />
-
-                    {/* Top Isometric Floor Deck */}
                     <polygon
                       points={buildDiamondPoints(room.cx, room.cy, room.w, room.h)}
                       fill={room.floorFill}
-                      stroke={isSelected ? room.accent : room.accent}
-                      strokeOpacity={isSelected ? 1 : isActive ? 0.6 : 0.28}
+                      stroke={room.accent}
+                      strokeOpacity={isSelected ? 1 : isActive ? 0.65 : 0.3}
                       strokeWidth={isSelected ? 2.4 : 1.3}
                       filter={isSelected ? 'url(#hq-glow)' : undefined}
                     />
-
-                    {/* Inner Server Rack Accent Strip */}
                     <polygon
                       points={buildDiamondPoints(room.cx, room.cy, room.w * 0.56, room.h * 0.52)}
                       fill="none"
@@ -478,13 +459,11 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
                       strokeOpacity="0.2"
                       strokeWidth="1"
                     />
-
-                    {/* Room Telemetry Badge (Top Corner) */}
                     <g transform={`translate(${room.cx}, ${room.cy - 22})`}>
                       <rect
-                        x="-42"
+                        x="-46"
                         y="-10"
-                        width="84"
+                        width="92"
                         height="17"
                         rx="4"
                         fill="#090D14"
@@ -493,9 +472,9 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
                         strokeOpacity="0.65"
                         strokeWidth="1"
                       />
-                      <circle cx="-31" cy="-1.5" r="3" fill={statusColor} />
+                      <circle cx="-35" cy="-1.5" r="3" fill={statusColor} />
                       <text
-                        x="5"
+                        x="6"
                         y="2"
                         textAnchor="middle"
                         fill="#e2e8f0"
@@ -506,8 +485,6 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
                         {statusLabel}
                       </text>
                     </g>
-
-                    {/* Room Title */}
                     <text
                       x={room.cx}
                       y={room.cy + 4}
@@ -518,8 +495,6 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
                     >
                       {title.length > 22 ? `${title.slice(0, 21)}…` : title}
                     </text>
-
-                    {/* Room Code & Key Count Readout */}
                     <text
                       x={room.cx}
                       y={room.cy + 20}
@@ -557,20 +532,18 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
                     </span>
                   </div>
                   <h4 className="text-sm font-bold text-white truncate">
-                    {isAr
-                      ? selectedRoomSection?.titleAr ||
-                        CHANNEL_ROLE_DEFINITIONS[selectedRoomId].titleAr
-                      : selectedRoomSection?.titleEn ||
-                        CHANNEL_ROLE_DEFINITIONS[selectedRoomId].titleEn}
+                    {selectedRoomAgent?.name ||
+                      (isAr
+                        ? CHANNEL_ROLE_DEFINITIONS[selectedRoomId].titleAr
+                        : CHANNEL_ROLE_DEFINITIONS[selectedRoomId].titleEn)}
                   </h4>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    {selectedRoomSection?.jobDescription ||
+                    {selectedRoomAgent?.roleDescription ||
                       (isAr
                         ? CHANNEL_ROLE_DEFINITIONS[selectedRoomId].jobAr
                         : CHANNEL_ROLE_DEFINITIONS[selectedRoomId].jobEn)}
                   </p>
                 </div>
-
                 <button
                   type="button"
                   onClick={() => setSelectedRoomId(null)}
@@ -602,16 +575,13 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
                 {selectedRoomKeys.length === 0 ? (
                   <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2.5 text-xs text-amber-200">
                     {isAr
-                      ? 'لم تتم إضافة مفتاح مخصص لهذا القسم بعد.'
-                      : 'No isolated API key configured for this compartment yet.'}
+                      ? 'لا يوجد مفتاح مخصص مضاف لهذا القسم بعد (يعتمد على خادم Gemini أو الاحتياط عند الحاجة).'
+                      : 'No isolated API key configured for this compartment yet (uses server fallback when needed).'}
                   </div>
                 ) : (
                   <div className="divide-y divide-white/5 rounded-xl border border-white/10 bg-slate-950/75 px-3">
                     {selectedRoomKeys.map((k) => (
-                      <div
-                        key={k.id}
-                        className="py-2 flex items-center justify-between gap-2 text-xs"
-                      >
+                      <div key={k.id} className="py-2 flex items-center justify-between gap-2 text-xs">
                         <div className="min-w-0">
                           <div className="font-semibold text-white truncate">{k.accountName}</div>
                           <div dir="ltr" className="font-mono text-[11px] text-slate-400">
@@ -676,7 +646,7 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
                       <span className="font-semibold text-slate-200">
                         {isAr ? 'آخر نشاط:' : 'Latest activity:'}
                       </span>{' '}
-                      {selectedRoomLogs[0].message.slice(0, 90)}
+                      {selectedRoomLogs[0].summary.slice(0, 90)}
                     </div>
                   )}
                 </div>
@@ -695,14 +665,14 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
                 <span>{isAr ? 'انتقال لمفاتيح القسم' : 'Go to Section Keys'}</span>
                 <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
               </button>
-              {selectedRoomIssues.length > 0 && onJumpToMeetingRoom && (
+              {onJumpToWorkspace && (
                 <button
                   type="button"
-                  onClick={onJumpToMeetingRoom}
+                  onClick={onJumpToWorkspace}
                   className="w-full min-h-[38px] px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <Users className="w-3.5 h-3.5 shrink-0 text-teal-300" />
-                  <span>{isAr ? 'مناقشة في غرفة الاجتماعات' : 'Open AI Meeting Room'}</span>
+                  <Bot className="w-3.5 h-3.5 shrink-0 text-teal-300" />
+                  <span>{isAr ? 'فتح مساحة محادثة الوكلاء' : 'Open AI Workspace'}</span>
                 </button>
               )}
             </div>
@@ -786,7 +756,7 @@ export const IsometricHqBlueprint: React.FC<IsometricHqBlueprintProps> = ({
               type="button"
               onClick={() => setBlueprintZoom(1)}
               aria-label={isAr ? 'إعادة ضبط التكبير' : 'Reset zoom'}
-              className="min-w-[32px] min-h-[32px] rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center cursor-pointer"
+              className="min-w-[32px] min-h-[32px] rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 flex items-center justify-center cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>

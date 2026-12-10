@@ -32,36 +32,55 @@ export const FloatingBox: React.FC<Props> = ({ id, corner, offsetX = 8, offsetY 
   const boxRef = useRef<HTMLDivElement>(null);
   const ctlRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight });
+  const [vp, setVp] = useState({ w: 0, h: 0 });
   const [live, setLive] = useState<{ x: number; y: number } | null>(null); // position while dragging
   const [showCtl, setShowCtl] = useState(false);
   const dragRef = useRef<{ sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null);
 
-  // real (unscaled) size of the content
+  // real (unscaled) size of the content and its positioning container (e.g. map canvas)
   useLayoutEffect(() => {
     const el = boxRef.current;
     if (!el) return;
-    const measure = () => setSize({ w: el.offsetWidth, h: el.offsetHeight });
+    const parent = (el.offsetParent as HTMLElement | null) || el.parentElement;
+    const measure = () => {
+      setSize({ w: el.offsetWidth, h: el.offsetHeight });
+      if (parent) {
+        setVp({ w: parent.clientWidth, h: parent.clientHeight });
+      } else {
+        setVp({ w: window.innerWidth, h: window.innerHeight });
+      }
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
+    if (parent) ro.observe(parent);
     return () => ro.disconnect();
   }, []);
 
   useEffect(() => {
-    const onResize = () => setVp({ w: window.innerWidth, h: window.innerHeight });
+    const onResize = () => {
+      const el = boxRef.current;
+      const parent = (el?.offsetParent as HTMLElement | null) || el?.parentElement;
+      if (parent) {
+        setVp({ w: parent.clientWidth, h: parent.clientHeight });
+      } else {
+        setVp({ w: window.innerWidth, h: window.innerHeight });
+      }
+    };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
   const sw = size.w * layout.scale;
   const sh = size.h * layout.scale;
-  const maxX = Math.max(0, vp.w - sw);
-  const maxY = Math.max(0, vp.h - sh);
+  const boundsW = vp.w || window.innerWidth;
+  const boundsH = vp.h || window.innerHeight;
+  const maxX = Math.max(0, boundsW - sw);
+  const maxY = Math.max(0, boundsH - sh);
 
   const defaults = {
-    x: corner.endsWith('left') ? offsetX : vp.w - sw - offsetX,
-    y: corner.startsWith('top') ? offsetY : vp.h - sh - offsetY,
+    x: corner.endsWith('left') ? offsetX : boundsW - sw - offsetX,
+    y: corner.startsWith('top') ? offsetY : boundsH - sh - offsetY,
   };
   const rawX = live ? live.x : layout.x ?? defaults.x;
   const rawY = live ? live.y : layout.y ?? defaults.y;
@@ -115,7 +134,7 @@ export const FloatingBox: React.FC<Props> = ({ id, corner, offsetX = 8, offsetY 
 
   // control bar sits above the box, or below it when the box is at the very top
   const ctlY = y >= 44 ? y - 40 : y + sh + 4;
-  const ctlX = Math.min(Math.max(0, x), Math.max(0, vp.w - 190));
+  const ctlX = Math.min(Math.max(0, x), Math.max(0, boundsW - 190));
 
   const btn = 'w-9 h-9 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-200 disabled:opacity-40';
 
@@ -131,7 +150,7 @@ export const FloatingBox: React.FC<Props> = ({ id, corner, offsetX = 8, offsetY 
       <div
         ref={boxRef}
         style={{
-          position: 'fixed',
+          position: 'absolute',
           left: 0,
           top: 0,
           zIndex: z,
@@ -158,7 +177,7 @@ export const FloatingBox: React.FC<Props> = ({ id, corner, offsetX = 8, offsetY 
         <div
           ref={ctlRef}
           dir="ltr"
-          style={{ position: 'fixed', left: 0, top: 0, zIndex: z + 1, transform: `translate(${ctlX}px, ${ctlY}px)` }}
+          style={{ position: 'absolute', left: 0, top: 0, zIndex: z + 1, transform: `translate(${ctlX}px, ${ctlY}px)` }}
           className="flex items-center gap-1 p-1 rounded-xl bg-slate-950/95 border border-sky-500/50 shadow-2xl"
         >
           <button className={btn} onClick={() => bump(-0.15)} disabled={layout.scale <= MIN_SCALE} title={isAr ? 'تصغير' : 'Smaller'}>

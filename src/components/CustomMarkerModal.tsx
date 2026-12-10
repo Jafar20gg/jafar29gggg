@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CustomMapMarker } from '../types';
-import { TRANSLATIONS } from '../i18n';
+import { TRANSLATIONS } from '../i18n/tacticalTranslations';
 import { MapPin, X, Check } from 'lucide-react';
 
 interface CustomMarkerModalProps {

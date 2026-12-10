@@ -176,15 +176,15 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
   return (
     <div className="w-full h-full flex flex-col bg-slate-900 border-l border-slate-800 text-slate-200 overflow-y-auto">
       {/* Panel Header */}
-      <div className="p-3.5 md:p-4 border-b border-slate-800 bg-slate-950/80 sticky top-0 z-10">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
-            <h2 className="text-sm font-bold tracking-wider text-sky-400 uppercase font-mono">
+      <div className="pt-5 pb-3.5 pl-4 pr-14 md:pl-4 md:pr-14 border-b border-slate-800 bg-slate-950/80 sticky top-0 z-10">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></div>
+            <h2 className="text-sm font-bold tracking-wider text-sky-400 uppercase font-mono truncate">
               {t.panelTitle}
             </h2>
           </div>
-          <span className="text-[10px] bg-slate-800 text-slate-400 font-mono px-2 py-0.5 rounded border border-slate-700">
+          <span className="text-[10px] bg-slate-800 text-slate-400 font-mono px-2 py-0.5 rounded border border-slate-700 shrink-0">
             {selectedWeapon.milSystem === 'SOVIET' ? '6000 MILS (RU)' : '6400 MILS (US)'}
           </span>
         </div>
@@ -196,7 +196,7 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
       <div className="p-3.5 md:p-4 space-y-4 md:space-y-5 flex-1">
         {/* Weapon Selection: American M252 vs Russian 2B14 */}
         <div>
-          <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5 flex items-center justify-between">
+          <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5 flex items-center justify-between pr-12 sm:pr-14">
             <span>{t.ordnance}</span>
             <span className="text-sky-400 font-mono text-[10px]">{selectedWeapon.caliber}</span>
           </label>

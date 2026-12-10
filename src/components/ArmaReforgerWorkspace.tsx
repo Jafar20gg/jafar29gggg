@@ -15,10 +15,8 @@ import {
   AiSettings,
   WeaponTunings,
   AppExportData,
-  GameThemeTokens,
-  PlatformLocale,
-  PlatformSearchResult,
 } from '../types';
+import { GameThemeTokens, PlatformLocale, PlatformSearchResult } from '../types';
 import { getThemeCssVariables, resolveGameTheme } from '../services/gameThemeService';
 import { applyTuningToCharges } from '../services/ballisticsCalculator';
 import { StorageService } from '../services/storageService';
@@ -493,9 +491,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   return (
     <div
       style={armaThemeVars}
-      className={`flex flex-col flex-1 min-h-0 w-full overflow-hidden bg-slate-950 font-sans ${themeClass} ${
-        settings.visibility.showHeader ? 'pt-[62px] sm:pt-[64px]' : ''
-      }`}
+      className={`flex flex-col flex-1 min-h-0 w-full overflow-hidden bg-slate-950 font-sans pt-[64px] sm:pt-[68px] ${themeClass}`}
       dir={isAr ? 'rtl' : 'ltr'}
     >
       {settings.visibility.showHeader && (

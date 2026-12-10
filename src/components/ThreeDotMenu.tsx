@@ -13,6 +13,7 @@ import {
   EyeOff,
   Filter,
   Info,
+  Link2,
   MapPin,
   MoreVertical,
   PanelRight,
@@ -20,6 +21,7 @@ import {
   Route as RouteIcon,
   Ruler,
   Settings,
+  Sparkles,
   Wind,
   X,
 } from 'lucide-react';
@@ -27,13 +29,15 @@ import {
   AppCustomizationSettings,
   InterfaceVisibilitySettings,
   MapOverlaySettings,
+} from '../types';
+import {
   ExploreQuickUiSettings,
   GameThemeTokens,
   GameWorkspaceMode,
   PlatformLocale,
   QuickMenuCorner,
 } from '../types';
-import { getPlatformText, isRtlLocale, TRANSLATIONS } from '../i18n';
+import { getPlatformText, isRtlLocale } from '../i18n/platformI18n';
 import {
   getThemeCssVariables,
   resolveGameTheme,
@@ -44,6 +48,7 @@ import {
   setWidgetLayout,
   useWidgetLayout,
 } from '../services/widgetLayout';
+import { TRANSLATIONS } from '../i18n/tacticalTranslations';
 import { LanguageSelector } from './LanguageSelector';
 
 interface ThreeDotMenuProps {
@@ -92,6 +97,10 @@ interface ThreeDotMenuProps {
   onToggleExploreRoutes?: () => void;
   isExploreScoresOpen?: boolean;
   onToggleExploreScores?: () => void;
+  onAiUpdateNow?: () => Promise<void> | void;
+  aiUpdateBusy?: boolean;
+  onAutoImportUrl?: (url: string) => Promise<void> | void;
+  urlImportBusy?: boolean;
   isIframeWorkspace?: boolean;
   hasPortalTabs?: boolean;
 }
@@ -238,6 +247,10 @@ export const ThreeDotMenu: React.FC<ThreeDotMenuProps> = ({
   onToggleExploreRoutes,
   isExploreScoresOpen = false,
   onToggleExploreScores,
+  onAiUpdateNow,
+  aiUpdateBusy = false,
+  onAutoImportUrl,
+  urlImportBusy = false,
   isIframeWorkspace = false,
   hasPortalTabs = false,
 }) => {
@@ -261,6 +274,9 @@ export const ThreeDotMenu: React.FC<ThreeDotMenuProps> = ({
 
   // Confirmation state for accidental-tap protection on Restore Defaults
   const [confirmRestore, setConfirmRestore] = useState(false);
+  const [urlImportOpen, setUrlImportOpen] = useState(false);
+  const [urlImportInput, setUrlImportInput] = useState('');
+  const [urlImportError, setUrlImportError] = useState<string | null>(null);
 
   // Collapsible Accordion state: Map Elements open by default; Bars & Button Position collapsed to keep mobile uncluttered
   const [openMapGroup, setOpenMapGroup] = useState(true);
@@ -544,7 +560,10 @@ export const ThreeDotMenu: React.FC<ThreeDotMenuProps> = ({
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <button
                         type="button"
-                        onClick={onToggleFcs}
+                        onClick={() => {
+                          onToggleFcs?.();
+                          onClose();
+                        }}
                         style={{
                           borderRadius: resolvedTheme.radiusControl,
                           ...(isFcsOpen
@@ -856,6 +875,109 @@ export const ThreeDotMenu: React.FC<ThreeDotMenuProps> = ({
                         </button>
                       </div>
                     </div>
+
+                    {(onAiUpdateNow || onAutoImportUrl) && (
+                      <div className="space-y-2 pt-1">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                          {onAiUpdateNow && (
+                            <button
+                              type="button"
+                              disabled={aiUpdateBusy}
+                              onClick={() => {
+                                void onAiUpdateNow();
+                                onClose();
+                              }}
+                              style={{ borderRadius: resolvedTheme.radiusControl }}
+                              className="min-h-[40px] px-3 border border-amber-400/40 bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            >
+                              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">
+                                {aiUpdateBusy
+                                  ? isAr
+                                    ? 'جاري التحديث...'
+                                    : 'Updating...'
+                                  : isAr
+                                    ? 'تحديث الآن بالذكاء الاصطناعي'
+                                    : 'AI Update Now'}
+                              </span>
+                            </button>
+                          )}
+
+                          {onAutoImportUrl && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setUrlImportOpen((v) => !v);
+                                setUrlImportError(null);
+                              }}
+                              style={{ borderRadius: resolvedTheme.radiusControl }}
+                              className={`min-h-[40px] px-3 border font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                                urlImportOpen
+                                  ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                                  : 'border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-slate-100'
+                              }`}
+                            >
+                              <Link2 className="w-3.5 h-3.5 shrink-0 text-sky-400" />
+                              <span className="truncate">
+                                {isAr ? 'الاستيراد التلقائي من رابط' : 'Auto-Import URL'}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+
+                        {urlImportOpen && onAutoImportUrl && (
+                          <form
+                            onSubmit={async (e) => {
+                              e.preventDefault();
+                              const clean = urlImportInput.trim();
+                              if (!clean || urlImportBusy) return;
+                              setUrlImportError(null);
+                              try {
+                                await onAutoImportUrl(clean);
+                                setUrlImportInput('');
+                                setUrlImportOpen(false);
+                                onClose();
+                              } catch (err) {
+                                setUrlImportError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : isAr
+                                      ? 'تعذر الاستيراد التلقائي من الرابط.'
+                                      : 'Failed to auto-import URL.',
+                                );
+                              }
+                            }}
+                            className="space-y-2 rounded-xl border border-white/10 bg-slate-950/75 p-2.5"
+                          >
+                            <input
+                              type="url"
+                              required
+                              dir="ltr"
+                              value={urlImportInput}
+                              onChange={(e) => setUrlImportInput(e.target.value)}
+                              placeholder="https://www.google.com/url?q=https://..."
+                              className="w-full min-h-[36px] px-2.5 rounded-lg bg-slate-900 border border-white/15 text-xs text-white focus:outline-none focus:border-sky-400"
+                            />
+                            {urlImportError && (
+                              <p className="text-[11px] text-rose-300">{urlImportError}</p>
+                            )}
+                            <button
+                              type="submit"
+                              disabled={urlImportBusy || !urlImportInput.trim()}
+                              className="w-full min-h-[34px] rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold cursor-pointer disabled:opacity-50"
+                            >
+                              {urlImportBusy
+                                ? isAr
+                                  ? 'جاري الاستيراد...'
+                                  : 'Importing...'
+                                : isAr
+                                  ? 'فك الرابط واستيراد'
+                                  : 'Unwrap & Import'}
+                            </button>
+                          </form>
+                        )}
+                      </div>
+                    )}
                   </>
                 )}
               </section>

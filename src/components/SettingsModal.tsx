@@ -16,7 +16,7 @@ import {
   TextSize
 } from '../types';
 import { StorageService } from '../services/storageService';
-import { TRANSLATIONS } from '../i18n';
+import { TRANSLATIONS } from '../i18n/tacticalTranslations';
 import { 
   X, 
   Settings, 

@@ -1,0 +1,8 @@
+/robots.txt /robots.txt 200
+/sitemap.xml /sitemap.xml 200
+/manifest.webmanifest /manifest.webmanifest 200
+/sw.js /sw.js 200
+/data/* /data/:splat 200
+/assets/* /assets/:splat 200
+/maps/* /maps/:splat 200
+/* /index.html 200

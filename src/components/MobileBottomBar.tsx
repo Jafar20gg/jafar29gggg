@@ -15,7 +15,7 @@ import {
   Minus
 } from 'lucide-react';
 import { BallisticSolution, WeaponConfig, MapLayerType, TerrainConfig, WeatherSettings } from '../types';
-import { TRANSLATIONS } from '../i18n';
+import { TRANSLATIONS } from '../i18n/tacticalTranslations';
 
 interface MobileBottomBarProps {
   solution: BallisticSolution;

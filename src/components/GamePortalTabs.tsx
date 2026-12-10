@@ -5,7 +5,6 @@ import {
   Compass,
   Copy,
   HelpCircle,
-  LogIn,
   MapPin,
   MessageCircle,
   Newspaper,
@@ -32,10 +31,14 @@ import {
   getPlatformText,
   isRtlLocale,
   pickLocalizedText,
-} from '../i18n';
+} from '../i18n/platformI18n';
 import { checkBrowserSubmissionRateLimit } from '../services/aiModeratorService';
 import { getMarkerVerificationStatus } from '../services/gameIsolation';
 import { resolveRelativeAssetUrl } from '../services/staticDataService';
+import {
+  buildUnifiedMapPayload,
+  discoverAndInjectNewSecrets,
+} from '../services/autoMapSecretsInjector';
 import { NewsFeedSection } from './NewsFeedSection';
 import { NewsHeadlinesTicker } from './NewsHeadlinesTicker';
 
@@ -142,13 +145,14 @@ interface SecretsTabViewProps {
   lang: PlatformLocale;
   themeTokens: GameThemeTokens;
   onViewOnMap: (target: { mapId: string; x: number; z: number; markerId?: string }) => void;
+  onSecretsUpdated?: () => void;
 }
 
 const CATEGORY_FALLBACK_IMAGE: Record<CommunityMarkerCategory, string> = {
   rare_vehicle: './assets/items/item_rare_vehicle.jpg',
+  weapon: './assets/items/item_rare_vehicle.jpg',
   treasure: './assets/items/item_treasure_vault.jpg',
   secret: './assets/items/item_secret_bunker.jpg',
-  weapon: './assets/items/item_secret_bunker.jpg',
   mystery: './assets/items/item_mystery_anomaly.jpg',
   container_poi: './assets/items/item_treasure_vault.jpg',
 };
@@ -156,9 +160,9 @@ const CATEGORY_FALLBACK_IMAGE: Record<CommunityMarkerCategory, string> = {
 const SECRET_CATEGORIES: readonly CommunityMarkerCategory[] = [
   'secret',
   'treasure',
+  'mystery',
   'rare_vehicle',
   'weapon',
-  'mystery',
   'container_poi',
 ];
 
@@ -168,6 +172,7 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
   lang,
   themeTokens,
   onViewOnMap,
+  onSecretsUpdated,
 }) => {
   const rtl = isRtlLocale(lang);
   const t = getPlatformText(lang);
@@ -175,6 +180,55 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<'all' | CommunityMarkerCategory>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<'all' | 'easy' | 'medium' | 'hard'>('all');
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [scanningSecrets, setScanningSecrets] = useState(false);
+  const [scanStatusNote, setScanStatusNote] = useState('');
+  const [scanStatusIsError, setScanStatusIsError] = useState(false);
+
+  const handleScanSecrets = async () => {
+    if (activeGame.id === 'arma_reforger' || scanningSecrets) return;
+    setScanningSecrets(true);
+    setScanStatusNote('');
+    setScanStatusIsError(false);
+    try {
+      const langKey = lang === 'tr' ? 'en' : lang;
+      const payload = buildUnifiedMapPayload({
+        game: activeGame,
+        mapConfig: activeGame.maps?.[0] || null,
+        markers,
+        lang: langKey,
+      });
+      const { addedCount, newMarkers } = await discoverAndInjectNewSecrets(payload, langKey);
+      if (addedCount > 0) {
+        onSecretsUpdated?.();
+        const titlesPreview = newMarkers
+          .slice(0, 4)
+          .map((m) => m.title[langKey] || m.title.ar || m.title.en)
+          .join(' · ');
+        setScanStatusNote(
+          lang === 'ar'
+            ? `تم اكتشاف وإضافة ${addedCount} مكان سري جديد إلى القائمة والخريطة (${titlesPreview}).`
+            : `Discovered and added ${addedCount} new secret(s) to the list and map (${titlesPreview}).`,
+        );
+      } else {
+        setScanStatusNote(
+          lang === 'ar'
+            ? 'تم الفحص؛ لا توجد أماكن سرية جديدة إضافية حالياً.'
+            : 'Scan complete; no additional new secrets found right now.',
+        );
+      }
+    } catch (err) {
+      setScanStatusIsError(true);
+      setScanStatusNote(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+            ? 'تعذر جلب الأماكن السرية الجديدة حالياً.'
+            : 'Failed to scan for new secret locations.',
+      );
+    } finally {
+      setScanningSecrets(false);
+    }
+  };
 
   const curatedSecrets: GameSecretGuide[] = useMemo(
     () => activeGame.secrets || [],
@@ -281,8 +335,41 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
                 );
               })}
             </div>
+
+            {activeGame.id !== 'arma_reforger' && (
+              <button
+                type="button"
+                disabled={scanningSecrets}
+                onClick={() => void handleScanSecrets()}
+                className="min-h-[38px] px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {scanningSecrets
+                    ? lang === 'ar'
+                      ? 'جاري البحث...'
+                      : 'Scanning...'
+                    : lang === 'ar'
+                      ? '+ جلب وإضافة أماكن سرية جديدة'
+                      : '+ Scan New Secrets'}
+                </span>
+              </button>
+            )}
           </div>
         </div>
+
+        {scanStatusNote && (
+          <div
+            role={scanStatusIsError ? 'alert' : 'status'}
+            className={`rounded-xl border px-3.5 py-2 text-xs ${
+              scanStatusIsError
+                ? 'border-rose-700/70 bg-rose-950/40 text-rose-200'
+                : 'border-emerald-800/60 bg-emerald-950/30 text-emerald-300'
+            }`}
+          >
+            {scanStatusNote}
+          </div>
+        )}
 
         {/* Category Filter Strip (Secrets, Treasures, Mysteries, Rare Vehicles, POIs) */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
@@ -332,7 +419,9 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filtered.map((item) => {
+            {filtered
+              .filter((item, idx, arr) => arr.findIndex((x) => x.id === item.id) === idx)
+              .map((item) => {
               const title = rtl ? item.titleAr || item.title : item.title;
               const desc = rtl ? item.descriptionAr || item.description : item.description;
               const steps = rtl ? item.unlockStepsAr || item.unlockSteps : item.unlockSteps;
@@ -354,6 +443,8 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
                     <img
                       src={resolvedImage}
                       alt={title}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() => {
                         if (!failedImages[item.id]) {
@@ -563,7 +654,20 @@ export const GameNewsTabView: React.FC<{
   lang: PlatformLocale;
   onOpenMaps: () => void;
   onOpenSecrets?: () => void;
-}> = ({ activeGame, newsItems, games, lang, onOpenMaps, onOpenSecrets }) => {
+  isOwner?: boolean;
+  onAiRefreshNews?: () => Promise<void> | void;
+  aiRefreshing?: boolean;
+}> = ({
+  activeGame,
+  newsItems,
+  games,
+  lang,
+  onOpenMaps,
+  onOpenSecrets,
+  isOwner = false,
+  onAiRefreshNews,
+  aiRefreshing = false,
+}) => {
   const rtl = isRtlLocale(lang);
   const t = getPlatformText(lang);
   const scopedItems = useMemo(
@@ -574,6 +678,32 @@ export const GameNewsTabView: React.FC<{
   return (
     <div dir={rtl ? 'rtl' : 'ltr'} className="flex-1 overflow-y-auto bg-[#070b11] px-4 sm:px-6 py-6">
       <div className="max-w-6xl mx-auto space-y-5">
+        {isOwner && onAiRefreshNews && activeGame.id !== 'arma_reforger' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-3.5 py-2.5">
+            <span className="text-xs font-semibold text-emerald-200">
+              {lang === 'ar'
+                ? 'وكيل قسم الأخبار جاهز لتوليد تحديثات مختصرة لهذه اللعبة'
+                : 'News Publisher AI is ready to curate updates for this game'}
+            </span>
+            <button
+              type="button"
+              disabled={aiRefreshing}
+              onClick={() => void onAiRefreshNews()}
+              className="min-h-[34px] px-3 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {aiRefreshing
+                  ? lang === 'ar'
+                    ? 'جارٍ التحديث...'
+                    : 'Updating...'
+                  : lang === 'ar'
+                    ? 'تحديث أخبار اللعبة بالذكاء الاصطناعي'
+                    : 'AI Refresh Game News'}
+              </span>
+            </button>
+          </div>
+        )}
         {newsItems.length > 0 && (
           <NewsHeadlinesTicker
             items={scopedItems.length > 0 ? scopedItems : newsItems}
@@ -621,27 +751,27 @@ interface GameQaTabViewProps {
   lang: PlatformLocale;
   themeTokens: GameThemeTokens;
   user: User | null;
-  authBusy?: boolean;
-  authError?: string | null;
-  onRequestSignIn?: () => Promise<User | null>;
   helpfulVotedIds: string[];
   onAskQuestion: (questionText: string) => Promise<void> | void;
   onPostAnswer: (questionId: string, answerText: string) => Promise<void> | void;
   onUpvoteQuestion: (questionId: string) => Promise<void> | void;
+  isOwner?: boolean;
+  onAiDraftAnswer?: (question: GameQuestionRecord) => Promise<void> | void;
+  aiDraftingId?: string | null;
 }
 
 export const GameQaTabView: React.FC<GameQaTabViewProps> = ({
+  activeGame,
   questions,
   lang,
   themeTokens,
-  user,
-  authBusy = false,
-  authError = null,
-  onRequestSignIn,
   helpfulVotedIds,
   onAskQuestion,
   onPostAnswer,
   onUpvoteQuestion,
+  isOwner = false,
+  onAiDraftAnswer,
+  aiDraftingId = null,
 }) => {
   const rtl = isRtlLocale(lang);
   const t = getPlatformText(lang);
@@ -676,8 +806,6 @@ export const GameQaTabView: React.FC<GameQaTabViewProps> = ({
     try {
       await onAskQuestion(clean);
       setQuestionDraft('');
-    } catch (err) {
-      setRateNotice(err instanceof Error ? err.message : t.signInError);
     } finally {
       setBusy(false);
     }
@@ -693,12 +821,8 @@ export const GameQaTabView: React.FC<GameQaTabViewProps> = ({
       return;
     }
     setRateNotice(null);
-    try {
-      await onPostAnswer(qId, clean);
-      setAnswerDraftById((prev) => ({ ...prev, [qId]: '' }));
-    } catch (err) {
-      setRateNotice(err instanceof Error ? err.message : t.signInError);
-    }
+    await onPostAnswer(qId, clean);
+    setAnswerDraftById((prev) => ({ ...prev, [qId]: '' }));
   };
 
   return (
@@ -709,28 +833,15 @@ export const GameQaTabView: React.FC<GameQaTabViewProps> = ({
             <h2 className="text-lg sm:text-xl font-bold text-white">{t.qaTitle}</h2>
             <p className="text-xs sm:text-sm text-slate-400">{t.qaSubtitle}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!user && onRequestSignIn && (
-              <button
-                type="button"
-                disabled={authBusy}
-                onClick={() => void onRequestSignIn()}
-                className="min-h-[38px] px-3 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-xs font-bold text-amber-300 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-              >
-                <LogIn className="w-3.5 h-3.5 shrink-0" />
-                <span>{lang === 'ar' ? 'دخول Google للمزامنة' : 'Google Sign-In'}</span>
-              </button>
-            )}
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
-              <input
-                type="text"
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                placeholder={t.qaSearchPlaceholder}
-                className="min-h-[38px] ps-9 pe-3 rounded-lg bg-slate-900 border border-white/10 text-xs text-white w-full sm:w-64 focus:outline-none focus:border-amber-400"
-              />
-            </div>
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+            <input
+              type="text"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder={t.qaSearchPlaceholder}
+              className="min-h-[38px] ps-9 pe-3 rounded-lg bg-slate-900 border border-white/10 text-xs text-white w-full sm:w-64 focus:outline-none focus:border-amber-400"
+            />
           </div>
         </div>
 
@@ -767,9 +878,9 @@ export const GameQaTabView: React.FC<GameQaTabViewProps> = ({
           </button>
         </form>
 
-        {(rateNotice || authError) && (
+        {rateNotice && (
           <div className="rounded-xl bg-amber-500/15 border border-amber-500/40 px-3.5 py-2 text-xs text-amber-200">
-            {rateNotice || authError}
+            {rateNotice}
           </div>
         )}
 
@@ -799,21 +910,42 @@ export const GameQaTabView: React.FC<GameQaTabViewProps> = ({
                       </h3>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={voted}
-                      onClick={() => void onUpvoteQuestion(item.id)}
-                      className={`min-h-[34px] px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 tabular-nums cursor-pointer disabled:opacity-60 ${
-                        voted
-                          ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
-                          : 'bg-slate-950 hover:bg-slate-800 border-white/10 text-slate-300'
-                      }`}
-                    >
-                      <ThumbsUp className="w-3.5 h-3.5" />
-                      <span>
-                        {t.qaHelpfulBtn} ({item.helpfulCount})
-                      </span>
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {isOwner && onAiDraftAnswer && activeGame.id !== 'arma_reforger' && (
+                        <button
+                          type="button"
+                          disabled={aiDraftingId === item.id}
+                          onClick={() => void onAiDraftAnswer(item)}
+                          className="min-h-[34px] px-2.5 rounded-lg border border-sky-400/35 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-bold text-sky-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>
+                            {aiDraftingId === item.id
+                              ? lang === 'ar'
+                                ? 'جارٍ الرد...'
+                                : 'Drafting...'
+                              : lang === 'ar'
+                                ? 'رد AI'
+                                : 'AI Answer'}
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={voted}
+                        onClick={() => void onUpvoteQuestion(item.id)}
+                        className={`min-h-[34px] px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 tabular-nums cursor-pointer disabled:opacity-60 ${
+                          voted
+                            ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
+                            : 'bg-slate-950 hover:bg-slate-800 border-white/10 text-slate-300'
+                        }`}
+                      >
+                        <ThumbsUp className="w-3.5 h-3.5" />
+                        <span>
+                          {t.qaHelpfulBtn} ({item.helpfulCount})
+                        </span>
+                      </button>
+                    </div>
                   </div>
 
                   {item.answers.length > 0 && (

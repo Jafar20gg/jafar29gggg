@@ -6,7 +6,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ command }) => {
   return {
-    base: command === 'serve' ? '/' : (process.env.BASE_PATH || './'),
+    base:
+      command === 'serve'
+        ? '/'
+        : process.env.BASE_PATH ||
+          (process.env.VERCEL || process.env.CF_PAGES || process.env.NETLIFY ? '/' : './'),
     plugins: [
       react(),
       tailwindcss(),
@@ -47,6 +51,7 @@ export default defineConfig(({ command }) => {
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,json}'],
+          navigateFallbackDenylist: [/^\/api\//, /robots\.txt$/, /sitemap\.xml$/],
           runtimeCaching: [
             {
               urlPattern: /\/data\/.*\.json$/i,
@@ -106,6 +111,7 @@ export default defineConfig(({ command }) => {
     server: {
       port: 3000,
       host: '0.0.0.0',
+      allowedHosts: true,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

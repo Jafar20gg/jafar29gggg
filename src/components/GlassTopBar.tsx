@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
-import { LayoutGrid, ChevronDown, Search, X, MapPin, Home } from 'lucide-react';
+import { LayoutGrid, ChevronDown, Search, X, MapPin, Home, ShieldCheck } from 'lucide-react';
 import { GameThemeTokens, PlatformLocale, PlatformSearchResult } from '../types';
-import { getPlatformText, isRtlLocale } from '../i18n';
+import { getPlatformText, isRtlLocale } from '../i18n/platformI18n';
 import { CATEGORY_META_BY_ID } from '../data/games';
 import { getThemeCssVariables } from '../services/gameThemeService';
 import { LanguageSelector } from './LanguageSelector';
@@ -15,6 +15,8 @@ interface GlassTopBarProps {
   onSelectLang?: (next: PlatformLocale) => void;
   onOpenGameHub: () => void;
   onOpenLanding?: () => void;
+  isOwner?: boolean;
+  onOpenAdmin?: () => void;
   searchItems: PlatformSearchResult[];
   onSelectSearchResult: (item: PlatformSearchResult) => void;
 }
@@ -28,6 +30,8 @@ export const GlassTopBar: React.FC<GlassTopBarProps> = ({
   onSelectLang,
   onOpenGameHub,
   onOpenLanding,
+  isOwner = false,
+  onOpenAdmin,
   searchItems,
   onSelectSearchResult,
 }) => {
@@ -142,8 +146,22 @@ export const GlassTopBar: React.FC<GlassTopBarProps> = ({
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           </button>
 
-          {/* 3. Language + Quick Search Bar */}
+          {/* 3. Admin (Owner Only) + Language + Quick Search Bar */}
           <div className="flex items-center gap-1.5 shrink-0">
+            {isOwner && onOpenAdmin && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                aria-label={lang === 'ar' ? 'لوحة الإدارة' : 'Admin Panel'}
+                title={lang === 'ar' ? 'لوحة الإدارة' : 'Admin Panel'}
+                className="min-h-[38px] min-w-[38px] px-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-300 flex items-center justify-center gap-1.5 text-xs font-bold shrink-0 cursor-pointer transition-colors"
+              >
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span className="hidden lg:inline">
+                  {lang === 'ar' ? 'الإدارة' : 'Admin'}
+                </span>
+              </button>
+            )}
             {onSelectLang && (
               <div className="hidden md:block">
                 <LanguageSelector locale={lang} onChange={onSelectLang} compact />

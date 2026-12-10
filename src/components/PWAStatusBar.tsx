@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Smartphone, WifiOff, X } from 'lucide-react';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
-import { isRtlLocale } from '../i18n';
+import { isRtlLocale } from '../i18n/platformI18n';
 import { PlatformLocale } from '../types';
 
 const INSTALL_LABELS: Record<PlatformLocale, { install: string; iosBtn: string; iosTitle: string; iosSteps: string; close: string }> = {
@@ -40,13 +40,6 @@ const INSTALL_LABELS: Record<PlatformLocale, { install: string; iosBtn: string; 
     iosSteps: '1. Safari’de Paylaş simgesine dokunun.\n2. «Ana Ekrana Ekle»yi seçin.',
     close: 'Kapat',
   },
-  ru: {
-    install: 'Установить приложение',
-    iosBtn: 'Установить на iOS',
-    iosTitle: 'Установка на iPhone / iPad',
-    iosSteps: '1. Нажмите «Поделиться» в Safari.\n2. Выберите «На экран «Домой»».',
-    close: 'Закрыть',
-  },
 };
 
 const OFFLINE_LABELS: Record<PlatformLocale, string> = {
@@ -55,7 +48,6 @@ const OFFLINE_LABELS: Record<PlatformLocale, string> = {
   fr: 'Mode hors ligne — Données en cache actives',
   es: 'Sin conexión — Usando mapas y guías en caché',
   tr: 'Çevrimdışı Mod — Önbellekteki veriler kullanılıyor',
-  ru: 'Автономный режим — используются сохранённые карты и гайды',
 };
 
 export const PWAInstallButton: React.FC<{ lang: PlatformLocale; accentColor?: string }> = ({
@@ -148,20 +140,18 @@ export const OfflineIndicator: React.FC<{ lang: PlatformLocale }> = ({ lang }) =
     <div
       role="status"
       dir={isRtlLocale(lang) ? 'rtl' : 'ltr'}
-      className="fixed bottom-4 inset-x-0 z-[1250] flex justify-center px-3 pointer-events-none"
+      className="fixed bottom-[72px] sm:bottom-5 left-1/2 -translate-x-1/2 z-[1250] flex items-center gap-2 rounded-xl bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-xl border border-amber-300/60 max-w-[92vw]"
     >
-      <div className="pointer-events-auto inline-flex items-center gap-2 rounded-xl bg-amber-500/95 backdrop-blur-md border border-amber-300/60 px-3 py-1.5 text-xs font-bold text-slate-950 shadow-xl max-w-full">
-        <WifiOff className="w-3.5 h-3.5 shrink-0" />
-        <span className="truncate">{OFFLINE_LABELS[lang] || OFFLINE_LABELS.en}</span>
-        <button
-          type="button"
-          onClick={() => setDismissed(true)}
-          aria-label={INSTALL_LABELS[lang]?.close || 'Close'}
-          className="p-0.5 rounded-md hover:bg-slate-950/15 text-slate-950/80 hover:text-slate-950 transition-colors cursor-pointer shrink-0"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      </div>
+      <WifiOff className="w-3.5 h-3.5 shrink-0" />
+      <span className="truncate">{OFFLINE_LABELS[lang] || OFFLINE_LABELS.en}</span>
+      <button
+        type="button"
+        onClick={() => setDismissed(true)}
+        aria-label={INSTALL_LABELS[lang]?.close || 'Close'}
+        className="p-0.5 rounded hover:bg-slate-950/15 cursor-pointer shrink-0"
+      >
+        <X className="w-3.5 h-3.5" />
+      </button>
     </div>
   );
 };

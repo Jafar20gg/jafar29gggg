@@ -1,6 +1,6 @@
 import React from 'react';
 import { Globe } from 'lucide-react';
-import { PLATFORM_LOCALES } from '../i18n';
+import { PLATFORM_LOCALES } from '../i18n/platformI18n';
 import { PlatformLocale } from '../types';
 
 interface LanguageSelectorProps {

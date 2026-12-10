@@ -24,7 +24,8 @@ import {
   VoteChoice,
 } from '../types';
 import {
-  canonicalizeMapForGame,
+  canonicalizeGameId,
+  canonicalizeMapId,
   getMarkerVerificationStatus,
   loadScopedJson,
   saveScopedJson,
@@ -38,7 +39,7 @@ import {
   recordProviderFailure,
   recordProviderSuccess,
 } from './multiSourceService';
-import { isGoogleRedirectUrl, sanitizeInternalOrDirectUrl } from './mapImageService';
+import { sanitizeInternalOrDirectUrl } from './mapImageService';
 import {
   fetchGameMapPackage,
   importAndMergeGameSecrets,
@@ -633,33 +634,43 @@ export function importVisitorMarkersBatch(
   if (gameId === 'arma_reforger') return [];
   const uid = getOrCreateVisitorUid();
   const now = Date.now();
-  const created: CommunityMarkerRecord[] = items.slice(0, 300).map((item, idx) => ({
-    id:
+  const seenBatchIds = new Set<string>();
+  const created: CommunityMarkerRecord[] = items.slice(0, 300).map((item, idx) => {
+    const rawId =
       item.id && /^[a-zA-Z0-9_-]{3,64}$/.test(item.id)
         ? item.id
-        : `loc_${gameId}_${now}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
-    gameId,
-    mapId,
-    title: item.title.trim().slice(0, 100),
-    description: item.description.trim().slice(0, 600),
-    accessGuide: (item.accessGuide || '').trim().slice(0, 500),
-    imageUrl: (item.imageUrl || '').trim().slice(0, 120000),
-    pinned: Boolean(item.pinned),
-    tipsCount: 0,
-    category: item.category,
-    x: Math.round(Math.max(0, Math.min(10000, item.x)) * 100) / 100,
-    z: Math.round(Math.max(0, Math.min(10000, item.z)) * 100) / 100,
-    authorUid: uid,
-    authorName: (item.authorName || authorName || 'Imported').trim().slice(0, 80) || 'Imported',
-    confirmCount: typeof item.confirmCount === 'number' ? Math.max(0, item.confirmCount) : 0,
-    rejectCount: typeof item.rejectCount === 'number' ? Math.max(0, item.rejectCount) : 0,
-    ...(item.moderationStatus ? { moderationStatus: item.moderationStatus } : {}),
-    ...(item.localizedTitle ? { localizedTitle: item.localizedTitle } : {}),
-    ...(item.localizedDescription ? { localizedDescription: item.localizedDescription } : {}),
-    createdAtMs: now - idx,
-    updatedAtMs: now,
-    sourceScope: 'local',
-  }));
+        : `loc_${gameId}_${now}_${idx}_${Math.random().toString(36).slice(2, 6)}`;
+    let uniqueId = rawId;
+    let suffix = 1;
+    while (seenBatchIds.has(uniqueId)) {
+      uniqueId = `${rawId}_${suffix++}`;
+    }
+    seenBatchIds.add(uniqueId);
+    return {
+      id: uniqueId,
+      gameId,
+      mapId,
+      title: item.title.trim().slice(0, 100),
+      description: item.description.trim().slice(0, 600),
+      accessGuide: (item.accessGuide || '').trim().slice(0, 500),
+      imageUrl: (item.imageUrl || '').trim().slice(0, 120000),
+      pinned: Boolean(item.pinned),
+      tipsCount: 0,
+      category: item.category,
+      x: Math.round(Math.max(0, Math.min(10000, item.x)) * 100) / 100,
+      z: Math.round(Math.max(0, Math.min(10000, item.z)) * 100) / 100,
+      authorUid: uid,
+      authorName: (item.authorName || authorName || 'Imported').trim().slice(0, 80) || 'Imported',
+      confirmCount: typeof item.confirmCount === 'number' ? Math.max(0, item.confirmCount) : 0,
+      rejectCount: typeof item.rejectCount === 'number' ? Math.max(0, item.rejectCount) : 0,
+      ...(item.moderationStatus ? { moderationStatus: item.moderationStatus } : {}),
+      ...(item.localizedTitle ? { localizedTitle: item.localizedTitle } : {}),
+      ...(item.localizedDescription ? { localizedDescription: item.localizedDescription } : {}),
+      createdAtMs: now - idx,
+      updatedAtMs: now,
+      sourceScope: 'local',
+    };
+  });
 
   if (options?.mode === 'replace') {
     saveVisitorMarkers(gameId, mapId, created);
@@ -1306,16 +1317,34 @@ export function loadLocalCustomGames(): GameDefinition[] {
     const raw = storage.getItem(LOCAL_CUSTOM_GAMES_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    const byId = new Map<string, GameDefinition>();
+    for (const g of parsed as GameDefinition[]) {
+      if (!g || g.mode === 'tactical_fcs' || canonicalizeGameId(g.id) === 'arma_reforger') continue;
+      const canonId = canonicalizeGameId(g.id || g.name);
+      const existing = byId.get(canonId);
+      byId.set(canonId, existing ? { ...existing, ...g, id: canonId } : { ...g, id: canonId });
+    }
+    return Array.from(byId.values());
   } catch {
     return [];
   }
 }
 
 export function saveLocalCustomGame(game: GameDefinition): GameDefinition[] {
+  const canonId = canonicalizeGameId(game.id || game.name);
+  if (canonId === 'arma_reforger' || game.mode === 'tactical_fcs') {
+    return loadLocalCustomGames();
+  }
+  const normalizedGame: GameDefinition = {
+    ...game,
+    id: canonId,
+    storageNamespace: game.storageNamespace || `game_${canonId}`,
+  };
   const current = loadLocalCustomGames();
-  const idx = current.findIndex((g) => g.id === game.id);
-  const next = idx >= 0 ? current.map((g, i) => (i === idx ? game : g)) : [...current, game];
+  const idx = current.findIndex((g) => g.id === canonId);
+  const next =
+    idx >= 0 ? current.map((g, i) => (i === idx ? normalizedGame : g)) : [...current, normalizedGame];
   const storage = getStorage();
   if (storage) {
     storage.setItem(LOCAL_CUSTOM_GAMES_KEY, JSON.stringify(next));
@@ -1325,7 +1354,9 @@ export function saveLocalCustomGame(game: GameDefinition): GameDefinition[] {
 }
 
 export function deleteLocalCustomGame(gameId: string): GameDefinition[] {
-  const next = loadLocalCustomGames().filter((g) => g.id !== gameId);
+  const canonId = canonicalizeGameId(gameId);
+  if (canonId === 'arma_reforger') return loadLocalCustomGames();
+  const next = loadLocalCustomGames().filter((g) => g.id !== canonId && g.id !== gameId);
   const storage = getStorage();
   if (storage) {
     storage.setItem(LOCAL_CUSTOM_GAMES_KEY, JSON.stringify(next));
@@ -1341,19 +1372,46 @@ export function loadLocalCustomMaps(): ExploreMapConfig[] {
     const raw = storage.getItem(LOCAL_CUSTOM_MAPS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    const byKey = new Map<string, ExploreMapConfig>();
+    for (const m of parsed as ExploreMapConfig[]) {
+      if (!m) continue;
+      const canonGame = canonicalizeGameId(m.gameId);
+      if (canonGame === 'arma_reforger') continue;
+      const canonMap = canonicalizeMapId(canonGame, m.mapId, m.name);
+      const isGta6Leonida = canonGame === 'gta6' && canonMap === 'leonida';
+      const key = `${canonGame}:${canonMap}`;
+      const existing = byKey.get(key);
+      const normalizedEntry: ExploreMapConfig = {
+        ...(existing || {}),
+        ...m,
+        gameId: canonGame,
+        mapId: canonMap,
+        ...(isGta6Leonida ? { name: 'Leonida', nameAr: 'ليونيدا' } : {}),
+      };
+      byKey.set(key, normalizedEntry);
+    }
+    return Array.from(byKey.values());
   } catch {
     return [];
   }
 }
 
 export function saveLocalCustomMap(mapConfig: ExploreMapConfig): ExploreMapConfig[] {
-  const canonical = canonicalizeMapForGame(mapConfig);
-  const current = loadLocalCustomMaps().map((m) => canonicalizeMapForGame(m));
-  const idx = current.findIndex(
-    (m) => m.mapId.toLowerCase() === canonical.mapId.toLowerCase() && m.gameId === canonical.gameId,
-  );
-  const next = idx >= 0 ? current.map((m, i) => (i === idx ? canonical : m)) : [...current, canonical];
+  const canonGame = canonicalizeGameId(mapConfig.gameId);
+  if (canonGame === 'arma_reforger') return loadLocalCustomMaps();
+  const canonMap = canonicalizeMapId(canonGame, mapConfig.mapId, mapConfig.name);
+  const isGta6Leonida = canonGame === 'gta6' && canonMap === 'leonida';
+  const normalizedMap: ExploreMapConfig = {
+    ...mapConfig,
+    gameId: canonGame,
+    mapId: canonMap,
+    ...(isGta6Leonida ? { name: 'Leonida', nameAr: 'ليونيدا' } : {}),
+  };
+  const current = loadLocalCustomMaps();
+  const idx = current.findIndex((m) => m.mapId === canonMap && m.gameId === canonGame);
+  const next =
+    idx >= 0 ? current.map((m, i) => (i === idx ? normalizedMap : m)) : [...current, normalizedMap];
   const storage = getStorage();
   if (storage) {
     storage.setItem(LOCAL_CUSTOM_MAPS_KEY, JSON.stringify(next));
@@ -1397,7 +1455,6 @@ function normalizeLocalizedMap(raw: unknown, fallbackStr = ''): LocalizedTextMap
   if (typeof obj.fr === 'string' && obj.fr.trim()) out.fr = obj.fr.trim().slice(0, 500);
   if (typeof obj.es === 'string' && obj.es.trim()) out.es = obj.es.trim().slice(0, 500);
   if (typeof obj.tr === 'string' && obj.tr.trim()) out.tr = obj.tr.trim().slice(0, 500);
-  if (typeof obj.ru === 'string' && obj.ru.trim()) out.ru = obj.ru.trim().slice(0, 500);
   return out;
 }
 
@@ -1411,18 +1468,12 @@ export function normalizeNewsItem(raw: Partial<GameNewsItem>, idx = 0): GameNews
     ? (raw.category as NewsCategory)
     : 'update';
 
-  const rawImgUrl = typeof raw.imageUrl === 'string' ? raw.imageUrl.trim() : '';
   const imgCheck =
-    rawImgUrl && !isGoogleRedirectUrl(rawImgUrl)
-      ? sanitizeInternalOrDirectUrl(rawImgUrl, { allowHttp: true, allowRelative: true })
+    typeof raw.imageUrl === 'string' && raw.imageUrl.trim()
+      ? sanitizeInternalOrDirectUrl(raw.imageUrl, { allowHttp: true, allowRelative: true })
       : null;
-  const safeImageUrl =
-    imgCheck?.valid && !isGoogleRedirectUrl(imgCheck.normalized)
-      ? imgCheck.normalized.slice(0, 1000)
-      : '';
-  const rawLinkUrl = typeof raw.linkUrl === 'string' ? raw.linkUrl.trim() : '';
-  const candidateLink = rawLinkUrl && !isGoogleRedirectUrl(rawLinkUrl) ? sanitizeDirectLinkUrl(rawLinkUrl) : '';
-  const safeLinkUrl = candidateLink && !isGoogleRedirectUrl(candidateLink) ? candidateLink : '';
+  const safeImageUrl = imgCheck?.valid ? imgCheck.normalized.slice(0, 1000) : '';
+  const safeLinkUrl = sanitizeDirectLinkUrl(raw.linkUrl);
 
   return {
     id:
@@ -1564,7 +1615,7 @@ export function saveOwnerGeminiKey(apiKey: string): void {
 
 export const DEFAULT_GITHUB_SYNC_SETTINGS: GitHubSyncSettings = {
   owner: 'Jafar20gg',
-  repo: 'GTA6',
+  repo: 'jafar29gggg',
   branch: 'main',
   autoSyncOnSave: true,
 };
@@ -1872,17 +1923,35 @@ export function mergeGameQuestions(
 
 // --- Scoped Local Secrets & Treasures Guides Persistence (Isolated per non-Arma Game) ---
 
+function dedupeSecretGuidesUnique(list: GameSecretGuide[]): GameSecretGuide[] {
+  const seenKeys = new Set<string>();
+  const seenIds = new Set<string>();
+  const out: GameSecretGuide[] = [];
+  let seq = 1;
+  for (const s of list) {
+    if (!s || typeof s.id !== 'string' || typeof s.title !== 'string') continue;
+    const dedupKey = secretGuideDedupKey(s);
+    if (seenKeys.has(dedupKey)) continue;
+    seenKeys.add(dedupKey);
+    let uniqueId = s.id.trim() || `sec_${seq++}`;
+    while (seenIds.has(uniqueId)) {
+      uniqueId = `${s.id}_${seq++}`;
+    }
+    seenIds.add(uniqueId);
+    out.push(uniqueId === s.id ? s : { ...s, id: uniqueId });
+  }
+  return out;
+}
+
 export function loadLocalGameSecrets(gameId: string): GameSecretGuide[] {
   if (!gameId || gameId === 'arma_reforger') return [];
   const list = loadScopedJson<GameSecretGuide[]>(gameId, 'portal', 'secrets', []);
-  return Array.isArray(list)
-    ? list.filter((s) => s && typeof s.id === 'string' && typeof s.title === 'string')
-    : [];
+  return Array.isArray(list) ? dedupeSecretGuidesUnique(list) : [];
 }
 
 export function saveLocalGameSecrets(gameId: string, guides: GameSecretGuide[]): GameSecretGuide[] {
   if (!gameId || gameId === 'arma_reforger') return [];
-  const trimmed = guides.slice(0, 300);
+  const trimmed = dedupeSecretGuidesUnique(guides).slice(0, 300);
   saveScopedJson(gameId, 'portal', 'secrets', trimmed);
   markLocalCatalogMutation();
   return trimmed;
@@ -1900,7 +1969,7 @@ export function importLocalGameSecretsBatch(
   if (!gameId || gameId === 'arma_reforger') {
     return { guides: [], addedCount: 0, updatedCount: 0 };
   }
-  const incoming = guides.slice(0, 300);
+  const incoming = dedupeSecretGuidesUnique(guides).slice(0, 300);
   if (mode === 'replace') {
     const saved = saveLocalGameSecrets(gameId, incoming);
     return { guides: saved, addedCount: saved.length, updatedCount: 0 };
@@ -1934,14 +2003,14 @@ export function mergeGameSecretGuides(
   localSecrets: GameSecretGuide[],
 ): GameSecretGuide[] {
   const base = Array.isArray(baseSecrets) ? baseSecrets : [];
-  if (localSecrets.length === 0) return base;
+  if (localSecrets.length === 0) return dedupeSecretGuidesUnique(base);
 
   const localIds = new Set(localSecrets.map((s) => s.id));
   const localKeys = new Set(localSecrets.map(secretGuideDedupKey));
   const retainedBase = base.filter(
     (s) => !localIds.has(s.id) && !localKeys.has(secretGuideDedupKey(s)),
   );
-  return [...localSecrets, ...retainedBase];
+  return dedupeSecretGuidesUnique([...localSecrets, ...retainedBase]);
 }
 
 export function buildSampleSecretsTreasuresJson(

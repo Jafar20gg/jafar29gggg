@@ -2,7 +2,7 @@ import type { User } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { isOwnerAdminEmail } from '../config/backendConfig';
-import { GuardrailRuleItem, OwnerPlatformGuardrails } from '../types';
+import type { GuardrailRuleItem, OwnerPlatformGuardrails } from '../types';
 import { handleFirestoreError, OperationType } from './communityMarkersService';
 
 export const GUARDRAILS_STORAGE_KEY = 'owner_platform_guardrails_v1';
@@ -78,19 +78,19 @@ export function normalizeGuardrails(
 ): OwnerPlatformGuardrails {
   const src = raw && typeof raw === 'object' ? raw : {};
   const defaultById = new Map(DEFAULT_PLATFORM_GUARDRAILS.rules.map((r) => [r.id, r]));
-
   const incomingRules = Array.isArray(src.rules) ? src.rules : [];
-  const mergedMap = new Map<string, GuardrailRuleItem>();
 
+  const mergedMap = new Map<string, GuardrailRuleItem>();
   DEFAULT_PLATFORM_GUARDRAILS.rules.forEach((defRule) => {
     mergedMap.set(defRule.id, { ...defRule });
   });
 
   incomingRules.forEach((item, idx) => {
     if (!item || typeof item !== 'object') return;
-    const rawId = typeof item.id === 'string' && item.id.trim()
-      ? item.id.trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60)
-      : `custom_rule_${idx + 1}`;
+    const rawId =
+      typeof item.id === 'string' && item.id.trim()
+        ? item.id.trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60)
+        : `custom_rule_${idx + 1}`;
     const def = defaultById.get(rawId);
     const title = String(item.title || def?.title || '').trim().slice(0, 120);
     const description = String(item.description || def?.description || '').trim().slice(0, 400);
@@ -99,7 +99,7 @@ export function normalizeGuardrails(
       id: rawId,
       title,
       description,
-      enabled: typeof item.enabled === 'boolean' ? item.enabled : true,
+      enabled: def?.locked === true ? true : typeof item.enabled === 'boolean' ? item.enabled : true,
       locked: def?.locked === true ? true : Boolean(item.locked),
     });
   });
@@ -222,7 +222,6 @@ export function buildGuardrailsSystemPromptBlock(): string {
   const rulesText = activeRules
     .map((r, i) => `${i + 1}. [${r.title}]: ${r.description}`)
     .join('\n');
-
   return [
     `هوية المنصة: ${cfg.platformNameAr} (${cfg.platformNameEn})`,
     `الرسالة: ${cfg.platformMissionAr}`,

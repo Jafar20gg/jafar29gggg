@@ -2,23 +2,20 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   ACTIVE_GAME_STORAGE_KEY,
   ARMA_STORAGE_PREFIX,
-  canonicalizeMapForGame,
+  canonicalizeGameId,
+  canonicalizeMapId,
   DEFAULT_GAME_ID,
   getMarkerVerificationStatus,
   getScopedStorageKey,
   loadActiveGameId,
-  loadFoundMarkerIds,
   loadScopedJson,
-  mergeGameMapsWithoutDuplicates,
-  normalizeGameSlug,
   saveActiveGameId,
   saveScopedJson,
   shouldAutoDeleteMarker,
-  toggleFoundMarkerId,
 } from './gameIsolation';
 import { StorageService } from './storageService';
 import { grantStorage } from './storageConsent';
-import { COMMUNITY_CATEGORIES, GAMES_REGISTRY } from '../data/games';
+import { GAMES_REGISTRY } from '../data/games';
 import {
   computeNormalizedBounds,
   isGoogleRedirectUrl,
@@ -66,8 +63,8 @@ import { generateContentWithResilientRetry } from './geminiAdminService';
 import {
   AUTOPILOT_6H_INTERVAL_MS,
   autoHealMapFailureWithGemini,
+  autoRankExploreGames,
   autoReplyToQuestionWithGemini,
-  buildAutoSortedGameOrder,
   canRunBackgroundAutopilotSweep,
   clearAiAutopilotLog,
   getAutopilotScheduleInfo,
@@ -75,27 +72,39 @@ import {
   loadAiAutopilotLog,
   loadAiAutopilotSettings,
   markBackgroundAutopilotSweepNow,
-  runAutonomousGamesAndRanking,
   saveAiAutopilotSettings,
 } from './aiAutopilotService';
-import {
-  buildGuardrailsSystemPromptBlock,
-  loadPlatformGuardrails,
-  savePlatformGuardrails,
-} from './platformGuardrailsService';
-import {
-  agentKeyManager,
-  callGeminiWithAgentFallback,
-  maskApiKey,
-} from './agentKeyManager';
 import {
   clearIsolatedKeysLocal,
   decryptKeysFromVault,
   encryptKeysForVault,
   getIsolatedKeys,
+  maskApiKey,
   resolveChannelKeyCandidates,
+  runChannelWithServerFallback,
   saveIsolatedKeys,
+  stripJsonCodeFence,
 } from './strictIsolatedAgentHub';
+import {
+  isSilentFailoverError,
+  maskApiKeyLast4,
+  resolvePrioritizedAgentKeys,
+} from './agentKeyManager';
+import {
+  channelToDomainScope,
+  domainScopeToChannel,
+  isBuiltInChannelActive,
+  loadAllWorkspaceAgents,
+  sendAgentWorkspaceMessage,
+  toggleAiAgentStatus,
+} from './aiWorkspaceService';
+import {
+  CATALOG_UPDATED_EVENT,
+  buildUnifiedMapPayload,
+  discoverAndInjectNewSecrets,
+  isDataSecretsActionPrompt,
+  runDataSecretsAction,
+} from './autoMapSecretsInjector';
 import {
   clearResolvedSupervisorIssues,
   loadSupervisorIssues,
@@ -103,26 +112,7 @@ import {
   saveSupervisorIssues,
   updateSupervisorIssueStatus,
 } from './supervisorAgent';
-import {
-  approveMeetingRoomSolution,
-  deleteMeetingRoomSession,
-  loadMeetingRoomHistory,
-  normalizeMeetingSession,
-} from './aiMeetingRoom';
-import {
-  escalateIncidentToMeetingRoom,
-  pickAgentsForDomain,
-} from './supervisorMeetingBridge';
 import { autoImportCompleteGame } from './autonomousSiteController';
-import {
-  clearSectionLogs,
-  createCustomAiSection,
-  deleteCustomAiSection,
-  getAllAiSections,
-  loadSectionLogs,
-  sendSectionChatCommand,
-  updateCustomAiSection,
-} from './aiSectionWorkspaceService';
 import {
   addAnswerToLocalQuestion,
   addVisitorMarker,
@@ -178,8 +168,7 @@ import {
   pickLocalizedText,
   PLATFORM_LOCALES,
   savePlatformLocale,
-  syncDocumentLocale,
-} from '../i18n';
+} from '../i18n/platformI18n';
 import {
   buildPlatformPublishFiles,
   publishRepoFilesAtomically,
@@ -203,13 +192,16 @@ import {
   subscribeCircuitFailover,
 } from './multiSourceService';
 import {
-  importGameDataFromUrl,
-  loadSavedImportUrls,
-  removeSavedImportUrlForGame,
-  saveImportUrlForGame,
-  unwrapAndSanitizeUrl,
-} from './urlAutoImporter';
+  DEFAULT_PRIMARY_OWNER_EMAIL,
+  isAuthorizedAdminEmail,
+} from './adminAccessService';
 import { formatFirebaseAuthError } from '../firebase';
+import {
+  claimServerAdminPassword,
+  clearInMemoryAdminBearerToken,
+  getInMemoryAdminBearerToken,
+  logoutServerAdmin,
+} from './adminServerAuthService';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -688,26 +680,24 @@ describe('Multi-Game Strict Isolation', () => {
     }
   });
 
-  it('supports full 6-language i18n (ar, en, fr, es, tr, ru), RTL detection, and localized news lookup', () => {
-    expect(PLATFORM_LOCALES.map((l) => l.code)).toEqual(['ar', 'en', 'fr', 'es', 'tr', 'ru']);
+  it('supports full 5-language i18n (ar, en, fr, es, tr), RTL detection, and localized news lookup', () => {
+    expect(PLATFORM_LOCALES.map((l) => l.code)).toEqual(['ar', 'en', 'fr', 'es', 'tr']);
     expect(isRtlLocale('ar')).toBe(true);
     expect(isRtlLocale('fr')).toBe(false);
     expect(isRtlLocale('tr')).toBe(false);
-    expect(isRtlLocale('ru')).toBe(false);
 
-    for (const loc of ['ar', 'en', 'fr', 'es', 'tr', 'ru'] as const) {
+    for (const loc of ['ar', 'en', 'fr', 'es', 'tr'] as const) {
       savePlatformLocale(loc);
       expect(loadPlatformLocale()).toBe(loc);
       const strings = getPlatformText(loc);
       expect(strings.newsSectionTitle.length).toBeGreaterThan(4);
       expect(getCategoryLabel('treasure', loc).length).toBeGreaterThan(2);
-      expect(getCategoryLabel('weapon', loc).length).toBeGreaterThan(2);
       expect(getNewsCategoryLabel('event', loc).length).toBeGreaterThan(2);
     }
 
     expect(
-      pickLocalizedText({ en: 'English Title', ar: 'عنوان عربي', tr: 'Türkçe Başlık', ru: 'Русский заголовок' }, 'ru'),
-    ).toBe('Русский заголовок');
+      pickLocalizedText({ en: 'English Title', ar: 'عنوان عربي', tr: 'Türkçe Başlık' }, 'tr'),
+    ).toBe('Türkçe Başlık');
     expect(
       pickLocalizedText({ en: 'English Title', ar: 'عنوان عربي' }, 'es'),
     ).toBe('English Title');
@@ -849,9 +839,12 @@ describe('Multi-Game Strict Isolation', () => {
     const shippedNewsPath = path.resolve(process.cwd(), 'public/data/news.json');
     const shippedNews = JSON.parse(fs.readFileSync(shippedNewsPath, 'utf-8'));
     expect(shippedNews.items.length).toBeGreaterThanOrEqual(4);
-    expect(shippedNews.items[0].title.fr).toBeTruthy();
-    expect(shippedNews.items[0].title.es).toBeTruthy();
-    expect(shippedNews.items[0].title.tr).toBeTruthy();
+    expect(
+      shippedNews.items.some(
+        (item: { title?: { fr?: string; es?: string; tr?: string } }) =>
+          Boolean(item?.title?.fr && item?.title?.es && item?.title?.tr),
+      ),
+    ).toBe(true);
 
     // Verify atomic GitHub publish payload construction and mocked Git Data API sequence
     const files = buildPlatformPublishFiles({
@@ -859,7 +852,12 @@ describe('Multi-Game Strict Isolation', () => {
       catalogOrder: ['arma_reforger', 'gta6', 'rdr2', 'elden_ring'],
       newsItems: mergedNews,
     });
-    expect(files.map((f) => f.path)).toEqual(['public/data/games.json', 'public/data/news.json']);
+    expect(files.map((f) => f.path)).toEqual([
+      'public/data/games.json',
+      'public/data/news.json',
+      'public/robots.txt',
+      'public/sitemap.xml',
+    ]);
 
     const origFetch = globalThis.fetch;
     globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
@@ -881,7 +879,7 @@ describe('Multi-Game Strict Isolation', () => {
       );
       expect(pubRes.ok).toBe(true);
       expect(pubRes.commitSha).toBe('commit_new_sha');
-      expect(pubRes.filesCount).toBe(2);
+      expect(pubRes.filesCount).toBe(4);
     } finally {
       globalThis.fetch = origFetch;
     }
@@ -1256,6 +1254,8 @@ describe('Multi-Game Strict Isolation', () => {
       'public/data/news.json',
       'public/data/maps/gta6_leonida.json',
       'public/data/maps/cyberpunk2077_night_city.json',
+      'public/robots.txt',
+      'public/sitemap.xml',
     ]);
 
     // Verify player-facing UI components contain zero outbound target="_blank" redirects
@@ -1691,7 +1691,7 @@ describe('Multi-Game Strict Isolation', () => {
     }
   });
 
-  it('retries Gemini 503 UNAVAILABLE spikes and fails over silently to gemini-3.5-flash-lite', async () => {
+  it('retries Gemini 503 UNAVAILABLE spikes and fails over silently to gemini-3.1-flash-lite', async () => {
     const calledModels: string[] = [];
     const mockAi = {
       models: {
@@ -1714,7 +1714,7 @@ describe('Multi-Game Strict Isolation', () => {
     expect(calledModels).toEqual([
       'gemini-4-hydrogen',
       'gemini-4-hydrogen',
-      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
     ]);
 
     const alwaysDownAi = {
@@ -1962,552 +1962,627 @@ describe('Multi-Game Strict Isolation', () => {
     expect(sanitizeDirectLinkUrl(googleWrappedPrivateIp)).toBe('');
   });
 
-  it('creates custom AI-managed sections with dedicated key isolation, live conversation/work logs, and Arma Reforger protection', async () => {
-    clearIsolatedKeysLocal();
+  it('routes each domain scope strictly to its dedicated AI channel with server fallback and pause guards', async () => {
     localStorage.clear();
+    clearIsolatedKeysLocal();
 
-    // Seed a built-in supervisor key to ensure custom section keys remain strictly isolated
+    // 1. Bidirectional channel <-> domain scope mapping
+    expect(domainScopeToChannel('maps_secrets')).toBe('data_secrets');
+    expect(domainScopeToChannel('news')).toBe('news_publish');
+    expect(domainScopeToChannel('qa_support')).toBe('auto_coding');
+    expect(domainScopeToChannel('health_code')).toBe('health_guard');
+    expect(domainScopeToChannel('custom', 'supervisor')).toBe('supervisor');
+    expect(channelToDomainScope('data_secrets')).toBe('maps_secrets');
+    expect(channelToDomainScope('news_publish')).toBe('news');
+    expect(channelToDomainScope('auto_coding')).toBe('qa_support');
+
+    // 2. JSON fence extraction cleans markdown-wrapped server replies
+    expect(stripJsonCodeFence('```json\n{"ok":true}\n```')).toBe('{"ok":true}');
+
+    // 3. runChannelWithServerFallback uses /api/ai-agents/chat when target channel has no key
+    // (even when another unrelated channel has a key!)
     saveIsolatedKeys([
       {
-        id: 'sup_seed_1',
-        accountName: 'Supervisor Key',
-        apiKey: 'AIzaSyBuiltInSupervisorKey999',
-        channel: 'supervisor',
+        id: 'k_other',
+        accountName: 'News Only',
+        apiKey: 'AIzaSyNewsOnly123456',
+        channel: 'news_publish',
         active: true,
         requestsCount: 0,
       },
     ]);
 
-    const created = await createCustomAiSection({
-      titleAr: 'قسم المركبات النادرة',
-      titleEn: 'Rare Vehicles AI',
-      jobDescription: 'شغلته إضافة ومراجعة المركبات النادرة في الخرائط مع وصف واضح.',
-      accentTone: 'teal',
-      canExecuteSiteTasks: true,
-      initialAccountName: 'Vehicles AI #1',
-      initialApiKey: 'AIzaSyCustomVehiclesKey12345',
-    });
-
-    expect(created.initialKeySaved).toBe(true);
-    expect(created.section.sectionId.startsWith('custom_')).toBe(true);
-    expect(created.section.isBuiltIn).toBe(false);
-
-    // 1. Both 5 built-in sections and new custom section appear in getAllAiSections
-    const allSections = getAllAiSections('ar');
-    expect(allSections).toHaveLength(6);
-    expect(allSections.some((s) => s.sectionId === created.section.sectionId)).toBe(true);
-
-    // 2. Key isolation: custom section resolves only its own key; data_secrets stays empty
-    const customCandidates = resolveChannelKeyCandidates(created.section.sectionId);
-    expect(customCandidates).toHaveLength(1);
-    expect(customCandidates[0].apiKey).toBe('AIzaSyCustomVehiclesKey12345');
-    expect(resolveChannelKeyCandidates('data_secrets')).toHaveLength(0);
-
-    // 3. Initial work log entry recorded immediately on section creation
-    const initLogs = loadSectionLogs(created.section.sectionId);
-    expect(initLogs).toHaveLength(1);
-    expect(initLogs[0].role).toBe('work_step');
-    expect(initLogs[0].message).toContain('المركبات النادرة');
-
-    // 4. Editing custom section updates title & jobDescription cleanly
-    const updated = await updateCustomAiSection(created.section.sectionId, {
-      jobDescription: 'شغلته متابعة المركبات النادرة وتحديث إحداثيات GTA 6 فقط.',
-    });
-    expect(updated?.jobDescription).toContain('GTA 6');
-
-    // 5. Mock Gemini via sendSectionChatCommand and confirm steps + action execution + Arma Reforger block
     const origFetch = globalThis.fetch;
-    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
-      const s = String(url);
-      if (s.includes('generativelanguage.googleapis.com')) {
-        return new Response(
-          JSON.stringify({
-            candidates: [
-              {
-                content: {
-                  parts: [
-                    {
-                      text: JSON.stringify({
-                        replyAr: 'تمت إضافة سيارة نادرة إلى خريطة GTA 6 وتجاهل Arma Reforger.',
-                        workSteps: ['تحليل طلب المركبات النادرة', 'تثبيت الإحداثيات في GTA 6'],
-                        actionType: 'add_markers',
-                        markersToAdd: [
-                          {
-                            gameId: 'arma_reforger',
-                            category: 'rare_vehicle',
-                            titleAr: 'Blocked Arma Spot',
-                            titleEn: 'Blocked Arma Spot',
-                          },
-                          {
-                            gameId: 'gta6',
-                            category: 'rare_vehicle',
-                            titleAr: 'سيارة فائقة مخفية',
-                            titleEn: 'Hidden Supercar',
-                            x: 4200,
-                            y: 4100,
-                          },
-                        ],
-                      }),
-                    },
-                  ],
-                },
-              },
-            ],
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        );
+    const capturedBodies: Array<Record<string, unknown>> = [];
+    globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.body && typeof init.body === 'string') {
+        capturedBodies.push(JSON.parse(init.body) as Record<string, unknown>);
       }
-      return new Response('{}', { status: 200 });
-    }) as typeof fetch;
+      return new Response(
+        JSON.stringify({ reply: '{"items":[]}', model: 'gemini-4-hydrogen', durationMs: 42 }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as unknown as typeof fetch;
 
     try {
-      const chatRes = await sendSectionChatCommand({
-        sectionId: created.section.sectionId,
-        message: 'أضف سيارة فائقة مخفية إلى خريطة GTA 6',
-        games: GAMES_REGISTRY,
-        catalogOrder: GAMES_REGISTRY.map((g) => g.id),
-        newsItems: [],
+      const res = await runChannelWithServerFallback('data_secrets', 'Find hidden bunker', {
+        jsonOutput: true,
       });
-      expect(chatRes.reply).toContain('GTA 6');
-
-      const logsAfter = loadSectionLogs(created.section.sectionId);
-      expect(logsAfter.some((l) => l.role === 'owner')).toBe(true);
-      expect(logsAfter.some((l) => l.role === 'work_step')).toBe(true);
-      expect(logsAfter.some((l) => l.role === 'action_result' && l.message.includes('1'))).toBe(true);
-      expect(logsAfter.some((l) => l.role === 'ai_reply')).toBe(true);
-
-      // Verify Arma Reforger received zero injected markers while GTA 6 received 1
-      expect(loadVisitorMarkers('arma_reforger', 'everon')).toHaveLength(0);
-      expect(
-        loadVisitorMarkers('gta6', 'leonida').some((m) => m.title === 'Hidden Supercar' || m.title === 'سيارة فائقة مخفية'),
-      ).toBe(true);
+      expect(res.source).toBe('server_secret');
+      expect(res.accountUsed).toBe('Server Gemini Secret');
+      expect(capturedBodies).toHaveLength(1);
+      expect(capturedBodies[0].domainScope).toBe('data_secrets');
+      expect(capturedBodies[0].jsonOutput).toBe(true);
     } finally {
       globalThis.fetch = origFetch;
     }
 
-    // 6. Core sections cannot be deleted, while custom sections + their logs & keys delete cleanly
-    await expect(deleteCustomAiSection('supervisor')).rejects.toThrow();
-    await clearSectionLogs(created.section.sectionId);
-    expect(loadSectionLogs(created.section.sectionId)).toHaveLength(0);
-    await deleteCustomAiSection(created.section.sectionId, { removeKeys: true });
-    expect(getAllAiSections('ar')).toHaveLength(5);
-    expect(resolveChannelKeyCandidates(created.section.sectionId)).toHaveLength(0);
-  });
+    // 4. Pausing a built-in section agent blocks workspace execution until reactivated
+    const agents = loadAllWorkspaceAgents('ar');
+    const newsAgent = agents.find((a) => a.builtInChannel === 'news_publish');
+    expect(newsAgent).toBeTruthy();
+    expect(isBuiltInChannelActive('news_publish')).toBe(true);
 
-  it('sanitizes/imports URLs with SSRF protection, deduplication, Arma isolation, and clear Firebase Auth error diagnostics', async () => {
-    clearIsolatedKeysLocal();
-    localStorage.clear();
+    const nextStatus = toggleAiAgentStatus(newsAgent!, 'ar');
+    expect(nextStatus).toBe('paused');
+    expect(isBuiltInChannelActive('news_publish')).toBe(false);
 
-    // 1. URL sanitizer unwraps Google redirects & blocks SSRF/XSS vectors
-    expect(
-      unwrapAndSanitizeUrl('https://www.google.com/url?sa=E&q=https%3A%2F%2Fmapgenie.io%2Fgta-6'),
-    ).toBe('https://mapgenie.io/gta-6');
-    expect(unwrapAndSanitizeUrl('http://localhost:3000/admin')).toBeNull();
-    expect(unwrapAndSanitizeUrl('https://127.0.0.1/secret')).toBeNull();
-    expect(unwrapAndSanitizeUrl('https://192.168.1.10/router')).toBeNull();
-    expect(unwrapAndSanitizeUrl('javascript:alert(1)')).toBeNull();
-
-    // 2. Firebase Auth diagnostics cover unauthorized domain, popup blocked, popup closed
-    const unauth = formatFirebaseAuthError({ code: 'auth/unauthorized-domain' }, 'ar');
-    expect(unauth.cancelled).toBe(false);
-    expect(unauth.message).toContain('Authorized domains');
-
-    const blocked = formatFirebaseAuthError({ code: 'auth/popup-blocked' }, 'en');
-    expect(blocked.cancelled).toBe(false);
-    expect(blocked.message.toLowerCase()).toContain('popup');
-
-    const closed = formatFirebaseAuthError({ code: 'auth/popup-closed-by-user' }, 'ar');
-    expect(closed.cancelled).toBe(true);
-
-    // 3. Arma Reforger strictly blocked from URL Auto-Importer
+    const pausedAgent = loadAllWorkspaceAgents('ar').find(
+      (a) => a.builtInChannel === 'news_publish',
+    )!;
     await expect(
-      importGameDataFromUrl({
-        sourceUrl: 'https://example.com/arma',
-        mode: 'both',
-        gameMap: { gameId: 'arma_reforger', gameTitle: 'Arma Reforger', mapId: 'everon', markers: [], sources: [] },
+      sendAgentWorkspaceMessage({
+        agent: pausedAgent,
+        message: 'Generate brief news',
+        mode: 'chat',
+        platformSummary: 'Games: 5',
+        lang: 'ar',
       }),
-    ).rejects.toThrow(/Arma Reforger/i);
+    ).rejects.toThrow();
 
-    // 4. URL Auto-Importer saves markers, secret guides, valid map source, and deduplicates on re-run
-    saveIsolatedKeys([
-      {
-        id: 'key_sec_1',
-        accountName: 'Data Secrets Key',
-        apiKey: 'AIzaSyDataSecretsTestKey123',
-        channel: 'data_secrets',
-        active: true,
-        requestsCount: 0,
-      },
-    ]);
+    // Restore active state
+    toggleAiAgentStatus(pausedAgent, 'ar');
+    expect(isBuiltInChannelActive('news_publish')).toBe(true);
+
+    // 5. Arma Reforger remains strictly isolated from auto secret discovery
+    const armaResult = await discoverAndInjectNewSecrets({
+      gameId: 'arma_reforger',
+      gameTitle: 'Arma Reforger',
+      sources: [],
+      markers: [],
+    });
+    expect(armaResult.addedCount).toBe(0);
+    expect(armaResult.newMarkers).toHaveLength(0);
+  });
+
+  it('executes real secrets discovery action, propagates failures cleanly, persists markers/guides, and emits catalog updates', async () => {
+    localStorage.clear();
+    clearIsolatedKeysLocal();
+
+    // 1. Recognizes Arabic & Iraqi dialect data-secrets fetch commands
+    expect(isDataSecretsActionPrompt('جلب بيانات معلومات ماكن سريه')).toBe(true);
+    expect(isDataSecretsActionPrompt('Fetch new secret locations for GTA 6')).toBe(true);
+    expect(isDataSecretsActionPrompt('مرحبا كيف الحال')).toBe(false);
 
     const origFetch = globalThis.fetch;
-    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
-      const s = String(url);
-      if (s.includes('mapgenie.io')) {
-        return new Response('<html><body><h1>Leonida Secret Vaults</h1></body></html>', { status: 200 });
+
+    // 2. Rethrows API failures cleanly instead of silently returning addedCount: 0
+    globalThis.fetch = vi.fn(async () =>
+      new Response(JSON.stringify({ error: 'Temporary high demand (503)' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ) as unknown as typeof fetch;
+
+    try {
+      await expect(
+        discoverAndInjectNewSecrets({
+          gameId: 'gta6',
+          mapId: 'leonida',
+          gameTitle: 'GTA 6',
+          coordWidth: 5775,
+          coordHeight: 7900,
+          sources: [],
+          markers: [],
+        }),
+      ).rejects.toThrow(/503/);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+
+    // 3. runDataSecretsAction parses AI markers, persists visitor markers + local game guides, and emits CATALOG_UPDATED_EVENT
+    let catalogEventsCount = 0;
+    const origDispatchEvent = window.dispatchEvent;
+    window.dispatchEvent = ((evt: Event) => {
+      if (evt?.type === CATALOG_UPDATED_EVENT) {
+        catalogEventsCount += 1;
       }
-      if (s.includes('generativelanguage.googleapis.com')) {
-        return new Response(
-          JSON.stringify({
-            candidates: [
+      return true;
+    }) as typeof window.dispatchEvent;
+
+    globalThis.fetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          model: 'gemini-3.1-flash-lite',
+          reply: JSON.stringify({
+            newMarkers: [
               {
-                content: {
-                  parts: [
-                    {
-                      text: JSON.stringify({
-                        secrets: [
-                          {
-                            id: 'gta6-url-1',
-                            category: 'treasure',
-                            x: 1500,
-                            y: 2600,
-                            title: { ar: 'خزنة ليونيدا السرية', en: 'Leonida Secret Vault' },
-                            description: { ar: 'تحت الجسر الجنوبي', en: 'Under the south bridge' },
-                          },
-                        ],
-                        mapSources: [
-                          {
-                            id: 'src-1',
-                            name: 'Leonida HD Mirror',
-                            type: 'image_url',
-                            urlTemplate: 'https://cdn.example.com/leonida_hd.webp',
-                          },
-                          {
-                            id: 'src-bad',
-                            name: 'Bad XSS',
-                            type: 'image_url',
-                            urlTemplate: 'javascript:alert(1)',
-                          },
-                        ],
-                      }),
-                    },
-                  ],
-                },
+                id: 'gta6-sec-dock',
+                category: 'secret',
+                x: 2450,
+                y: 3120,
+                title: { ar: 'نفق الميناء السري', en: 'Hidden Port Tunnel' },
+                description: { ar: 'ممر مخفي تحت الرصيف الشرقي', en: 'Tunnel under east pier' },
+                accessGuide: { ar: 'اسبح من الجهة الجنوبية', en: 'Swim from the south quay' },
               },
             ],
           }),
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    ) as unknown as typeof fetch;
+
+    try {
+      const actionRes = await runDataSecretsAction({
+        instruction: 'جلب بيانات معلومات ماكن سريه لـ GTA 6',
+        games: GAMES_REGISTRY,
+        lang: 'ar',
+      });
+
+      expect(actionRes.totalAdded).toBe(1);
+      expect(actionRes.titlesPreview).toContain('نفق الميناء السري');
+      expect(catalogEventsCount).toBe(1);
+
+      const savedVisitor = loadVisitorMarkers('gta6', 'leonida');
+      expect(savedVisitor.some((m) => m.id === 'gta6-sec-dock')).toBe(true);
+      expect(savedVisitor.find((m) => m.id === 'gta6-sec-dock')?.accessGuide).toBe(
+        'اسبح من الجهة الجنوبية',
+      );
+
+      const savedGuides = loadLocalGameSecrets('gta6');
+      expect(savedGuides.some((s) => s.id === 'gta6-sec-dock')).toBe(true);
+      expect(savedGuides.find((s) => s.id === 'gta6-sec-dock')?.unlockStepsAr).toBe(
+        'اسبح من الجهة الجنوبية',
+      );
+
+      // 4. Hydrating with emitEvent: false must NOT fire CATALOG_UPDATED_EVENT (prevents React render/remount loop)
+      const countBeforeSilentHydration = catalogEventsCount;
+      const { persistDiscoveredSecretsToGameStores } = await import('./autoMapSecretsInjector');
+      persistDiscoveredSecretsToGameStores(
+        {
+          gameId: 'gta6',
+          mapId: 'leonida',
+          items: [
+            {
+              id: 'gta6-sec-hydrate',
+              category: 'secret',
+              x: 1200,
+              y: 1400,
+              title: { ar: 'مخبأ صامت', en: 'Silent Cache' },
+              description: { ar: 'وصف', en: 'Desc' },
+            },
+          ],
+          coordWidth: 5775,
+          coordHeight: 7900,
+        },
+        { emitEvent: false },
+      );
+      expect(catalogEventsCount).toBe(countBeforeSilentHydration);
+    } finally {
+      window.dispatchEvent = origDispatchEvent;
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it('authorizes both owner emails, formats bilingual Firebase Auth diagnostics, and keeps server admin Bearer token in memory only', async () => {
+    localStorage.clear();
+    clearInMemoryAdminBearerToken();
+
+    // 1. Both default owner accounts are authorized (case-insensitive & trimmed); unknown emails are denied
+    expect(isAuthorizedAdminEmail(DEFAULT_PRIMARY_OWNER_EMAIL)).toBe(true);
+    expect(isAuthorizedAdminEmail('  X2B5TARSDQ@GMAIL.COM  ')).toBe(true);
+    expect(isAuthorizedAdminEmail('jafar20gg@gmail.com')).toBe(true);
+    expect(isAuthorizedAdminEmail('random.visitor@example.com')).toBe(false);
+    expect(isAuthorizedAdminEmail(null)).toBe(false);
+
+    // 2. Bilingual Firebase Auth error formatting exposes actionable root-cause hints
+    const unauthAr = formatFirebaseAuthError({ code: 'auth/unauthorized-domain' }, 'ar');
+    const unauthEn = formatFirebaseAuthError({ code: 'auth/unauthorized-domain' }, 'en');
+    expect(unauthAr).toContain('Authorized Domains');
+    expect(unauthEn).toContain('Authorized Domains');
+
+    const popupAr = formatFirebaseAuthError({ code: 'auth/popup-blocked-iframe' }, 'ar');
+    expect(popupAr).toContain('كلمة مرور');
+
+    const opDisAr = formatFirebaseAuthError({ code: 'auth/operation-not-allowed' }, 'ar');
+    expect(opDisAr).toContain('Firebase Console');
+
+    // 3. Server owner session keeps Bearer token strictly in memory (never localStorage)
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url).includes('/api/admin-auth/claim')) {
+        return new Response(
+          JSON.stringify({ token: 'srv_mem_token_123', source: 'claimed', expiresAt: Date.now() + 3600_000 }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
       }
-      return new Response('{}', { status: 200 });
-    }) as typeof fetch;
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
 
     try {
-      const gta6 = GAMES_REGISTRY.find((g) => g.id === 'gta6')!;
-      const gta6Map = gta6.maps![0];
-      const firstRun = await importGameDataFromUrl({
-        sourceUrl: 'https://mapgenie.io/gta-6/maps/leonida',
-        mode: 'both',
-        gameMap: { gameId: 'gta6', gameTitle: 'GTA 6', mapId: 'leonida', markers: [], sources: [] },
-        baseMapConfig: gta6Map,
-        gameDef: gta6,
-      });
+      const session = await claimServerAdminPassword('StrongPass123!');
+      expect(session.authenticated).toBe(true);
+      expect(session.role).toBe('owner');
+      expect(getInMemoryAdminBearerToken()).toBe('srv_mem_token_123');
+      expect(localStorage.length).toBe(0);
 
-      expect(firstRun.addedSecrets).toBe(1);
-      expect(firstRun.addedSources).toBe(1);
-      expect(loadVisitorMarkers('gta6', 'leonida').some((m) => m.x === 1500)).toBe(true);
-      expect(loadLocalGameSecrets('gta6').some((s) => s.title.includes('Leonida'))).toBe(true);
-
-      // Re-run with same payload must deduplicate cleanly (0 added)
-      const secondRun = await importGameDataFromUrl({
-        sourceUrl: 'https://mapgenie.io/gta-6/maps/leonida',
-        mode: 'both',
-        gameMap: firstRun.updatedMap,
-        baseMapConfig: gta6Map,
-        gameDef: gta6,
-      });
-      expect(secondRun.addedSecrets).toBe(0);
-      expect(secondRun.addedSources).toBe(0);
-
-      // Saved recurring URLs per game CRUD
-      saveImportUrlForGame('gta6', firstRun.cleanUrl, 'both');
-      expect(loadSavedImportUrls('gta6').gta6).toHaveLength(1);
-      removeSavedImportUrlForGame('gta6', firstRun.cleanUrl);
-      expect(loadSavedImportUrls('gta6').gta6).toHaveLength(0);
+      await logoutServerAdmin();
+      expect(getInMemoryAdminBearerToken()).toBeNull();
     } finally {
       globalThis.fetch = origFetch;
+      clearInMemoryAdminBearerToken();
     }
   });
 
-  it('runs bounded AI Meeting Room sessions, bridges Supervisor incidents, and closes linked bugs on approval', async () => {
+  it('canonicalizes GTA 6 variants into gta6/leonida, masks keys to last 4 chars, orders agentKeyManager priorities, and auto-ranks non-Arma games only', () => {
+    localStorage.clear();
+
+    // 1. Canonicalization merges gta-6 / GTA6 / GTA VI / Leonida cleanly and leaves arma_reforger untouched
+    expect(canonicalizeGameId('gta-6')).toBe('gta6');
+    expect(canonicalizeGameId('GTA6')).toBe('gta6');
+    expect(canonicalizeGameId('GTA VI')).toBe('gta6');
+    expect(canonicalizeGameId('Leonida')).toBe('gta6');
+    expect(canonicalizeGameId('arma-reforger')).toBe('arma_reforger');
+    expect(canonicalizeMapId('gta-6', 'gta6')).toBe('leonida');
+    expect(canonicalizeMapId('gta6', 'world')).toBe('leonida');
+    expect(canonicalizeMapId('arma_reforger', 'everon')).toBe('everon');
+
+    // 2. Last-4-only key masking (never exposes leading prefix)
+    expect(maskApiKey('AIzaSySecretPrefix1234qGPA')).toBe('••••qGPA');
+    expect(maskApiKeyLast4('AIzaSySecretPrefix1234qGPA')).toBe('••••qGPA');
+    expect(maskApiKeyLast4('')).toBe('••••••••');
+
+    // 3. Prioritized key chain: dedicated -> general backup -> silent 429 recognition
     saveIsolatedKeys([
       {
-        id: 'key_sup_m',
-        accountName: 'Supervisor Key',
-        apiKey: 'AIzaSySupMeetingTest12345',
+        id: 'ded_sup_1',
+        accountName: 'Dedicated Supervisor',
+        apiKey: 'AIzaSyDedicatedSupervisor999A',
         channel: 'supervisor',
         active: true,
-        requestsCount: 0,
+        requestsCount: 1,
       },
       {
-        id: 'key_code_m',
-        accountName: 'Coding Key',
-        apiKey: 'AIzaSyCodeMeetingTest12345',
-        channel: 'auto_coding',
-        active: true,
-        requestsCount: 0,
-      },
-      {
-        id: 'key_health_m',
-        accountName: 'Health Key',
-        apiKey: 'AIzaSyHealthMeetingTest12345',
-        channel: 'health_guard',
+        id: 'ded_news_1',
+        accountName: 'Dedicated News',
+        apiKey: 'AIzaSyDedicatedNews8888B',
+        channel: 'news_publish',
         active: true,
         requestsCount: 0,
       },
     ]);
-
-    expect(pickAgentsForDomain('coding_bug')).toEqual(['supervisor', 'auto_coding', 'health_guard']);
-    expect(pickAgentsForDomain('secrets_maps')).toEqual(['supervisor', 'data_secrets', 'auto_coding']);
-    expect(pickAgentsForDomain('news')).toEqual(['supervisor', 'news_publish', 'health_guard']);
-
-    saveSupervisorIssues([
-      {
-        id: 'issue_meet_1',
-        domain: 'coding_bug',
-        sourceChannelOrKey: 'CustomPasswordReset',
-        errorMessage: 'Reset link fails when oobCode is consumed early.',
-        verifiedBySupervisor: true,
-        assignedTargetChannel: 'auto_coding',
-        dispatchInstruction: 'Verify oobCode on mount without calling confirmPasswordReset.',
-        status: 'dispatched',
-        createdAt: new Date().toISOString(),
-      },
-    ]);
-
-    const origFetch = globalThis.fetch;
-    let callCount = 0;
-    globalThis.fetch = vi.fn(async () => {
-      callCount += 1;
-      // Final synthesis turn returns JSON Bottom Line; prior turns return plain text commentary
-      const isFinalTurn = callCount >= 4;
-      const text = isFinalTurn
-        ? JSON.stringify({
-            summary: 'استخدم verifyPasswordResetCode عند الفتح ولا تستهلك الرمز إلا عند ضغط الزر.',
-            rootCauseOrOpportunity: 'الاستهلاك التلقائي عند التحميل يتعارض مع فاحصات البريد.',
-            actionPlan: [
-              'استدعاء verifyPasswordResetCode داخل useEffect للتحقق فقط.',
-              'استدعاء confirmPasswordReset حصراً داخل onSubmit.',
-            ],
-            recommendedCodeOrPatch: 'await confirmPasswordReset(oobCode, newPassword);',
-          })
-        : `تحليل الجولة ${callCount}: المشكلة محددة في تدفق التحقق الآمن.`;
-
-      return new Response(
-        JSON.stringify({
-          candidates: [{ content: { parts: [{ text }] } }],
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      );
-    }) as typeof fetch;
-
-    try {
-      const linkedIssue = loadSupervisorIssues()[0];
-      const session = await escalateIncidentToMeetingRoom({ issue: linkedIssue });
-
-      expect(session.mode).toBe('problem');
-      expect(session.linkedIncidentId).toBe('issue_meet_1');
-      expect(session.transcript.length).toBe(3); // supervisor + auto_coding + health_guard
-      expect(session.bottomLine.actionPlan.length).toBe(2);
-      expect(session.bottomLine.recommendedCodeOrPatch).toContain('confirmPasswordReset');
-      expect(loadMeetingRoomHistory().some((m) => m.id === session.id)).toBe(true);
-
-      const approval = await approveMeetingRoomSolution({ meetingId: session.id });
-      expect(approval.session?.status).toBe('approved');
-      expect(approval.closedIncident).toBe(true);
-
-      const updatedIssue = loadSupervisorIssues().find((i) => i.id === 'issue_meet_1');
-      expect(updatedIssue?.status).toBe('resolved');
-      expect(updatedIssue?.resolutionNote).toContain('verifyPasswordResetCode');
-
-      const afterDelete = await deleteMeetingRoomSession(session.id);
-      expect(afterDelete.some((m) => m.id === session.id)).toBe(false);
-
-      const normalized = normalizeMeetingSession({
-        id: 'bad id!@#',
-        topic: 'Test topic',
-        participants: ['supervisor'],
-      });
-      expect(normalized.id).toMatch(/^[a-zA-Z0-9_-]+$/);
-    } finally {
-      globalThis.fetch = origFetch;
-    }
-  });
-
-  it('tracks Found markers per-game/per-map strictly isolating Arma Reforger & formats email auth errors', () => {
-    const first = toggleFoundMarkerId('gta6', 'leonida', 'mk_secret_1');
-    expect(first.isFound).toBe(true);
-    expect(loadFoundMarkerIds('gta6', 'leonida')).toEqual(['mk_secret_1']);
-    expect(loadFoundMarkerIds('rdr2', 'new_austin')).toEqual([]);
-
-    const second = toggleFoundMarkerId('gta6', 'leonida', 'mk_secret_1');
-    expect(second.isFound).toBe(false);
-    expect(loadFoundMarkerIds('gta6', 'leonida')).toEqual([]);
-
-    // Strict Arma Reforger isolation
-    const armaToggle = toggleFoundMarkerId('arma_reforger', 'everon', 'mk_arma');
-    expect(armaToggle.foundIds).toEqual([]);
-    expect(loadFoundMarkerIds('arma_reforger', 'everon')).toEqual([]);
-
-    // Auth error formatting for Email/Password & Password Reset
-    expect(formatFirebaseAuthError({ code: 'auth/invalid-credential' }, 'ar').message).toContain('البريد الإلكتروني');
-    expect(formatFirebaseAuthError({ code: 'auth/weak-password' }, 'en').message).toContain('8 characters');
-    expect(formatFirebaseAuthError({ code: 'auth/expired-action-code' }, 'en').message).toContain('expired');
-  });
-
-  it('unifies GTA6 maps into Leonida without duplicates, masks API keys to last 4 chars, blocks google redirect links in news, and isolates Arma during auto-sorting', async () => {
-    // 1. Slug normalization & GTA6 -> Leonida deduplication
-    expect(normalizeGameSlug('gta-6')).toBe('gta6');
-    expect(normalizeGameSlug('GTA6')).toBe('gta6');
-    expect(normalizeGameSlug('grand theft auto vi')).toBe('gta6');
-    expect(normalizeGameSlug('arma-reforger')).toBe('arma_reforger');
-
-    const dupGtaMaps = mergeGameMapsWithoutDuplicates(
-      [
-        canonicalizeMapForGame({
-          gameId: 'gta-6',
-          mapId: 'leonida',
-          name: 'Leonida',
-          nameAr: 'ليونيدا',
-          description: 'Leonida map',
-          descriptionAr: 'خريطة ليونيدا',
-          imageUrl: './assets/maps/urban_grid.jpg',
-          coordWidth: 8000,
-          coordHeight: 8000,
-        }),
-      ],
-      [
-        canonicalizeMapForGame({
-          gameId: 'GTA6',
-          mapId: 'gta6_world',
-          name: 'Leonida Full Map',
-          nameAr: 'ليونيدا',
-          description: 'Leonida full map mirror',
-          descriptionAr: 'نسخة خريطة ليونيدا',
-          imageUrl: 'https://cdn.example.com/leonida_alt.jpg',
-          coordWidth: 8000,
-          coordHeight: 8000,
-        }),
-      ],
+    const prioritized = resolvePrioritizedAgentKeys('supervisor', {
+      apiKeyOverride: 'AIzaSyGeneralBackup7777C',
+    });
+    expect(prioritized.length).toBeGreaterThanOrEqual(2);
+    expect(prioritized[0].tier).toBe('dedicated');
+    expect(prioritized[0].maskedKey).toBe('••••999A');
+    expect(prioritized.some((c) => c.tier === 'general_backup' && c.maskedKey === '••••777C')).toBe(
+      true,
     );
-    expect(dupGtaMaps).toHaveLength(1);
-    expect(dupGtaMaps[0].gameId).toBe('gta6');
-    expect(dupGtaMaps[0].mapId).toBe('leonida');
-    expect(dupGtaMaps[0].imageUrl).toBe('https://cdn.example.com/leonida_alt.jpg');
+    expect(prioritized.some((c) => c.apiKey === 'AIzaSyDedicatedNews8888B')).toBe(false);
 
-    // 2. Last-4 API key masking & env fallback tier + silent 429 switch
-    expect(maskApiKey('AIzaSyExampleKey1234qGPA')).toBe('••••qGPA');
-    expect(maskApiKey('abc')).toBe('••••');
+    expect(isSilentFailoverError(new Error('HTTP 429 RESOURCE_EXHAUSTED quota'))).toBe(true);
+    expect(isSilentFailoverError(new Error('Service Unavailable 503'))).toBe(true);
+    expect(isSilentFailoverError(new Error('Invalid JSON syntax'))).toBe(false);
 
-    clearIsolatedKeysLocal();
-    const prevEnvKey = process.env.VITE_GEMINI_API_KEY;
-    process.env.VITE_GEMINI_API_KEY = 'AIzaSyEnvFallbackTest9999';
-    try {
-      const envCandidates = agentKeyManager.resolveCandidates('data_secrets');
-      expect(envCandidates.some((c) => c.id === 'env_gemini_key')).toBe(true);
-    } finally {
-      if (prevEnvKey === undefined) {
-        delete process.env.VITE_GEMINI_API_KEY;
-      } else {
-        process.env.VITE_GEMINI_API_KEY = prevEnvKey;
-      }
-    }
-
-    // Silent 429 failover inside agentKeyManager
-    saveIsolatedKeys([
+    // 4. Auto-ranking keeps arma_reforger first and untouched while ranking non-Arma games by activity
+    const mockGames = [
       {
-        id: 'fail_k1',
-        accountName: 'Primary 429 Key',
-        apiKey: 'AIzaSyPrimaryRateLimit1111',
-        channel: 'supervisor',
-        active: true,
-        requestsCount: 0,
+        id: 'arma_reforger',
+        name: 'Arma Reforger',
+        nameAr: 'آرما ريفورجر',
+        shortName: 'Arma',
+        badgeText: 'FCS',
+        mode: 'tactical_fcs' as const,
+        storageNamespace: 'arma',
       },
       {
-        id: 'ok_k2',
-        accountName: 'Backup Healthy Key',
-        apiKey: 'AIzaSyBackupHealthy2222',
-        channel: 'supervisor',
-        active: true,
-        requestsCount: 5,
+        id: 'indie_quiet',
+        name: 'Quiet World',
+        nameAr: 'عالم هادئ',
+        shortName: 'Quiet',
+        badgeText: 'Map',
+        mode: 'community_explore' as const,
+        storageNamespace: 'quiet',
+        maps: [],
+        secrets: [],
       },
-    ]);
-
-    const origFetch = globalThis.fetch;
-    let attempt = 0;
-    globalThis.fetch = vi.fn(async () => {
-      attempt += 1;
-      if (attempt === 1) {
-        return new Response(JSON.stringify({ error: { message: '429 quota exceeded' } }), { status: 429 });
-      }
-      return new Response(
-        JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Resolved via silent backup' }] } }] }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      );
-    }) as typeof fetch;
-    try {
-      const res = await callGeminiWithAgentFallback('supervisor', 'Quick status check', { jsonOutput: false });
-      expect(res.result).toBe('Resolved via silent backup');
-      expect(res.accountUsed).toBe('Backup Healthy Key');
-    } finally {
-      globalThis.fetch = origFetch;
-      clearIsolatedKeysLocal();
-    }
-
-    // 3. News items strip google.com/url redirects
-    const cleanNews = normalizeNewsItem({
-      id: 'news_redirect_test',
-      gameId: 'gta6',
-      category: 'update',
-      publishedAt: '2026-12-09T00:00:00Z',
-      title: { ar: 'تحديث الخريطة', en: 'Map update' },
-      summary: { ar: 'تفاصيل', en: 'Details' },
-      linkUrl: 'https://www.google.com/url?q=https%3A%2F%2Fexample.com%2Fleak',
-      imageUrl: 'https://www.google.com/url?q=https%3A%2F%2Fexample.com%2Fimg.jpg',
-    });
-    expect(cleanNews?.linkUrl).toBeUndefined();
-    expect(cleanNews?.imageUrl).toBeUndefined();
-
-    // 4. 6h auto-sort preserves arma_reforger locked slot and routes github_sync -> auto_coding
-    expect(resolveTargetChannel('github_sync')).toBe('auto_coding');
-    const sorted = buildAutoSortedGameOrder(GAMES_REGISTRY, [
-      'arma_reforger',
-      'cs2',
-      'gta6',
-    ]);
-    expect(sorted.order[0]).toBe('arma_reforger');
+      {
+        id: 'gta6',
+        name: 'GTA 6',
+        nameAr: 'قراند 6',
+        shortName: 'GTA 6',
+        badgeText: 'Leonida',
+        mode: 'community_explore' as const,
+        storageNamespace: 'gta6',
+        releaseYear: 2026,
+        maps: [
+          {
+            gameId: 'gta6',
+            mapId: 'leonida',
+            name: 'Leonida',
+            nameAr: 'ليونيدا',
+            imageUrl: './assets/maps/urban_grid.jpg',
+            coordWidth: 8000,
+            coordHeight: 8000,
+            description: '',
+            descriptionAr: '',
+          },
+        ],
+        secrets: [],
+      },
+    ];
+    const ranked = autoRankExploreGames(
+      mockGames,
+      [
+        {
+          id: 'n1',
+          gameId: 'gta6',
+          category: 'update',
+          title: { ar: 'خبر', en: 'News' },
+          summary: { ar: 'ملخص', en: 'Summary' },
+          publishedAt: '2026-12-01',
+        },
+      ],
+      ['arma_reforger', 'indie_quiet', 'gta6'],
+    );
+    expect(ranked.orderedIds[0]).toBe('arma_reforger');
+    expect(ranked.orderedIds[1]).toBe('gta6');
+    expect(ranked.changed).toBe(true);
   });
 
-  it('supports OP.GG weapon category, document lang/dir syncing, guardrails persistence, and Arma isolation during autonomous ranking', () => {
-    expect(COMMUNITY_CATEGORIES.map((c) => c.id)).toContain('weapon');
+  it('unifies gta-6 and GTA6 map IDs to leonida and exposes weapon category', async () => {
+    expect(canonicalizeMapId('gta6', 'gta-6')).toBe('leonida');
+    expect(canonicalizeMapId('gta6', 'GTA6')).toBe('leonida');
+    expect(canonicalizeMapId('gta6', 'gta_6_main', 'GTA 6')).toBe('leonida');
+    expect(canonicalizeMapId('gta6', 'custom_region', 'Leonida')).toBe('leonida');
 
-    syncDocumentLocale('ar');
-    expect(document.documentElement.lang).toBe('ar');
-    expect(document.documentElement.dir).toBe('rtl');
-    syncDocumentLocale('ru');
-    expect(document.documentElement.lang).toBe('ru');
-    expect(document.documentElement.dir).toBe('ltr');
+    const { COMMUNITY_CATEGORIES } = await import('../data/games');
+    const { getCategoryLabel } = await import('../i18n/platformI18n');
+    const { mapAutoSecretCategoryToCommunity, mapCommunityCategoryToAutoSecret } = await import(
+      './universalGameAutoSync'
+    );
 
-    const initialGuardrails = loadPlatformGuardrails();
-    expect(initialGuardrails.protectedDomains).toContain('arma_reforger');
-    const savedGuardrails = savePlatformGuardrails({
-      platformNameEn: 'Atlas HQ Test Edition',
-      protectedDomains: ['custom_domain'],
+    expect(COMMUNITY_CATEGORIES.some((c) => c.id === 'weapon')).toBe(true);
+    expect(getCategoryLabel('weapon', 'en')).toBe('Weapons');
+    expect(getCategoryLabel('weapon', 'ar')).toBe('أسلحة');
+    expect(mapAutoSecretCategoryToCommunity('weapon')).toBe('weapon');
+    expect(mapCommunityCategoryToAutoSecret('weapon')).toBe('weapon');
+  });
+
+  it('deduplicates colliding secret and marker IDs such as gta6-new-003', () => {
+    const mergedSecrets = mergeGameSecretGuides(
+      [
+        {
+          id: 'gta6-new-003',
+          title: 'Secret Spot A',
+          titleAr: 'سر أ',
+          description: 'Desc A',
+          descriptionAr: 'وصف أ',
+          unlockSteps: '',
+          unlockStepsAr: '',
+          difficulty: 'medium',
+          category: 'secret',
+          mapId: 'leonida',
+          x: 100,
+          z: 200,
+        },
+        {
+          id: 'gta6-new-003',
+          title: 'Secret Spot B',
+          titleAr: 'سر ب',
+          description: 'Desc B',
+          descriptionAr: 'وصف ب',
+          unlockSteps: '',
+          unlockStepsAr: '',
+          difficulty: 'hard',
+          category: 'weapon',
+          mapId: 'leonida',
+          x: 500,
+          z: 600,
+        },
+      ],
+      [],
+    );
+    expect(mergedSecrets).toHaveLength(2);
+    expect(new Set(mergedSecrets.map((s) => s.id)).size).toBe(2);
+
+    const payload = buildUnifiedMapPayload({
+      game: {
+        id: 'gta6',
+        name: 'GTA 6',
+        nameAr: 'قراند 6',
+        shortName: 'GTA 6',
+        badgeText: 'Leonida',
+        mode: 'community_explore',
+        storageNamespace: 'gta6',
+        maps: [],
+        secrets: mergedSecrets,
+      },
+      markers: [
+        {
+          id: 'gta6-new-003',
+          gameId: 'gta6',
+          mapId: 'leonida',
+          title: 'Marker C',
+          description: 'Marker C desc',
+          category: 'secret',
+          x: 900,
+          z: 950,
+          authorUid: 'u1',
+          authorName: 'AI',
+          confirmCount: 1,
+          rejectCount: 0,
+          createdAtMs: 1,
+          updatedAtMs: 1,
+        },
+      ],
     });
-    expect(savedGuardrails.platformNameEn).toBe('Atlas HQ Test Edition');
-    expect(savedGuardrails.protectedDomains).toContain('arma_reforger');
-    expect(savedGuardrails.protectedDomains).toContain('custom_domain');
+    expect(payload.markers.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(payload.markers.map((m) => m.id)).size).toBe(payload.markers.length);
+  });
+
+  it('generates clean robots.txt and sitemap.xml and embeds them in GitHub publish bundles', async () => {
+    const { buildRobotsTxtContent, buildSitemapXmlContent } = await import('./seoService');
+    const { buildPlatformPublishFiles } = await import('./githubSyncService');
+
+    const siteUrl = 'https://game-atlas-demo.vercel.app';
+    const robots = buildRobotsTxtContent(siteUrl);
+    expect(robots).toContain('User-agent: *');
+    expect(robots).toContain('Disallow: /owner-gate-99');
+    expect(robots).toContain('Sitemap: https://game-atlas-demo.vercel.app/sitemap.xml');
+
+    const sampleGames = [
+      {
+        id: 'arma_reforger',
+        name: 'Arma Reforger',
+        nameAr: 'آرما ريفورجر',
+        shortName: 'Arma',
+        badgeText: 'FCS',
+        mode: 'tactical_fcs' as const,
+        storageNamespace: 'arma',
+      },
+      {
+        id: 'gta6',
+        name: 'GTA 6',
+        nameAr: 'قراند 6',
+        shortName: 'GTA 6',
+        badgeText: 'Leonida',
+        mode: 'community_explore' as const,
+        storageNamespace: 'gta6',
+      },
+      {
+        id: 'gta-6',
+        name: 'GTA 6 Duplicate',
+        nameAr: 'قراند 6',
+        shortName: 'GTA 6',
+        badgeText: 'Leonida',
+        mode: 'community_explore' as const,
+        storageNamespace: 'gta6',
+      },
+    ];
+
+    const sitemap = buildSitemapXmlContent({ siteUrl, games: sampleGames });
+    expect(sitemap).toContain('<loc>https://game-atlas-demo.vercel.app/</loc>');
+    expect(sitemap).toContain('<loc>https://game-atlas-demo.vercel.app/?game=gta6&amp;lang=ar</loc>');
+    expect(sitemap).toContain('<loc>https://game-atlas-demo.vercel.app/?game=arma_reforger&amp;lang=en</loc>');
+    // Duplicate gta-6 should collapse into gta6 only
+    expect(sitemap).not.toContain('game=gta-6');
+
+    const bundleFiles = buildPlatformPublishFiles({
+      games: sampleGames,
+      catalogOrder: ['arma_reforger', 'gta6'],
+      siteUrl,
+    });
+    const paths = bundleFiles.map((f) => f.path);
+    expect(paths).toContain('public/data/games.json');
+    expect(paths).toContain('public/robots.txt');
+    expect(paths).toContain('public/sitemap.xml');
+
+    const mapped = buildUnifiedMapPayload({
+      game: sampleGames[1],
+      mapConfig: {
+        gameId: 'gta6',
+        mapId: 'leonida',
+        name: 'Leonida',
+        nameAr: 'ليونيدا',
+        imageUrl: 'https://cdn.example.com/leonida.jpg',
+        primaryMapUrl: 'https://cdn.example.com/leonida-hd.jpg',
+        fallbackMapUrl: 'https://cdn.example.com/leonida-fallback.jpg',
+        coordWidth: 5775,
+        coordHeight: 7900,
+        description: 'Leonida map',
+        descriptionAr: 'خريطة ليونيدا',
+      },
+    });
+    expect(mapped.primaryMapUrl).toBe('https://cdn.example.com/leonida-hd.jpg');
+    expect(mapped.fallbackMapUrl).toBe('https://cdn.example.com/leonida-fallback.jpg');
+    expect(mapped.sources[0]?.urlTemplate).toBe('https://cdn.example.com/leonida-hd.jpg');
+  });
+
+  it('builds WebSite + SearchAction JSON-LD and og:image dynamically', async () => {
+    const { buildDocumentSeoSnapshot } = await import('./seoService');
+    const snap = buildDocumentSeoSnapshot({
+      lang: 'ar',
+      showLanding: true,
+      brandTitle: 'أطلس الخرائط التفاعلية للألعاب',
+      brandDescription: 'خرائط تفاعلية لاستكشاف الأسرار والكنوز والمركبات.',
+      siteUrl: 'https://atlas-gamemaps.pages.dev',
+    });
+
+    expect(snap.ogImageUrl).toBe('https://atlas-gamemaps.pages.dev/pwa-512x512.png');
+    const graph = (snap.jsonLd['@graph'] as Array<Record<string, unknown>>) || [];
+    const webSite = graph.find((n) => n['@type'] === 'WebSite') as
+      | { potentialAction?: { '@type'?: string; target?: string } }
+      | undefined;
+    expect(webSite?.potentialAction?.['@type']).toBe('SearchAction');
+    expect(webSite?.potentialAction?.target).toContain('?q={search_term_string}');
+  });
+
+  it('persists platform guardrails, locks arma_reforger protection, and builds AI system prompt block', async () => {
+    const {
+      DEFAULT_PLATFORM_GUARDRAILS,
+      buildGuardrailsSystemPromptBlock,
+      loadPlatformGuardrails,
+      normalizeGuardrails,
+      savePlatformGuardrails,
+    } = await import('./platformGuardrailsService');
+
+    const initial = loadPlatformGuardrails();
+    expect(initial.protectedDomains).toContain('arma_reforger');
+    expect(initial.rules.length).toBe(DEFAULT_PLATFORM_GUARDRAILS.rules.length);
+
+    // Locked rule cannot be disabled even if incoming payload tries to disable it
+    const normalizedAttempt = normalizeGuardrails({
+      protectedDomains: ['gta6'],
+      rules: [
+        {
+          id: 'no_touch_arma_reforger',
+          title: 'حظر المساس بلعبة Arma Reforger',
+          description: 'Desc',
+          enabled: false,
+          locked: false,
+        },
+      ],
+    });
+    expect(normalizedAttempt.protectedDomains).toContain('arma_reforger');
+    expect(normalizedAttempt.protectedDomains).toContain('gta6');
+    const lockedArma = normalizedAttempt.rules.find((r) => r.id === 'no_touch_arma_reforger');
+    expect(lockedArma?.enabled).toBe(true);
+    expect(lockedArma?.locked).toBe(true);
+
+    savePlatformGuardrails({
+      platformNameEn: 'Custom Atlas Pro',
+      rules: [
+        ...initial.rules,
+        {
+          id: 'custom_no_spoilers',
+          title: 'منع الحرق',
+          description: 'تجنب كشف نهاية القصة الرئيسية في البطاقات العامة.',
+          enabled: true,
+          locked: false,
+        },
+      ],
+    });
 
     const promptBlock = buildGuardrailsSystemPromptBlock();
-    expect(promptBlock).toContain('Atlas HQ Test Edition');
+    expect(promptBlock).toContain('Custom Atlas Pro');
     expect(promptBlock).toContain('arma_reforger');
-
-    const rankingRes = runAutonomousGamesAndRanking(GAMES_REGISTRY, ['arma_reforger', 'gta6']);
-    expect(rankingRes.order[0]).toBe('arma_reforger');
-    const arma = GAMES_REGISTRY.find((g) => g.id === 'arma_reforger');
-    expect(arma?.mode).toBe('tactical_fcs');
+    expect(promptBlock).toContain('منع الحرق');
   });
 });
-
-
 

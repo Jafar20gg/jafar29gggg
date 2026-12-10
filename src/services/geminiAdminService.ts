@@ -8,9 +8,14 @@ import {
 } from '../types';
 import { sanitizeBackupSources } from './mapImageService';
 import { normalizeNewsItem } from './staticDataService';
+import { recordExternalAiActivity } from './aiWorkspaceService';
+import {
+  runChannelWithServerFallback,
+  stripJsonCodeFence,
+} from './strictIsolatedAgentHub';
 
 const GEMINI_FREE_MODEL = 'gemini-4-hydrogen';
-const GEMINI_FALLBACK_FREE_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_FALLBACK_FREE_MODEL = 'gemini-3.1-flash-lite';
 
 const ALLOWED_CATEGORIES: readonly CommunityMarkerCategory[] = [
   'secret',
@@ -118,7 +123,7 @@ export async function generateContentWithResilientRetry(
 }
 
 export interface GenerateNewsParams {
-  apiKey: string;
+  apiKey?: string;
   gameId: string;
   gameName: string;
   topicPrompt: string;
@@ -128,70 +133,71 @@ export interface GenerateNewsParams {
 export async function generateGameNewsWithGemini(
   params: GenerateNewsParams,
 ): Promise<GameNewsItem[]> {
-  const ai = createGeminiClient(params.apiKey);
   const count = Math.max(1, Math.min(4, params.count || 2));
   const today = new Date().toISOString().slice(0, 10);
 
-  const response = await generateContentWithResilientRetry(ai, {
+  const promptText = [
+    `You are an editorial assistant for an interactive game-maps platform.`,
+    `Create ${count} crisp, headline-only game news/update items for "${params.gameName}" (gameId: "${params.gameId}").`,
+    `Topic / Focus: ${params.topicPrompt || 'Recent secret locations, treasures, rare vehicles/mounts, and player map guides.'}`,
+    `Date: ${today}.`,
+    `Translate EVERY title and summary accurately into ALL 5 languages: ar (Arabic), en (English), fr (French), es (Spanish), tr (Turkish).`,
+    `Keep titles under 70 characters (punchy headline style) and summaries as a single compact brief note under 95 characters (no long articles). Strictly omit linkUrl and never include external URLs.`,
+    `Return valid JSON matching {"items": [{"category": "update|event|promo|secret|guide", "title": {"ar":"","en":"","fr":"","es":"","tr":""}, "summary": {"ar":"","en":"","fr":"","es":"","tr":""}}]}.`,
+  ].join('\n');
+
+  const { result, accountUsed } = await runChannelWithServerFallback('news_publish', promptText, {
     model: GEMINI_FREE_MODEL,
-    contents: [
-      `You are an editorial assistant for an interactive game-maps platform.`,
-      `Create ${count} crisp, headline-only game news/update items for "${params.gameName}" (gameId: "${params.gameId}").`,
-      `Topic / Focus: ${params.topicPrompt || 'Recent secret locations, treasures, rare vehicles/mounts, and player map guides.'}`,
-      `Date: ${today}.`,
-      `Translate EVERY title and summary accurately into ALL 6 languages: ar (Arabic), en (English), fr (French), es (Spanish), tr (Turkish), ru (Russian).`,
-      `Keep titles under 70 characters (punchy headline style) and summaries as a single compact brief note under 95 characters (no long articles). Strictly omit linkUrl and never include external URLs.`,
-    ].join('\n'),
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
+    apiKeyOverride: params.apiKey,
+    allowLegacyFallback: true,
+    allowServerFallback: true,
+    jsonOutput: true,
+    responseSchema: {
+      type: Type.OBJECT,
+      properties: {
+        items: {
+          type: Type.ARRAY,
           items: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                category: {
-                  type: Type.STRING,
-                  enum: ['update', 'event', 'promo', 'secret', 'guide'],
-                },
-                title: {
-                  type: Type.OBJECT,
-                  properties: {
-                    ar: { type: Type.STRING },
-                    en: { type: Type.STRING },
-                    fr: { type: Type.STRING },
-                    es: { type: Type.STRING },
-                    tr: { type: Type.STRING },
-                    ru: { type: Type.STRING },
-                  },
-                  required: ['ar', 'en', 'fr', 'es', 'tr', 'ru'],
-                },
-                summary: {
-                  type: Type.OBJECT,
-                  properties: {
-                    ar: { type: Type.STRING },
-                    en: { type: Type.STRING },
-                    fr: { type: Type.STRING },
-                    es: { type: Type.STRING },
-                    tr: { type: Type.STRING },
-                    ru: { type: Type.STRING },
-                  },
-                  required: ['ar', 'en', 'fr', 'es', 'tr', 'ru'],
-                },
+            type: Type.OBJECT,
+            properties: {
+              category: {
+                type: Type.STRING,
+                enum: ['update', 'event', 'promo', 'secret', 'guide'],
               },
-              required: ['category', 'title', 'summary'],
+              title: {
+                type: Type.OBJECT,
+                properties: {
+                  ar: { type: Type.STRING },
+                  en: { type: Type.STRING },
+                  fr: { type: Type.STRING },
+                  es: { type: Type.STRING },
+                  tr: { type: Type.STRING },
+                },
+                required: ['ar', 'en', 'fr', 'es', 'tr'],
+              },
+              summary: {
+                type: Type.OBJECT,
+                properties: {
+                  ar: { type: Type.STRING },
+                  en: { type: Type.STRING },
+                  fr: { type: Type.STRING },
+                  es: { type: Type.STRING },
+                  tr: { type: Type.STRING },
+                },
+                required: ['ar', 'en', 'fr', 'es', 'tr'],
+              },
             },
+            required: ['category', 'title', 'summary'],
           },
         },
-        required: ['items'],
       },
+      required: ['items'],
     },
   });
 
-  const text = response.text?.trim() || '{}';
-  const parsed = JSON.parse(text) as { items?: Array<Record<string, unknown>> };
+  const parsed = JSON.parse(stripJsonCodeFence(result || '{}')) as {
+    items?: Array<Record<string, unknown>>;
+  };
   const rawList = Array.isArray(parsed.items) ? parsed.items : [];
 
   const out: GameNewsItem[] = [];
@@ -218,11 +224,17 @@ export async function generateGameNewsWithGemini(
   if (out.length === 0) {
     throw new Error('Gemini returned no valid news items.');
   }
+  recordExternalAiActivity({
+    agentChannel: 'news_publish',
+    summary: `نشر ${out.length} خبر بـ 5 لغات للعبة ${params.gameName} (${accountUsed})`,
+    content: out.map((x) => x.title.ar || x.title.en).join(' · '),
+    status: 'completed',
+  });
   return out;
 }
 
 export interface SuggestMapUpdatesParams {
-  apiKey: string;
+  apiKey?: string;
   gameId: string;
   gameName: string;
   mapId: string;
@@ -235,63 +247,62 @@ export interface SuggestMapUpdatesParams {
 export async function suggestMarkersAndSourcesWithGemini(
   params: SuggestMapUpdatesParams,
 ): Promise<GeminiSuggestionResult> {
-  const ai = createGeminiClient(params.apiKey);
+  const promptText = [
+    `You assist the owner of a game discovery map platform.`,
+    `Game: "${params.gameName}" (id: "${params.gameId}"), Map: "${params.mapName}" (id: "${params.mapId}").`,
+    `Map coordinate space: x in [0, ${Math.min(10000, params.coordWidth)}], z in [0, ${Math.min(10000, params.coordHeight)}].`,
+    `Owner request: ${params.promptHint || 'Suggest 3 to 5 interesting exploration markers (secrets, treasures, rare spots) with clear descriptions and how-to-reach guides.'}`,
+    `Return valid JSON with suggestedMarkers (category in secret|treasure|mystery|rare_vehicle|weapon|container_poi) and optional suggestedSources (only well-known HTTPS community map URLs if relevant, otherwise empty array).`,
+  ].join('\n');
 
-  const response = await generateContentWithResilientRetry(ai, {
+  const { result, accountUsed } = await runChannelWithServerFallback('data_secrets', promptText, {
     model: GEMINI_FREE_MODEL,
-    contents: [
-      `You assist the owner of a game discovery map platform.`,
-      `Game: "${params.gameName}" (id: "${params.gameId}"), Map: "${params.mapName}" (id: "${params.mapId}").`,
-      `Map coordinate space: x in [0, ${Math.min(10000, params.coordWidth)}], z in [0, ${Math.min(10000, params.coordHeight)}].`,
-      `Owner request: ${params.promptHint || 'Suggest 3 to 5 interesting exploration markers (secrets, treasures, rare spots) with clear descriptions and how-to-reach guides.'}`,
-      `Return valid JSON with suggestedMarkers (category in secret|treasure|mystery|rare_vehicle|weapon|container_poi) and optional suggestedSources (only well-known HTTPS community map URLs if relevant, otherwise empty array).`,
-    ].join('\n'),
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          suggestedMarkers: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                title: { type: Type.STRING },
-                description: { type: Type.STRING },
-                accessGuide: { type: Type.STRING },
-                category: {
-                  type: Type.STRING,
-                  enum: ['secret', 'treasure', 'mystery', 'rare_vehicle', 'weapon', 'container_poi'],
-                },
-                x: { type: Type.NUMBER },
-                z: { type: Type.NUMBER },
+    apiKeyOverride: params.apiKey,
+    allowLegacyFallback: true,
+    allowServerFallback: true,
+    jsonOutput: true,
+    responseSchema: {
+      type: Type.OBJECT,
+      properties: {
+        suggestedMarkers: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              description: { type: Type.STRING },
+              accessGuide: { type: Type.STRING },
+              category: {
+                type: Type.STRING,
+                enum: ['secret', 'treasure', 'mystery', 'rare_vehicle', 'weapon', 'container_poi'],
               },
-              required: ['title', 'description', 'category', 'x', 'z'],
+              x: { type: Type.NUMBER },
+              z: { type: Type.NUMBER },
             },
-          },
-          suggestedSources: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                sourceType: {
-                  type: Type.STRING,
-                  enum: ['image_url', 'xyz_tiles', 'iframe_embed'],
-                },
-                sourceUrl: { type: Type.STRING },
-                label: { type: Type.STRING },
-              },
-              required: ['sourceType', 'sourceUrl'],
-            },
+            required: ['title', 'description', 'category', 'x', 'z'],
           },
         },
-        required: ['suggestedMarkers'],
+        suggestedSources: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              sourceType: {
+                type: Type.STRING,
+                enum: ['image_url', 'xyz_tiles', 'iframe_embed'],
+              },
+              sourceUrl: { type: Type.STRING },
+              label: { type: Type.STRING },
+            },
+            required: ['sourceType', 'sourceUrl'],
+          },
+        },
       },
+      required: ['suggestedMarkers'],
     },
   });
 
-  const text = response.text?.trim() || '{}';
-  const parsed = JSON.parse(text) as {
+  const parsed = JSON.parse(stripJsonCodeFence(result || '{}')) as {
     suggestedMarkers?: Array<Record<string, unknown>>;
     suggestedSources?: MapBackupSource[];
   };
@@ -322,6 +333,13 @@ export async function suggestMarkersAndSourcesWithGemini(
     .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
   const suggestedSources = sanitizeBackupSources(parsed.suggestedSources || []);
+
+  recordExternalAiActivity({
+    agentChannel: 'data_secrets',
+    summary: `اقتراح ${suggestedMarkers.length} علامة و ${suggestedSources.length} مصدر لخريطة ${params.mapName} (${accountUsed})`,
+    content: suggestedMarkers.map((m) => m.title).join(' · '),
+    status: 'completed',
+  });
 
   return {
     suggestedMarkers,

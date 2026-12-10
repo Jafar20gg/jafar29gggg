@@ -17,7 +17,11 @@ import {
   buildStaticNewsJson,
   getStaticMapJsonPath,
 } from './staticDataService';
-import { supervisorInspectAndDispatch } from './supervisorAgent';
+import {
+  buildRobotsTxtContent,
+  buildSitemapXmlContent,
+  resolveEffectiveSiteUrl,
+} from './seoService';
 
 export interface RepoFilePayload {
   path: string;
@@ -206,20 +210,10 @@ export async function publishRepoFilesAtomically(
       filesCount: files.length,
     };
   } catch (err) {
-    const errorMsg = err instanceof Error ? err.message : 'GitHub publish failed.';
-    void supervisorInspectAndDispatch({
-      domain: 'github_sync',
-      sourceChannelOrKey: `${owner}/${repo}@${branch}`,
-      errorMessage: errorMsg,
-      contextDetails: `Atomic GitHub push failed for ${files.length} file(s)`,
-      autoTriggerFix: false,
-    }).catch(() => {
-      // Never let supervisor logging interfere with return result
-    });
     return {
       ok: false,
       filesCount: 0,
-      error: errorMsg,
+      error: err instanceof Error ? err.message : 'GitHub publish failed.',
     };
   }
 }
@@ -241,6 +235,7 @@ export interface BundlePublishInput {
   changedMap?: MapBundlePayload | null;
   changedMaps?: MapBundlePayload[];
   commitMessage?: string;
+  siteUrl?: string;
 }
 
 export function toPublicRepoJsonPath(relativeOrDataPath: string): string {
@@ -248,7 +243,11 @@ export function toPublicRepoJsonPath(relativeOrDataPath: string): string {
   return clean.startsWith('public/') ? clean : `public/${clean}`;
 }
 
-export function buildPlatformPublishFiles(input: Omit<BundlePublishInput, 'settings' | 'token' | 'commitMessage'>): RepoFilePayload[] {
+export function buildPlatformPublishFiles(
+  input: Omit<BundlePublishInput, 'settings' | 'token' | 'commitMessage'> & {
+    settings?: GitHubSyncSettings;
+  },
+): RepoFilePayload[] {
   const files: RepoFilePayload[] = [];
   const seenPaths = new Set<string>();
   const effectiveAdsConfig =
@@ -299,6 +298,25 @@ export function buildPlatformPublishFiles(input: Omit<BundlePublishInput, 'setti
       ),
     });
   }
+
+  const resolvedSiteUrl = resolveEffectiveSiteUrl({
+    customUrl: input.siteUrl,
+    githubCfg: input.settings,
+  });
+  files.push({
+    path: 'public/robots.txt',
+    content: buildRobotsTxtContent(resolvedSiteUrl),
+  });
+  seenPaths.add('public/robots.txt');
+  files.push({
+    path: 'public/sitemap.xml',
+    content: buildSitemapXmlContent({
+      siteUrl: resolvedSiteUrl,
+      games: input.games,
+      newsItems: input.newsItems,
+    }),
+  });
+  seenPaths.add('public/sitemap.xml');
 
   return files;
 }

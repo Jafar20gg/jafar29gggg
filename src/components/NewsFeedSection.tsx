@@ -15,7 +15,7 @@ import {
   getPlatformText,
   isRtlLocale,
   pickLocalizedText,
-} from '../i18n';
+} from '../i18n/platformI18n';
 import { resolveRelativeAssetUrl } from '../services/staticDataService';
 
 interface NewsFeedSectionProps {
@@ -159,6 +159,8 @@ export const NewsFeedSection: React.FC<NewsFeedSectionProps> = ({
                     <img
                       src={resolvedThumb}
                       alt={titleText}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() =>
                         setFailedImages((prev) => ({ ...prev, [item.id]: true }))
@@ -253,6 +255,8 @@ export const NewsFeedSection: React.FC<NewsFeedSectionProps> = ({
                 <img
                   src={resolveRelativeAssetUrl(activeBriefItem.imageUrl)}
                   alt={pickLocalizedText(activeBriefItem.title, locale)}
+                  loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />

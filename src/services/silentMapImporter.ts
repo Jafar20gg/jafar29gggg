@@ -25,7 +25,7 @@ export interface MapSource {
 
 export interface SecretMarker {
   id: string;
-  category: 'secret_location' | 'treasure' | 'rare_vehicle' | 'weapon' | 'easter_egg' | 'boss';
+  category: 'secret_location' | 'treasure' | 'rare_vehicle' | 'easter_egg' | 'boss';
   specialty: string;
   x: number;
   y: number;
@@ -219,7 +219,6 @@ export function mapSecretCategoryToCommunity(
   if (norm === 'treasure') return 'treasure';
   if (norm === 'rare_vehicle' || norm === 'vehicle') return 'rare_vehicle';
   if (norm === 'easter_egg' || norm === 'mystery') return 'mystery';
-  if (norm === 'weapon' || norm === 'armory' || norm === 'gun') return 'weapon';
   if (norm === 'boss' || norm === 'container_poi' || norm === 'poi') return 'container_poi';
   return 'secret';
 }
@@ -240,7 +239,6 @@ export function secretMarkerToCommunityMarker(
     ...(item.title?.fr ? { fr: item.title.fr } : {}),
     ...(item.title?.es ? { es: item.title.es } : {}),
     ...(item.title?.tr ? { tr: item.title.tr } : {}),
-    ...(item.title?.ru ? { ru: item.title.ru } : {}),
   };
   const localizedDescription: LocalizedTextMap = {
     en: descEn,
@@ -248,7 +246,6 @@ export function secretMarkerToCommunityMarker(
     ...(item.description?.fr ? { fr: item.description.fr } : {}),
     ...(item.description?.es ? { es: item.description.es } : {}),
     ...(item.description?.tr ? { tr: item.description.tr } : {}),
-    ...(item.description?.ru ? { ru: item.description.ru } : {}),
   };
   const now = Date.now() - index;
   const category = mapSecretCategoryToCommunity(item.category);

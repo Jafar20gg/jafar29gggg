@@ -23,7 +23,7 @@ import { syncPlatformBundleToGitHub } from './githubSyncService';
 import { sanitizeBackupSources } from './mapImageService';
 import type { FailoverSwitchEvent } from './multiSourceService';
 import { updateMarkerModerationCloud } from './communityMarkersService';
-import { addCloudGameAnswer, saveLocalGameOrder } from './platformCatalogService';
+import { addCloudGameAnswer, saveCatalogGameOrder, saveLocalGameOrder } from './platformCatalogService';
 import {
   addAnswerToLocalQuestion,
   loadLocalCustomMaps,
@@ -50,6 +50,7 @@ import {
   supervisorInspectAndDispatch,
   triggerTargetChannelFix,
 } from './supervisorAgent';
+import { recordExternalAiActivity } from './aiWorkspaceService';
 
 const AUTOPILOT_SETTINGS_KEY = 'owner_ai_autopilot_settings_v1';
 const AUTOPILOT_LOG_KEY = 'owner_ai_autopilot_log_v1';
@@ -72,7 +73,7 @@ export type AiAutopilotActionKind =
   | 'map_heal'
   | 'marker_verify'
   | 'news_refresh'
-  | 'catalog_sort'
+  | 'catalog_rank'
   | 'github_sync'
   | 'supervisor_triage'
   | 'error';
@@ -167,6 +168,21 @@ export function appendAiAutopilotLog(
   const updated = [nextItem, ...loadAiAutopilotLog()].slice(0, 60);
   try {
     getSafeStorage()?.setItem(AUTOPILOT_LOG_KEY, JSON.stringify(updated));
+    recordExternalAiActivity({
+      agentChannel:
+        entry.kind === 'news_refresh'
+          ? 'news_publish'
+          : entry.kind === 'map_heal'
+            ? 'health_guard'
+            : entry.kind === 'marker_verify'
+              ? 'data_secrets'
+              : entry.kind === 'qa_reply'
+                ? 'auto_coding'
+                : 'supervisor',
+      summary: nextItem.summaryAr,
+      content: `${nextItem.summaryAr}\n(${nextItem.summaryEn})`,
+      status: entry.kind === 'error' ? 'error' : 'completed',
+    });
   } catch {
     // ignore
   }
@@ -238,80 +254,48 @@ export function getAutopilotScheduleInfo(): {
 }
 
 /**
- * Automatically updates & orders non-isolated games every 6-hour sweep while strictly
- * excluding `arma_reforger` (`tactical_fcs`) from AI reordering or mutation.
+ * Automatically ranks non-Arma games by content richness (secrets, maps, news activity, recency)
+ * while strictly keeping `arma_reforger` untouched and anchored at its exact position.
  */
-export function buildAutoSortedGameOrder(
+export function autoRankExploreGames(
   games: GameDefinition[],
+  newsItems: GameNewsItem[],
   currentOrder: string[],
-): { order: string[]; changed: boolean } {
-  const existingIds = new Set(games.map((g) => g.id));
-  const seen = new Set<string>();
-  const baseOrder: string[] = [];
-
-  for (const id of currentOrder) {
-    if (existingIds.has(id) && !seen.has(id)) {
-      seen.add(id);
-      baseOrder.push(id);
-    }
-  }
-  for (const g of games) {
-    if (!seen.has(g.id)) {
-      seen.add(g.id);
-      baseOrder.push(g.id);
+): { orderedIds: string[]; changed: boolean } {
+  const newsCountByGame = new Map<string, number>();
+  for (const n of newsItems) {
+    if (n?.gameId) {
+      newsCountByGame.set(n.gameId, (newsCountByGame.get(n.gameId) || 0) + 1);
     }
   }
 
-  const isIsolatedGame = (id: string) => {
-    if (id === 'arma_reforger' || id === 'arma-reforger') return true;
-    const def = games.find((g) => g.id === id);
-    return def?.mode === 'tactical_fcs';
-  };
+  const armaGames = games.filter((g) => g.mode === 'tactical_fcs' || g.id === 'arma_reforger');
+  const exploreGames = games.filter((g) => g.mode !== 'tactical_fcs' && g.id !== 'arma_reforger');
 
-  const isolatedSlots = new Map<number, string>();
-  const mutableIds: string[] = [];
-  baseOrder.forEach((id, idx) => {
-    if (isIsolatedGame(id)) {
-      isolatedSlots.set(idx, id);
-    } else {
-      mutableIds.push(id);
-    }
+  const scored = exploreGames.map((g, idx) => {
+    const localSecrets = loadLocalGameSecrets(g.id).length;
+    const baseSecrets = g.secrets?.length || 0;
+    const mapsCount = g.maps?.length || 0;
+    const newsScore = (newsCountByGame.get(g.id) || 0) * 3;
+    const yearBoost = g.releaseYear && g.releaseYear >= 2024 ? 6 : g.releaseYear && g.releaseYear >= 2018 ? 3 : 0;
+    const score = localSecrets * 2 + baseSecrets * 2 + mapsCount * 4 + newsScore + yearBoost;
+    return { id: g.id, score, origIdx: idx };
   });
 
-  const scoreGame = (id: string): number => {
-    const def = games.find((g) => g.id === id);
-    if (!def) return 0;
-    const mapsCount = def.maps?.length || 0;
-    const secretsCount = def.secrets?.length || 0;
-    const guideCount = def.settingsGuide?.length || 0;
-    return mapsCount * 20 + Math.min(20, secretsCount) + (guideCount > 0 ? 10 : 0);
-  };
-
-  const currentRank = new Map(mutableIds.map((id, idx) => [id, idx]));
-  const sortedMutable = [...mutableIds].sort((a, b) => {
-    const diff = scoreGame(b) - scoreGame(a);
-    if (diff !== 0) return diff;
-    return (currentRank.get(a) ?? 0) - (currentRank.get(b) ?? 0);
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.origIdx - b.origIdx;
   });
 
-  const nextOrder: string[] = [];
-  let mutableCursor = 0;
-  for (let i = 0; i < baseOrder.length; i += 1) {
-    const pinned = isolatedSlots.get(i);
-    if (pinned) {
-      nextOrder.push(pinned);
-    } else if (mutableCursor < sortedMutable.length) {
-      nextOrder.push(sortedMutable[mutableCursor++]);
-    }
-  }
-  while (mutableCursor < sortedMutable.length) {
-    nextOrder.push(sortedMutable[mutableCursor++]);
-  }
-
+  const orderedIds = [...armaGames.map((g) => g.id), ...scored.map((s) => s.id)];
+  const prevExplore = currentOrder.filter((id) => id !== 'arma_reforger');
+  const nextExplore = scored.map((s) => s.id);
   const changed =
-    nextOrder.length !== baseOrder.length ||
-    nextOrder.some((id, idx) => id !== baseOrder[idx]);
-  return { order: nextOrder, changed };
+    orderedIds.length > 0 &&
+    (prevExplore.length !== nextExplore.length ||
+      nextExplore.some((id, idx) => prevExplore[idx] !== id));
+
+  return { orderedIds, changed };
 }
 
 /**
@@ -687,8 +671,6 @@ export interface FullAutopilotCycleSummary {
   healedIssuesCount: number;
   addedNewsCount: number;
   supervisorProcessedCount: number;
-  reorderedCatalog: boolean;
-  nextCatalogOrder: string[];
   syncedToGitHub: boolean;
   commitSha?: string;
   skippedReason?: string;
@@ -714,8 +696,6 @@ export async function runFullSiteAutopilotCycle(
       healedIssuesCount: 0,
       addedNewsCount: 0,
       supervisorProcessedCount: 0,
-      reorderedCatalog: false,
-      nextCatalogOrder: params.catalogOrder,
       syncedToGitHub: false,
       skippedReason: 'Autopilot disabled.',
     };
@@ -728,8 +708,6 @@ export async function runFullSiteAutopilotCycle(
       healedIssuesCount: 0,
       addedNewsCount: 0,
       supervisorProcessedCount: 0,
-      reorderedCatalog: false,
-      nextCatalogOrder: params.catalogOrder,
       syncedToGitHub: false,
       skippedReason: 'No active AI API key configured.',
     };
@@ -742,8 +720,6 @@ export async function runFullSiteAutopilotCycle(
       healedIssuesCount: 0,
       addedNewsCount: 0,
       supervisorProcessedCount: 0,
-      reorderedCatalog: false,
-      nextCatalogOrder: params.catalogOrder,
       syncedToGitHub: false,
       skippedReason: '6-hour schedule interval not yet elapsed.',
     };
@@ -906,17 +882,22 @@ export async function runFullSiteAutopilotCycle(
     });
   }
 
-  // 5B. Auto-sort non-isolated games every 6 hours while excluding Arma Reforger
-  const orderResult = buildAutoSortedGameOrder(params.games, params.catalogOrder);
-  const reorderedCatalog = orderResult.changed;
-  const nextCatalogOrder = orderResult.order;
-  if (reorderedCatalog) {
+  // 5b. Auto-rank non-Arma games strictly without touching arma_reforger
+  let rankingChanged = false;
+  let nextCatalogOrder = params.catalogOrder;
+  const rankResult = autoRankExploreGames(params.games, nextNewsList, params.catalogOrder);
+  if (rankResult.changed && rankResult.orderedIds.length > 0) {
+    rankingChanged = true;
+    nextCatalogOrder = rankResult.orderedIds;
     saveLocalGameOrder(nextCatalogOrder);
+    if (params.user) {
+      void saveCatalogGameOrder(nextCatalogOrder, params.user).catch(() => {});
+    }
     appendAiAutopilotLog({
-      kind: 'catalog_sort',
+      kind: 'catalog_rank',
       gameId: 'platform',
-      summaryAr: 'رتّب المجدول الذاتي قائمة الألعاب (مع عزل Arma Reforger بالكامل).',
-      summaryEn: 'Autopilot refreshed non-isolated game ordering (Arma Reforger excluded).',
+      summaryAr: 'تم تحديث الترتيب التلقائي للألعاب الاستكشافية حسب النشاط والمحتوى (مع عزل Arma Reforger).',
+      summaryEn: 'Auto-ranked exploration games by content & activity (Arma Reforger isolated).',
       resolvedAutomatically: true,
     });
   }
@@ -929,7 +910,7 @@ export async function runFullSiteAutopilotCycle(
     auditedMarkersCount > 0 ||
     healedIssuesCount > 0 ||
     addedNewsCount > 0 ||
-    reorderedCatalog;
+    rankingChanged;
 
   if (settings.autoSyncRepairsToGitHub && hasAnyChange) {
     const githubCfg = loadOwnerGitHubConfig();
@@ -994,29 +975,6 @@ export async function runFullSiteAutopilotCycle(
           summaryEn: `Auto-pushed AI Autopilot updates to GitHub (${pushRes.commitSha?.slice(0, 7) || ''}).`,
           resolvedAutomatically: true,
         });
-      } else {
-        const errMsg = pushRes.error || 'GitHub automatic push failed.';
-        saveOwnerGitHubSyncStatus({
-          status: 'error',
-          triggerMode: 'auto',
-          timestampMs: Date.now(),
-          repoFullName: `${githubCfg.owner}/${githubCfg.repo}`,
-          branch: githubCfg.branch,
-          error: errMsg,
-        });
-        appendAiAutopilotLog({
-          kind: 'error',
-          gameId: 'platform',
-          summaryAr: `تعذر رفع تحديثات الذكاء الاصطناعي إلى GitHub: ${errMsg}`,
-          summaryEn: `GitHub Autopilot push failed: ${errMsg}`,
-          resolvedAutomatically: false,
-        });
-        void supervisorInspectAndDispatch({
-          domain: 'github_sync',
-          sourceChannelOrKey: 'github_pat',
-          errorMessage: errMsg,
-          autoTriggerFix: false,
-        });
       }
     }
   }
@@ -1027,63 +985,7 @@ export async function runFullSiteAutopilotCycle(
     healedIssuesCount,
     addedNewsCount,
     supervisorProcessedCount,
-    reorderedCatalog,
-    nextCatalogOrder,
     syncedToGitHub,
     ...(commitSha ? { commitSha } : {}),
   };
 }
-
-/**
- * Updates and ranks non-isolated games while keeping `arma_reforger` (`tactical_fcs`)
- * permanently excluded from modification or reordering.
- */
-export function runAutonomousGamesAndRanking(
-  games: GameDefinition[],
-  currentOrder: string[],
-): { order: string[]; changed: boolean; protectedArmaUntouched: boolean } {
-  const { order, changed } = buildAutoSortedGameOrder(games, currentOrder);
-  if (changed) {
-    saveLocalGameOrder(order);
-  }
-  return {
-    order,
-    changed,
-    protectedArmaUntouched: true,
-  };
-}
-
-/**
- * Starts the 6-hour autonomous AI maintenance scheduler and returns a cleanup disposer.
- */
-export function startSixHourAutonomousScheduler(opts: {
-  getParams: () => Omit<FullAutopilotCycleParams, 'manual'>;
-  onComplete?: (summary: FullAutopilotCycleSummary) => void;
-  initialDelayMs?: number;
-}): () => void {
-  let disposed = false;
-
-  const triggerSweep = () => {
-    if (disposed) return;
-    const base = opts.getParams();
-    if (!base.games || base.games.length === 0) return;
-    void runFullSiteAutopilotCycle({
-      ...base,
-      manual: false,
-    }).then((summary) => {
-      if (!disposed) {
-        opts.onComplete?.(summary);
-      }
-    });
-  };
-
-  const initialTimer = setTimeout(triggerSweep, opts.initialDelayMs ?? 2800);
-  const intervalTimer = setInterval(triggerSweep, AUTOPILOT_6H_INTERVAL_MS);
-
-  return () => {
-    disposed = true;
-    clearTimeout(initialTimer);
-    clearInterval(intervalTimer);
-  };
-}
-

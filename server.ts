@@ -1,0 +1,523 @@
+import 'dotenv/config';
+import crypto from 'node:crypto';
+import express, { type Request, type Response } from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { GoogleGenAI } from '@google/genai';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = 3000;
+const HOST = '0.0.0.0';
+const PRIMARY_MODEL_ID = 'gemini-4-hydrogen';
+const FALLBACK_MODEL_ID = 'gemini-3.1-flash-lite';
+const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const ADMIN_SESSION_SECRET =
+  process.env.ADMIN_SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
+
+interface ClaimedAdminCredential {
+  saltHex: string;
+  hashHex: string;
+  claimedAt: number;
+}
+
+interface AdminTokenPayload {
+  sub: 'owner';
+  role: 'owner';
+  source: 'env' | 'claimed';
+  jti: string;
+  iat: number;
+  exp: number;
+}
+
+let claimedAdminCredential: ClaimedAdminCredential | null = null;
+const revokedAdminTokenJtis = new Set<string>();
+const adminLoginFailures = new Map<string, { count: number; resetAt: number }>();
+
+function getConfiguredEnvPasscode(): string {
+  return process.env.ADMIN_PASSCODE?.trim() || '';
+}
+
+function hashPasswordScrypt(password: string): ClaimedAdminCredential {
+  const saltHex = crypto.randomBytes(16).toString('hex');
+  const hashHex = crypto.scryptSync(password, saltHex, 64).toString('hex');
+  return { saltHex, hashHex, claimedAt: Date.now() };
+}
+
+function verifyPasswordScrypt(password: string, cred: ClaimedAdminCredential): boolean {
+  const derived = crypto.scryptSync(password, cred.saltHex, 64);
+  const expected = Buffer.from(cred.hashHex, 'hex');
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
+
+function verifyEnvPasscode(candidate: string, configured: string): boolean {
+  const a = crypto.createHash('sha256').update(candidate, 'utf8').digest();
+  const b = crypto.createHash('sha256').update(configured, 'utf8').digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+function signAdminBearerToken(source: 'env' | 'claimed'): {
+  token: string;
+  expiresAt: number;
+} {
+  const iat = Date.now();
+  const exp = iat + ADMIN_SESSION_TTL_MS;
+  const payload: AdminTokenPayload = {
+    sub: 'owner',
+    role: 'owner',
+    source,
+    jti: crypto.randomBytes(12).toString('hex'),
+    iat,
+    exp,
+  };
+  const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', ADMIN_SESSION_SECRET)
+    .update(encodedPayload)
+    .digest('base64url');
+  return { token: `${encodedPayload}.${sig}`, expiresAt: exp };
+}
+
+function verifyAdminBearerToken(req: Request): AdminTokenPayload | null {
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
+    return null;
+  }
+  const rawToken = authHeader.slice(7).trim();
+  const dotIdx = rawToken.indexOf('.');
+  if (dotIdx <= 0) return null;
+  const encodedPayload = rawToken.slice(0, dotIdx);
+  const providedSig = rawToken.slice(dotIdx + 1);
+  if (!encodedPayload || !providedSig) return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', ADMIN_SESSION_SECRET)
+    .update(encodedPayload)
+    .digest('base64url');
+  const providedBuf = Buffer.from(providedSig, 'utf8');
+  const expectedBuf = Buffer.from(expectedSig, 'utf8');
+  if (providedBuf.length !== expectedBuf.length) return null;
+  if (!crypto.timingSafeEqual(providedBuf, expectedBuf)) return null;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(encodedPayload, 'base64url').toString('utf8'),
+    ) as AdminTokenPayload;
+    if (
+      !parsed ||
+      parsed.sub !== 'owner' ||
+      parsed.role !== 'owner' ||
+      typeof parsed.jti !== 'string' ||
+      typeof parsed.exp !== 'number'
+    ) {
+      return null;
+    }
+    if (revokedAdminTokenJtis.has(parsed.jti)) return null;
+    if (Date.now() >= parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function getClientRateKey(req: Request): string {
+  return (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 64);
+}
+
+function isRateLimited(key: string): boolean {
+  const now = Date.now();
+  const entry = adminLoginFailures.get(key);
+  if (!entry) return false;
+  if (now >= entry.resetAt) {
+    adminLoginFailures.delete(key);
+    return false;
+  }
+  return entry.count >= 10;
+}
+
+function recordLoginFailure(key: string): void {
+  const now = Date.now();
+  const entry = adminLoginFailures.get(key);
+  if (!entry || now >= entry.resetAt) {
+    adminLoginFailures.set(key, { count: 1, resetAt: now + 10 * 60 * 1000 });
+    return;
+  }
+  entry.count += 1;
+}
+
+function isTransientServerOverload(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return (
+    msg.includes('503') ||
+    msg.includes('unavailable') ||
+    msg.includes('high demand') ||
+    msg.includes('overloaded') ||
+    msg.includes('temporarily') ||
+    msg.includes('timeout') ||
+    msg.includes('econnreset')
+  );
+}
+
+interface ChatTurn {
+  role: 'user' | 'model';
+  text: string;
+}
+
+interface AgentChatRequestBody {
+  agentName?: string;
+  roleDescription?: string;
+  domainScope?: string;
+  message?: string;
+  history?: ChatTurn[];
+  platformSummary?: string;
+  lang?: 'ar' | 'en';
+  jsonOutput?: boolean;
+}
+
+function getGeminiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+async function startServer() {
+  const app = express();
+  app.use(express.json({ limit: '1mb' }));
+
+  app.get('/api/admin-auth/status', (_req: Request, res: Response) => {
+    const envPasscode = getConfiguredEnvPasscode();
+    const source: 'env' | 'claimed' | 'unclaimed' = envPasscode
+      ? 'env'
+      : claimedAdminCredential
+        ? 'claimed'
+        : 'unclaimed';
+    res.json({
+      available: true,
+      mode: source === 'unclaimed' ? 'needs_claim' : 'passcode_ready',
+      source,
+    });
+  });
+
+  app.post('/api/admin-auth/claim', (req: Request, res: Response) => {
+    if (getConfiguredEnvPasscode() || claimedAdminCredential) {
+      res.status(409).json({
+        error: 'Admin passcode is already configured. Please sign in with the existing passcode.',
+        code: 'ALREADY_CLAIMED',
+      });
+      return;
+    }
+    const rawPassword = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
+    if (rawPassword.length < 6 || rawPassword.length > 128) {
+      res.status(400).json({
+        error: 'Password must be between 6 and 128 characters.',
+        code: 'INVALID_PASSWORD',
+      });
+      return;
+    }
+    claimedAdminCredential = hashPasswordScrypt(rawPassword);
+    const issued = signAdminBearerToken('claimed');
+    res.status(201).json({
+      token: issued.token,
+      expiresAt: issued.expiresAt,
+      role: 'owner',
+      source: 'claimed',
+    });
+  });
+
+  app.post('/api/admin-auth/login', (req: Request, res: Response) => {
+    const rateKey = getClientRateKey(req);
+    if (isRateLimited(rateKey)) {
+      res.status(429).json({
+        error: 'Too many failed login attempts. Please wait a few minutes before retrying.',
+        code: 'RATE_LIMITED',
+      });
+      return;
+    }
+
+    const rawPassword = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
+    if (!rawPassword) {
+      res.status(400).json({ error: 'Password is required.', code: 'MISSING_PASSWORD' });
+      return;
+    }
+
+    const envPasscode = getConfiguredEnvPasscode();
+    if (envPasscode) {
+      if (!verifyEnvPasscode(rawPassword, envPasscode)) {
+        recordLoginFailure(rateKey);
+        res.status(401).json({ error: 'Invalid admin passcode.', code: 'INVALID_CREDENTIALS' });
+        return;
+      }
+      adminLoginFailures.delete(rateKey);
+      const issued = signAdminBearerToken('env');
+      res.json({
+        token: issued.token,
+        expiresAt: issued.expiresAt,
+        role: 'owner',
+        source: 'env',
+      });
+      return;
+    }
+
+    if (!claimedAdminCredential) {
+      res.status(409).json({
+        error: 'First-run admin password has not been set yet.',
+        code: 'NEEDS_CLAIM',
+      });
+      return;
+    }
+
+    if (!verifyPasswordScrypt(rawPassword, claimedAdminCredential)) {
+      recordLoginFailure(rateKey);
+      res.status(401).json({ error: 'Invalid admin password.', code: 'INVALID_CREDENTIALS' });
+      return;
+    }
+
+    adminLoginFailures.delete(rateKey);
+    const issued = signAdminBearerToken('claimed');
+    res.json({
+      token: issued.token,
+      expiresAt: issued.expiresAt,
+      role: 'owner',
+      source: 'claimed',
+    });
+  });
+
+  app.get('/api/admin-auth/session', (req: Request, res: Response) => {
+    const payload = verifyAdminBearerToken(req);
+    if (!payload) {
+      res.status(401).json({ authenticated: false });
+      return;
+    }
+    res.json({
+      authenticated: true,
+      role: payload.role,
+      source: payload.source,
+      expiresAt: payload.exp,
+    });
+  });
+
+  app.post('/api/admin-auth/logout', (req: Request, res: Response) => {
+    const payload = verifyAdminBearerToken(req);
+    if (payload) {
+      if (revokedAdminTokenJtis.size > 500) {
+        revokedAdminTokenJtis.clear();
+      }
+      revokedAdminTokenJtis.add(payload.jti);
+    }
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin-auth/change-password', (req: Request, res: Response) => {
+    const payload = verifyAdminBearerToken(req);
+    if (!payload) {
+      res.status(401).json({ error: 'Valid admin session is required.' });
+      return;
+    }
+    if (getConfiguredEnvPasscode()) {
+      res.status(409).json({
+        error: 'ADMIN_PASSCODE is managed via server Secrets and overrides claimed passwords.',
+        code: 'MANAGED_BY_ENV',
+      });
+      return;
+    }
+    const currentPassword =
+      typeof req.body?.currentPassword === 'string' ? req.body.currentPassword.trim() : '';
+    const newPassword =
+      typeof req.body?.newPassword === 'string' ? req.body.newPassword.trim() : '';
+    if (!claimedAdminCredential || !verifyPasswordScrypt(currentPassword, claimedAdminCredential)) {
+      res.status(401).json({ error: 'Current admin password is incorrect.' });
+      return;
+    }
+    if (newPassword.length < 6 || newPassword.length > 128) {
+      res.status(400).json({ error: 'New password must be between 6 and 128 characters.' });
+      return;
+    }
+    claimedAdminCredential = hashPasswordScrypt(newPassword);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/ai-agents/chat', async (req: Request, res: Response) => {
+    const startedAt = Date.now();
+    const body = (req.body ?? {}) as AgentChatRequestBody;
+    const agentName = typeof body.agentName === 'string' ? body.agentName.trim() : '';
+    const roleDescription =
+      typeof body.roleDescription === 'string' ? body.roleDescription.trim() : '';
+    const domainScope = typeof body.domainScope === 'string' ? body.domainScope.trim() : 'custom';
+    const message = typeof body.message === 'string' ? body.message.trim() : '';
+    const platformSummary =
+      typeof body.platformSummary === 'string' ? body.platformSummary.trim() : '';
+    const lang = body.lang === 'en' ? 'en' : 'ar';
+
+    if (!agentName || !roleDescription || !message) {
+      res.status(400).json({
+        error:
+          lang === 'ar'
+            ? 'البيانات غير مكتملة: اسم الوكيل ووصف المهمة والرسالة مطلوبة.'
+            : 'Missing required fields: agentName, roleDescription, and message are required.',
+      });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error:
+          lang === 'ar'
+            ? 'مفتاح GEMINI_API_KEY غير مضبوط في إعدادات الخادم (Secrets).'
+            : 'GEMINI_API_KEY is not configured in server Secrets.',
+        code: 'MISSING_SERVER_KEY',
+      });
+      return;
+    }
+
+    const systemInstruction = [
+      `You are "${agentName}", a specialized autonomous AI agent inside the site owner's private management workspace.`,
+      `Your exact assigned role and job description:\n${roleDescription}`,
+      `Operational domain scope: ${domainScope}.`,
+      platformSummary ? `Current platform context:\n${platformSummary}` : '',
+      'Strict safety guardrail: NEVER alter, overwrite, or interfere with the isolated Arma Reforger Fire Control System (arma_reforger) module unless explicitly asked for read-only analysis.',
+      body.jsonOutput
+        ? 'CRITICAL: Output strictly valid JSON only with no markdown wrappers or extra prose.'
+        : lang === 'ar'
+          ? 'أجب باللغة العربية بوضوح واحترافية، واذكر الخطوات أو المخرجات العملية التي أنجزتها أو تقترحها ضمن نطاق وظيفتك بدقة.'
+          : 'Respond clearly and concisely in English, summarizing concrete actions, findings, or outputs strictly within your assigned role.',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const safeHistory = Array.isArray(body.history)
+      ? body.history
+          .filter(
+            (turn): turn is ChatTurn =>
+              Boolean(
+                turn &&
+                  (turn.role === 'user' || turn.role === 'model') &&
+                  typeof turn.text === 'string' &&
+                  turn.text.trim().length > 0,
+              ),
+          )
+          .slice(-12)
+      : [];
+
+    const contents = [
+      ...safeHistory.map((turn) => ({
+        role: turn.role,
+        parts: [{ text: turn.text.trim().slice(0, 3000) }],
+      })),
+      {
+        role: 'user' as const,
+        parts: [{ text: message.slice(0, 4000) }],
+      },
+    ];
+
+    const attempts: Array<{ model: string; delayMs: number }> = [
+      { model: PRIMARY_MODEL_ID, delayMs: 0 },
+      { model: PRIMARY_MODEL_ID, delayMs: 700 },
+      { model: FALLBACK_MODEL_ID, delayMs: 350 },
+      { model: FALLBACK_MODEL_ID, delayMs: 900 },
+    ];
+
+    let lastError: unknown = null;
+    const attemptErrors: string[] = [];
+    for (const attempt of attempts) {
+      if (attempt.delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, attempt.delayMs));
+      }
+      try {
+        const response = await ai.models.generateContent({
+          model: attempt.model,
+          contents,
+          config: {
+            systemInstruction,
+            ...(body.jsonOutput ? { responseMimeType: 'application/json' } : {}),
+          },
+        });
+
+        const reply = response.text?.trim();
+        if (!reply) {
+          throw new Error(
+            lang === 'ar'
+              ? 'أرجع النموذج استجابة فارغة، يرجى إعادة المحاولة.'
+              : 'Model returned an empty response. Please try again.',
+          );
+        }
+
+        res.json({
+          reply,
+          model: attempt.model,
+          durationMs: Date.now() - startedAt,
+        });
+        return;
+      } catch (error) {
+        lastError = error;
+        const msg = error instanceof Error ? error.message : String(error);
+        attemptErrors.push(`${attempt.model}: ${msg.slice(0, 140)}`);
+        if (!isTransientServerOverload(error) && attempt.model === FALLBACK_MODEL_ID) {
+          break;
+        }
+      }
+    }
+
+    const rawMessage = lastError instanceof Error ? lastError.message : String(lastError || '');
+    if (attemptErrors.length > 0) {
+      console.warn('[ai-agents/chat] failed attempts:', attemptErrors.join(' | '));
+    }
+    const lower = rawMessage.toLowerCase();
+    const is503 = isTransientServerOverload(lastError);
+    const status =
+      is503
+        ? 503
+        : lower.includes('429') || lower.includes('quota') || lower.includes('resource_exhausted')
+          ? 429
+          : lower.includes('403') || lower.includes('permission') || lower.includes('api_key')
+            ? 403
+            : 500;
+
+    res.status(status).json({
+      error:
+        status === 503
+          ? lang === 'ar'
+            ? 'خادم الذكاء الاصطناعي مزدحم مؤقتاً (503). أعد المحاولة بعد ثوانٍ.'
+            : 'AI service is temporarily experiencing high demand (503). Please retry shortly.'
+          : status === 429
+            ? lang === 'ar'
+              ? 'تم تجاوز حد الطلبات المؤقت (429). يرجى المحاولة بعد قليل.'
+              : 'Rate limit exceeded (429). Please retry shortly.'
+            : status === 403
+              ? lang === 'ar'
+                ? 'مفتاح Gemini على الخادم يفتقر للصلاحية أو غير صالح (403).'
+                : 'Server Gemini API key is invalid or lacks permission (403).'
+              : rawMessage,
+    });
+  });
+
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req: Request, res: Response) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, HOST, () => {
+    console.log(`Server listening on http://${HOST}:${PORT}`);
+  });
+}
+
+void startServer();

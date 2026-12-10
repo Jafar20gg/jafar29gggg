@@ -315,11 +315,11 @@ export interface AppExportData {
   weaponTunings?: WeaponTunings;
 }
 
-// ---------------------------------------------------------------------------
-// Multi-Game Exploration & Platform Types
-// ---------------------------------------------------------------------------
+// ============================================================
+// Multi-Game Atlas Platform Types (Consolidated Single Source)
+// ============================================================
 
-export type PlatformLocale = 'ar' | 'en' | 'fr' | 'es' | 'tr' | 'ru';
+export type PlatformLocale = 'ar' | 'en' | 'fr' | 'es' | 'tr';
 
 export type GameId = 'arma_reforger' | 'gta6' | 'rdr2' | 'elden_ring' | (string & {});
 
@@ -390,6 +390,8 @@ export interface ExploreMapConfig {
   sourceType?: MapSourceType;
   imageUrl: string;
   sourceUrl?: string;
+  primaryMapUrl?: string;
+  fallbackMapUrl?: string;
   backupSources?: MapBackupSource[];
   coordWidth: number;
   coordHeight: number;
@@ -743,6 +745,5 @@ export interface OwnerPlatformGuardrails {
   protectedDomains: string[];
   rules: GuardrailRuleItem[];
   updatedAtMs: number;
-  updatedByEmail?: string;
 }
 

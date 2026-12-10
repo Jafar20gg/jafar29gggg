@@ -4,6 +4,11 @@ import { generateContentWithResilientRetry } from './geminiAdminService';
 import { publishRepoFilesAtomically } from './githubSyncService';
 import type { SecretMarker } from './silentMapImporter';
 import { normalizeNewsItem } from './staticDataService';
+import { recordExternalAiActivity } from './aiWorkspaceService';
+import {
+  runChannelWithServerFallback,
+  stripJsonCodeFence,
+} from './strictIsolatedAgentHub';
 
 const GEMINI_FREE_MODEL = 'gemini-4-hydrogen';
 
@@ -184,50 +189,48 @@ export async function fetchShortNewsHeadlines(
   geminiKey: string,
   gameIds: string[],
 ): Promise<ShortNewsHeadline[]> {
-  const cleanKey = geminiKey.trim();
-  if (cleanKey.length < 10) {
-    throw new Error('Please enter a valid Gemini API key first.');
-  }
-
+  const cleanKey = (geminiKey || '').trim();
   const targetIds = gameIds.filter((id) => id && id !== 'arma_reforger').slice(0, 12);
-  const ai = new GoogleGenAI({ apiKey: cleanKey });
   const today = new Date().toISOString().slice(0, 10);
 
-  const response = await generateContentWithResilientRetry(ai, {
+  const promptText = [
+    `Generate 6 crisp, 1-line gaming map update headlines (secrets, treasures, rare vehicles, map patches).`,
+    `Target games: ${targetIds.join(', ') || 'gta6, rdr2, elden_ring, cyberpunk2077'}.`,
+    `Rules: headline-only (max 85 characters), ZERO URLs or outbound links, return Arabic (headlineAr) and English (headlineEn).`,
+    `Return valid JSON: {"headlines": [{"gameId":"...","headlineAr":"...","headlineEn":"...","category":"update|secret_found|vehicle_drop|patch"}]}.`,
+  ].join('\n');
+
+  const { result, accountUsed } = await runChannelWithServerFallback('news_publish', promptText, {
     model: GEMINI_FREE_MODEL,
-    contents: [
-      `Generate 6 crisp, 1-line gaming map update headlines (secrets, treasures, rare vehicles, map patches).`,
-      `Target games: ${targetIds.join(', ') || 'gta6, rdr2, elden_ring, cyberpunk2077'}.`,
-      `Rules: headline-only (max 85 characters), ZERO URLs or outbound links, return Arabic (headlineAr) and English (headlineEn).`,
-    ].join('\n'),
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          headlines: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                gameId: { type: Type.STRING },
-                headlineAr: { type: Type.STRING },
-                headlineEn: { type: Type.STRING },
-                category: {
-                  type: Type.STRING,
-                  enum: ['update', 'secret_found', 'vehicle_drop', 'patch'],
-                },
+    apiKeyOverride: cleanKey,
+    allowLegacyFallback: true,
+    allowServerFallback: true,
+    jsonOutput: true,
+    responseSchema: {
+      type: Type.OBJECT,
+      properties: {
+        headlines: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              gameId: { type: Type.STRING },
+              headlineAr: { type: Type.STRING },
+              headlineEn: { type: Type.STRING },
+              category: {
+                type: Type.STRING,
+                enum: ['update', 'secret_found', 'vehicle_drop', 'patch'],
               },
-              required: ['gameId', 'headlineAr', 'headlineEn', 'category'],
             },
+            required: ['gameId', 'headlineAr', 'headlineEn', 'category'],
           },
         },
-        required: ['headlines'],
       },
+      required: ['headlines'],
     },
   });
 
-  const parsed = JSON.parse(response.text?.trim() || '{}') as {
+  const parsed = JSON.parse(stripJsonCodeFence(result || '{}')) as {
     headlines?: Array<{
       gameId?: string;
       headlineAr?: string;
@@ -237,7 +240,7 @@ export async function fetchShortNewsHeadlines(
   };
 
   const rows = Array.isArray(parsed.headlines) ? parsed.headlines : [];
-  return rows
+  const items = rows
     .slice(0, 8)
     .filter((r) => Boolean(r && (r.headlineEn?.trim() || r.headlineAr?.trim())))
     .map((r, idx) => ({
@@ -251,8 +254,18 @@ export async function fetchShortNewsHeadlines(
         r.category === 'vehicle_drop' ||
         r.category === 'patch'
           ? r.category
-          : 'update',
+          : ('update' as const),
     }));
+
+  if (items.length > 0) {
+    recordExternalAiActivity({
+      agentChannel: 'news_publish',
+      summary: `توليد ${items.length} عنوان مختصر للأخبار (${accountUsed})`,
+      content: items.map((h) => h.headlineAr).join(' · '),
+      status: 'completed',
+    });
+  }
+  return items;
 }
 
 function mapHeadlineCategoryToNewsCategory(
@@ -264,32 +277,35 @@ function mapHeadlineCategoryToNewsCategory(
   return 'update';
 }
 
-function stripGoogleRedirectUrls(text: string): string {
-  return String(text || '')
-    .replace(/https?:\/\/(?:www\.)?google\.[a-z.]+\/url\S*/gi, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 export function shortHeadlinesToGameNewsItems(headlines: ShortNewsHeadline[]): GameNewsItem[] {
   return headlines
-    .map((h, idx) => {
-      const cleanAr = stripGoogleRedirectUrls(h.headlineAr);
-      const cleanEn = stripGoogleRedirectUrls(h.headlineEn);
-      return normalizeNewsItem(
+    .map((h, idx) =>
+      normalizeNewsItem(
         {
           id: h.id,
           gameId: h.gameId,
           category: mapHeadlineCategoryToNewsCategory(h.category),
-          title: { ar: cleanAr, en: cleanEn },
-          summary: { ar: cleanAr, en: cleanEn },
+          title: {
+            ar: h.headlineAr,
+            en: h.headlineEn,
+            fr: h.headlineEn,
+            es: h.headlineEn,
+            tr: h.headlineEn,
+          },
+          summary: {
+            ar: h.headlineAr,
+            en: h.headlineEn,
+            fr: h.headlineEn,
+            es: h.headlineEn,
+            tr: h.headlineEn,
+          },
           publishedAt: h.publishedAt,
           aiGenerated: true,
           sourceScope: 'local',
         },
         idx,
-      );
-    })
+      ),
+    )
     .filter((item): item is GameNewsItem => Boolean(item));
 }
 

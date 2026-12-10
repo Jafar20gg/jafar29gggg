@@ -8,7 +8,7 @@ import {
   filterRangeEntries
 } from '../data/mortarReferenceData';
 import { WeaponConfig } from '../types';
-import { TRANSLATIONS } from '../i18n';
+import { TRANSLATIONS } from '../i18n/tacticalTranslations';
 import { 
   Shield, 
   Info, 

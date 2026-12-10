@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { AdBannerPlacement, AdsConfig, AdSlotItem, PlatformLocale } from '../types';
-import { getPlatformText, isRtlLocale } from '../i18n';
+import { getPlatformText, isRtlLocale } from '../i18n/platformI18n';
 import { validateMarkerImageUrl } from '../services/mapImageService';
 import { adsConfigToSlotList, resolveRelativeAssetUrl } from '../services/staticDataService';
 
@@ -106,6 +106,8 @@ const SingleAdRow: React.FC<{
               <img
                 src={validImageSrc}
                 alt={slot.title || t.adSponsoredDefault}
+                loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
                 className="h-9 sm:h-11 max-w-[180px] sm:max-w-[260px] object-cover rounded-lg border border-white/10 shrink-0"
