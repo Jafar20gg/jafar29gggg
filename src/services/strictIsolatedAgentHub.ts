@@ -198,9 +198,25 @@ export function getIsolatedKeys(): IsolatedApiKey[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
+    const now = Date.now();
     return parsed
       .filter((k): k is IsolatedApiKey => Boolean(k && typeof k.id === 'string' && typeof k.apiKey === 'string'))
-      .slice(0, 60);
+      .slice(0, 60)
+      .map((k) => {
+        const msg = (k.lastError || '').toLowerCase();
+        const isTransientMsg =
+          msg.includes('503') ||
+          msg.includes('429') ||
+          msg.includes('unavailable') ||
+          msg.includes('ضغط طلبات') ||
+          msg.includes('حصة');
+        const cooldownExpired = !k.cooldownUntilMs || now >= k.cooldownUntilMs;
+        if (isTransientMsg && cooldownExpired) {
+          const { lastError: _dropErr, cooldownUntilMs: _dropCd, ...rest } = k;
+          return rest;
+        }
+        return k;
+      });
   } catch {
     return [];
   }
@@ -610,7 +626,14 @@ export async function runOnIsolatedChannel(
       lastErr = friendly;
       const lower = friendly.message.toLowerCase();
       const isCooldown =
-        lower.includes('429') || lower.includes('503') || lower.includes('quota') || lower.includes('حصة');
+        lower.includes('429') ||
+        lower.includes('503') ||
+        lower.includes('unavailable') ||
+        lower.includes('overloaded') ||
+        lower.includes('timeout') ||
+        lower.includes('quota') ||
+        lower.includes('ضغط طلبات') ||
+        lower.includes('حصة');
 
       if (!candidate.isFallbackLegacy) {
         const currentAll = getIsolatedKeys();
@@ -619,8 +642,8 @@ export async function runOnIsolatedChannel(
             k.id === candidate.id
               ? {
                   ...k,
-                  lastError: friendly.message.slice(0, 140),
-                  ...(isCooldown ? { cooldownUntilMs: Date.now() + 90_000 } : {}),
+                  lastError: isCooldown ? undefined : friendly.message.slice(0, 140),
+                  ...(isCooldown ? { cooldownUntilMs: Date.now() + 25_000 } : {}),
                 }
               : k,
           ),

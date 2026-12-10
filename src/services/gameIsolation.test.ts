@@ -1728,6 +1728,54 @@ describe('Multi-Game Strict Isolation', () => {
     await expect(
       generateContentWithResilientRetry(alwaysDownAi, { contents: 'test prompt' }),
     ).rejects.toThrow(/503/);
+
+  });
+
+  it('recovers across extended fallback models (gemini-3.5-flash-lite / gemini-2.5-flash) and scrubs expired 503 key errors', async () => {
+    const deepChainModels: string[] = [];
+    const deepFailoverAi = {
+      models: {
+        generateContent: vi.fn(async (req: { model: string }) => {
+          deepChainModels.push(req.model);
+          if (req.model === 'gemini-4-hydrogen') {
+            throw new Error('503 UNAVAILABLE');
+          }
+          if (req.model === 'gemini-3.1-flash-lite' || req.model === 'gemini-3.5-flash-lite') {
+            throw new Error('404 NOT_FOUND: model not enabled for this key');
+          }
+          return { text: '{"ok":"recovered"}' };
+        }),
+      },
+    } as unknown as Parameters<typeof generateContentWithResilientRetry>[0];
+
+    const deepRes = await generateContentWithResilientRetry(deepFailoverAi, {
+      contents: 'test deep fallback',
+    });
+    expect(deepRes.text).toBe('{"ok":"recovered"}');
+    expect(deepChainModels).toEqual([
+      'gemini-4-hydrogen',
+      'gemini-4-hydrogen',
+      'gemini-3.1-flash-lite',
+      'gemini-3.5-flash-lite',
+      'gemini-2.5-flash',
+    ]);
+
+    // Expired transient 503 errors stored on keys are scrubbed automatically on load
+    saveIsolatedKeys([
+      {
+        id: 'sup_stale_503',
+        accountName: 'Supervisor #1',
+        apiKey: 'AIzaSyStale503KeyTest1234',
+        channel: 'supervisor',
+        active: true,
+        requestsCount: 0,
+        lastError: 'خادم Gemini يواجه ضغط طلبات مؤقت (503) حتى بعد المحاولة التلقائية',
+        cooldownUntilMs: Date.now() - 5000,
+      },
+    ]);
+    const cleanedKeys = getIsolatedKeys();
+    expect(cleanedKeys[0].lastError).toBeUndefined();
+    expect(cleanedKeys[0].cooldownUntilMs).toBeUndefined();
   });
 
   it('persists AI Autopilot settings, isolates Arma Reforger, and self-heals map marker issues', async () => {

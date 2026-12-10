@@ -12,6 +12,12 @@ const PORT = 3000;
 const HOST = '0.0.0.0';
 const PRIMARY_MODEL_ID = 'gemini-4-hydrogen';
 const FALLBACK_MODEL_ID = 'gemini-3.1-flash-lite';
+const SERVER_BACKUP_MODEL_IDS = [
+  FALLBACK_MODEL_ID,
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+] as const;
 const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const ADMIN_SESSION_SECRET =
   process.env.ADMIN_SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
@@ -422,8 +428,10 @@ async function startServer() {
     const attempts: Array<{ model: string; delayMs: number }> = [
       { model: PRIMARY_MODEL_ID, delayMs: 0 },
       { model: PRIMARY_MODEL_ID, delayMs: 700 },
-      { model: FALLBACK_MODEL_ID, delayMs: 350 },
-      { model: FALLBACK_MODEL_ID, delayMs: 900 },
+      ...SERVER_BACKUP_MODEL_IDS.map((model, idx) => ({
+        model,
+        delayMs: [350, 500, 700, 900][idx] ?? 750,
+      })),
     ];
 
     let lastError: unknown = null;
@@ -461,7 +469,13 @@ async function startServer() {
         lastError = error;
         const msg = error instanceof Error ? error.message : String(error);
         attemptErrors.push(`${attempt.model}: ${msg.slice(0, 140)}`);
-        if (!isTransientServerOverload(error) && attempt.model === FALLBACK_MODEL_ID) {
+        const lowerMsg = msg.toLowerCase();
+        const isAuthErr =
+          lowerMsg.includes('401') ||
+          lowerMsg.includes('403') ||
+          lowerMsg.includes('api_key_invalid') ||
+          lowerMsg.includes('permission_denied');
+        if (isAuthErr) {
           break;
         }
       }

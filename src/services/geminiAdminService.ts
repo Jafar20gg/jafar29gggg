@@ -16,6 +16,12 @@ import {
 
 const GEMINI_FREE_MODEL = 'gemini-4-hydrogen';
 const GEMINI_FALLBACK_FREE_MODEL = 'gemini-3.1-flash-lite';
+const GEMINI_BACKUP_MODEL_CHAIN = [
+  GEMINI_FALLBACK_FREE_MODEL,
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+] as const;
 
 const ALLOWED_CATEGORIES: readonly CommunityMarkerCategory[] = [
   'secret',
@@ -56,12 +62,41 @@ export function isTransientGeminiOverload(err: unknown): boolean {
   const msg = extractGeminiErrorText(err).toLowerCase();
   return (
     msg.includes('503') ||
+    msg.includes('500') ||
+    msg.includes('502') ||
+    msg.includes('504') ||
     msg.includes('unavailable') ||
     msg.includes('high demand') ||
     msg.includes('overloaded') ||
     msg.includes('temporarily') ||
     msg.includes('econnreset') ||
-    msg.includes('timeout')
+    msg.includes('timeout') ||
+    msg.includes('bad gateway') ||
+    msg.includes('gateway timeout') ||
+    msg.includes('failed to fetch')
+  );
+}
+
+function isGeminiAuthError(err: unknown): boolean {
+  const msg = extractGeminiErrorText(err).toLowerCase();
+  return (
+    msg.includes('401') ||
+    msg.includes('403') ||
+    msg.includes('api_key_invalid') ||
+    msg.includes('api key not valid') ||
+    msg.includes('permission_denied')
+  );
+}
+
+function isGeminiModelSkipImmediate(err: unknown): boolean {
+  const msg = extractGeminiErrorText(err).toLowerCase();
+  return (
+    msg.includes('404') ||
+    msg.includes('not_found') ||
+    msg.includes('not found') ||
+    msg.includes('429') ||
+    msg.includes('resource_exhausted') ||
+    msg.includes('quota')
   );
 }
 
@@ -93,17 +128,25 @@ export async function generateContentWithResilientRetry(
   },
 ) {
   const primaryModel = request.model || GEMINI_FREE_MODEL;
+  const backupDelays = [250, 350, 450, 550];
+  const backupModels = GEMINI_BACKUP_MODEL_CHAIN.filter((m) => m !== primaryModel);
   const attempts: Array<{ model: string; delayBeforeMs: number }> = [
     { model: primaryModel, delayBeforeMs: 0 },
-    { model: primaryModel, delayBeforeMs: 850 },
-    ...(primaryModel !== GEMINI_FALLBACK_FREE_MODEL
-      ? [{ model: GEMINI_FALLBACK_FREE_MODEL, delayBeforeMs: 450 }]
-      : []),
+    { model: primaryModel, delayBeforeMs: 650 },
+    ...backupModels.map((model, idx) => ({
+      model,
+      delayBeforeMs: backupDelays[idx] ?? 750,
+    })),
   ];
 
   let lastError: unknown = null;
+  let lastTransientError: unknown = null;
+  const skipModels = new Set<string>();
+
   for (let i = 0; i < attempts.length; i += 1) {
     const attempt = attempts[i];
+    if (skipModels.has(attempt.model)) continue;
+
     if (attempt.delayBeforeMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, attempt.delayBeforeMs));
     }
@@ -114,12 +157,21 @@ export async function generateContentWithResilientRetry(
       });
     } catch (err) {
       lastError = err;
-      if (!isTransientGeminiOverload(err)) {
+      if (isGeminiAuthError(err)) {
         throw formatGeminiFriendlyError(err);
       }
+      if (isTransientGeminiOverload(err)) {
+        lastTransientError = err;
+        continue;
+      }
+      if (isGeminiModelSkipImmediate(err)) {
+        skipModels.add(attempt.model);
+        continue;
+      }
+      throw formatGeminiFriendlyError(err);
     }
   }
-  throw formatGeminiFriendlyError(lastError);
+  throw formatGeminiFriendlyError(lastTransientError ?? lastError);
 }
 
 export interface GenerateNewsParams {
