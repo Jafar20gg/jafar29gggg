@@ -114,12 +114,46 @@ import {
   channelToDomainScope,
   domainScopeToChannel,
   isBuiltInChannelActive,
+  loadAiWorkspaceLog,
   loadAllWorkspaceAgents,
+  recordExternalAiActivity,
   resetBuiltInAgentPersona,
   sendAgentWorkspaceMessage,
   toggleAiAgentStatus,
   updateWorkspaceAgentPersona,
 } from './aiWorkspaceService';
+import {
+  INITIAL_3D_ROOMS,
+  buildLiveFiveRoomsState,
+  clearRoomTransferPulses,
+  emitRoomTransferPulse,
+  loadRoomTransferPulses,
+  openOrCreateRoomMeetingIssue,
+  sendDirectRoomMessage,
+} from './fiveRooms3DBridge';
+import {
+  clearErrorLogs,
+  getAvailableKeysForAgent,
+  getErrorLogs,
+  markErrorResolved,
+  markKeyFailure,
+  markKeySuccess,
+  maskKey,
+  parseBulkApiKeys,
+  registerKeysInPool,
+  removeKeyFromPool,
+} from './multiKeyPoolManager';
+import { captureSelfHealingIncident } from './selfHealingInterceptor';
+import {
+  commitAutoCodingPatch,
+  computeLineDiff,
+  loadAutoPatchMode,
+  loadRollbackSnapshots,
+  rollbackLastAutoCodingPatch,
+  runPatchSafetyChecks,
+  saveAutoPatchMode,
+} from './githubCodeInspector';
+import { runAiAgentMeetingRoom } from './aiMeetingRoom';
 import {
   CATALOG_UPDATED_EVENT,
   buildUnifiedMapPayload,
@@ -3294,5 +3328,338 @@ describe('Multi-Game Strict Isolation', () => {
     );
     expect(ugcCode).not.toContain('<iframe');
     expect(cemCode).not.toContain('<iframe');
+  });
+
+  it('connects 5 3D HQ rooms to real agent status, pipeline pulses, meeting triggers, and direct room chat while preserving Arma isolation', async () => {
+    localStorage.clear();
+    clearRoomTransferPulses();
+    clearResolvedSupervisorIssues();
+    saveSupervisorIssues([]);
+
+    expect(INITIAL_3D_ROOMS.map((r) => r.agent)).toEqual([
+      'supervisor',
+      'data_secrets',
+      'news_publish',
+      'auto_coding',
+      'health_guard',
+    ]);
+    expect(INITIAL_3D_ROOMS.map((r) => r.zone)).toEqual([
+      'command',
+      'data',
+      'media',
+      'engineering',
+      'operations',
+    ]);
+
+    // 1. Default idle state across all 5 rooms
+    const idleRooms = buildLiveFiveRoomsState('ar');
+    expect(idleRooms.every((r) => r.status === 'idle')).toBe(true);
+
+    // 2. Opening a room meeting dispatches an issue -> target room + supervisor enter 'meeting' & emit a pulse
+    const issue = openOrCreateRoomMeetingIssue({
+      agent: 'data_secrets',
+      lang: 'ar',
+      customTopic: 'مراجعة مصادر خريطة GTA 6',
+    });
+    expect(issue.status).toBe('dispatched');
+    expect(issue.assignedTargetChannel).toBe('data_secrets');
+    expect(loadRoomTransferPulses().length).toBeGreaterThanOrEqual(1);
+    expect(loadRoomTransferPulses()[0].to).toBe('auto_coding');
+
+    const meetingRooms = buildLiveFiveRoomsState('ar');
+    expect(meetingRooms.find((r) => r.agent === 'data_secrets')?.status).toBe('meeting');
+    expect(meetingRooms.find((r) => r.agent === 'supervisor')?.status).toBe('meeting');
+
+    // 3. Key error triggers 'alert' status on health_guard room
+    saveIsolatedKeys([
+      {
+        id: 'hg_err_1',
+        accountName: 'Health Guard Monitor',
+        apiKey: 'AIzaSyHealthGuardAlertTest99',
+        channel: 'health_guard',
+        active: true,
+        requestsCount: 1,
+        lastError: 'HTTP 401 Unauthorized: Invalid API key',
+      },
+    ]);
+    const alertRooms = buildLiveFiveRoomsState('en');
+    expect(alertRooms.find((r) => r.agent === 'health_guard')?.status).toBe('alert');
+
+    // 4. Recent external activity transitions room to 'working' and emits pulse from news_publish -> supervisor
+    recordExternalAiActivity({
+      agentChannel: 'news_publish',
+      summary: 'Published 3 bilingual news headlines',
+      status: 'completed',
+    });
+    const workingRooms = buildLiveFiveRoomsState('ar');
+    expect(workingRooms.find((r) => r.agent === 'news_publish')?.status).toBe('working');
+    expect(
+      loadRoomTransferPulses().some((p) => p.from === 'news_publish' && p.to === 'supervisor'),
+    ).toBe(true);
+
+    // 5. Direct chat inside a room works end-to-end with mocked AI provider and preserves Arma isolation
+    grantStorage();
+    StorageService.saveMarkers([
+      {
+        id: 'arma-5rooms-safe',
+        name: 'Everon HQ',
+        x: 1000,
+        z: 2000,
+        color: '#38bdf8',
+        category: 'observation',
+        createdAt: 1700000000000,
+      },
+    ]);
+
+    saveIsolatedKeys([
+      {
+        id: 'coding_groq_direct',
+        accountName: 'Coding Groq',
+        apiKey: 'gsk_directRoomChatMockKey12345',
+        channel: 'auto_coding',
+        active: true,
+        requestsCount: 0,
+      },
+    ]);
+
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: 'ROOM_DIRECT_REPLY_OK' } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as unknown as typeof fetch;
+
+    try {
+      const chatEntry = await sendDirectRoomMessage({
+        agent: 'auto_coding',
+        message: 'افحص قناة الخرائط',
+        lang: 'ar',
+        platformSummary: 'Games (16) | News items: 4',
+      });
+      expect(chatEntry.content).toBe('ROOM_DIRECT_REPLY_OK');
+      expect(chatEntry.agentId).toBe('builtin_auto_coding');
+      expect(loadAiWorkspaceLog().some((l) => l.id === chatEntry.id)).toBe(true);
+      expect(
+        loadRoomTransferPulses().some((p) => p.from === 'auto_coding' && p.to === 'supervisor'),
+      ).toBe(true);
+    } finally {
+      globalThis.fetch = origFetch;
+      clearRoomTransferPulses();
+    }
+
+    expect(loadRoomTransferPulses()).toHaveLength(0);
+    expect(StorageService.loadMarkers()).toHaveLength(1);
+    expect(StorageService.loadMarkers()[0].id).toBe('arma-5rooms-safe');
+
+    // Manual pulse smoke check
+    const manualPulse = emitRoomTransferPulse({
+      from: 'health_guard',
+      to: 'supervisor',
+      label: 'Silent failover switched source',
+    });
+    expect(manualPulse.from).toBe('health_guard');
+    expect(loadRoomTransferPulses()).toHaveLength(1);
+  });
+
+  it('manages bulk multi-key pool cooldowns, captures self-healing incidents, enforces Arma safety checks, and executes atomic commit + rollback', async () => {
+    localStorage.clear();
+    clearErrorLogs();
+    clearRoomTransferPulses();
+    saveSupervisorIssues([]);
+
+    // 1. Multi-key pool parsing, strict last-4 masking, cooldown rotation & error log integration
+    const parsedKeys = parseBulkApiKeys(
+      '"AIzaSyBulkAlphaKey111111",\nAIzaSyBulkBetaKey222222; gsk_BulkGammaKey333333',
+    );
+    expect(parsedKeys).toHaveLength(3);
+    expect(maskKey(parsedKeys[0])).toBe('••••1111');
+    registerKeysInPool(parsedKeys.slice(0, 2), 'shared');
+    registerKeysInPool([parsedKeys[2]], 'auto_coding');
+
+    // Agent-specific key prioritized ahead of shared pool keys
+    const initialPool = getAvailableKeysForAgent('auto_coding');
+    expect(initialPool[0].key).toBe(parsedKeys[2]);
+
+    // Marking first key failed places it in cooldown and rotates next healthy key to front
+    markKeyFailure(parsedKeys[2], 'HTTP 429 quota exceeded');
+    const rotatedPool = getAvailableKeysForAgent('auto_coding');
+    expect(rotatedPool[0].key).not.toBe(parsedKeys[2]);
+    expect(getErrorLogs().some((e) => e.category === 'api_key' && e.keyMask === '••••3333')).toBe(
+      true,
+    );
+
+    markKeySuccess(parsedKeys[0]);
+    expect(getAvailableKeysForAgent('supervisor').find((k) => k.key === parsedKeys[0])?.successCount).toBe(1);
+    removeKeyFromPool(parsedKeys[1]);
+    expect(getAvailableKeysForAgent('supervisor').some((k) => k.key === parsedKeys[1])).toBe(false);
+
+    // 2. Global Self-Healing Interceptor creates structured log + Supervisor report + 5-room pulses (with dedupe)
+    const cap1 = captureSelfHealingIncident({
+      category: 'runtime',
+      source: 'Runtime Error',
+      message: 'Cannot read properties of undefined (reading mapId)',
+      fileName: 'src/components/CommunityExploreMap.tsx',
+      lineNumber: 142,
+      codeExcerpt: 'const m = activeMap.mapId;',
+    });
+    expect(cap1.logItem).not.toBeNull();
+    expect(cap1.issueReport?.assignedTargetChannel).toBe('auto_coding');
+    expect(loadSupervisorIssues().length).toBeGreaterThanOrEqual(1);
+    expect(loadRoomTransferPulses().some((p) => p.to === 'auto_coding')).toBe(true);
+
+    // Duplicate within 10s window is deduplicated
+    const capDup = captureSelfHealingIncident({
+      category: 'runtime',
+      source: 'Runtime Error',
+      message: 'Cannot read properties of undefined (reading mapId)',
+      fileName: 'src/components/CommunityExploreMap.tsx',
+      lineNumber: 142,
+    });
+    expect(capDup.logItem).toBeNull();
+
+    // Resolving an error log marks it resolved cleanly
+    markErrorResolved(cap1.logItem!.id);
+    expect(getErrorLogs().find((e) => e.id === cap1.logItem!.id)?.resolved).toBe(true);
+
+    // 3. Patch safety checks block Arma Reforger protected files and exposed keys; Diff & mode toggle work
+    expect(loadAutoPatchMode()).toBe('approval');
+    saveAutoPatchMode('autonomous');
+    expect(loadAutoPatchMode()).toBe('autonomous');
+
+    const armaBlocked = runPatchSafetyChecks(
+      'src/components/ArmaReforgerWorkspace.tsx',
+      'export const a = 1;',
+      'export const a = 2;',
+    );
+    expect(armaBlocked.passed).toBe(false);
+
+    const leakedKeyBlocked = runPatchSafetyChecks(
+      'src/services/seoService.ts',
+      'export const x = 1;',
+      'export const x = "AIzaSyLeakedSecretKeyValue12345678";',
+    );
+    expect(leakedKeyBlocked.passed).toBe(false);
+
+    const diff = computeLineDiff('const x = 1;\nconst y = 2;', 'const x = 1;\nconst y = 3;');
+    expect(diff.some((d) => d.type === 'remove' && d.text.includes('y = 2'))).toBe(true);
+    expect(diff.some((d) => d.type === 'add' && d.text.includes('y = 3'))).toBe(true);
+
+    // 4. Live AI Meeting Room + Atomic GitHub Patch Commit + One-Click Rollback
+    grantStorage();
+    StorageService.saveMarkers([
+      {
+        id: 'arma-heal-safe',
+        name: 'Arland OP',
+        x: 500,
+        z: 600,
+        color: '#38bdf8',
+        category: 'observation',
+        createdAt: 1700000000000,
+      },
+    ]);
+
+    const origFetch = globalThis.fetch;
+    const pushedBodies: string[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/git/ref/heads/')) {
+        return new Response(JSON.stringify({ object: { sha: 'base_sha' } }), { status: 200 });
+      }
+      if (url.includes('/git/commits/base_sha')) {
+        return new Response(JSON.stringify({ tree: { sha: 'base_tree' } }), { status: 200 });
+      }
+      if (url.includes('/git/blobs')) {
+        pushedBodies.push(String(init?.body || ''));
+        return new Response(JSON.stringify({ sha: 'blob_sha' }), { status: 200 });
+      }
+      if (url.includes('/git/trees')) {
+        return new Response(JSON.stringify({ sha: 'next_tree' }), { status: 200 });
+      }
+      if (url.endsWith('/git/commits')) {
+        return new Response(JSON.stringify({ sha: 'commit_patch_sha', html_url: 'https://github.com/Jafar20gg/jafar29gggg/commit/commit_patch_sha' }), { status: 200 });
+      }
+      if (url.includes('api.groq.com')) {
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    bottomLine: {
+                      summary: 'إضافة فحص آمن قبل قراءة mapId',
+                      rootCauseOrOpportunity: 'غياب التحقق من القيمة الفارغة',
+                      actionPlan: ['فحص activeMap قبل القراءة'],
+                      recommendedCodeOrPatch: 'const m = activeMap?.mapId || "";',
+                      consensusApproved: true,
+                    },
+                    transcript: [
+                      { agent: 'supervisor', content: 'أولوية عالية للإصلاح' },
+                      { agent: 'auto_coding', content: 'تم تجهيز الكود الآمن' },
+                    ],
+                  }),
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    try {
+      saveIsolatedKeys([
+        {
+          id: 'sup_groq_meet',
+          accountName: 'Supervisor Groq',
+          apiKey: 'gsk_meetingMockKeyTest123456',
+          channel: 'supervisor',
+          active: true,
+          requestsCount: 0,
+        },
+      ]);
+
+      const meeting = await runAiAgentMeetingRoom({
+        topic: 'Fix undefined activeMap.mapId crash',
+        mode: 'problem',
+        affectedFilePath: 'src/components/CommunityExploreMap.tsx',
+        participants: ['supervisor', 'auto_coding', 'health_guard'],
+      });
+      expect(meeting.bottomLine.consensusApproved).toBe(true);
+      expect(meeting.transcript.length).toBeGreaterThanOrEqual(2);
+
+      const commitRes = await commitAutoCodingPatch({
+        settings: { owner: 'Jafar20gg', repo: 'jafar29gggg', branch: 'main', autoSyncOnSave: true },
+        token: 'ghp_mockCommitTokenForTest123',
+        proposal: {
+          id: 'patch_test_1',
+          filePath: 'src/services/seoService.ts',
+          originalContent: 'export const versionTag = 1;\n',
+          proposedContent: 'export const versionTag = 2;\n',
+          explanation: 'Update safe tag',
+          diffLines: diff,
+          safetyCheck: { passed: true, reasons: [] },
+          createdAt: new Date().toISOString(),
+        },
+      });
+      expect(commitRes.ok).toBe(true);
+      expect(loadRollbackSnapshots()).toHaveLength(1);
+      expect(pushedBodies[0]).toContain('versionTag = 2');
+
+      const rbRes = await rollbackLastAutoCodingPatch({
+        settings: { owner: 'Jafar20gg', repo: 'jafar29gggg', branch: 'main', autoSyncOnSave: true },
+        token: 'ghp_mockCommitTokenForTest123',
+      });
+      expect(rbRes.ok).toBe(true);
+      expect(rbRes.restoredFilePath).toBe('src/services/seoService.ts');
+      expect(loadRollbackSnapshots()).toHaveLength(0);
+      expect(pushedBodies[1]).toContain('versionTag = 1');
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+
+    expect(StorageService.loadMarkers()).toHaveLength(1);
+    expect(StorageService.loadMarkers()[0].id).toBe('arma-heal-safe');
   });
 });

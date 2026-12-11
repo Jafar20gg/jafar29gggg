@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   discoverAndInjectNewSecrets,
   saveUnifiedGameMap,
@@ -9,6 +9,14 @@ import {
   unwrapGoogleRedirectUrl,
 } from '../services/mapImageService';
 import { AutoSecretItem, MultiLangText } from '../services/universalGameAutoSync';
+import {
+  isSpotBookmarked,
+  loadCanvasViewportSnapshot,
+  recordRecentSpot,
+  saveCanvasViewportSnapshot,
+  toggleBookmarkSpot,
+} from '../services/sessionResumeService';
+import { IconBookmarkBeacon2039 } from './ExclusiveIcons';
 
 export interface UnifiedMapSourceAttempt {
   id: string;
@@ -39,10 +47,8 @@ export function buildUnifiedMapImageAttempts(
     });
   };
 
-  // 1. Primary map URL first
   pushUrl(`${mapData.gameId}-primary-url`, mapData.gameTitle, mapData.primaryMapUrl, false);
 
-  // 2. Explicit image_overlay sources sorted by priority (never iframe_embed)
   const orderedSources = [...(mapData.sources || [])].sort(
     (a, b) => (a.priority ?? 99) - (b.priority ?? 99),
   );
@@ -51,7 +57,6 @@ export function buildUnifiedMapImageAttempts(
     pushUrl(src.id, src.name, src.urlTemplate, (src.priority ?? 99) >= 90);
   }
 
-  // 3. Explicit fallbackMapUrl (R2 / cloud mirror / local fallback)
   pushUrl(`${mapData.gameId}-fallback-url`, 'Fallback Map', mapData.fallbackMapUrl, true);
 
   return attempts;
@@ -65,6 +70,8 @@ interface UnifiedGameMapCanvasProps {
   aiUpdateBusy?: boolean;
   onAutoImportUrl?: (url: string) => Promise<void> | void;
   urlImportBusy?: boolean;
+  showFilterBar?: boolean;
+  showAiControls?: boolean;
   className?: string;
   heightClassName?: string;
 }
@@ -87,14 +94,34 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
   aiUpdateBusy = false,
   onAutoImportUrl,
   urlImportBusy = false,
+  showFilterBar = false,
+  showAiControls = false,
   className = '',
   heightClassName = 'h-[420px]',
 }) => {
+  const savedCanvas = useMemo(
+    () => loadCanvasViewportSnapshot(mapData.gameId, mapData.mapId || 'main'),
+    [mapData.gameId, mapData.mapId],
+  );
+
   const [sourceIndex, setSourceIndex] = useState(0);
   const [tryingProxy, setTryingProxy] = useState(false);
   const [imageBroken, setImageBroken] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [activeMarker, setActiveMarker] = useState<AutoSecretItem | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string>(
+    () => savedCanvas?.selectedCategory || 'all',
+  );
+  const [activeMarker, setActiveMarker] = useState<AutoSecretItem | null>(() => {
+    if (!savedCanvas?.activeMarkerId) return null;
+    return mapData.markers.find((m) => m.id === savedCanvas.activeMarkerId) || null;
+  });
+  const [zoomScale, setZoomScale] = useState<number>(() => savedCanvas?.zoomScale || 1);
+  const [panOffset, setPanOffset] = useState<{ x: number; y: number }>(() => ({
+    x: savedCanvas?.panX || 0,
+    y: savedCanvas?.panY || 0,
+  }));
+  const [isBookmarked, setIsBookmarked] = useState(false);
+  const dragOriginRef = useRef<{ startX: number; startY: number; panX: number; panY: number } | null>(null);
+
   const [scanning, setScanning] = useState(false);
   const [urlImportOpen, setUrlImportOpen] = useState(false);
   const [urlImportInput, setUrlImportInput] = useState('');
@@ -102,21 +129,64 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
   const [statusIsError, setStatusIsError] = useState(false);
   const [foundIds, setFoundIds] = useState<string[]>(() => readFoundMarkerIds(mapData.gameId));
 
-  // Reset per-game visual state cleanly when switching games or maps
   useEffect(() => {
+    const restored = loadCanvasViewportSnapshot(mapData.gameId, mapData.mapId || 'main');
     setSourceIndex(0);
     setTryingProxy(false);
     setImageBroken(false);
-    setSelectedCategory('all');
-    setActiveMarker(null);
+    setSelectedCategory(restored?.selectedCategory || 'all');
+    setActiveMarker(
+      restored?.activeMarkerId
+        ? mapData.markers.find((m) => m.id === restored.activeMarkerId) || null
+        : null,
+    );
+    setZoomScale(restored?.zoomScale || 1);
+    setPanOffset({ x: restored?.panX || 0, y: restored?.panY || 0 });
     setStatusNote('');
     setFoundIds(readFoundMarkerIds(mapData.gameId));
   }, [mapData.gameId, mapData.mapId, mapData.primaryMapUrl, mapData.fallbackMapUrl]);
 
-  const imageAttempts = useMemo(
-    () => buildUnifiedMapImageAttempts(mapData),
-    [mapData],
-  );
+  // Persist pan/zoom/filter/selected marker continuously + on pagehide
+  useEffect(() => {
+    const flushCanvasState = () => {
+      saveCanvasViewportSnapshot(mapData.gameId, mapData.mapId || 'main', {
+        zoomScale,
+        panX: panOffset.x,
+        panY: panOffset.y,
+        selectedCategory,
+        activeMarkerId: activeMarker?.id,
+      });
+    };
+    flushCanvasState();
+    window.addEventListener('pagehide', flushCanvasState);
+    return () => {
+      flushCanvasState();
+      window.removeEventListener('pagehide', flushCanvasState);
+    };
+  }, [mapData.gameId, mapData.mapId, zoomScale, panOffset.x, panOffset.y, selectedCategory, activeMarker?.id]);
+
+  useEffect(() => {
+    if (!activeMarker) {
+      setIsBookmarked(false);
+      return;
+    }
+    setIsBookmarked(isSpotBookmarked(mapData.gameId, mapData.mapId || 'main', activeMarker.id));
+    recordRecentSpot({
+      gameId: mapData.gameId,
+      gameName: mapData.gameTitle,
+      gameNameAr: mapData.gameTitle,
+      mapId: mapData.mapId || 'main',
+      markerId: activeMarker.id,
+      title: activeMarker.title.en || activeMarker.title.ar || activeMarker.id,
+      localizedTitle: activeMarker.title,
+      category: activeMarker.category,
+      x: activeMarker.x,
+      z: activeMarker.y,
+      accentColor: '#fbbf24',
+    });
+  }, [activeMarker, mapData.gameId, mapData.gameTitle, mapData.mapId]);
+
+  const imageAttempts = useMemo(() => buildUnifiedMapImageAttempts(mapData), [mapData]);
 
   const activeSource =
     sourceIndex >= 0 && sourceIndex < imageAttempts.length ? imageAttempts[sourceIndex] : undefined;
@@ -151,13 +221,11 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
   }, [mapData.coordWidth, mapData.coordHeight, mapData.markers]);
 
   const handleImageError = () => {
-    // Step 1: If direct external image failed (CORS / hotlink block), retry silently via /api/map-proxy
     if (!tryingProxy && activeSource?.proxyUrl) {
       setTryingProxy(true);
       setImageBroken(false);
       return;
     }
-    // Step 2: Move to next mirror / fallbackMapUrl / local fallback image
     const nextIdx = sourceIndex + 1;
     if (nextIdx < imageAttempts.length) {
       setTryingProxy(false);
@@ -165,12 +233,12 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
       setImageBroken(false);
       return;
     }
-    // Step 3: Final safe fallback to clean SVG Coordinate Grid
     setTryingProxy(false);
     setImageBroken(true);
   };
 
   const isAr = lang === 'ar';
+  const pickText = (t?: MultiLangText) => t?.[lang] || t?.ar || t?.en || '';
 
   const handleScanNewSecrets = async () => {
     setScanning(true);
@@ -220,9 +288,6 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
     setFoundIds(next);
     saveUnifiedGameMap(mapData);
   };
-
-  const pickText = (t?: MultiLangText) =>
-    t?.[lang] || t?.ar || t?.en || '';
 
   const handleUrlImportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -279,80 +344,88 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
   return (
     <div
       dir={isAr ? 'rtl' : 'ltr'}
-      className={`space-y-3 rounded-2xl border border-slate-800 bg-slate-950 p-3 text-slate-100 ${className}`}
+      className={`space-y-3 rounded-2xl spatial-glass-2039 border border-white/10 p-3 text-slate-100 ${className}`}
     >
-      {/* شريط التحكم العلوي: فلاتر + زر جلب الأماكن السرية الجديدة */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(['all', 'secret', 'treasure', 'vehicle', 'weapon', 'easter_egg'] as const).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setSelectedCategory(cat)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
-                selectedCategory === cat
-                  ? 'bg-amber-500 text-slate-950'
-                  : 'border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              {categoryLabel(cat)}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            disabled={scanning}
-            onClick={() => void handleScanNewSecrets()}
-            className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
-          >
-            {scanning
-              ? isAr
-                ? 'جاري البحث عن أسرار جديدة...'
-                : 'Scanning for new secrets...'
-              : isAr
-                ? '+ جلب وإضافة أماكن سرية جديدة'
-                : '+ Scan & Add New Secrets'}
-          </button>
-
-          {onAiUpdateNow && (
-            <button
-              type="button"
-              disabled={aiUpdateBusy}
-              onClick={() => void onAiUpdateNow()}
-              className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-300 disabled:opacity-50 cursor-pointer"
-            >
-              {aiUpdateBusy
-                ? isAr
-                  ? 'جاري التحديث بالذكاء الاصطناعي...'
-                  : 'Updating with AI...'
-                : isAr
-                  ? 'تحديث الآن بالذكاء الاصطناعي'
-                  : 'AI Update Now'}
-            </button>
+      {/* Top Filters + AI Action Buttons (Gated by Admin Room Global Switches) */}
+      {(showFilterBar || showAiControls) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {showFilterBar ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(['all', 'secret', 'treasure', 'vehicle', 'weapon', 'easter_egg'] as const).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`rounded-xl px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                    selectedCategory === cat
+                      ? 'bg-amber-400 text-slate-950 font-bold'
+                      : 'border border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/[0.1]'
+                  }`}
+                >
+                  {categoryLabel(cat)}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div />
           )}
 
-          {onAutoImportUrl && (
-            <button
-              type="button"
-              onClick={() => setUrlImportOpen((v) => !v)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
-                urlImportOpen
-                  ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-                  : 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
-              }`}
-            >
-              {isAr ? 'الاستيراد التلقائي من رابط' : 'Auto-Import from URL'}
-            </button>
+          {showAiControls && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={scanning}
+                onClick={() => void handleScanNewSecrets()}
+                className="rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
+              >
+                {scanning
+                  ? isAr
+                    ? 'جاري البحث عن أسرار جديدة...'
+                    : 'Scanning for new secrets...'
+                  : isAr
+                    ? '+ جلب وإضافة أماكن سرية جديدة'
+                    : '+ Scan & Add New Secrets'}
+              </button>
+
+              {onAiUpdateNow && (
+                <button
+                  type="button"
+                  disabled={aiUpdateBusy}
+                  onClick={() => void onAiUpdateNow()}
+                  className="rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-300 disabled:opacity-50 cursor-pointer"
+                >
+                  {aiUpdateBusy
+                    ? isAr
+                      ? 'جاري التحديث بالذكاء الاصطناعي...'
+                      : 'Updating with AI...'
+                    : isAr
+                      ? 'تحديث الآن بالذكاء الاصطناعي'
+                      : 'AI Update Now'}
+                </button>
+              )}
+
+              {onAutoImportUrl && (
+                <button
+                  type="button"
+                  onClick={() => setUrlImportOpen((v) => !v)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                    urlImportOpen
+                      ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                      : 'border-white/10 bg-white/[0.05] text-slate-200 hover:bg-white/[0.1]'
+                  }`}
+                >
+                  {isAr ? 'الاستيراد التلقائي من رابط' : 'Auto-Import from URL'}
+                </button>
+              )}
+            </div>
           )}
         </div>
-      </div>
+      )}
 
-      {urlImportOpen && onAutoImportUrl && (
+      {showAiControls && urlImportOpen && onAutoImportUrl && (
         <form
           onSubmit={(e) => void handleUrlImportSubmit(e)}
-          className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/90 p-2.5"
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-slate-900/90 p-2.5"
         >
           <input
             type="url"
@@ -392,83 +465,146 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
         </div>
       )}
 
-      {/* مساحة الخريطة والعلامات */}
+      {/* Interactive Pan/Zoom Map & Marker Viewport */}
       <div
-        className={`relative ${heightClassName} w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-900`}
+        className={`relative ${heightClassName} w-full overflow-hidden rounded-xl border border-white/10 bg-slate-900 select-none touch-none`}
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest('button')) return;
+          dragOriginRef.current = {
+            startX: e.clientX,
+            startY: e.clientY,
+            panX: panOffset.x,
+            panY: panOffset.y,
+          };
+        }}
+        onPointerMove={(e) => {
+          if (!dragOriginRef.current) return;
+          const dx = e.clientX - dragOriginRef.current.startX;
+          const dy = e.clientY - dragOriginRef.current.startY;
+          setPanOffset({
+            x: Math.max(-280, Math.min(280, dragOriginRef.current.panX + dx)),
+            y: Math.max(-220, Math.min(220, dragOriginRef.current.panY + dy)),
+          });
+        }}
+        onPointerUp={() => {
+          dragOriginRef.current = null;
+        }}
+        onPointerCancel={() => {
+          dragOriginRef.current = null;
+        }}
       >
-        {!imageBroken && activeImgSrc ? (
-          <img
-            src={activeImgSrc}
-            alt={mapData.gameTitle}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onError={handleImageError}
-            className="h-full w-full object-cover opacity-85"
-          />
-        ) : (
-          /* شبكة إحداثيات SVG نظيفة عند تعذر تحميل صورة الخريطة */
-          <div className="h-full w-full relative bg-[#0b1220]">
-            <svg
-              aria-hidden="true"
-              className="h-full w-full block"
-              viewBox="0 0 800 400"
-              preserveAspectRatio="none"
-            >
-              <defs>
-                <pattern id="atlas-svg-grid-minor" width="20" height="20" patternUnits="userSpaceOnUse">
-                  <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(148,163,184,0.12)" strokeWidth="0.75" />
-                </pattern>
-                <pattern id="atlas-svg-grid-major" width="100" height="100" patternUnits="userSpaceOnUse">
-                  <rect width="100" height="100" fill="url(#atlas-svg-grid-minor)" />
-                  <path d="M 100 0 L 0 0 0 100" fill="none" stroke="rgba(56,189,248,0.22)" strokeWidth="1.2" />
-                </pattern>
-              </defs>
-              <rect width="800" height="400" fill="url(#atlas-svg-grid-major)" />
-              <line x1="400" y1="0" x2="400" y2="400" stroke="rgba(251,191,36,0.2)" strokeDasharray="6 6" />
-              <line x1="0" y1="200" x2="800" y2="200" stroke="rgba(251,191,36,0.2)" strokeDasharray="6 6" />
-            </svg>
-            <div className="absolute bottom-2.5 start-3 rounded-md border border-slate-700/70 bg-slate-950/85 px-2.5 py-1 text-[11px] font-mono text-slate-300">
-              {mapData.gameTitle} · {isAr ? 'شبكة إحداثيات SVG' : 'SVG Coordinate Grid'}
+        <div
+          style={{
+            transform: `translate3d(${panOffset.x}px, ${panOffset.y}px, 0) scale(${zoomScale})`,
+            transformOrigin: 'center center',
+            transition: dragOriginRef.current ? 'none' : 'transform 140ms ease-out',
+          }}
+          className="relative h-full w-full"
+        >
+          {!imageBroken && activeImgSrc ? (
+            <img
+              src={activeImgSrc}
+              alt={mapData.gameTitle}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={handleImageError}
+              draggable={false}
+              className="h-full w-full object-cover opacity-85"
+            />
+          ) : (
+            <div className="h-full w-full relative bg-[#0b1220]">
+              <svg
+                aria-hidden="true"
+                className="h-full w-full block"
+                viewBox="0 0 800 400"
+                preserveAspectRatio="none"
+              >
+                <defs>
+                  <pattern id="atlas-svg-grid-minor" width="20" height="20" patternUnits="userSpaceOnUse">
+                    <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(148,163,184,0.12)" strokeWidth="0.75" />
+                  </pattern>
+                  <pattern id="atlas-svg-grid-major" width="100" height="100" patternUnits="userSpaceOnUse">
+                    <rect width="100" height="100" fill="url(#atlas-svg-grid-minor)" />
+                    <path d="M 100 0 L 0 0 0 100" fill="none" stroke="rgba(56,189,248,0.22)" strokeWidth="1.2" />
+                  </pattern>
+                </defs>
+                <rect width="800" height="400" fill="url(#atlas-svg-grid-major)" />
+                <line x1="400" y1="0" x2="400" y2="400" stroke="rgba(251,191,36,0.2)" strokeDasharray="6 6" />
+                <line x1="0" y1="200" x2="800" y2="200" stroke="rgba(251,191,36,0.2)" strokeDasharray="6 6" />
+              </svg>
+              <div className="absolute bottom-2.5 start-3 rounded-md border border-slate-700/70 bg-slate-950/85 px-2.5 py-1 text-[11px] font-mono text-slate-300">
+                {mapData.gameTitle} · {isAr ? 'شبكة إحداثيات SVG' : 'SVG Coordinate Grid'}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* توزيع نقاط الأماكن السرية والمركبات على الخريطة */}
-        {visibleMarkers.map((marker) => {
-          const leftPct = isWorldBounds
-            ? Math.min(92, Math.max(8, (marker.x / Math.max(100, mapData.coordWidth || 8000)) * 100))
-            : Math.min(92, Math.max(8, ((marker.x + 500) / 1000) * 100));
-          const topPct = isWorldBounds
-            ? Math.min(92, Math.max(8, (marker.y / Math.max(100, mapData.coordHeight || 8000)) * 100))
-            : Math.min(92, Math.max(8, ((marker.y + 500) / 1000) * 100));
-          const isSelected = activeMarker?.id === marker.id;
-          const isFound = foundIds.includes(marker.id);
+          {visibleMarkers.map((marker) => {
+            const leftPct = isWorldBounds
+              ? Math.min(92, Math.max(8, (marker.x / Math.max(100, mapData.coordWidth || 8000)) * 100))
+              : Math.min(92, Math.max(8, ((marker.x + 500) / 1000) * 100));
+            const topPct = isWorldBounds
+              ? Math.min(92, Math.max(8, (marker.y / Math.max(100, mapData.coordHeight || 8000)) * 100))
+              : Math.min(92, Math.max(8, ((marker.y + 500) / 1000) * 100));
+            const isSelected = activeMarker?.id === marker.id;
+            const isFound = foundIds.includes(marker.id);
 
-          return (
-            <button
-              key={marker.id}
-              type="button"
-              onClick={() => setActiveMarker(marker)}
-              style={{ left: `${leftPct}%`, top: `${topPct}%` }}
-              title={pickText(marker.title)}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border px-2 py-0.5 text-[11px] font-bold shadow transition cursor-pointer ${
-                isSelected
-                  ? 'z-20 scale-110 border-white bg-amber-400 text-slate-950'
-                  : isFound
-                    ? 'z-10 border-emerald-400/80 bg-emerald-950/90 text-emerald-300 hover:scale-105'
-                    : 'z-10 border-amber-300/70 bg-slate-950/90 text-amber-300 hover:scale-105'
-              }`}
-            >
-              {isFound ? '✓' : '●'} {pickText(marker.title).slice(0, 18)}
-            </button>
-          );
-        })}
+            return (
+              <button
+                key={marker.id}
+                type="button"
+                onClick={() => setActiveMarker(marker)}
+                style={{ left: `${leftPct}%`, top: `${topPct}%` }}
+                title={pickText(marker.title)}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border px-2 py-0.5 text-[11px] font-bold shadow transition cursor-pointer ${
+                  isSelected
+                    ? 'z-20 scale-110 border-white bg-amber-400 text-slate-950'
+                    : isFound
+                      ? 'z-10 border-emerald-400/80 bg-emerald-950/90 text-emerald-300 hover:scale-105'
+                      : 'z-10 border-amber-300/70 bg-slate-950/90 text-amber-300 hover:scale-105'
+                }`}
+              >
+                {isFound ? '✓' : '●'} {pickText(marker.title).slice(0, 18)}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Floating Zoom Controls (Preserved Across Exit/Reopen) */}
+        <div className="absolute top-3 end-3 z-20 flex flex-col gap-1 p-1 rounded-xl spatial-dock-2039">
+          <button
+            type="button"
+            onClick={() => setZoomScale((z) => Math.min(3, Math.round((z + 0.35) * 100) / 100))}
+            aria-label={isAr ? 'تكبير الخريطة' : 'Zoom in'}
+            className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-white text-sm font-bold cursor-pointer"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoomScale((z) => Math.max(1, Math.round((z - 0.35) * 100) / 100))}
+            aria-label={isAr ? 'تصغير الخريطة' : 'Zoom out'}
+            className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-white text-sm font-bold cursor-pointer"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setZoomScale(1);
+              setPanOffset({ x: 0, y: 0 });
+            }}
+            aria-label={isAr ? 'إعادة ضبط العرض' : 'Reset zoom'}
+            className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-[10px] font-mono font-bold text-amber-300 cursor-pointer"
+          >
+            {Math.round(zoomScale * 100)}%
+          </button>
+        </div>
       </div>
 
-      {/* بطاقة تفاصيل المكان السري المختار */}
+      {/* Selected Marker Card */}
       {activeMarker && (
-        <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-3">
+        <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-white/10 bg-slate-900/80 p-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-bold text-amber-300">
@@ -477,30 +613,60 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
               <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
                 {activeMarker.category}
               </span>
-              <span className="text-[11px] text-slate-400 tabular-nums">
+              <span className="text-[11px] text-slate-400 tabular-nums font-mono">
                 ({Math.round(activeMarker.x)}, {Math.round(activeMarker.y)})
               </span>
             </div>
             <p className="text-xs text-slate-300">{pickText(activeMarker.description)}</p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => handleToggleFound(activeMarker.id)}
-            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
-              foundIds.includes(activeMarker.id)
-                ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300'
-                : 'border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-200'
-            }`}
-          >
-            {foundIds.includes(activeMarker.id)
-              ? isAr
-                ? '✓ تم الاكتشاف'
-                : '✓ Discovered'
-              : isAr
-                ? 'تحديد كـ مكتشف'
-                : 'Mark as Discovered'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const res = toggleBookmarkSpot({
+                  gameId: mapData.gameId,
+                  gameName: mapData.gameTitle,
+                  gameNameAr: mapData.gameTitle,
+                  mapId: mapData.mapId || 'main',
+                  markerId: activeMarker.id,
+                  title: activeMarker.title.en || activeMarker.title.ar || activeMarker.id,
+                  localizedTitle: activeMarker.title,
+                  category: activeMarker.category,
+                  x: activeMarker.x,
+                  z: activeMarker.y,
+                  accentColor: '#fbbf24',
+                });
+                setIsBookmarked(res.bookmarked);
+              }}
+              className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                isBookmarked
+                  ? 'border-amber-400/60 bg-amber-400/20 text-amber-300'
+                  : 'border-white/15 bg-slate-950 hover:bg-slate-800 text-slate-300'
+              }`}
+            >
+              <IconBookmarkBeacon2039 className="w-3.5 h-3.5" />
+              <span>{isBookmarked ? (isAr ? 'محفوظة' : 'Saved') : (isAr ? 'حفظ' : 'Save')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleToggleFound(activeMarker.id)}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                foundIds.includes(activeMarker.id)
+                  ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300'
+                  : 'border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-200'
+              }`}
+            >
+              {foundIds.includes(activeMarker.id)
+                ? isAr
+                  ? '✓ تم الاكتشاف'
+                  : '✓ Discovered'
+                : isAr
+                  ? 'تحديد كـ مكتشف'
+                  : 'Mark as Discovered'}
+            </button>
+          </div>
         </div>
       )}
     </div>

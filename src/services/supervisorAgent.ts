@@ -55,6 +55,46 @@ export function loadSupervisorIssues(): SupervisorIssueReport[] {
 
 export const SUPERVISOR_ISSUES_EVENT = 'atlas:supervisor-issues-updated';
 
+function dispatchFiveRoomsPulse(
+  from: StrictAgentChannel,
+  to: StrictAgentChannel,
+  label: string,
+): void {
+  const pulse = {
+    id: `pulse_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    from,
+    to,
+    label: label.slice(0, 140),
+    timestamp: new Date().toISOString(),
+  };
+  try {
+    const storage = getSafeStorage();
+    if (storage) {
+      const raw = storage.getItem('atlas_five_rooms_pulses_v1');
+      const prev = raw ? JSON.parse(raw) : [];
+      const next = Array.isArray(prev) ? [pulse, ...prev].slice(0, 24) : [pulse];
+      storage.setItem('atlas_five_rooms_pulses_v1', JSON.stringify(next));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.dispatchEvent === 'function' &&
+      typeof CustomEvent !== 'undefined'
+    ) {
+      window.dispatchEvent(
+        new CustomEvent('atlas:five-rooms-pulse', {
+          detail: pulse,
+        }),
+      );
+    }
+  } catch {
+    // ignore event dispatch errors
+  }
+}
+
 export function saveSupervisorIssues(reports: SupervisorIssueReport[]): SupervisorIssueReport[] {
   const clean = reports.slice(0, 100);
   try {
@@ -207,6 +247,16 @@ export async function supervisorInspectAndDispatch(params: {
 
   const current = loadSupervisorIssues();
   saveSupervisorIssues([report, ...current]);
+  dispatchFiveRoomsPulse(
+    params.domain === 'key_failure' ? 'health_guard' : targetChannel,
+    'supervisor',
+    `بلاغ: ${report.sourceChannelOrKey}`,
+  );
+  dispatchFiveRoomsPulse(
+    'supervisor',
+    report.assignedTargetChannel,
+    report.dispatchInstruction,
+  );
   recordExternalAiActivity({
     agentChannel: 'supervisor',
     summary: `فحص المشرف: ${report.sourceChannelOrKey} -> ${report.assignedTargetChannel}`,
@@ -250,6 +300,11 @@ export async function triggerTargetChannelFix(
         : item,
     );
     const saved = saveSupervisorIssues(updated);
+    dispatchFiveRoomsPulse(
+      report.assignedTargetChannel,
+      'supervisor',
+      `تمت المعالجة: ${report.sourceChannelOrKey}`,
+    );
     recordExternalAiActivity({
       agentChannel: report.assignedTargetChannel,
       summary: `معالجة تلقائية: ${report.sourceChannelOrKey}`,

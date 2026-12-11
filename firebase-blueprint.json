@@ -609,6 +609,52 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["version", "algorithm", "salt", "iv", "ciphertext", "keysCount", "updatedBy", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account record storing RBAC role ('admin' | 'user') with strict PII protection.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["admin", "user"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "GlobalAppConfig": {
+      "title": "GlobalAppConfig",
+      "description": "Global admin-controlled feature switches, section toggles, game/map visibility, and switch explanations synced live from settings/app_config.",
+      "type": "object",
+      "properties": {
+        "aiToolsEnabled": { "type": "boolean" },
+        "filterBarEnabled": { "type": "boolean" },
+        "routesAndLayersEnabled": { "type": "boolean" },
+        "mapQuickMenuEnabled": { "type": "boolean" },
+        "bottomQuickDockEnabled": { "type": "boolean" },
+        "topSearchBarEnabled": { "type": "boolean" },
+        "sections": { "type": "object", "description": "Boolean visibility flags for secretsTab, settingsTab, newsTab, qaTab, landingNews, landingCatalog, landingAds" },
+        "disabledGameIds": { "type": "array", "description": "List of disabled game IDs hidden from regular users" },
+        "disabledMapKeys": { "type": "array", "description": "List of disabled map keys formatted as gameId:mapId" },
+        "switchDocs": { "type": "object", "description": "Short explanation per control switch shown inside the Admin Room" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "aiToolsEnabled",
+        "filterBarEnabled",
+        "routesAndLayersEnabled",
+        "mapQuickMenuEnabled",
+        "bottomQuickDockEnabled",
+        "topSearchBarEnabled",
+        "sections",
+        "disabledGameIds",
+        "disabledMapKeys",
+        "updatedBy",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -671,6 +717,18 @@
         "$ref": "#/entities/OwnerAiVault"
       },
       "description": "Owner-only AES-GCM encrypted multi-account API key vault (`ai_keys`)."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "User RBAC profile storing role ('admin' | 'user') with strict self/admin PII isolation."
+    },
+    "/settings/{configId}": {
+      "schema": {
+        "$ref": "#/entities/GlobalAppConfig"
+      },
+      "description": "Global Admin Room switchboard document (`app_config`) synced live across all user sessions."
     }
   }
 }

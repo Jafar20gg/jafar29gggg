@@ -4,6 +4,7 @@ import express, { type Request, type Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI } from '@google/genai';
+import { handleMapProxyRequest } from './functions/api/map-proxy.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -197,6 +198,23 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
+  app.all('/api/map-proxy', async (req: Request, res: Response) => {
+    const webReq = new Request(`http://${HOST}:${PORT}${req.originalUrl}`, {
+      method: req.method,
+    });
+    const webRes = await handleMapProxyRequest(webReq);
+    res.status(webRes.status);
+    webRes.headers.forEach((value, key) => {
+      res.setHeader(key, value);
+    });
+    if (req.method === 'HEAD' || webRes.status === 204 || !webRes.body) {
+      res.end();
+      return;
+    }
+    const buf = Buffer.from(await webRes.arrayBuffer());
+    res.send(buf);
+  });
+
   app.get('/api/admin-auth/status', (_req: Request, res: Response) => {
     const envPasscode = getConfiguredEnvPasscode();
     const source: 'env' | 'claimed' | 'unclaimed' = envPasscode
@@ -347,6 +365,16 @@ async function startServer() {
     }
     claimedAdminCredential = hashPasswordScrypt(newPassword);
     res.json({ ok: true });
+  });
+
+  app.get('/api/ai-agents/status', (_req: Request, res: Response) => {
+    const configured = Boolean(process.env.GEMINI_API_KEY?.trim());
+    res.json({
+      available: true,
+      serverKeyConfigured: configured,
+      primaryModel: PRIMARY_MODEL_ID,
+      backupModels: SERVER_BACKUP_MODEL_IDS,
+    });
   });
 
   app.post('/api/ai-agents/chat', async (req: Request, res: Response) => {

@@ -24,6 +24,11 @@ import {
   callBackupProviderChat,
   loadBackupProviderConfig,
 } from './fallbackProviderService';
+import {
+  getAvailableKeysForAgent,
+  markKeyFailure as markPoolKeyFailure,
+  markKeySuccess as markPoolKeySuccess,
+} from './multiKeyPoolManager';
 
 export {
   AI_PROVIDER_META,
@@ -226,7 +231,30 @@ export function resolvePrioritizedAgentKeys(
         maskedKey: maskApiKeyLast4(generalBackup),
       });
     }
+  }
 
+  // Pooled multi-keys (channel-scoped as dedicated; shared pool keys as general_backup)
+  const pooledRecords = getAvailableKeysForAgent(channel);
+  for (const rec of pooledRecords) {
+    if (rec.agentScope === channel) {
+      pushUnique({
+        id: `pool_${maskApiKeyLast4(rec.key)}`,
+        accountName: 'مسبح المفاتيح (مخصص)',
+        apiKey: rec.key,
+        channel,
+        tier: 'dedicated',
+        maskedKey: rec.mask,
+      });
+    } else if (opts?.allowBackupFallback !== false && opts?.allowEnvFallback !== false) {
+      pushUnique({
+        id: `pool_shared_${maskApiKeyLast4(rec.key)}`,
+        accountName: 'مسبح المفاتيح (مشترك)',
+        apiKey: rec.key,
+        channel,
+        tier: 'general_backup',
+        maskedKey: rec.mask,
+      });
+    }
   }
 
   // Priority 3: Build/Runtime Environment Key Fallback
@@ -335,6 +363,7 @@ export async function callAiWithMultiProviderFallback(
       if (candidate.tier === 'dedicated' || candidate.id.startsWith('key_') || getIsolatedKeys().some((k) => k.id === candidate.id)) {
         markIsolatedKeySuccess(candidate.id, response.model, response.provider);
       }
+      markPoolKeySuccess(candidate.apiKey);
 
       return {
         text,
@@ -356,6 +385,7 @@ export async function callAiWithMultiProviderFallback(
       if (candidate.tier === 'dedicated' || getIsolatedKeys().some((k) => k.id === candidate.id)) {
         markIsolatedKeyFailure(candidate.id, friendly, silentCooldown, candidates.length > 1);
       }
+      markPoolKeyFailure(candidate.apiKey, friendly.message);
     }
   }
 

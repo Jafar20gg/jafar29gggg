@@ -33,10 +33,19 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
-    function isAdmin() {
+    function isBootstrappedOwner() {
       return isVerifiedUser() && (
         request.auth.token.email == 'jafar20gg@gmail.com'
         || request.auth.token.email == 'x2b5tarsdq@gmail.com'
+        || request.auth.token.email == 'kamxn87dk@gmail.com'
+      );
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner() || (
+        isVerifiedUser()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
       );
     }
 
@@ -91,6 +100,70 @@ service cloud.firestore {
     }
 
     // ---- Validation Blueprints ----
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() <= 80
+        && data.role in ['admin', 'user']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGlobalAppConfigSections(s) {
+      return s is map
+        && s.keys().hasAll(['secretsTab', 'settingsTab', 'newsTab', 'qaTab', 'landingNews', 'landingCatalog', 'landingAds'])
+        && s.keys().hasOnly(['secretsTab', 'settingsTab', 'newsTab', 'qaTab', 'landingNews', 'landingCatalog', 'landingAds'])
+        && s.secretsTab is bool
+        && s.settingsTab is bool
+        && s.newsTab is bool
+        && s.qaTab is bool
+        && s.landingNews is bool
+        && s.landingCatalog is bool
+        && s.landingAds is bool;
+    }
+
+    function isValidSwitchDocs(d) {
+      return d is map
+        && d.keys().hasOnly([
+          'aiToolsEnabled', 'filterBarEnabled', 'routesAndLayersEnabled',
+          'mapQuickMenuEnabled', 'bottomQuickDockEnabled', 'topSearchBarEnabled'
+        ])
+        && (!('aiToolsEnabled' in d) || (d.aiToolsEnabled is string && d.aiToolsEnabled.size() <= 240))
+        && (!('filterBarEnabled' in d) || (d.filterBarEnabled is string && d.filterBarEnabled.size() <= 240))
+        && (!('routesAndLayersEnabled' in d) || (d.routesAndLayersEnabled is string && d.routesAndLayersEnabled.size() <= 240))
+        && (!('mapQuickMenuEnabled' in d) || (d.mapQuickMenuEnabled is string && d.mapQuickMenuEnabled.size() <= 240))
+        && (!('bottomQuickDockEnabled' in d) || (d.bottomQuickDockEnabled is string && d.bottomQuickDockEnabled.size() <= 240))
+        && (!('topSearchBarEnabled' in d) || (d.topSearchBarEnabled is string && d.topSearchBarEnabled.size() <= 240));
+    }
+
+    function isValidGlobalAppConfig(data) {
+      return data.keys().hasAll([
+        'aiToolsEnabled', 'filterBarEnabled', 'routesAndLayersEnabled',
+        'mapQuickMenuEnabled', 'bottomQuickDockEnabled', 'topSearchBarEnabled',
+        'sections', 'disabledGameIds', 'disabledMapKeys', 'updatedBy', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'aiToolsEnabled', 'filterBarEnabled', 'routesAndLayersEnabled',
+        'mapQuickMenuEnabled', 'bottomQuickDockEnabled', 'topSearchBarEnabled',
+        'sections', 'disabledGameIds', 'disabledMapKeys', 'switchDocs', 'updatedBy', 'updatedAt'
+      ])
+      && data.aiToolsEnabled is bool
+      && data.filterBarEnabled is bool
+      && data.routesAndLayersEnabled is bool
+      && data.mapQuickMenuEnabled is bool
+      && data.bottomQuickDockEnabled is bool
+      && data.topSearchBarEnabled is bool
+      && isValidGlobalAppConfigSections(data.sections)
+      && data.disabledGameIds is list && data.disabledGameIds.size() <= 100
+      && (data.disabledGameIds.size() == 0 || (data.disabledGameIds[0] is string && data.disabledGameIds[0].size() <= 40))
+      && data.disabledMapKeys is list && data.disabledMapKeys.size() <= 200
+      && (data.disabledMapKeys.size() == 0 || (data.disabledMapKeys[0] is string && data.disabledMapKeys[0].size() <= 90))
+      && (!('switchDocs' in data) || isValidSwitchDocs(data.switchDocs))
+      && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+      && data.updatedAt is timestamp;
+    }
+
     function isValidMarker(data) {
       return data.keys().hasAll([
         'gameId', 'mapId', 'title', 'description', 'accessGuide', 'imageUrl',
@@ -462,6 +535,65 @@ service cloud.firestore {
             && incoming().rejectCount == existing().rejectCount + 1
             && incoming().confirmCount == existing().confirmCount)
         );
+    }
+
+    // ---- User Profiles & RBAC Roles ----
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() && request.query.limit != null && request.query.limit <= 50;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (userId == request.auth.uid
+            && incoming().uid == request.auth.uid
+            && (incoming().role == 'user' || isBootstrappedOwner()))
+          || isAdmin()
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (userId == request.auth.uid
+            && incoming().role == existing().role
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+          ||
+          (isAdmin()
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // ---- Global Admin Control Switchboard (settings/app_config) ----
+    match /settings/{configId} {
+      allow get: if isValidId(configId) && configId == 'app_config';
+      allow list: if false;
+
+      allow create: if isAdmin()
+        && isValidId(configId)
+        && configId == 'app_config'
+        && isValidGlobalAppConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(configId)
+        && configId == 'app_config'
+        && isValidGlobalAppConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
     }
 
     // ---- Community Markers Collection ----

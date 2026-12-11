@@ -12,6 +12,7 @@ export const DEFAULT_PRIMARY_OWNER_EMAIL = 'jafar20gg@gmail.com';
 export const DEFAULT_AUTHORIZED_OWNER_EMAILS: readonly string[] = [
   'jafar20gg@gmail.com',
   'x2b5tarsdq@gmail.com',
+  'kamxn87dk@gmail.com',
 ];
 export const ADMIN_ACCESS_EVENT = 'atlas:admin-access-updated';
 

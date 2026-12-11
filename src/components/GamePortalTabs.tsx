@@ -2,19 +2,22 @@ import React, { useMemo, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   Check,
-  Compass,
   Copy,
   HelpCircle,
-  MapPin,
-  MessageCircle,
-  Newspaper,
   Search,
   Send,
   ShieldCheck,
-  Sliders,
   Sparkles,
   ThumbsUp,
 } from 'lucide-react';
+import {
+  IconCommsNode2039,
+  IconCrosshairCoords2039,
+  IconOrbitalCompass2039,
+  IconPulseRadar2039,
+  IconSpatialMap2039,
+  IconTelemetrySliders2039,
+} from './ExclusiveIcons';
 import {
   CommunityMarkerCategory,
   CommunityMarkerRecord,
@@ -41,6 +44,7 @@ import {
 } from '../services/autoMapSecretsInjector';
 import { NewsFeedSection } from './NewsFeedSection';
 import { NewsHeadlinesTicker } from './NewsHeadlinesTicker';
+import type { GlobalAppSectionsConfig } from '../services/appConfigService';
 
 export type GamePortalTabId = 'maps' | 'secrets' | 'settings' | 'news' | 'qa';
 
@@ -52,6 +56,7 @@ interface GamePortalTabBarProps {
   showTopBar: boolean;
   secretsCount: number;
   qaCount: number;
+  sectionsConfig?: GlobalAppSectionsConfig;
 }
 
 export const GamePortalTabBar: React.FC<GamePortalTabBarProps> = ({
@@ -62,22 +67,32 @@ export const GamePortalTabBar: React.FC<GamePortalTabBarProps> = ({
   showTopBar,
   secretsCount,
   qaCount,
+  sectionsConfig,
 }) => {
   const t = getPlatformText(lang);
   const rtl = isRtlLocale(lang);
 
-  const tabs: Array<{
+  const allTabs: Array<{
     id: GamePortalTabId;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
     count?: number;
   }> = [
-    { id: 'maps', label: t.portalTabMaps, icon: MapPin },
-    { id: 'secrets', label: t.portalTabSecrets, icon: Compass, count: secretsCount },
-    { id: 'settings', label: t.portalTabSettings, icon: Sliders },
-    { id: 'news', label: t.portalTabNews, icon: Newspaper },
-    { id: 'qa', label: t.portalTabQa, icon: MessageCircle, count: qaCount },
+    { id: 'maps', label: t.portalTabMaps, icon: IconSpatialMap2039 },
+    { id: 'secrets', label: t.portalTabSecrets, icon: IconOrbitalCompass2039, count: secretsCount },
+    { id: 'settings', label: t.portalTabSettings, icon: IconTelemetrySliders2039 },
+    { id: 'news', label: t.portalTabNews, icon: IconPulseRadar2039 },
+    { id: 'qa', label: t.portalTabQa, icon: IconCommsNode2039, count: qaCount },
   ];
+
+  const tabs = allTabs.filter((item) => {
+    if (!sectionsConfig) return true;
+    if (item.id === 'secrets') return sectionsConfig.secretsTab;
+    if (item.id === 'settings') return sectionsConfig.settingsTab;
+    if (item.id === 'news') return sectionsConfig.newsTab;
+    if (item.id === 'qa') return sectionsConfig.qaTab;
+    return true;
+  });
 
   return (
     <nav
@@ -89,7 +104,7 @@ export const GamePortalTabBar: React.FC<GamePortalTabBarProps> = ({
       }}
       className={`${
         showTopBar ? 'pt-[62px] sm:pt-[64px]' : 'pt-2'
-      } pb-2 px-2.5 sm:px-4 border-b shrink-0 z-[1040]`}
+      } pb-2 px-2.5 sm:px-4 border-b shrink-0 z-[1040] spatial-glass-2039`}
     >
       <div className="max-w-6xl mx-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         {tabs.map((tab) => {
@@ -112,13 +127,13 @@ export const GamePortalTabBar: React.FC<GamePortalTabBarProps> = ({
                       borderRadius: themeTokens.radiusControl,
                     }
               }
-              className={`min-h-[36px] px-3 py-1.5 border text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`min-h-[38px] px-3.5 py-1.5 border text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 active
                   ? 'shadow-sm'
-                  : 'bg-slate-900/75 hover:bg-slate-800/90 text-slate-300 border-white/10'
+                  : 'bg-white/[0.04] hover:bg-white/[0.09] text-slate-300 border-white/10'
               }`}
             >
-              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <Icon className="w-4 h-4 shrink-0" />
               <span>{tab.label}</span>
               {typeof tab.count === 'number' && tab.count > 0 && (
                 <span
@@ -146,6 +161,7 @@ interface SecretsTabViewProps {
   themeTokens: GameThemeTokens;
   onViewOnMap: (target: { mapId: string; x: number; z: number; markerId?: string }) => void;
   onSecretsUpdated?: () => void;
+  canUseAiTools?: boolean;
 }
 
 const CATEGORY_FALLBACK_IMAGE: Record<CommunityMarkerCategory, string> = {
@@ -173,6 +189,7 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
   themeTokens,
   onViewOnMap,
   onSecretsUpdated,
+  canUseAiTools = false,
 }) => {
   const rtl = isRtlLocale(lang);
   const t = getPlatformText(lang);
@@ -336,7 +353,7 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
               })}
             </div>
 
-            {activeGame.id !== 'arma_reforger' && (
+            {canUseAiTools && activeGame.id !== 'arma_reforger' && (
               <button
                 type="button"
                 disabled={scanningSecrets}
@@ -507,7 +524,7 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
                         }}
                         className="min-h-[34px] px-3 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer hover:brightness-105"
                       >
-                        <MapPin className="w-3.5 h-3.5 shrink-0" />
+                        <IconCrosshairCoords2039 className="w-3.5 h-3.5 shrink-0" />
                         <span>{t.secretsViewOnMap}</span>
                       </button>
                     </div>

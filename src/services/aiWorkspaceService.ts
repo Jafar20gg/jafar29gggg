@@ -121,6 +121,46 @@ function dispatchWorkspaceUpdate() {
   }
 }
 
+function dispatchRoomPulse(
+  from: StrictAgentChannel,
+  to: StrictAgentChannel,
+  label: string,
+) {
+  const pulse = {
+    id: `pulse_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    from,
+    to,
+    label: label.slice(0, 140),
+    timestamp: new Date().toISOString(),
+  };
+  try {
+    const storage = getSafeStorage();
+    if (storage) {
+      const raw = storage.getItem('atlas_five_rooms_pulses_v1');
+      const prev = raw ? JSON.parse(raw) : [];
+      const next = Array.isArray(prev) ? [pulse, ...prev].slice(0, 24) : [pulse];
+      storage.setItem('atlas_five_rooms_pulses_v1', JSON.stringify(next));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.dispatchEvent === 'function' &&
+      typeof CustomEvent !== 'undefined'
+    ) {
+      window.dispatchEvent(
+        new CustomEvent('atlas:five-rooms-pulse', {
+          detail: pulse,
+        }),
+      );
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export function getDomainScopeLabel(scope: AiAgentDomainScope, lang: PlatformLocale): string {
   const isAr = lang === 'ar';
   switch (scope) {
@@ -540,6 +580,9 @@ export function recordExternalAiActivity(params: {
     content: params.content || params.summary,
     durationMs: params.durationMs,
   });
+  if (channel !== 'supervisor') {
+    dispatchRoomPulse(channel, 'supervisor', params.summary);
+  }
 }
 
 function buildAgentHistoryForRequest(agentId: string): Array<{ role: 'user' | 'model'; text: string }> {

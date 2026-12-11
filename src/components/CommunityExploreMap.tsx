@@ -147,7 +147,22 @@ import {
   saveUnifiedGameMap,
   UnifiedGameMapPayload,
 } from '../services/autoMapSecretsInjector';
+import {
+  IconBookmarkBeacon2039,
+} from './ExclusiveIcons';
+import {
+  isSpotBookmarked,
+  loadMapViewportSnapshot,
+  readUrlSessionParams,
+  recordRecentSpot,
+  saveMapViewportSnapshot,
+  toggleBookmarkSpot,
+} from '../services/sessionResumeService';
 import { UnifiedGameMapCanvas } from './UnifiedGameMapCanvas';
+import {
+  DEFAULT_GLOBAL_APP_CONFIG,
+  GlobalAppConfig,
+} from '../services/appConfigService';
 
 export interface ExploreFocusRequest {
   markerId?: string;
@@ -176,6 +191,11 @@ interface CommunityExploreMapProps {
   onAutoImportUrl?: (url: string) => Promise<void> | void;
   urlImportBusy?: boolean;
   hasPortalTabs?: boolean;
+  focusMode?: boolean;
+  onToggleFocusMode?: () => void;
+  onViewportChange?: (vp: { centerX: number; centerZ: number; zoom: number }) => void;
+  globalAppConfig?: GlobalAppConfig;
+  isOwner?: boolean;
 }
 
 interface ExploreFilters {
@@ -267,10 +287,20 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
   onAutoImportUrl,
   urlImportBusy = false,
   hasPortalTabs = false,
+  onViewportChange,
+  globalAppConfig,
+  isOwner = false,
 }) => {
   const isAr = isRtlLocale(lang);
   const t = getPlatformText(lang);
   const ui = exploreUi || DEFAULT_EXPLORE_QUICK_UI;
+  const appCfg = globalAppConfig || DEFAULT_GLOBAL_APP_CONFIG;
+  const effectiveShowFilterBar = appCfg.filterBarEnabled && ui.showFilterBar;
+  const effectiveShowRoutesBar = appCfg.routesAndLayersEnabled && ui.showRoutesBar;
+  const effectiveShowQuickMenu = appCfg.mapQuickMenuEnabled;
+  const effectiveShowZoomControls = appCfg.mapQuickMenuEnabled && ui.showZoomControls;
+  const effectiveShowBottomControls = appCfg.mapQuickMenuEnabled && ui.showBottomControls;
+  const effectiveCanUseMapAi = Boolean(isOwner && appCfg.aiToolsEnabled);
   const effectiveTheme = useMemo(
     () =>
       externalThemeTokens ||
@@ -389,7 +419,12 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
   const [moderationToast, setModerationToast] = useState<string | null>(null);
   const [moderationToastIsError, setModerationToastIsError] = useState<boolean>(true);
 
-  const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
+  const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(
+    () => loadMapViewportSnapshot(mapConfig.gameId, mapConfig.mapId)?.selectedMarkerId || null,
+  );
+  const selectedMarkerIdRef = useRef<string | null>(selectedMarkerId);
+  selectedMarkerIdRef.current = selectedMarkerId;
+  const [selectedBookmarked, setSelectedBookmarked] = useState<boolean>(false);
   const [selectedImageBroken, setSelectedImageBroken] = useState<boolean>(false);
   const [userVotesByMarker, setUserVotesByMarker] = useState<Record<string, VoteChoice | null>>({});
   const [votingBusy, setVotingBusy] = useState<boolean>(false);
@@ -595,6 +630,20 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     }
 
     setLocalTips(loadVisitorTips(mapConfig.gameId, mapConfig.mapId, selectedMarker.id));
+    setSelectedBookmarked(isSpotBookmarked(mapConfig.gameId, mapConfig.mapId, selectedMarker.id));
+    recordRecentSpot({
+      gameId: mapConfig.gameId,
+      gameName: activeGame?.name || mapConfig.gameId,
+      gameNameAr: activeGame?.nameAr || mapConfig.gameId,
+      mapId: mapConfig.mapId,
+      markerId: selectedMarker.id,
+      title: selectedMarker.title,
+      localizedTitle: selectedMarker.localizedTitle as LocalizedTextMap | undefined,
+      category: selectedMarker.category,
+      x: selectedMarker.x,
+      z: selectedMarker.z,
+      accentColor: effectiveTheme.accent,
+    });
 
     let cancelled = false;
     let unsubTips = () => {};
@@ -623,7 +672,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
       cancelled = true;
       unsubTips();
     };
-  }, [selectedMarker, user?.uid, mapConfig.gameId, mapConfig.mapId]);
+  }, [selectedMarker, user?.uid, mapConfig.gameId, mapConfig.mapId, activeGame?.name, activeGame?.nameAr, effectiveTheme.accent]);
 
   // Filtered markers (including optional My Saved Pins filter)
   const filteredMarkers = useMemo(() => {
@@ -881,12 +930,82 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
         const rulerGroup = L.layerGroup().addTo(map);
         rulerLayerRef.current = rulerGroup;
 
-        map.fitBounds(bounds, { padding: [0, 0] });
+        const minZ = map.getMinZoom();
+        const maxZ = map.getMaxZoom();
+        const urlParams = readUrlSessionParams();
+        const hasUrlViewport =
+          urlParams.gameId === mapConfig.gameId &&
+          typeof urlParams.x === 'number' &&
+          typeof urlParams.z === 'number';
+        const savedViewport = loadMapViewportSnapshot(mapConfig.gameId, mapConfig.mapId);
+
+        if (hasUrlViewport) {
+          const clampedX = Math.max(0, Math.min(mapConfig.coordWidth, urlParams.x!));
+          const clampedZ = Math.max(0, Math.min(mapConfig.coordHeight, urlParams.z!));
+          const clampedZoom = Math.max(
+            minZ,
+            Math.min(maxZ, typeof urlParams.zoom === 'number' ? urlParams.zoom : Math.min(maxZ, 2)),
+          );
+          map.setView([clampedZ, clampedX], clampedZoom, { animate: false });
+        } else if (savedViewport) {
+          const clampedX = Math.max(0, Math.min(mapConfig.coordWidth, savedViewport.centerX));
+          const clampedZ = Math.max(0, Math.min(mapConfig.coordHeight, savedViewport.centerZ));
+          const clampedZoom = Math.max(minZ, Math.min(maxZ, savedViewport.zoom));
+          map.setView([clampedZ, clampedX], clampedZoom, { animate: false });
+        } else {
+          map.fitBounds(bounds, { padding: [0, 0] });
+        }
+
+        let viewportSaveTimer: ReturnType<typeof setTimeout> | null = null;
+        const persistCurrentViewport = () => {
+          if (!activeMap) return;
+          try {
+            const center = activeMap.getCenter();
+            const zoom = activeMap.getZoom();
+            const centerX = Math.max(0, Math.min(mapConfig.coordWidth, center.lng));
+            const centerZ = Math.max(0, Math.min(mapConfig.coordHeight, center.lat));
+            saveMapViewportSnapshot(mapConfig.gameId, mapConfig.mapId, {
+              centerX,
+              centerZ,
+              zoom,
+              selectedMarkerId: selectedMarkerIdRef.current || undefined,
+            });
+            onViewportChange?.({ centerX, centerZ, zoom });
+          } catch {
+            // ignore leaflet teardown errors
+          }
+        };
+        const scheduleViewportSave = () => {
+          if (viewportSaveTimer) clearTimeout(viewportSaveTimer);
+          viewportSaveTimer = setTimeout(persistCurrentViewport, 160);
+        };
+        const handlePageHideOrBlur = () => {
+          if (document.visibilityState === 'hidden' || document.visibilityState === 'visible') {
+            persistCurrentViewport();
+          }
+        };
+
+        map.on('moveend', scheduleViewportSave);
+        map.on('zoomend', scheduleViewportSave);
+        window.addEventListener('pagehide', persistCurrentViewport);
+        document.addEventListener('visibilitychange', handlePageHideOrBlur);
+
         invalidateRafId = requestAnimationFrame(() => {
           invalidateRafId = null;
           safeInvalidateSize(map);
         });
         window.addEventListener('resize', handleResize);
+
+        const prevCleanupExtra = () => {
+          if (viewportSaveTimer) clearTimeout(viewportSaveTimer);
+          persistCurrentViewport();
+          map.off('moveend', scheduleViewportSave);
+          map.off('zoomend', scheduleViewportSave);
+          window.removeEventListener('pagehide', persistCurrentViewport);
+          document.removeEventListener('visibilitychange', handlePageHideOrBlur);
+        };
+        (map as unknown as { _atlasViewportCleanup?: () => void })._atlasViewportCleanup =
+          prevCleanupExtra;
       } catch {
         if (!cancelled) {
           try {
@@ -924,6 +1043,9 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
       if (fallbackTimer) clearTimeout(fallbackTimer);
       window.removeEventListener('resize', handleResize);
       if (activeMap) {
+        const extraCleanup = (activeMap as unknown as { _atlasViewportCleanup?: () => void })
+          ._atlasViewportCleanup;
+        extraCleanup?.();
         activeMap.remove();
         activeMap = null;
       }
@@ -932,7 +1054,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
       routesLayerRef.current = null;
       rulerLayerRef.current = null;
     };
-  }, [mapConfig]);
+  }, [mapConfig, onViewportChange]);
 
   // 3. Handle map click for Ruler & Add Marker mode
   useEffect(() => {
@@ -1075,6 +1197,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     const rGroup = routesLayerRef.current;
     if (!rGroup) return;
     rGroup.clearLayers();
+    if (!appCfg.routesAndLayersEnabled) return;
 
     const orderedStops = routeDraftMode
       ? routeDraftIds
@@ -1115,7 +1238,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
       });
       L.marker([stop.z, stop.x], { icon: badgeIcon, interactive: false }).addTo(rGroup);
     });
-  }, [activeRouteStops, routeDraftMode, routeDraftIds, markers, imageReady]);
+  }, [activeRouteStops, routeDraftMode, routeDraftIds, markers, imageReady, appCfg.routesAndLayersEnabled]);
 
   // 5c. Render Explore Distance Ruler waypoints & polyline
   useEffect(() => {
@@ -1777,56 +1900,66 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
       className="relative flex-1 min-h-0 h-full w-full bg-[#070b11] overflow-hidden select-none"
       dir={isAr ? 'rtl' : 'ltr'}
     >
-      {/* Unified Quick Control Menu across all games */}
-      <ThreeDotMenu
-        isOpen={isQuickMenuOpen}
-        onToggle={() => setIsQuickMenuOpen((v) => !v)}
-        onClose={() => setIsQuickMenuOpen(false)}
-        mode="community_explore"
-        gameName={gameDisplayName}
-        themeTokens={effectiveTheme}
-        platformLang={lang}
-        onSelectPlatformLang={onSelectPlatformLang}
-        hasPortalTabs={hasPortalTabs}
-        lang={lang === 'ar' ? 'ar' : 'en'}
-        onQuickShowAll={() => {
-          onQuickShowAll?.();
-          setIsMyMarkersOnly(false);
-        }}
-        onQuickMapOnly={() => {
-          onQuickMapOnly?.();
-          setRoutesOpen(false);
-          setExplorersOpen(false);
-        }}
-        onQuickRestoreDefault={() => {
-          onQuickRestoreDefault?.();
-          setIsMyMarkersOnly(false);
-          updateFilters(DEFAULT_FILTERS);
-        }}
-        onToggleRuler={handleToggleRuler}
-        isRulerActive={isRulerActive}
-        onFitMission={handleFitMap}
-        exploreUi={ui}
-        onUpdateExploreUi={onUpdateExploreUi}
-        isExploreFiltersOpen={filtersOpen}
-        onToggleExploreFilters={toggleFiltersOpen}
-        isMyMarkersOnly={isMyMarkersOnly}
-        onToggleMyMarkers={() => setIsMyMarkersOnly((v) => !v)}
-        isExploreRoutesOpen={routesOpen}
-        onToggleExploreRoutes={() => {
-          setRoutesOpen((v) => !v);
-          setExplorersOpen(false);
-        }}
-        isExploreScoresOpen={explorersOpen}
-        onToggleExploreScores={() => {
-          setExplorersOpen((v) => !v);
-          setRoutesOpen(false);
-        }}
-        onAiUpdateNow={mapConfig.gameId !== 'arma_reforger' ? handleTriggerAiUpdateNow : undefined}
-        aiUpdateBusy={effectiveAiUpdateBusy}
-        onAutoImportUrl={mapConfig.gameId !== 'arma_reforger' ? handleTriggerAutoImportUrl : undefined}
-        urlImportBusy={effectiveUrlImportBusy}
-      />
+      {/* Unified Quick Control Menu (Controlled from Admin Room) */}
+      {effectiveShowQuickMenu && (
+        <ThreeDotMenu
+          isOpen={isQuickMenuOpen}
+          onToggle={() => setIsQuickMenuOpen((v) => !v)}
+          onClose={() => setIsQuickMenuOpen(false)}
+          mode="community_explore"
+          gameName={gameDisplayName}
+          themeTokens={effectiveTheme}
+          platformLang={lang}
+          onSelectPlatformLang={onSelectPlatformLang}
+          hasPortalTabs={hasPortalTabs}
+          lang={lang === 'ar' ? 'ar' : 'en'}
+          onQuickShowAll={() => {
+            onQuickShowAll?.();
+            setIsMyMarkersOnly(false);
+          }}
+          onQuickMapOnly={() => {
+            onQuickMapOnly?.();
+            setRoutesOpen(false);
+            setExplorersOpen(false);
+          }}
+          onQuickRestoreDefault={() => {
+            onQuickRestoreDefault?.();
+            setIsMyMarkersOnly(false);
+            updateFilters(DEFAULT_FILTERS);
+          }}
+          onToggleRuler={handleToggleRuler}
+          isRulerActive={isRulerActive}
+          onFitMission={handleFitMap}
+          exploreUi={ui}
+          onUpdateExploreUi={onUpdateExploreUi}
+          isExploreFiltersOpen={filtersOpen}
+          onToggleExploreFilters={toggleFiltersOpen}
+          isMyMarkersOnly={isMyMarkersOnly}
+          onToggleMyMarkers={() => setIsMyMarkersOnly((v) => !v)}
+          isExploreRoutesOpen={routesOpen}
+          onToggleExploreRoutes={() => {
+            setRoutesOpen((v) => !v);
+            setExplorersOpen(false);
+          }}
+          isExploreScoresOpen={explorersOpen}
+          onToggleExploreScores={() => {
+            setExplorersOpen((v) => !v);
+            setRoutesOpen(false);
+          }}
+          onAiUpdateNow={
+            effectiveCanUseMapAi && mapConfig.gameId !== 'arma_reforger'
+              ? handleTriggerAiUpdateNow
+              : undefined
+          }
+          aiUpdateBusy={effectiveAiUpdateBusy}
+          onAutoImportUrl={
+            effectiveCanUseMapAi && mapConfig.gameId !== 'arma_reforger'
+              ? handleTriggerAutoImportUrl
+              : undefined
+          }
+          urlImportBusy={effectiveUrlImportBusy}
+        />
+      )}
 
       {/* Full-Screen Leaflet Canvas (or Automatic Fallback Iframe / Unified Canvas) */}
       {unifiedCanvasMode || imageFailed ? (
@@ -1840,10 +1973,8 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
               mapData={unifiedPayload}
               lang={lang === 'tr' ? 'en' : lang}
               heightClassName="h-[62vh] min-h-[380px]"
-              onAiUpdateNow={mapConfig.gameId !== 'arma_reforger' ? handleTriggerAiUpdateNow : undefined}
-              aiUpdateBusy={effectiveAiUpdateBusy}
-              onAutoImportUrl={mapConfig.gameId !== 'arma_reforger' ? handleTriggerAutoImportUrl : undefined}
-              urlImportBusy={effectiveUrlImportBusy}
+              showFilterBar={effectiveShowFilterBar}
+              showAiControls={false}
               onMapChange={(updated) => {
                 saveUnifiedGameMap(updated);
                 persistDiscoveredSecretsToGameStores({
@@ -1925,9 +2056,9 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           hasPortalTabs || !ui.showTopBar ? 'top-3 sm:top-4' : 'top-[68px] sm:top-[72px]'
         } inset-x-2.5 sm:inset-x-4 z-[800] flex flex-col items-start gap-2 pointer-events-none max-w-5xl mx-auto`}
       >
-        {(ui.showFilterBar || isMyMarkersOnly) && (
+        {(effectiveShowFilterBar || effectiveShowRoutesBar || isMyMarkersOnly) && (
           <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-            {ui.showFilterBar && (
+            {effectiveShowFilterBar && (
               <button
                 type="button"
                 onClick={toggleFiltersOpen}
@@ -1952,7 +2083,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
               </button>
             )}
 
-            {ui.showFilterBar && ui.showRoutesBar && (
+            {effectiveShowRoutesBar && (
               <button
                 type="button"
                 onClick={() => {
@@ -1978,7 +2109,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
               </button>
             )}
 
-            {ui.showFilterBar && (
+            {effectiveShowFilterBar && (
               <button
                 type="button"
                 onClick={() => {
@@ -2001,82 +2132,6 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
               </button>
             )}
 
-            {ui.showFilterBar && mapConfig.gameId !== 'arma_reforger' && (
-              <>
-                <button
-                  type="button"
-                  disabled={scanningSecrets}
-                  onClick={() => void handleDiscoverNewSecrets()}
-                  className="min-h-[38px] px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-400 text-xs font-bold shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
-                >
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {scanningSecrets
-                      ? isAr
-                        ? 'جاري البحث...'
-                        : 'Scanning...'
-                      : isAr
-                        ? '+ جلب وإضافة أماكن سرية جديدة'
-                        : '+ Scan New Secrets'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={effectiveAiUpdateBusy}
-                  onClick={() => void handleTriggerAiUpdateNow()}
-                  className="min-h-[38px] px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-300 text-xs font-bold shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
-                >
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {effectiveAiUpdateBusy
-                      ? isAr
-                        ? 'جاري التحديث...'
-                        : 'Updating...'
-                      : isAr
-                        ? 'تحديث الآن بالذكاء الاصطناعي'
-                        : 'AI Update Now'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setUrlImportBarOpen((v) => !v)}
-                  className={`min-h-[38px] px-3 rounded-xl backdrop-blur-xl border text-xs font-bold shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
-                    urlImportBarOpen
-                      ? 'bg-sky-500 text-slate-950 border-sky-400'
-                      : 'bg-slate-950/75 hover:bg-slate-900/90 text-slate-100 border-white/10'
-                  }`}
-                >
-                  <Link2 className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline">
-                    {isAr ? 'الاستيراد التلقائي من رابط' : 'Auto-Import URL'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setUnifiedCanvasMode((v) => !v)}
-                  className={`min-h-[38px] px-3 rounded-xl backdrop-blur-xl border text-xs font-bold shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
-                    unifiedCanvasMode
-                      ? 'bg-amber-400 text-slate-950 border-amber-300'
-                      : 'bg-slate-950/75 hover:bg-slate-900/90 text-slate-100 border-white/10'
-                  }`}
-                >
-                  <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline">
-                    {unifiedCanvasMode
-                      ? isAr
-                        ? 'الخريطة التفاعلية'
-                        : 'Interactive Map'
-                      : isAr
-                        ? 'العارض الموحّد'
-                        : 'Unified Canvas'}
-                  </span>
-                </button>
-              </>
-            )}
-
             {isMyMarkersOnly && (
               <button
                 type="button"
@@ -2089,7 +2144,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
               </button>
             )}
 
-            {ui.showFilterBar && activeFilterCount > 0 && !filtersOpen && (
+            {effectiveShowFilterBar && activeFilterCount > 0 && !filtersOpen && (
               <button
                 type="button"
                 onClick={() => updateFilters(DEFAULT_FILTERS)}
@@ -2102,56 +2157,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           </div>
         )}
 
-        {urlImportBarOpen && mapConfig.gameId !== 'arma_reforger' && (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const raw = urlImportInput.trim();
-              if (!raw || effectiveUrlImportBusy) return;
-              try {
-                await handleTriggerAutoImportUrl(raw);
-                setUrlImportInput('');
-                setUrlImportBarOpen(false);
-              } catch {
-                // error toast already displayed
-              }
-            }}
-            className="pointer-events-auto w-full max-w-2xl rounded-2xl bg-slate-950/90 backdrop-blur-xl border border-sky-400/30 p-2.5 shadow-2xl flex flex-wrap items-center gap-2"
-          >
-            <input
-              type="url"
-              required
-              dir="ltr"
-              value={urlImportInput}
-              onChange={(e) => setUrlImportInput(e.target.value)}
-              placeholder="https://www.google.com/url?q=https://..."
-              className="min-w-[200px] flex-1 min-h-[38px] px-3 rounded-xl bg-slate-900 border border-white/15 text-xs text-white focus:outline-none focus:border-sky-400"
-            />
-            <button
-              type="submit"
-              disabled={effectiveUrlImportBusy || !urlImportInput.trim()}
-              className="min-h-[38px] px-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold cursor-pointer disabled:opacity-50"
-            >
-              {effectiveUrlImportBusy
-                ? isAr
-                  ? 'جاري الاستيراد...'
-                  : 'Importing...'
-                : isAr
-                  ? 'فك الرابط واستيراد'
-                  : 'Unwrap & Import'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setUrlImportBarOpen(false)}
-              aria-label={t.dismissLabel}
-              className="min-h-[38px] min-w-[38px] rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </form>
-        )}
-
-        {filtersOpen && (
+        {effectiveShowFilterBar && filtersOpen && (
           <div className="pointer-events-auto w-full rounded-2xl bg-slate-950/80 backdrop-blur-xl border border-white/10 p-2 shadow-2xl flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             <button
               type="button"
@@ -2205,7 +2211,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           </div>
         )}
 
-        {routesOpen && (
+        {effectiveShowRoutesBar && routesOpen && (
           <div className="pointer-events-auto w-full sm:w-[370px] rounded-2xl bg-slate-950/90 backdrop-blur-xl border border-white/10 p-3.5 shadow-2xl space-y-3 max-h-[62vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-white">
@@ -2314,7 +2320,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           </div>
         )}
 
-        {explorersOpen && (
+        {effectiveShowFilterBar && explorersOpen && (
           <div className="pointer-events-auto w-full sm:w-[340px] rounded-2xl bg-slate-950/90 backdrop-blur-xl border border-white/10 p-3.5 shadow-2xl space-y-2.5 max-h-[55vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold text-white">
@@ -2383,7 +2389,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
       </div>
 
       {/* Active Route Step-Through Floating Bar */}
-      {ui.showRoutesBar && activeRoute && activeRouteStops.length > 0 && !selectedMarker && !draftCoords && (
+      {effectiveShowRoutesBar && activeRoute && activeRouteStops.length > 0 && !selectedMarker && !draftCoords && (
         <div className="absolute bottom-20 inset-x-3 sm:inset-x-auto sm:start-1/2 sm:-translate-x-1/2 z-[820] pointer-events-none flex justify-center">
           <div className="pointer-events-auto rounded-2xl bg-slate-950/92 backdrop-blur-xl border border-amber-400/40 px-3.5 py-2 shadow-2xl flex items-center gap-3 max-w-md w-full sm:w-auto">
             <button
@@ -2433,8 +2439,8 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
         </div>
       )}
 
-      {/* Map Zoom +/- Controls (toggled from Quick Control Panel) */}
-      {ui.showZoomControls && (
+      {/* Map Zoom +/- Controls (Controlled from Admin Room) */}
+      {effectiveShowZoomControls && (
         <div className="absolute bottom-20 end-3 sm:end-4 z-[800] flex flex-col bg-slate-950/85 backdrop-blur-xl border border-white/10 rounded-xl p-1 shadow-xl">
           <button
             type="button"
@@ -2457,7 +2463,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
       )}
 
       {/* Bottom Floating Controls (Fit Map & Add Marker CTA) */}
-      {ui.showBottomControls && (
+      {effectiveShowBottomControls && (
         <div className="absolute bottom-4 inset-x-3 sm:bottom-5 sm:inset-x-4 z-[800] flex items-center justify-between pointer-events-none">
           <button
             type="button"
@@ -2600,10 +2606,39 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
               </div>
             )}
 
-            {/* Trust Badge Row + Mark as Discovered */}
+            {/* Trust Badge Row + Mark as Discovered & Bookmark */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs">
               {renderVerificationSummary(selectedMarker.confirmCount, selectedMarker.rejectCount)}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const res = toggleBookmarkSpot({
+                      gameId: mapConfig.gameId,
+                      gameName: activeGame?.name || mapConfig.gameId,
+                      gameNameAr: activeGame?.nameAr || mapConfig.gameId,
+                      mapId: mapConfig.mapId,
+                      markerId: selectedMarker.id,
+                      title: selectedMarker.title,
+                      localizedTitle: selectedMarker.localizedTitle as LocalizedTextMap | undefined,
+                      category: selectedMarker.category,
+                      x: selectedMarker.x,
+                      z: selectedMarker.z,
+                      accentColor: effectiveTheme.accent,
+                    });
+                    setSelectedBookmarked(res.bookmarked);
+                  }}
+                  aria-label={isAr ? 'حفظ في المفضلة' : 'Save spot bookmark'}
+                  title={isAr ? 'حفظ في المفضلة السريعة' : 'Save spot to quick bookmarks'}
+                  className={`min-h-[34px] px-2.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    selectedBookmarked
+                      ? 'bg-amber-400/20 border-amber-400/60 text-amber-300'
+                      : 'bg-slate-900 hover:bg-slate-800 border-white/15 text-slate-300'
+                  }`}
+                >
+                  <IconBookmarkBeacon2039 className="w-3.5 h-3.5 shrink-0" />
+                  <span>{selectedBookmarked ? (isAr ? 'محفوظة' : 'Saved') : (isAr ? 'حفظ' : 'Save')}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => handleToggleDiscovered(selectedMarker.id)}

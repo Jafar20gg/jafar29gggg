@@ -2,12 +2,28 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import {
+  captureSelfHealingIncident,
+  installGlobalSelfHealingInterceptor,
+} from './services/selfHealingInterceptor.ts';
+
+installGlobalSelfHealingInterceptor();
 
 /** Shows the real error on screen instead of a blank page, so problems are easy to report. */
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) {
     return { error };
+  }
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    captureSelfHealingIncident({
+      category: 'runtime',
+      source: 'React ErrorBoundary',
+      message: error?.message || String(error),
+      fileName: 'src/App.tsx',
+      codeExcerpt: (info?.componentStack || error?.stack || '').slice(0, 450),
+      targetChannel: 'auto_coding',
+    });
   }
   render() {
     if (!this.state.error) return this.props.children;

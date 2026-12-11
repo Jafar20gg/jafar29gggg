@@ -46,6 +46,8 @@ import {
   Search,
   Cpu,
   Sliders,
+  Wrench,
+  Bug,
 } from 'lucide-react';
 import {
   AdBannerMode,
@@ -244,10 +246,25 @@ import { AiWorkspacePanel } from './AiWorkspacePanel';
 import { AdminAccountSecurityPanel } from './AdminAccountSecurityPanel';
 import { IsometricHqBlueprint } from './IsometricHqBlueprint';
 import { SectionAiBar } from './SectionAiBar';
+import { AutoCodingStudioPanel } from './AutoCodingStudioPanel';
+import { KeyPoolAndErrorLogsPanel } from './KeyPoolAndErrorLogsPanel';
+import { AgentMeetingRoomPanel, MeetingSeedInput } from './AgentMeetingRoomPanel';
+import { AdminControlCenterPanel } from './AdminControlCenterPanel';
+import { markErrorResolved } from '../services/multiKeyPoolManager';
+import { recordExternalAiActivity } from '../services/aiWorkspaceService';
+import {
+  DEFAULT_GLOBAL_APP_CONFIG,
+  GlobalAppConfig,
+  saveGlobalAppConfig,
+} from '../services/appConfigService';
+import { AccountRole, isEffectiveAdminSession } from '../services/userRoleService';
 
 export type AdminModalTab =
+  | 'controls'
   | 'analytics'
   | 'live_blueprint'
+  | 'auto_coding_studio'
+  | 'key_pool_errors'
   | 'ai_workspace'
   | 'agents'
   | 'guardrails'
@@ -289,6 +306,11 @@ interface PlatformAdminModalProps {
   onOrderChanged: (newOrder: string[]) => void;
   onLocalCatalogChange?: () => void;
   questions?: GameQuestionRecord[];
+  globalAppConfig?: GlobalAppConfig;
+  onUpdateGlobalAppConfig?: (next: GlobalAppConfig) => Promise<void> | void;
+  userRole?: AccountRole;
+  onRunAiUpdateNow?: () => Promise<void> | void;
+  aiUpdateBusy?: boolean;
 }
 
 const ACCENT_SWATCHES = ['#fbbf24', '#38bdf8', '#10b981', '#a855f7', '#ec4899', '#f97316'];
@@ -346,7 +368,7 @@ function parseDataFilesInput(rawText: string): string[] {
 export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   isOpen,
   onClose,
-  initialTab = 'analytics',
+  initialTab = 'controls',
   initialGameId,
   games,
   customMaps,
@@ -374,16 +396,32 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   onOrderChanged,
   onLocalCatalogChange,
   questions = [],
+  globalAppConfig,
+  onUpdateGlobalAppConfig,
+  userRole = 'user',
+  onRunAiUpdateNow,
+  aiUpdateBusy = false,
 }) => {
   const isAr = lang === 'ar';
   const isRtl = isRtlLocale(lang);
-  const isOwner = Boolean(
-    (user && isOwnerAdminEmail(user.email)) || serverAdminSession?.authenticated,
-  );
+  const isOwner = isEffectiveAdminSession({
+    user,
+    userRole,
+    serverAdminSession,
+  });
+  const effectiveGlobalConfig = globalAppConfig || DEFAULT_GLOBAL_APP_CONFIG;
+  const handleGlobalConfigUpdate = async (nextConfig: GlobalAppConfig) => {
+    if (onUpdateGlobalAppConfig) {
+      await onUpdateGlobalAppConfig(nextConfig);
+      return;
+    }
+    await saveGlobalAppConfig(nextConfig, user);
+  };
 
   // ALL Hooks MUST live above `if (!isOpen) return null;` (fixes React Error #310)
   const [tab, setTab] = useState<AdminModalTab>(initialTab);
   const [focusedAgentChannel, setFocusedAgentChannel] = useState<StrictAgentChannel | null>(null);
+  const [meetingSeedInput, setMeetingSeedInput] = useState<MeetingSeedInput | null>(null);
   const [guardrailsCfg, setGuardrailsCfg] = useState<OwnerPlatformGuardrails>(() =>
     loadPlatformGuardrails(),
   );
@@ -3466,8 +3504,11 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
             {/* Navigation Tabs */}
             <div className="px-4 sm:px-6 pt-3 pb-2 border-b border-white/10 flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
               {[
+                { id: 'controls', label: isAr ? 'غرفة التحكم والمفاتيح' : 'Control Switchboard', Icon: Sliders },
                 { id: 'analytics', label: isAr ? 'الإحصائيات والعلامات' : 'Analytics & Markers', Icon: BarChart3 },
                 { id: 'live_blueprint', label: isAr ? 'المخطط الحي' : 'Live Blueprint', Icon: Cpu },
+                { id: 'auto_coding_studio', label: isAr ? 'استوديو الصيانة الذاتية' : 'Self-Healing Studio', Icon: Wrench },
+                { id: 'key_pool_errors', label: isAr ? 'مسبح المفاتيح والأخطاء' : 'Key Pool & Logs', Icon: Bug },
                 { id: 'ai_workspace', label: isAr ? 'قسم الذكاء الاصطناعي' : 'AI Workspace', Icon: Bot },
                 { id: 'agents', label: isAr ? 'الأقسام والمفاتيح' : 'AI Sections & Keys', Icon: KeyRound },
                 { id: 'guardrails', label: isAr ? 'القواعد والمحظورات' : 'Guardrails', Icon: Sliders },
@@ -3519,10 +3560,37 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
 
             {/* Body */}
             <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6">
-              {/* TAB: LIVE 2.5D ISOMETRIC HQ BLUEPRINT */}
+              {/* TAB: ADMIN CONTROL CENTER, DIAGNOSTICS & AI ASSISTANT */}
+              {tab === 'controls' && (
+                <AdminControlCenterPanel
+                  lang={lang}
+                  config={effectiveGlobalConfig}
+                  onUpdateConfig={handleGlobalConfigUpdate}
+                  games={games}
+                  activeGameId={activeGameId}
+                  user={user}
+                  userRole={userRole}
+                  isOwner={isOwner}
+                  onNotice={setNotice}
+                  onRunAiUpdateNow={onRunAiUpdateNow}
+                  aiUpdateBusy={aiUpdateBusy}
+                  onScanActiveSecrets={() =>
+                    handleMapsScanSecrets(
+                      activeGameId !== 'arma_reforger' ? activeGameId : undefined,
+                    )
+                  }
+                  scanSecretsBusy={aiBusy}
+                />
+              )}
+
+              {/* TAB: LIVE 2.5D / 3D HQ BLUEPRINT */}
               {tab === 'live_blueprint' && (
                 <IsometricHqBlueprint
                   lang={lang}
+                  platformSummary={`Games (${games.length}): ${games
+                    .slice(0, 12)
+                    .map((g) => g.id)
+                    .join(', ')} | News items: ${newsItems.length}`}
                   onJumpToAgentKeys={(channel) => {
                     setFocusedAgentChannel(channel);
                     setTab('agents');
@@ -3537,6 +3605,70 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                     setNotice(null);
                   }}
                 />
+              )}
+
+              {/* TAB: LIVE AUTO-CODING & SELF-HEALING STUDIO */}
+              {tab === 'auto_coding_studio' && (
+                <AutoCodingStudioPanel
+                  lang={lang}
+                  platformSummary={`Games (${games.length}): ${games
+                    .slice(0, 12)
+                    .map((g) => g.id)
+                    .join(', ')} | News items: ${newsItems.length}`}
+                  onOpen3DRooms={() => {
+                    setTab('live_blueprint');
+                    setNotice(null);
+                  }}
+                  onNotice={setNotice}
+                />
+              )}
+
+              {/* TAB: MULTI-KEY POOL, SEO READINESS, ERROR LOGS & MEETING ROOM */}
+              {tab === 'key_pool_errors' && (
+                <div className="space-y-6">
+                  <KeyPoolAndErrorLogsPanel
+                    lang={lang}
+                    games={games}
+                    newsItems={newsItems}
+                    onEscalateErrorToMeeting={(errItem) => {
+                      setMeetingSeedInput({
+                        id: errItem.id,
+                        topic: `${errItem.source}: ${errItem.message}`,
+                        mode: 'problem',
+                        codeContext: errItem.codeExcerpt || errItem.fileName,
+                        affectedFilePath: errItem.fileName,
+                        participants: [
+                          'supervisor',
+                          'auto_coding',
+                          'health_guard',
+                          'data_secrets',
+                          'news_publish',
+                        ],
+                      });
+                    }}
+                  />
+                  <AgentMeetingRoomPanel
+                    seedInput={meetingSeedInput}
+                    onApproveAndClose={(result, seedId) => {
+                      if (seedId) markErrorResolved(seedId);
+                      recordExternalAiActivity({
+                        agentChannel: 'supervisor',
+                        summary: isAr
+                          ? `اعتماد الزبدة: ${result.bottomLine.summary.slice(0, 90)}`
+                          : `Approved Bottom Line: ${result.bottomLine.summary.slice(0, 90)}`,
+                        content: result.bottomLine.actionPlan.join('\n'),
+                        status: 'completed',
+                      });
+                      setMeetingSeedInput(null);
+                      setNotice({
+                        type: 'ok',
+                        text: isAr
+                          ? 'تم اعتماد الحل من غرفة الاجتماعات وتعليم البلاغ كمحلول.'
+                          : 'Approved meeting solution and marked log resolved.',
+                      });
+                    }}
+                  />
+                </div>
               )}
 
               {/* TAB: AI-MANAGED WORKSPACE & CONVERSATION LOG */}
