@@ -1173,7 +1173,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
       const effectiveChangedMap =
         options.overrides?.changedMap !== undefined
           ? options.overrides.changedMap
-          : activeGameId !== 'arma_reforger' && activeExploreMap
+          : activeGameId !== 'arma_reforger' && activeExploreMap && activeMapMarkers.length > 0
           ? { mapConfig: activeExploreMap, markers: activeMapMarkers }
           : null;
 

@@ -5,6 +5,7 @@ import {
   GlobalAppSwitchKey,
 } from './appConfigService';
 import { loadOwnerGeminiKey } from './staticDataService';
+import { isStaticHostingEnvironment } from './geminiAdminService';
 
 export interface AdminAiConfigPatch {
   switches?: Partial<Record<GlobalAppSwitchKey, boolean>>;
@@ -168,61 +169,83 @@ export async function runAdminAiAssistantPrompt(params: {
     '- NEVER propose modifying or disabling arma_reforger ballistics logic.',
   ].join('\n');
 
-  const res = await fetch('/api/ai-agents/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      agentName: 'Admin Room Assistant',
-      roleDescription,
-      domainScope: 'admin_control_center',
-      message: cleanPrompt,
-      platformSummary,
-      lang: params.lang === 'ar' ? 'ar' : 'en',
-      jsonOutput: true,
-    }),
-  });
+  let serverReply = '';
+  let serverError = '';
+  let serverCode = '';
 
-  const data = (await res.json().catch(() => ({}))) as {
-    reply?: string;
-    error?: string;
-    code?: string;
-  };
-
-  if (!res.ok || !data.reply) {
-    // Fallback when server GEMINI_API_KEY is missing and browser vault key exists
-    const browserKey = loadOwnerGeminiKey().trim();
-    if (data.code === 'MISSING_SERVER_KEY' && browserKey) {
-      const directRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(browserKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: `${roleDescription}\nContext:\n${platformSummary}` }] },
-            contents: [{ role: 'user', parts: [{ text: cleanPrompt }] }],
-            generationConfig: { responseMimeType: 'application/json' },
-          }),
-        },
-      );
-      if (directRes.ok) {
-        const directJson = (await directRes.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  if (!isStaticHostingEnvironment()) {
+    try {
+      const res = await fetch('/api/ai-agents/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agentName: 'Admin Room Assistant',
+          roleDescription,
+          domainScope: 'admin_control_center',
+          message: cleanPrompt,
+          platformSummary,
+          lang: params.lang === 'ar' ? 'ar' : 'en',
+          jsonOutput: true,
+        }),
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = (await res.json().catch(() => ({}))) as {
+          reply?: string;
+          error?: string;
+          code?: string;
         };
-        const txt = directJson.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-        if (txt) {
-          return parseAssistantJsonReply(txt, cleanPrompt);
+        if (res.ok && data.reply) {
+          serverReply = data.reply;
+        } else {
+          serverError = data.error || '';
+          serverCode = data.code || '';
         }
       }
+    } catch {
+      // Fall through to browser owner Gemini key if available
     }
-    throw new Error(
-      data.error ||
-        (params.lang === 'ar'
-          ? 'تعذر الاتصال بمساعد Gemini حالياً.'
-          : 'Could not reach Gemini assistant right now.'),
-    );
   }
 
-  return parseAssistantJsonReply(data.reply, cleanPrompt);
+  if (serverReply) {
+    return parseAssistantJsonReply(serverReply, cleanPrompt);
+  }
+
+  const browserKey = loadOwnerGeminiKey().trim();
+  if (browserKey) {
+    const directRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(browserKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: `${roleDescription}\nContext:\n${platformSummary}` }] },
+          contents: [{ role: 'user', parts: [{ text: cleanPrompt }] }],
+          generationConfig: { responseMimeType: 'application/json' },
+        }),
+      },
+    );
+    if (directRes.ok) {
+      const directJson = (await directRes.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const txt = directJson.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (txt) {
+        return parseAssistantJsonReply(txt, cleanPrompt);
+      }
+    }
+  }
+
+  throw new Error(
+    serverError ||
+      (serverCode === 'MISSING_SERVER_KEY'
+        ? params.lang === 'ar'
+          ? 'يرجى إضافة مفتاح Gemini في لوحة المفاتيح أو إعدادات الخادم أولاً.'
+          : 'Please add a Gemini API key in Keys or server settings first.'
+        : params.lang === 'ar'
+          ? 'تعذر الاتصال بمساعد Gemini حالياً.'
+          : 'Could not reach Gemini assistant right now.'),
+  );
 }
 
 function parseAssistantJsonReply(
