@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { Type } from './geminiSchemaTypes';
 import {
   CommunityMarkerCategory,
   GameNewsItem,
@@ -133,14 +133,6 @@ const ALLOWED_NEWS_CATS: readonly NewsCategory[] = [
   'guide',
 ];
 
-export function createGeminiClient(apiKey: string): GoogleGenAI {
-  const cleanKey = apiKey.trim();
-  if (cleanKey.length < 10) {
-    throw new Error('Please enter a valid Gemini API key first.');
-  }
-  return new GoogleGenAI({ apiKey: cleanKey });
-}
-
 function extractGeminiErrorText(err: unknown): string {
   if (err instanceof Error) return err.message || String(err);
   if (typeof err === 'string') return err;
@@ -240,7 +232,7 @@ export function formatGeminiFriendlyError(err: unknown, diagnostics?: string[]):
 
   if (isNetworkFetchFailure(err)) {
     return new Error(
-      `تعذر الوصول إلى خادم Google Gemini من المتصفح (تحقق من الإنترنت أو مانع الإعلانات/الشبكة).${diagSuffix}`,
+      `تعذر الوصول إلى خادم Gemini عبر الشبكة (تحقق من الاتصال أو الخادم).${diagSuffix}`,
     );
   }
   if (httpCode === 401 || httpCode === 403 || lower.includes('api_key_invalid') || lower.includes('api key not valid') || lower.includes('permission_denied')) {
@@ -292,7 +284,7 @@ function buildOrderedGeminiModels(requested?: string, includeDeepRescue = false)
 }
 
 export interface DirectGeminiRestRequest {
-  apiKey: string;
+  apiKey?: string;
   model?: string;
   prompt: string;
   systemInstruction?: string;
@@ -309,246 +301,140 @@ export interface DirectGeminiRestResponse {
 }
 
 /**
- * Direct browser-compatible call to the official Google Gemini REST API:
- * https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key=...
- * On 503/429/404 it waits 800ms and switches silently to the next stable model on the SAME key.
+ * Proxies Gemini generation requests through the server endpoint `/api/gemini/generate`.
+ * Uses `process.env.GEMINI_API_KEY` on the server by default so every visitor can use AI features,
+ * or forwards an explicit user/channel key when rotating admin keys.
  */
 export async function generateGeminiRestContent(
   req: DirectGeminiRestRequest,
 ): Promise<DirectGeminiRestResponse> {
-  const cleanKey = (req.apiKey || '').trim();
-  if (cleanKey.length < 10) {
-    throw new Error('Please enter a valid Gemini API key first.');
-  }
   if (typeof fetch !== 'function') {
     throw new Error('Fetch API is unavailable in this environment.');
   }
 
-  const orderedModels = buildOrderedGeminiModels(req.model, true);
-  const switchDelay =
-    typeof req.delayBetweenModelsMs === 'number' && req.delayBetweenModelsMs >= 0
-      ? req.delayBetweenModelsMs
-      : MODEL_SWITCH_DELAY_MS;
+  const cleanKey = (req.apiKey || '').trim();
+  const requestedModel = normalizeGeminiModelId(req.model);
 
-  let lastError: unknown = null;
-  let lastNon404Error: unknown = null;
-  const attemptDiagnostics: string[] = [];
-  let dropSchema = false;
-  let foldSystemInstruction = false;
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 30_000) : null;
 
-  for (let i = 0; i < orderedModels.length; i += 1) {
-    const model = orderedModels[i];
-    if (i > 0 && switchDelay > 0) {
-      await new Promise((resolve) => setTimeout(resolve, switchDelay));
+  try {
+    const res = await fetch('/api/gemini/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...(cleanKey.length >= 10 ? { apiKey: cleanKey } : {}),
+        model: requestedModel,
+        prompt: req.prompt,
+        ...(req.systemInstruction?.trim() ? { systemInstruction: req.systemInstruction.trim() } : {}),
+        jsonOutput: Boolean(req.jsonOutput || req.responseSchema),
+        ...(req.responseSchema ? { responseSchema: req.responseSchema } : {}),
+        ...(typeof req.temperature === 'number' ? { temperature: req.temperature } : {}),
+        ...(typeof req.maxOutputTokens === 'number' ? { maxOutputTokens: req.maxOutputTokens } : {}),
+      }),
+      ...(ctrl ? { signal: ctrl.signal } : {}),
+    });
+
+    const contentType = res.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const payload = isJson
+      ? ((await res.json().catch(() => ({}))) as {
+          text?: string;
+          model?: string;
+          error?: string;
+          status?: number;
+          code?: string;
+          diagnostics?: string[];
+        })
+      : null;
+
+    if (!res.ok || !isJson || !payload) {
+      const detail = payload?.error || (await res.text().catch(() => '')).slice(0, 220) || res.statusText;
+      const status = payload?.status || res.status || 503;
+      const err = new Error(`HTTP ${status}: ${detail}`.trim());
+      throw formatGeminiFriendlyError(err, payload?.diagnostics);
     }
 
-    const isGemmaModel = model.toLowerCase().startsWith('gemma-');
-
-    for (let compatRetry = 0; compatRetry < 2; compatRetry += 1) {
-      const shouldFold = isGemmaModel || foldSystemInstruction;
-      const effectivePrompt = shouldFold
-        ? [
-            req.systemInstruction?.trim() ? `[System Instructions]\n${req.systemInstruction.trim()}` : '',
-            req.jsonOutput || req.responseSchema
-              ? '[Format] Return ONLY valid raw JSON without markdown fences or extra commentary.'
-              : '',
-            req.prompt,
-          ]
-            .filter(Boolean)
-            .join('\n\n')
-        : req.prompt;
-
-      const payload: Record<string, unknown> = {
-        contents: [{ role: 'user', parts: [{ text: effectivePrompt }] }],
-      };
-      if (!shouldFold && req.systemInstruction && req.systemInstruction.trim()) {
-        payload.systemInstruction = { parts: [{ text: req.systemInstruction.trim() }] };
-      }
-      const generationConfig: Record<string, unknown> = {};
-      if (typeof req.temperature === 'number') {
-        generationConfig.temperature = req.temperature;
-      }
-      if (typeof req.maxOutputTokens === 'number') {
-        generationConfig.maxOutputTokens = req.maxOutputTokens;
-      }
-      if (!isGemmaModel && (req.jsonOutput || req.responseSchema)) {
-        generationConfig.responseMimeType = 'application/json';
-      }
-      if (!isGemmaModel && !dropSchema && req.responseSchema) {
-        generationConfig.responseSchema = req.responseSchema;
-      }
-      if (Object.keys(generationConfig).length > 0) {
-        payload.generationConfig = generationConfig;
-      }
-
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
-      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), 12_000) : null;
-
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          ...(ctrl ? { signal: ctrl.signal } : {}),
-        });
-
-        if (!res.ok) {
-          const rawBody = await res.text().catch(() => '');
-          let detail = rawBody.slice(0, 220) || res.statusText || 'Unknown error';
-          let apiStatus = '';
-          try {
-            const parsedErr = JSON.parse(rawBody) as {
-              error?: { message?: string; status?: string; code?: number };
-            };
-            if (parsedErr?.error?.message) detail = parsedErr.error.message.trim();
-            if (parsedErr?.error?.status) apiStatus = parsedErr.error.status.trim();
-          } catch {
-            // keep rawBody snippet
-          }
-          const err = new Error(
-            `HTTP ${res.status}${apiStatus ? ` ${apiStatus}` : ''}: ${detail}`.trim(),
-          );
-          lastError = err;
-          attemptDiagnostics.push(`${model} -> HTTP ${res.status}: ${detail.slice(0, 85)}`);
-
-          if (res.status === 401 || res.status === 403 || isGeminiAuthError(err)) {
-            throw formatGeminiFriendlyError(err, attemptDiagnostics);
-          }
-
-          if (res.status === 400) {
-            const lowerDetail = detail.toLowerCase();
-            if (!dropSchema && req.responseSchema && (lowerDetail.includes('schema') || lowerDetail.includes('response_schema'))) {
-              dropSchema = true;
-              continue;
-            }
-            if (!foldSystemInstruction && req.systemInstruction && (lowerDetail.includes('system') || lowerDetail.includes('instruction') || lowerDetail.includes('developer'))) {
-              foldSystemInstruction = true;
-              continue;
-            }
-            if (lowerDetail.includes('api key') || lowerDetail.includes('api_key')) {
-              throw formatGeminiFriendlyError(err, attemptDiagnostics);
-            }
-            lastNon404Error = err;
-            break; // try next model cleanly without ever turning 400 into 503
-          }
-
-          if (res.status === 404) {
-            markModelCoolingDown(model);
-            break; // advance immediately to next model; never mask 404 as 503
-          }
-
-          if (
-            res.status === 503 ||
-            res.status === 429 ||
-            res.status === 500 ||
-            res.status === 502 ||
-            res.status === 504 ||
-            isTransientGeminiOverload(err)
-          ) {
-            lastNon404Error = err;
-            markModelCoolingDown(model);
-            break; // move immediately to next model without freezing the key
-          }
-
-          throw formatGeminiFriendlyError(err, attemptDiagnostics);
-        }
-
-        const data = (await res.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const text = (data?.candidates?.[0]?.content?.parts || [])
-          .map((part) => (typeof part?.text === 'string' ? part.text : ''))
-          .join('')
-          .trim();
-
-        if (!text) {
-          throw new Error('استجابة فارغة من النموذج.');
-        }
-
-        markModelHealthy(model);
-        return { text, model };
-      } catch (err) {
-        lastError = err;
-        if (isGeminiAuthError(err) || extractHttpStatusFromError(err) === 400) {
-          throw formatGeminiFriendlyError(err, attemptDiagnostics);
-        }
-        if (isNetworkFetchFailure(err)) {
-          attemptDiagnostics.push(`${model} -> Network: ${extractGeminiErrorText(err).slice(0, 70)}`);
-          lastNon404Error = err;
-          break;
-        }
-        if (isTransientGeminiOverload(err) || isGeminiModelSkipImmediate(err)) {
-          attemptDiagnostics.push(`${model} -> ${extractGeminiErrorText(err).slice(0, 80)}`);
-          if (extractHttpStatusFromError(err) !== 404) {
-            lastNon404Error = err;
-          }
-          markModelCoolingDown(model);
-          break;
-        }
-        throw formatGeminiFriendlyError(err, attemptDiagnostics);
-      } finally {
-        if (timer) clearTimeout(timer);
-      }
+    const text = payload.text?.trim();
+    if (!text) {
+      throw new Error('استجابة فارغة من النموذج.');
     }
+
+    const usedModel = payload.model || requestedModel;
+    markModelHealthy(usedModel);
+    return { text, model: usedModel };
+  } catch (err) {
+    throw formatGeminiFriendlyError(err);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-
-  throw formatGeminiFriendlyError(lastNon404Error ?? lastError, attemptDiagnostics);
 }
 
-export async function generateContentWithResilientRetry(
-  ai: GoogleGenAI,
-  request: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'> & {
-    model?: string;
-  },
-) {
-  const orderedModels = buildOrderedGeminiModels(request.model);
-  let lastError: unknown = null;
-  let lastTransientError: unknown = null;
-  let dropSchema = false;
+export async function streamGeminiServerContent(
+  req: DirectGeminiRestRequest,
+  onChunk: (chunkText: string, model: string) => void,
+): Promise<DirectGeminiRestResponse> {
+  if (typeof fetch !== 'function') {
+    throw new Error('Fetch API is unavailable in this environment.');
+  }
 
-  for (let i = 0; i < orderedModels.length; i += 1) {
-    const model = orderedModels[i];
-    if (i > 0) {
-      await new Promise((resolve) => setTimeout(resolve, MODEL_SWITCH_DELAY_MS));
-    }
-    for (let schemaRetry = 0; schemaRetry < 2; schemaRetry += 1) {
-      try {
-        const effectiveConfig =
-          dropSchema && request.config && typeof request.config === 'object'
-            ? (() => {
-                const { responseSchema: _omit, ...restConfig } = request.config as Record<string, unknown>;
-                return restConfig;
-              })()
-            : request.config;
+  const cleanKey = (req.apiKey || '').trim();
+  const requestedModel = normalizeGeminiModelId(req.model);
 
-        const res = await ai.models.generateContent({
-          ...request,
-          ...(effectiveConfig ? { config: effectiveConfig } : {}),
-          model,
-        });
-        markModelHealthy(model);
-        return res;
-      } catch (err) {
-        lastError = err;
-        if (isGeminiAuthError(err)) {
-          throw formatGeminiFriendlyError(err);
-        }
-        const errText = extractGeminiErrorText(err).toLowerCase();
-        if (!dropSchema && request.config && (errText.includes('400') || errText.includes('schema') || errText.includes('invalid_argument'))) {
-          dropSchema = true;
-          continue;
-        }
-        if (isTransientGeminiOverload(err) || isGeminiModelSkipImmediate(err)) {
-          lastTransientError = err;
-          markModelCoolingDown(model);
-          break;
-        }
-        throw formatGeminiFriendlyError(err);
+  const res = await fetch('/api/gemini/stream', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ...(cleanKey.length >= 10 ? { apiKey: cleanKey } : {}),
+      model: requestedModel,
+      prompt: req.prompt,
+      ...(req.systemInstruction?.trim() ? { systemInstruction: req.systemInstruction.trim() } : {}),
+      ...(typeof req.temperature === 'number' ? { temperature: req.temperature } : {}),
+      ...(typeof req.maxOutputTokens === 'number' ? { maxOutputTokens: req.maxOutputTokens } : {}),
+    }),
+  });
+
+  if (!res.ok || !res.body) {
+    const fallback = await generateGeminiRestContent(req);
+    onChunk(fallback.text, fallback.model);
+    return fallback;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let fullText = '';
+  let usedModel = requestedModel;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const events = buffer.split('\n\n');
+    buffer = events.pop() || '';
+    for (const evt of events) {
+      const lines = evt.split('\n');
+      const isErr = lines.some((l) => l.startsWith('event: error'));
+      const dataLine = lines.find((l) => l.startsWith('data: '));
+      if (!dataLine) continue;
+      const raw = dataLine.slice(6).trim();
+      if (raw === '[DONE]') continue;
+      const parsed = JSON.parse(raw) as { text?: string; model?: string; error?: string; status?: number };
+      if (isErr || parsed.error) {
+        throw formatGeminiFriendlyError(new Error(`HTTP ${parsed.status || 500}: ${parsed.error || 'Stream failed'}`));
+      }
+      if (parsed.model) usedModel = parsed.model;
+      if (parsed.text) {
+        fullText += parsed.text;
+        onChunk(parsed.text, usedModel);
       }
     }
   }
-  throw formatGeminiFriendlyError(lastTransientError ?? lastError);
+
+  if (!fullText.trim()) {
+    throw new Error('استجابة فارغة من النموذج.');
+  }
+  return { text: fullText.trim(), model: usedModel };
 }
 
 export interface GenerateNewsParams {

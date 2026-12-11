@@ -1,4 +1,4 @@
-import type { Schema } from '@google/genai';
+import type { Schema } from './geminiSchemaTypes';
 import {
   isStaticHostingEnvironment,
   normalizeGeminiModelId,
@@ -95,34 +95,9 @@ export function maskApiKeyLast4(key: string): string {
 }
 
 /**
- * Reads an optional public build-time Vite env key (`VITE_GEMINI_API_KEY`) or
- * server-injected Node test/runtime `GEMINI_API_KEY` without ever hardcoding secrets.
+ * Browser client code never reads Gemini environment keys; server routes use process.env.GEMINI_API_KEY directly.
  */
 export function readEnvGeminiApiKey(): string {
-  try {
-    const hasImportMeta = typeof import.meta !== 'undefined';
-    const metaEnv = hasImportMeta
-      ? (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-      : undefined;
-    const viteVal = metaEnv?.VITE_GEMINI_API_KEY?.trim();
-    if (viteVal && viteVal.length >= 10) return viteVal;
-  } catch {
-    // ignore import.meta lookup failures
-  }
-
-  try {
-    if (typeof process !== 'undefined' && process.env) {
-      const nodeVal = (
-        process.env.VITE_GEMINI_API_KEY ||
-        process.env.GEMINI_API_KEY ||
-        ''
-      ).trim();
-      if (nodeVal && nodeVal.length >= 10) return nodeVal;
-    }
-  } catch {
-    // ignore process lookup failures
-  }
-
   return '';
 }
 
@@ -385,7 +360,10 @@ export async function callAiWithMultiProviderFallback(
       if (candidate.tier === 'dedicated' || getIsolatedKeys().some((k) => k.id === candidate.id)) {
         markIsolatedKeyFailure(candidate.id, friendly, silentCooldown, candidates.length > 1);
       }
-      markPoolKeyFailure(candidate.apiKey, friendly.message);
+      markPoolKeyFailure(candidate.apiKey, friendly.message, {
+        isTransient: silentCooldown,
+        hasSiblingKeys: candidates.length > 1,
+      });
     }
   }
 
@@ -403,6 +381,8 @@ export async function callAiWithMultiProviderFallback(
           platformSummary: params.platformSummary || '',
           lang: params.lang || 'ar',
           jsonOutput: Boolean(params.jsonOutput || params.responseSchema),
+          ...(params.responseSchema ? { responseSchema: params.responseSchema } : {}),
+          ...(params.model || preferredOverride ? { model: params.model || preferredOverride } : {}),
         }),
       });
       const contentType = res.headers.get('content-type') || '';

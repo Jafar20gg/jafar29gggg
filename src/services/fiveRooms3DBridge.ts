@@ -358,10 +358,11 @@ export function openOrCreateRoomMeetingIssue(params: {
           ? 'key_failure'
           : 'coding_bug';
 
+  const cleanTitleAr = roleDef.titleAr.replace(/^قسم\s+/, '');
   const topicText =
     customTopic?.trim() ||
     (isAr
-      ? `جلسة مراجعة وتحسين لقسم ${roleDef.titleAr}`
+      ? `جلسة مراجعة وتحسين لقسم ${cleanTitleAr}`
       : `Review & optimization session for ${roleDef.titleEn}`);
 
   const newIssue: SupervisorIssueReport = {

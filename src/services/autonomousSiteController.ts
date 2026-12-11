@@ -1,4 +1,4 @@
-import { Type } from '@google/genai';
+import { Type } from './geminiSchemaTypes';
 import type { User } from 'firebase/auth';
 import type {
   AdsConfig,

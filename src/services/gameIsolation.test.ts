@@ -71,10 +71,15 @@ import {
 } from '../../functions/api/map-proxy';
 import {
   formatGeminiFriendlyError,
-  generateContentWithResilientRetry,
   normalizeGeminiModelId,
   resetGeminiModelHealthCache,
 } from './geminiAdminService';
+import {
+  generateContentWithResilientRetry,
+  generateServerGeminiContent,
+  resetServerGeminiModelHealthCache,
+} from '../../server/geminiService';
+import { askAdvisor } from './aiAdvisor';
 import {
   AUTOPILOT_6H_INTERVAL_MS,
   autoHealMapFailureWithGemini,
@@ -99,6 +104,7 @@ import {
   maskApiKey,
   resolveChannelKeyCandidates,
   runChannelWithServerFallback,
+  saveChannelHubSettings,
   saveIsolatedKeys,
   stripJsonCodeFence,
 } from './strictIsolatedAgentHub';
@@ -166,6 +172,7 @@ import {
   loadSupervisorIssues,
   resolveTargetChannel,
   saveSupervisorIssues,
+  supervisorInspectAndDispatch,
   updateSupervisorIssueStatus,
 } from './supervisorAgent';
 import { autoImportCompleteGame } from './autonomousSiteController';
@@ -1749,6 +1756,7 @@ describe('Multi-Game Strict Isolation', () => {
 
   it('retries Gemini 503 UNAVAILABLE spikes and fails over silently across official stable models', async () => {
     resetGeminiModelHealthCache();
+    resetServerGeminiModelHealthCache();
     const calledModels: string[] = [];
     const mockAi = {
       models: {
@@ -1788,6 +1796,7 @@ describe('Multi-Game Strict Isolation', () => {
 
   it('recovers across official chain (gemini-2.5-flash -> gemini-2.5-flash-lite -> gemini-4-hydrogen) and scrubs stale 503 errors', async () => {
     resetGeminiModelHealthCache();
+    resetServerGeminiModelHealthCache();
     const deepChainModels: string[] = [];
     const deepFailoverAi = {
       models: {
@@ -1835,6 +1844,7 @@ describe('Multi-Game Strict Isolation', () => {
   it('remembers healthy fallback models across calls, edits/resets built-in personas, enforces paused state, and falls back past static HTML responses', async () => {
     localStorage.clear();
     resetGeminiModelHealthCache();
+    resetServerGeminiModelHealthCache();
 
     // 1. Sticky model health memory: once gemini-2.5-flash & 2.5-flash-lite fail with 503,
     // the second call skips straight to healthy gemini-4-hydrogen without hitting 503 again
@@ -2794,24 +2804,17 @@ describe('Multi-Game Strict Isolation', () => {
 
     const origFetch = globalThis.fetch;
     const fetchedUrls: string[] = [];
-    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+    const postedBodies: Array<Record<string, unknown>> = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.toString();
       fetchedUrls.push(url);
-      if (url.includes('models/gemini-2.5-flash:')) {
-        return new Response(
-          JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'High demand' } }),
-          { status: 503, headers: { 'Content-Type': 'application/json' } },
-        );
-      }
-      if (url.includes('models/gemini-2.5-flash-lite:')) {
-        return new Response(
-          JSON.stringify({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'Rate limited' } }),
-          { status: 429, headers: { 'Content-Type': 'application/json' } },
-        );
+      if (init?.body) {
+        postedBodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
       }
       return new Response(
         JSON.stringify({
-          candidates: [{ content: { parts: [{ text: 'REST_RECOVERY_OK' }] } }],
+          text: 'REST_RECOVERY_OK',
+          model: 'gemini-4-hydrogen',
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       );
@@ -2827,10 +2830,9 @@ describe('Multi-Game Strict Isolation', () => {
       });
       expect(res.text).toBe('REST_RECOVERY_OK');
       expect(res.modelUsed).toBe('gemini-4-hydrogen');
-      expect(fetchedUrls).toHaveLength(3);
-      expect(fetchedUrls[0]).toContain('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyDirectRestKeyTest0001');
-      expect(fetchedUrls[1]).toContain('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=AIzaSyDirectRestKeyTest0001');
-      expect(fetchedUrls[2]).toContain('https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent?key=AIzaSyDirectRestKeyTest0001');
+      expect(fetchedUrls).toEqual(['/api/gemini/generate']);
+      expect(fetchedUrls.some((u) => u.includes('generativelanguage.googleapis.com'))).toBe(false);
+      expect(postedBodies[0].apiKey).toBe('AIzaSyDirectRestKeyTest0001');
 
       const updatedKeys = getIsolatedKeys();
       expect(updatedKeys[0].requestsCount).toBe(1);
@@ -2846,6 +2848,7 @@ describe('Multi-Game Strict Isolation', () => {
   it('rescues 503/404 exhaustion via gemini-2.5-pro / gemma-3-27b-it and cross-channel fallback in workspace chat', async () => {
     localStorage.clear();
     resetGeminiModelHealthCache();
+    resetServerGeminiModelHealthCache();
 
     // 1. Network error distinguishes cleanly from HTTP 503 while still enabling silent failover
     const netFriendly = formatGeminiFriendlyError(new TypeError('Failed to fetch'));
@@ -2853,7 +2856,34 @@ describe('Multi-Game Strict Isolation', () => {
     expect(netFriendly.message).not.toMatch(/503/);
     expect(isSilentFailoverError(netFriendly)).toBe(true);
 
-    // 2. When 2.5-flash, 2.5-flash-lite, 4-hydrogen, and 2.5-pro all fail, gemma-3-27b-it rescues with folded systemInstruction
+    // 2a. Server-side runner folds systemInstruction & omits responseMimeType when rescued by gemma-3-27b-it
+    let gemmaCallArgs: { contents?: unknown; config?: Record<string, unknown> } | null = null;
+    const mockServerAi = {
+      models: {
+        generateContent: vi.fn(async (req: { model: string; contents: unknown; config?: Record<string, unknown> }) => {
+          if (req.model !== 'gemma-3-27b-it') {
+            throw new Error('503 UNAVAILABLE: Overloaded');
+          }
+          gemmaCallArgs = { contents: req.contents, config: req.config };
+          return { text: 'GEMMA_CROSS_CHANNEL_RESCUE_OK' };
+        }),
+      },
+    } as unknown as Parameters<typeof generateServerGeminiContent>[0]['clientOverride'];
+
+    const serverGemmaRes = await generateServerGeminiContent({
+      clientOverride: mockServerAi,
+      prompt: 'افحص حالة النظام الآن',
+      systemInstruction: 'Strict supervisor instructions',
+      jsonOutput: true,
+      delayBetweenModelsMs: 0,
+    });
+    expect(serverGemmaRes.text).toBe('GEMMA_CROSS_CHANNEL_RESCUE_OK');
+    expect(serverGemmaRes.model).toBe('gemma-3-27b-it');
+    expect(gemmaCallArgs).toBeTruthy();
+    expect((gemmaCallArgs as unknown as { config?: Record<string, unknown> }).config).toBeUndefined();
+    expect(String((gemmaCallArgs as unknown as { contents?: unknown }).contents)).toContain('Strict supervisor instructions');
+
+    // 2b. Workspace chat exhausts sup_busy_1 via /api/gemini/generate and recovers silently on guard_ok_1
     saveIsolatedKeys([
       {
         id: 'sup_busy_1',
@@ -2874,8 +2904,7 @@ describe('Multi-Game Strict Isolation', () => {
     ]);
 
     const origFetch = globalThis.fetch;
-    let gemmaBody: Record<string, unknown> | null = null;
-    const calledModelsAndKeys: string[] = [];
+    const calledKeysViaProxy: string[] = [];
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.toString();
@@ -2885,31 +2914,22 @@ describe('Multi-Game Strict Isolation', () => {
           headers: { 'Content-Type': 'text/html' },
         });
       }
-      const keyTag = url.includes('1111') ? 'sup' : 'guard';
-      const modelMatch = url.match(/models\/([^:]+):generateContent/);
-      const modelName = modelMatch?.[1] || 'unknown';
-      calledModelsAndKeys.push(`${keyTag}:${modelName}`);
-
-      // Simulate Supervisor key hitting 503 on all Gemini models & 429 on Gemma, while Health Guard succeeds via gemma-3-27b-it
-      if (keyTag === 'sup') {
+      if (url.includes('/api/gemini/generate')) {
+        const parsed = init?.body ? (JSON.parse(String(init.body)) as { apiKey?: string }) : {};
+        const keyTag = String(parsed.apiKey || '').includes('1111') ? 'sup' : 'guard';
+        calledKeysViaProxy.push(keyTag);
+        if (keyTag === 'sup') {
+          return new Response(
+            JSON.stringify({ status: 503, error: 'HTTP 503 UNAVAILABLE: Overloaded' }),
+            { status: 503, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
         return new Response(
-          JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'Overloaded' } }),
-          { status: 503, headers: { 'Content-Type': 'application/json' } },
+          JSON.stringify({ text: 'GEMMA_CROSS_CHANNEL_RESCUE_OK', model: 'gemma-3-27b-it' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
       }
-      if (modelName !== 'gemma-3-27b-it') {
-        return new Response(
-          JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'Flash overloaded' } }),
-          { status: 503, headers: { 'Content-Type': 'application/json' } },
-        );
-      }
-      gemmaBody = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
-      return new Response(
-        JSON.stringify({
-          candidates: [{ content: { parts: [{ text: 'GEMMA_CROSS_CHANNEL_RESCUE_OK' }] } }],
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      );
+      return new Response('Not found', { status: 404 });
     }) as unknown as typeof fetch;
 
     try {
@@ -2923,12 +2943,7 @@ describe('Multi-Game Strict Isolation', () => {
       });
       expect(entry.status).toBe('completed');
       expect(entry.content).toBe('GEMMA_CROSS_CHANNEL_RESCUE_OK');
-      expect(calledModelsAndKeys.some((x) => x.startsWith('sup:'))).toBe(true);
-      expect(calledModelsAndKeys).toContain('guard:gemma-3-27b-it');
-      const parsedGemmaBody = gemmaBody as Record<string, unknown> | null;
-      expect(parsedGemmaBody).toBeTruthy();
-      expect(parsedGemmaBody?.systemInstruction).toBeUndefined();
-      expect(parsedGemmaBody?.generationConfig).toBeUndefined();
+      expect(calledKeysViaProxy).toEqual(['sup', 'guard']);
     } finally {
       globalThis.fetch = origFetch;
     }
@@ -2983,9 +2998,9 @@ describe('Multi-Game Strict Isolation', () => {
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input.toString();
       calledEndpoints.push(url);
-      if (url.includes('generativelanguage.googleapis.com')) {
+      if (url.includes('/api/gemini/generate')) {
         return new Response(
-          JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'Backend overloaded' } }),
+          JSON.stringify({ status: 503, error: 'HTTP 503 UNAVAILABLE: Backend overloaded' }),
           { status: 503, headers: { 'Content-Type': 'application/json' } },
         );
       }
@@ -3139,9 +3154,9 @@ describe('Multi-Game Strict Isolation', () => {
 
       globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
         const url = typeof input === 'string' ? input : input.toString();
-        if (url.includes('generativelanguage.googleapis.com')) {
+        if (url.includes('/api/gemini/generate')) {
           return new Response(
-            JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'Demand spike' } }),
+            JSON.stringify({ status: 503, error: 'HTTP 503 UNAVAILABLE: Demand spike' }),
             { status: 503, headers: { 'Content-Type': 'application/json' } },
           );
         }
@@ -3661,5 +3676,226 @@ describe('Multi-Game Strict Isolation', () => {
 
     expect(StorageService.loadMarkers()).toHaveLength(1);
     expect(StorageService.loadMarkers()[0].id).toBe('arma-heal-safe');
+  });
+
+  it('repairs Supervisor channel pooling, avoids duplicate 503 retries, fixes Arabic meeting labels, and reports truthful diagnostic errors while preserving Arma isolation', async () => {
+    localStorage.clear();
+    clearErrorLogs();
+    clearRoomTransferPulses();
+    saveSupervisorIssues([]);
+    resetGeminiModelHealthCache();
+    grantStorage();
+    StorageService.saveMarkers([
+      {
+        id: 'arma-sup-safe-1',
+        name: 'Montignac Hill',
+        x: 3200,
+        z: 4100,
+        color: '#38bdf8',
+        category: 'objective',
+        createdAt: 1700000000000,
+      },
+    ]);
+
+    // 1. Arabic meeting room issue avoids "لقسم قسم المشرف العام" duplication
+    const supMeeting = openOrCreateRoomMeetingIssue({
+      agent: 'supervisor',
+      lang: 'ar',
+    });
+    expect(supMeeting.dispatchInstruction).toContain('لقسم المشرف العام (Supervisor)');
+    expect(supMeeting.dispatchInstruction).not.toContain('لقسم قسم');
+
+    // 2. Pooled Supervisor & Shared keys rescue Supervisor workspace chat without re-trying failed Supervisor key twice
+    saveIsolatedKeys([
+      {
+        id: 'sup_bad_gem',
+        accountName: 'Supervisor Gemini Primary',
+        apiKey: 'AIzaSySupPrimaryFail503Z1',
+        channel: 'supervisor',
+        active: true,
+        requestsCount: 0,
+      },
+    ]);
+    registerKeysInPool(['gsk_SupSharedPoolRescue999Z'], 'shared');
+
+    const origFetch = globalThis.fetch;
+    let primarySupCalls = 0;
+    let poolGroqCalls = 0;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/ai-agents/chat')) {
+        return new Response('<!doctype html><html></html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' },
+        });
+      }
+      if (url.includes('/api/gemini/generate')) {
+        primarySupCalls += 1;
+        return new Response(
+          JSON.stringify({ status: 503, error: 'HTTP 503 UNAVAILABLE: Busy' }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      const authHeader = (init?.headers as Record<string, string>)?.Authorization || '';
+      if (url.includes('api.groq.com') && authHeader.includes('gsk_SupSharedPoolRescue999Z')) {
+        poolGroqCalls += 1;
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: 'SUP_POOL_RESCUE_OK' } }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('Not Found', { status: 404 });
+    }) as unknown as typeof fetch;
+
+    try {
+      const supAgent = loadAllWorkspaceAgents('ar').find((a) => a.builtInChannel === 'supervisor')!;
+      const chatRes = await sendAgentWorkspaceMessage({
+        agent: supAgent,
+        message: 'تحقق من جاهزية القنوات',
+        mode: 'chat',
+        platformSummary: 'Games: 16',
+        lang: 'ar',
+      });
+      expect(chatRes.status).toBe('completed');
+      expect(chatRes.content).toBe('SUP_POOL_RESCUE_OK');
+      expect(poolGroqCalls).toBe(1);
+      // Primary Supervisor key runs at most 1 model pass (not repeated twice on backup retry)
+      expect(primarySupCalls).toBeLessThanOrEqual(5);
+
+      // 3. supervisorInspectAndDispatch marks needs_admin with real diagnostic note when all keys fail & respects Health Backup toggle
+      clearIsolatedKeysLocal();
+      removeKeyFromPool('gsk_SupSharedPoolRescue999Z');
+      clearErrorLogs();
+      saveChannelHubSettings({ allowSupervisorHealthBackup: false });
+      saveIsolatedKeys([
+        {
+          id: 'sup_invalid_401',
+          accountName: 'Broken OpenAI',
+          apiKey: 'sk-proj-invalidSupAuth401',
+          channel: 'supervisor',
+          active: true,
+          requestsCount: 0,
+        },
+        {
+          id: 'hg_should_skip',
+          accountName: 'Health Guard Standby',
+          apiKey: 'gsk_healthStandbyKeyShouldNotRun',
+          channel: 'health_guard',
+          active: true,
+          requestsCount: 0,
+        },
+      ]);
+
+      let healthStandbyCalled = false;
+      globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        const authHeader = (init?.headers as Record<string, string>)?.Authorization || '';
+        if (authHeader.includes('gsk_healthStandbyKeyShouldNotRun')) {
+          healthStandbyCalled = true;
+        }
+        if (url.includes('api.openai.com')) {
+          return new Response(
+            JSON.stringify({ error: { message: 'Invalid API key provided' } }),
+            { status: 401, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        return new Response('<!doctype html><html></html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' },
+        });
+      }) as unknown as typeof fetch;
+
+      const failReport = await supervisorInspectAndDispatch({
+        domain: 'key_failure',
+        sourceChannelOrKey: 'فحص دوري للقنوات والمصادر',
+        errorMessage: 'فحص جاهزية المفاتيح',
+      });
+      expect(healthStandbyCalled).toBe(false);
+      expect(failReport.verifiedBySupervisor).toBe(false);
+      expect(failReport.status).toBe('needs_admin');
+      expect(failReport.resolutionNote).toContain('HTTP 401');
+    } finally {
+      globalThis.fetch = origFetch;
+      saveChannelHubSettings({ allowSupervisorHealthBackup: true });
+    }
+
+    // Arma Reforger isolation check
+    expect(StorageService.loadMarkers()).toHaveLength(1);
+    expect(StorageService.loadMarkers()[0].id).toBe('arma-sup-safe-1');
+  }, 15_000);
+
+  it('routes all browser Gemini advisor & visitor requests through /api/gemini/generate without requiring client keys', async () => {
+    localStorage.clear();
+    const origFetch = globalThis.fetch;
+    const requestedUrls: string[] = [];
+    const postedPayloads: Array<Record<string, unknown>> = [];
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      requestedUrls.push(url);
+      if (init?.body) {
+        postedPayloads.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      }
+      return new Response(
+        JSON.stringify({
+          text: '{"distance_m": 500, "azimuth_mils": 1600, "notes": ["Verified via server"]}',
+          model: 'gemini-2.5-flash',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as unknown as typeof fetch;
+
+    try {
+      const res = await askAdvisor(
+        { method: 'ai', provider: 'gemini', apiKey: '', model: 'gemini-2.5-flash' },
+        {
+          weaponName: 'M252 81mm',
+          milsPerCircle: 6400,
+          gun: { x: 1000, z: 1000, alt: 50 },
+          target: { x: 1500, z: 1000, alt: 50 },
+          math: { dx: 500, dz: 0, horizontal: 500, heightDifference: 0, slant: 500, azimuthDeg: 90, azimuthMils: 1600 },
+          ring: 2,
+          elevationMils: 1100,
+          inRange: true,
+          minRange: 100,
+          maxRange: 2000,
+          lang: 'en',
+        },
+      );
+      expect(res.distance_m).toBe(500);
+      expect(res.azimuth_mils).toBe(1600);
+      expect(requestedUrls).toEqual(['/api/gemini/generate']);
+      expect(requestedUrls.some((u) => u.includes('generativelanguage.googleapis.com'))).toBe(false);
+      expect(postedPayloads[0].apiKey).toBeUndefined();
+
+      // When server reports MISSING_SERVER_KEY and visitor has no key, askAdvisor surfaces NO_KEY
+      globalThis.fetch = vi.fn(async () =>
+        new Response(
+          JSON.stringify({ code: 'MISSING_SERVER_KEY', error: 'Not configured' }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ) as unknown as typeof fetch;
+
+      await expect(
+        askAdvisor(
+          { method: 'ai', provider: 'gemini', apiKey: '', model: 'gemini-2.5-flash' },
+          {
+            weaponName: 'M252 81mm',
+            milsPerCircle: 6400,
+            gun: { x: 1000, z: 1000, alt: 50 },
+            target: { x: 1500, z: 1000, alt: 50 },
+            math: { dx: 500, dz: 0, horizontal: 500, heightDifference: 0, slant: 500, azimuthDeg: 90, azimuthMils: 1600 },
+            ring: 2,
+            elevationMils: 1100,
+            inRange: true,
+            minRange: 100,
+            maxRange: 2000,
+            lang: 'en',
+          },
+        ),
+      ).rejects.toThrow('NO_KEY');
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });

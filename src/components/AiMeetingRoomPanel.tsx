@@ -129,6 +129,7 @@ export const AiMeetingRoomPanel: React.FC<AiMeetingRoomPanelProps> = ({
   const isAr = lang === 'ar';
 
   const [deliberating, setDeliberating] = useState(true);
+  const [liveErrorNote, setLiveErrorNote] = useState<string | null>(null);
   const [data, setData] = useState<MeetingDeliberationData>(() =>
     buildDeterministicFallbackDeliberation(issue, isAr),
   );
@@ -143,6 +144,7 @@ export const AiMeetingRoomPanel: React.FC<AiMeetingRoomPanelProps> = ({
 
   const runMeetingDeliberation = async () => {
     setDeliberating(true);
+    setLiveErrorNote(null);
     const fallback = buildDeterministicFallbackDeliberation(issue, isAr);
 
     const meetingPrompt = isAr
@@ -240,7 +242,9 @@ export const AiMeetingRoomPanel: React.FC<AiMeetingRoomPanelProps> = ({
         turns: normalizedTurns,
         keyUsedLabel: res.accountUsed,
       });
-    } catch {
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      setLiveErrorNote(reason.slice(0, 220));
       setData(fallback);
     } finally {
       setDeliberating(false);
@@ -413,6 +417,13 @@ export const AiMeetingRoomPanel: React.FC<AiMeetingRoomPanelProps> = ({
               <strong className="text-slate-200">{isAr ? 'السبب المرصود: ' : 'Root cause: '}</strong>
               {data.rootCause}
             </p>
+            {liveErrorNote && (
+              <p className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-200">
+                {isAr
+                  ? `تعذر الاتصال الحي بقسم المشرف العام (${liveErrorNote}) — تم تفعيل التشخيص المحلي تلقائياً.`
+                  : `Live Supervisor AI unreachable (${liveErrorNote}) — local fallback diagnosis active.`}
+              </p>
+            )}
           </div>
 
           {/* 2. كود / خطوات الحل القابلة للنسخ */}

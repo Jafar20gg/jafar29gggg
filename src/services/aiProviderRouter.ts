@@ -307,7 +307,7 @@ async function callAnthropicEndpoint(params: {
 
 /**
  * Executes a prompt against a single API key by automatically routing to the matching provider:
- * - Gemini (`AIza`) -> generativelanguage.googleapis.com/v1beta
+ * - Gemini (`AIza`) -> /api/gemini/generate (server-side Gemini SDK)
  * - Groq (`gsk_`) -> api.groq.com/openai/v1/chat/completions
  * - OpenRouter (`sk-or-`) -> openrouter.ai/api/v1/chat/completions
  * - OpenAI (`sk-`) -> api.openai.com/v1/chat/completions

@@ -1,4 +1,4 @@
-import type { Schema } from '@google/genai';
+import type { Schema } from './geminiSchemaTypes';
 import type { User } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -12,7 +12,13 @@ import {
   callSingleKeyByProvider,
   detectAiProviderFromKey,
   formatMultiProviderError,
+  getAiProviderMeta,
 } from './aiProviderRouter';
+import {
+  getAvailableKeysForAgent,
+  markKeyFailure as markPoolKeyFailure,
+  markKeySuccess as markPoolKeySuccess,
+} from './multiKeyPoolManager';
 import { isOwnerAdminEmail } from '../config/backendConfig';
 import { loadOwnerGeminiKey } from './staticDataService';
 import { buildGuardrailsSystemPromptBlock } from './platformGuardrailsService';
@@ -633,23 +639,48 @@ export function resolveChannelKeyCandidates(
   const now = Date.now();
   const all = getIsolatedKeys();
 
-  const channelKeys = all
+  const seenValues = new Set<string>();
+  const channelKeys: ResolvedKeyCandidate[] = [];
+
+  const isolatedForChannel = all
     .filter((k) => k.active && k.channel === channel && k.apiKey.trim().length >= 10)
     .sort((a, b) => {
       const aCooling = (a.cooldownUntilMs || 0) > now ? 1 : 0;
       const bCooling = (b.cooldownUntilMs || 0) > now ? 1 : 0;
       if (aCooling !== bCooling) return aCooling - bCooling;
       return (a.requestsCount || 0) - (b.requestsCount || 0);
-    })
-    .map((k) => ({
+    });
+
+  for (const k of isolatedForChannel) {
+    const clean = k.apiKey.trim();
+    if (seenValues.has(clean)) continue;
+    seenValues.add(clean);
+    channelKeys.push({
       id: k.id,
       accountName: k.accountName,
-      apiKey: k.apiKey.trim(),
+      apiKey: clean,
       channel: k.channel,
-    }));
+    });
+  }
+
+  // Also include channel-scoped keys registered in Multi-Key Pool
+  const pooledForChannel = getAvailableKeysForAgent(channel).filter(
+    (r) => r.agentScope === channel && r.key.trim().length >= 10,
+  );
+  for (const rec of pooledForChannel) {
+    const clean = rec.key.trim();
+    if (seenValues.has(clean)) continue;
+    seenValues.add(clean);
+    channelKeys.push({
+      id: `pool_${maskApiKey(clean)}`,
+      accountName: `مسبح المفاتيح (${maskApiKey(clean)})`,
+      apiKey: clean,
+      channel,
+    });
+  }
 
   if (channelKeys.length > 0) {
-    if (override && override.length >= 10 && !channelKeys.some((c) => c.apiKey === override)) {
+    if (override && override.length >= 10 && !seenValues.has(override)) {
       return [
         ...channelKeys,
         {
@@ -719,10 +750,92 @@ export interface RunIsolatedChannelOptions {
   }) => void;
 }
 
+async function executeCandidateOnChannel(
+  channel: StrictAgentChannel,
+  candidate: ResolvedKeyCandidate,
+  prompt: string,
+  opts: RunIsolatedChannelOptions,
+  hasSiblingKeys: boolean,
+): Promise<{ result: string; accountUsed: string; keyId: string }> {
+  const candidateProvider = detectAiProviderFromKey(candidate.apiKey);
+  const providerMeta = getAiProviderMeta(candidateProvider);
+  try {
+    const channelRole = getEffectiveChannelRole(channel);
+    const guardrailsBlock = buildGuardrailsSystemPromptBlock();
+    const mergedSystemInstruction = [
+      channelRole?.systemInstruction,
+      guardrailsBlock,
+      opts.systemInstruction,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const preferredOverride =
+      channelRole.preferredModel && channelRole.preferredModel !== 'auto'
+        ? normalizeGeminiModelId(channelRole.preferredModel)
+        : undefined;
+    const response = await callSingleKeyByProvider({
+      apiKey: candidate.apiKey,
+      provider: candidateProvider,
+      model: opts.model || preferredOverride,
+      prompt,
+      systemInstruction: mergedSystemInstruction || undefined,
+      jsonOutput: Boolean(opts.jsonOutput || opts.responseSchema),
+      responseSchema: opts.responseSchema,
+    });
+
+    const text = response.text?.trim();
+    if (!text) {
+      throw new Error(`${providerMeta.shortLabel}: استجابة فارغة من النموذج.`);
+    }
+
+    if (!candidate.isFallbackLegacy && !candidate.id.startsWith('pool_')) {
+      markIsolatedKeySuccess(candidate.id, response.model, response.provider);
+    }
+    markPoolKeySuccess(candidate.apiKey);
+
+    return {
+      result: text,
+      accountUsed: candidate.accountName,
+      keyId: candidate.id,
+    };
+  } catch (err) {
+    const friendly = formatMultiProviderError(err, candidateProvider);
+    const lower = friendly.message.toLowerCase();
+    const isTransient =
+      lower.includes('429') ||
+      lower.includes('503') ||
+      lower.includes('unavailable') ||
+      lower.includes('overloaded') ||
+      lower.includes('timeout') ||
+      lower.includes('quota') ||
+      lower.includes('ضغط طلبات') ||
+      lower.includes('الشبكة') ||
+      lower.includes('network') ||
+      lower.includes('حصة');
+
+    if (!candidate.isFallbackLegacy && !candidate.id.startsWith('pool_')) {
+      markIsolatedKeyFailure(candidate.id, friendly, isTransient, hasSiblingKeys);
+    }
+    markPoolKeyFailure(candidate.apiKey, friendly.message, {
+      isTransient,
+      hasSiblingKeys,
+    });
+
+    opts.onChannelFailure?.({
+      channel,
+      accountName: candidate.accountName,
+      errorMessage: friendly.message,
+    });
+
+    throw friendly;
+  }
+}
+
 /**
- * Executes a Gemini prompt strictly inside the specified isolated channel,
+ * Executes a Gemini/AI prompt strictly inside the specified isolated channel,
  * rotating across active keys within that same channel on 429/503/errors
- * using @google/genai + resilient model fallback.
+ * using resilient multi-provider & model fallback.
  */
 export async function runOnIsolatedChannel(
   channel: StrictAgentChannel,
@@ -752,71 +865,9 @@ export async function runOnIsolatedChannel(
 
   for (const candidate of candidates) {
     try {
-      const channelRole = getEffectiveChannelRole(channel);
-      const guardrailsBlock = buildGuardrailsSystemPromptBlock();
-      const mergedSystemInstruction = [
-        channelRole?.systemInstruction,
-        guardrailsBlock,
-        opts.systemInstruction,
-      ]
-        .filter(Boolean)
-        .join('\n\n');
-
-      const candidateProvider = detectAiProviderFromKey(candidate.apiKey);
-      const preferredOverride =
-        channelRole.preferredModel && channelRole.preferredModel !== 'auto'
-          ? normalizeGeminiModelId(channelRole.preferredModel)
-          : undefined;
-      const response = await callSingleKeyByProvider({
-        apiKey: candidate.apiKey,
-        provider: candidateProvider,
-        model: opts.model || preferredOverride,
-        prompt,
-        systemInstruction: mergedSystemInstruction || undefined,
-        jsonOutput: Boolean(opts.jsonOutput || opts.responseSchema),
-        responseSchema: opts.responseSchema,
-      });
-
-      const text = response.text?.trim();
-      if (!text) {
-        throw new Error('استجابة فارغة من النموذج.');
-      }
-
-      if (!candidate.isFallbackLegacy) {
-        markIsolatedKeySuccess(candidate.id, response.model, response.provider);
-      }
-
-      return {
-        result: text,
-        accountUsed: candidate.accountName,
-        keyId: candidate.id,
-      };
+      return await executeCandidateOnChannel(channel, candidate, prompt, opts, candidates.length > 1);
     } catch (err) {
-      const candidateProvider = detectAiProviderFromKey(candidate.apiKey);
-      const friendly = formatMultiProviderError(err, candidateProvider);
-      lastErr = friendly;
-      const lower = friendly.message.toLowerCase();
-      const isCooldown =
-        lower.includes('429') ||
-        lower.includes('503') ||
-        lower.includes('unavailable') ||
-        lower.includes('overloaded') ||
-        lower.includes('timeout') ||
-        lower.includes('quota') ||
-        lower.includes('ضغط طلبات') ||
-        lower.includes('الشبكة') ||
-        lower.includes('network') ||
-        lower.includes('حصة');
-
-      if (!candidate.isFallbackLegacy) {
-        markIsolatedKeyFailure(candidate.id, friendly, isCooldown, candidates.length > 1);
-      }
-
-      opts.onChannelFailure?.({
-        channel,
-        accountName: candidate.accountName,
-        errorMessage: friendly.message,
-      });
+      lastErr = err;
     }
   }
 
@@ -881,12 +932,13 @@ export interface RunChannelWithServerFallbackOptions extends RunIsolatedChannelO
   platformSummary?: string;
   allowServerFallback?: boolean;
   allowCrossChannelFallback?: boolean;
+  skipDedicatedKeys?: boolean;
 }
 
 /**
  * Executes a section prompt strictly on the target specialist channel's isolated keys first,
- * and falls back cleanly to the server-side /api/ai-agents/chat endpoint when no client key
- * is configured for that channel (or when the client key fails transiently).
+ * and falls back cleanly without repeating already-failed keys across owner backup, server secret,
+ * shared Multi-Key Pool, cross-channel backup, and Groq/OpenRouter backup.
  */
 export async function runChannelWithServerFallback(
   channel: StrictAgentChannel,
@@ -910,47 +962,51 @@ export async function runChannelWithServerFallback(
     allowLegacyFallback: opts.allowLegacyFallback,
   });
 
-  // Allow explicit override, dedicated keys, general owner backup, env key, and server secret seamlessly
   const allowBackup = opts.allowLegacyFallback !== false;
+  const triedKeys = new Set<string>();
   let clientError: unknown = null;
-  if (candidates.length > 0) {
-    try {
-      const res = await runOnIsolatedChannel(channel, prompt, opts);
-      return { ...res, source: 'channel_key' };
-    } catch (err) {
-      clientError = err;
+
+  if (!opts.skipDedicatedKeys && candidates.length > 0) {
+    for (const candidate of candidates) {
+      triedKeys.add(candidate.apiKey);
+      try {
+        const res = await executeCandidateOnChannel(
+          channel,
+          candidate,
+          prompt,
+          opts,
+          candidates.length > 1 || allowBackup,
+        );
+        return { ...res, source: 'channel_key' };
+      } catch (err) {
+        clientError = err;
+      }
+    }
+  } else {
+    for (const candidate of candidates) {
+      triedKeys.add(candidate.apiKey);
     }
   }
 
-  // Silent secondary attempt via general owner backup or build-time VITE_GEMINI_API_KEY env fallback
+  // Silent secondary attempt via general owner backup before server secret
   if (allowBackup) {
-    const extraKeys: Array<{ id: string; accountName: string; apiKey: string }> = [];
+    const extraKeys: ResolvedKeyCandidate[] = [];
     const ownerBackup = loadOwnerGeminiKey().trim();
-    if (ownerBackup.length >= 10 && !candidates.some((c) => c.apiKey === ownerBackup)) {
+    if (ownerBackup.length >= 10 && !triedKeys.has(ownerBackup)) {
+      triedKeys.add(ownerBackup);
       extraKeys.push({
         id: 'owner_general_backup',
-        accountName: 'المفتاح الاحتياطي العام',
+        accountName: `المفتاح الاحتياطي العام (${maskApiKey(ownerBackup)})`,
         apiKey: ownerBackup,
+        channel,
+        isFallbackLegacy: true,
       });
     }
-    const viteEnv =
-      typeof import.meta !== 'undefined'
-        ? (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_GEMINI_API_KEY?.trim()
-        : '';
-    if (viteEnv && viteEnv.length >= 10 && !candidates.some((c) => c.apiKey === viteEnv)) {
-      extraKeys.push({
-        id: 'env_gemini_fallback',
-        accountName: 'مفتاح البيئة الافتراضي',
-        apiKey: viteEnv,
-      });
-    }
+
     for (const extra of extraKeys) {
       try {
-        const res = await runOnIsolatedChannel(channel, prompt, {
-          ...opts,
-          apiKeyOverride: extra.apiKey,
-        });
-        return { ...res, accountUsed: `${extra.accountName} (${maskApiKey(extra.apiKey)})`, source: 'channel_key' };
+        const res = await executeCandidateOnChannel(channel, extra, prompt, opts, true);
+        return { ...res, source: 'channel_key' };
       } catch (err) {
         clientError = err;
       }
@@ -976,6 +1032,8 @@ export async function runChannelWithServerFallback(
           platformSummary: opts.platformSummary || '',
           lang: opts.lang || 'ar',
           jsonOutput: Boolean(opts.jsonOutput || opts.responseSchema),
+          ...(opts.responseSchema ? { responseSchema: opts.responseSchema } : {}),
+          ...(opts.model ? { model: opts.model } : {}),
         }),
       });
       const contentType = res.headers.get('content-type') || '';
@@ -1001,10 +1059,37 @@ export async function runChannelWithServerFallback(
     }
   }
 
-  // Cross-channel safety-net fallback: if this channel has no dedicated key or its keys failed,
-  // borrow an active healthy key from other active channels (e.g. supervisor / health_guard)
+  // Shared Multi-Key Pool & Cross-channel safety-net fallback
+  if (allowBackup) {
+    const sharedPoolKeys = getAvailableKeysForAgent(channel).filter(
+      (r) => r.agentScope === 'shared' && r.key.trim().length >= 10 && !triedKeys.has(r.key.trim()),
+    );
+    for (const rec of sharedPoolKeys) {
+      const cleanPool = rec.key.trim();
+      if (triedKeys.has(cleanPool)) continue;
+      triedKeys.add(cleanPool);
+      try {
+        const res = await executeCandidateOnChannel(
+          channel,
+          {
+            id: `pool_shared_${maskApiKey(cleanPool)}`,
+            accountName: `مسبح المفاتيح المشترك (${maskApiKey(cleanPool)})`,
+            apiKey: cleanPool,
+            channel,
+            isFallbackLegacy: true,
+          },
+          prompt,
+          { ...opts, ignoreWorkspacePause: true },
+          true,
+        );
+        return { ...res, source: 'channel_key' };
+      } catch (err) {
+        clientError = err;
+      }
+    }
+  }
+
   if (opts.allowCrossChannelFallback !== false && allowBackup) {
-    const triedKeys = new Set(candidates.map((c) => c.apiKey));
     const preferredOrder: StrictAgentChannel[] = [
       'health_guard',
       'supervisor',
@@ -1027,14 +1112,20 @@ export async function runChannelWithServerFallback(
       if (triedKeys.has(cleanCross)) continue;
       triedKeys.add(cleanCross);
       try {
-        const res = await runOnIsolatedChannel(channel, prompt, {
-          ...opts,
-          apiKeyOverride: cleanCross,
-          ignoreWorkspacePause: true,
-        });
+        const res = await executeCandidateOnChannel(
+          channel,
+          {
+            id: crossKey.id,
+            accountName: `${crossKey.accountName} (احتياط مشترك ${maskApiKey(cleanCross)})`,
+            apiKey: cleanCross,
+            channel: crossKey.channel,
+          },
+          prompt,
+          { ...opts, ignoreWorkspacePause: true },
+          true,
+        );
         return {
           ...res,
-          accountUsed: `${crossKey.accountName} (احتياط مشترك ${maskApiKey(cleanCross)})`,
           source: 'channel_key',
         };
       } catch (err) {
@@ -1064,8 +1155,10 @@ export async function runChannelWithServerFallback(
           keyId: `backup_${backupRes.provider}`,
           source: 'server_secret',
         };
-      } catch {
-        // Preserve original Gemini diagnostic error if backup also fails
+      } catch (backupErr) {
+        if (!clientError && backupErr instanceof Error) {
+          clientError = backupErr;
+        }
       }
     }
   }

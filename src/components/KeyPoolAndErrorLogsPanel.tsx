@@ -19,6 +19,7 @@ import {
 } from '../services/multiKeyPoolManager';
 import { loadOwnerGitHubConfig } from '../services/staticDataService';
 import { resolveEffectiveSiteUrl } from '../services/seoService';
+import { setServerAiConfiguredHint } from '../services/aiAutopilotService';
 import type { MeetingSeedInput } from './AgentMeetingRoomPanel';
 
 interface KeyPoolAndErrorLogsPanelProps {
@@ -59,6 +60,7 @@ export const KeyPoolAndErrorLogsPanel: React.FC<KeyPoolAndErrorLogsPanelProps> =
       .then((data: { serverKeyConfigured?: boolean } | null) => {
         if (!cancelled && data && typeof data.serverKeyConfigured === 'boolean') {
           setServerAiReady(data.serverKeyConfigured);
+          setServerAiConfiguredHint(data.serverKeyConfigured);
         }
       })
       .catch(() => {

@@ -1,4 +1,4 @@
-import { Type } from '@google/genai';
+import { Type } from './geminiSchemaTypes';
 import type { User } from 'firebase/auth';
 import type {
   AdsConfig,
@@ -208,12 +208,36 @@ export function clearAiAutopilotLog(): void {
   }
 }
 
+let cachedServerAiConfigured: boolean | null = null;
+
+export function setServerAiConfiguredHint(configured: boolean | null): void {
+  cachedServerAiConfigured = configured;
+}
+
+export async function probeServerAiConfigured(): Promise<boolean> {
+  if (typeof fetch !== 'function') return false;
+  try {
+    const res = await fetch('/api/ai-agents/status');
+    const ct = res.headers.get('content-type') || '';
+    if (!res.ok || !ct.includes('application/json')) return false;
+    const data = (await res.json()) as { serverKeyConfigured?: boolean };
+    const ready = Boolean(data.serverKeyConfigured);
+    cachedServerAiConfigured = ready;
+    return ready;
+  } catch {
+    return false;
+  }
+}
+
 export function hasAnyConfiguredAiKey(): boolean {
   const isolated = getIsolatedKeys();
   if (isolated.some((k) => k.active && k.apiKey.trim().length >= 10)) {
     return true;
   }
-  return loadOwnerGeminiKey().trim().length >= 10;
+  if (loadOwnerGeminiKey().trim().length >= 10) {
+    return true;
+  }
+  return cachedServerAiConfigured === true;
 }
 
 export function isAiAutopilotReady(feature?: keyof Omit<AiAutopilotSettings, 'enabled'>): boolean {
@@ -712,7 +736,10 @@ export async function runFullSiteAutopilotCycle(
     };
   }
 
-  if (!hasAnyConfiguredAiKey() && !(params.apiKeyOverride && params.apiKeyOverride.trim().length >= 10)) {
+  const hasLocalOrOverride =
+    hasAnyConfiguredAiKey() || Boolean(params.apiKeyOverride && params.apiKeyOverride.trim().length >= 10);
+  const serverReady = hasLocalOrOverride ? true : await probeServerAiConfigured();
+  if (!serverReady) {
     return {
       repliedCount: 0,
       auditedMarkersCount: 0,

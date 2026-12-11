@@ -674,12 +674,16 @@ export async function sendAgentWorkspaceMessage(params: {
       ? normalizeGeminiModelId(agent.preferredModel)
       : undefined;
 
-  const runClientChannel = async (allowLegacyFallback: boolean): Promise<AiActivityLogEntry> => {
+  const runClientChannel = async (
+    allowLegacyFallback: boolean,
+    skipDedicatedKeys = false,
+  ): Promise<AiActivityLogEntry> => {
     const fallback = await runChannelWithServerFallback(targetChannel, buildPromptWithHistory(), {
       jsonOutput: false,
       allowLegacyFallback,
       allowServerFallback: false,
       allowCrossChannelFallback: allowLegacyFallback,
+      skipDedicatedKeys,
       ignoreWorkspacePause: !agent.isBuiltIn,
       model: preferredModelOpt,
       agentName: agent.name,
@@ -800,13 +804,20 @@ export async function sendAgentWorkspaceMessage(params: {
     // then silently falls back to server secret (if hosted on Express) or other healthy channel/backup keys
     if (hasDedicatedChannelKey) {
       try {
-        return await runClientChannel(false);
+        return await runClientChannel(false, false);
       } catch (channelErr) {
         const serverAttempt = await runServerChat().catch(() => null);
         if (serverAttempt?.entry) return serverAttempt.entry;
         try {
-          return await runClientChannel(true);
-        } catch {
+          return await runClientChannel(true, true);
+        } catch (fallbackErr) {
+          if (fallbackErr instanceof Error && fallbackErr.message.trim()) {
+            const chMsg = channelErr instanceof Error ? channelErr.message : String(channelErr);
+            if (!fallbackErr.message.includes(chMsg.slice(0, 40))) {
+              throw new Error(`${chMsg} | ${fallbackErr.message}`);
+            }
+            throw fallbackErr;
+          }
           throw channelErr;
         }
       }

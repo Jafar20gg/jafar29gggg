@@ -753,7 +753,7 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
   const handleRunDiagnosticCheck = async () => {
     setRunningTestInspect(true);
     try {
-      await supervisorInspectAndDispatch({
+      const report = await supervisorInspectAndDispatch({
         domain: 'key_failure',
         sourceChannelOrKey: 'فحص دوري للقنوات والمصادر',
         errorMessage: 'فحص سلامة جاهزية مفاتيح القنوات وتوافر مصادر الخرائط',
@@ -761,9 +761,26 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
       });
       setIssues(loadSupervisorIssues());
       setKeys(getIsolatedKeys());
+      if (report.status === 'needs_admin' || !report.verifiedBySupervisor) {
+        emitFeedback(
+          'err',
+          report.resolutionNote ||
+            (isAr
+              ? 'تعذر إكمال فحص المشرف العام — راجع المفاتيح أو البلاغ في سجل المشرف.'
+              : 'Supervisor diagnostic needs admin attention — check keys or Supervisor log.'),
+        );
+      } else {
+        emitFeedback(
+          'ok',
+          isAr
+            ? `تم تنفيذ فحص المشرف العام بنجاح: ${report.resolutionNote || report.dispatchInstruction}`
+            : `Supervisor inspection completed: ${report.resolutionNote || report.dispatchInstruction}`,
+        );
+      }
+    } catch (err) {
       emitFeedback(
-        'ok',
-        isAr ? 'تم تنفيذ فحص المشرف العام وتحديث سجل البلاغات.' : 'Supervisor inspection completed.',
+        'err',
+        err instanceof Error ? err.message : 'Supervisor diagnostic check failed.',
       );
     } finally {
       setRunningTestInspect(false);
@@ -876,11 +893,12 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
       });
       setIssues(loadSupervisorIssues());
       setKeys(getIsolatedKeys());
+      const failed = report.status === 'needs_admin' || !report.verifiedBySupervisor;
       emitFeedback(
-        'ok',
+        failed ? 'err' : 'ok',
         isAr
-          ? `تم فحص حارس الأداء: ${report.resolutionNote || report.dispatchInstruction}`
-          : `Health Guard sweep completed: ${report.resolutionNote || report.dispatchInstruction}`,
+          ? `${failed ? 'تعذر إكمال فحص الأداء' : 'تم فحص حارس الأداء'}: ${report.resolutionNote || report.dispatchInstruction}`
+          : `${failed ? 'Health Guard sweep failed' : 'Health Guard sweep completed'}: ${report.resolutionNote || report.dispatchInstruction}`,
       );
     } catch (err) {
       emitFeedback(

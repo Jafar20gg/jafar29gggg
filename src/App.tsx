@@ -95,6 +95,7 @@ import {
   autoHealMapFailureWithGemini,
   autoReplyToQuestionWithGemini,
   isAiAutopilotReady,
+  probeServerAiConfigured,
   runFullSiteAutopilotCycle,
 } from './services/aiAutopilotService';
 import {
@@ -840,12 +841,16 @@ export default function App() {
 
   // Background 6-hour Autonomous AI Director sweep when signed-in owner is online
   useEffect(() => {
-    if (!user || !isOwnerAdminEmail(user.email) || !isAiAutopilotReady()) return;
+    if (!user || !isOwnerAdminEmail(user.email)) return;
     if (mergedGames.length === 0) return;
     let cancelled = false;
 
-    const triggerSweep = () => {
+    const triggerSweep = async () => {
       if (cancelled) return;
+      if (!isAiAutopilotReady()) {
+        await probeServerAiConfigured();
+      }
+      if (cancelled || !isAiAutopilotReady()) return;
       void runFullSiteAutopilotCycle({
         games: mergedGames,
         activeGameId: activeGame.id,

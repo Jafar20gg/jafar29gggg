@@ -3,19 +3,26 @@ import crypto from 'node:crypto';
 import express, { type Request, type Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GoogleGenAI } from '@google/genai';
 import { handleMapProxyRequest, validateMapProxyTargetUrl } from './functions/api/map-proxy.ts';
+import {
+  GEMINI_OFFICIAL_MODEL_CHAIN,
+  GEMINI_RESCUE_MODEL_CHAIN,
+  ServerGeminiError,
+  type ServerGeminiContentTurn,
+  generateServerGeminiContent,
+  streamServerGeminiContent,
+} from './server/geminiService.ts';
+import type { Schema } from './src/services/geminiSchemaTypes.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = 3000;
 const HOST = '0.0.0.0';
-const PRIMARY_MODEL_ID = 'gemini-2.5-flash';
-const FALLBACK_MODEL_ID = 'gemini-2.5-flash-lite';
+const PRIMARY_MODEL_ID = GEMINI_OFFICIAL_MODEL_CHAIN[0];
 const SERVER_BACKUP_MODEL_IDS = [
-  FALLBACK_MODEL_ID,
-  'gemini-4-hydrogen',
+  ...GEMINI_OFFICIAL_MODEL_CHAIN.slice(1),
+  GEMINI_RESCUE_MODEL_CHAIN[0],
 ] as const;
 const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const ADMIN_SESSION_SECRET =
@@ -152,19 +159,6 @@ function recordLoginFailure(key: string): void {
   entry.count += 1;
 }
 
-function isTransientServerOverload(err: unknown): boolean {
-  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
-  return (
-    msg.includes('503') ||
-    msg.includes('unavailable') ||
-    msg.includes('high demand') ||
-    msg.includes('overloaded') ||
-    msg.includes('temporarily') ||
-    msg.includes('timeout') ||
-    msg.includes('econnreset')
-  );
-}
-
 interface ChatTurn {
   role: 'user' | 'model';
   text: string;
@@ -179,19 +173,22 @@ interface AgentChatRequestBody {
   platformSummary?: string;
   lang?: 'ar' | 'en';
   jsonOutput?: boolean;
+  responseSchema?: Schema;
+  model?: string;
+  apiKey?: string;
 }
 
-function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
+interface GeminiGenerateRequestBody {
+  model?: string;
+  prompt?: string;
+  contents?: string | ServerGeminiContentTurn[];
+  systemInstruction?: string;
+  jsonOutput?: boolean;
+  responseSchema?: Schema;
+  temperature?: number;
+  maxOutputTokens?: number;
+  apiKey?: string;
+  lang?: 'ar' | 'en';
 }
 
 async function startServer() {
@@ -431,6 +428,100 @@ async function startServer() {
     });
   });
 
+  app.post('/api/gemini/generate', async (req: Request, res: Response) => {
+    const startedAt = Date.now();
+    const body = (req.body ?? {}) as GeminiGenerateRequestBody;
+    const lang = body.lang === 'en' ? 'en' : 'ar';
+
+    try {
+      const result = await generateServerGeminiContent({
+        apiKey: typeof body.apiKey === 'string' ? body.apiKey : undefined,
+        model: typeof body.model === 'string' ? body.model : undefined,
+        prompt: typeof body.prompt === 'string' ? body.prompt : undefined,
+        contents: body.contents,
+        systemInstruction:
+          typeof body.systemInstruction === 'string' ? body.systemInstruction : undefined,
+        jsonOutput: Boolean(body.jsonOutput || body.responseSchema),
+        responseSchema: body.responseSchema,
+        temperature: typeof body.temperature === 'number' ? body.temperature : undefined,
+        maxOutputTokens:
+          typeof body.maxOutputTokens === 'number' ? body.maxOutputTokens : undefined,
+        includeDeepRescue: true,
+        lang,
+      });
+
+      res.json({
+        text: result.text,
+        model: result.model,
+        durationMs: Date.now() - startedAt,
+      });
+    } catch (error) {
+      const geminiErr =
+        error instanceof ServerGeminiError
+          ? error
+          : new ServerGeminiError(
+              error instanceof Error ? error.message : String(error),
+              500,
+              'GEMINI_ERROR',
+            );
+      if (geminiErr.diagnostics.length > 0) {
+        console.warn('[api/gemini/generate] failed:', geminiErr.diagnostics.join(' | '));
+      }
+      res.status(geminiErr.status).json({
+        error: geminiErr.message,
+        code: geminiErr.code,
+        status: geminiErr.status,
+        diagnostics: geminiErr.diagnostics,
+      });
+    }
+  });
+
+  app.post('/api/gemini/stream', async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as GeminiGenerateRequestBody;
+    const lang = body.lang === 'en' ? 'en' : 'ar';
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    try {
+      for await (const chunk of streamServerGeminiContent({
+        apiKey: typeof body.apiKey === 'string' ? body.apiKey : undefined,
+        model: typeof body.model === 'string' ? body.model : undefined,
+        prompt: typeof body.prompt === 'string' ? body.prompt : undefined,
+        contents: body.contents,
+        systemInstruction:
+          typeof body.systemInstruction === 'string' ? body.systemInstruction : undefined,
+        temperature: typeof body.temperature === 'number' ? body.temperature : undefined,
+        maxOutputTokens:
+          typeof body.maxOutputTokens === 'number' ? body.maxOutputTokens : undefined,
+        lang,
+      })) {
+        res.write(`data: ${JSON.stringify(chunk)}\n\n`);
+      }
+      res.write('data: [DONE]\n\n');
+      res.end();
+    } catch (error) {
+      const geminiErr =
+        error instanceof ServerGeminiError
+          ? error
+          : new ServerGeminiError(
+              error instanceof Error ? error.message : String(error),
+              500,
+              'GEMINI_ERROR',
+            );
+      res.write(
+        `event: error\ndata: ${JSON.stringify({
+          error: geminiErr.message,
+          code: geminiErr.code,
+          status: geminiErr.status,
+        })}\n\n`,
+      );
+      res.end();
+    }
+  });
+
   app.post('/api/ai-agents/chat', async (req: Request, res: Response) => {
     const startedAt = Date.now();
     const body = (req.body ?? {}) as AgentChatRequestBody;
@@ -453,25 +544,13 @@ async function startServer() {
       return;
     }
 
-    const ai = getGeminiClient();
-    if (!ai) {
-      res.status(503).json({
-        error:
-          lang === 'ar'
-            ? 'مفتاح GEMINI_API_KEY غير مضبوط في إعدادات الخادم (Secrets).'
-            : 'GEMINI_API_KEY is not configured in server Secrets.',
-        code: 'MISSING_SERVER_KEY',
-      });
-      return;
-    }
-
     const systemInstruction = [
       `You are "${agentName}", a specialized autonomous AI agent inside the site owner's private management workspace.`,
       `Your exact assigned role and job description:\n${roleDescription}`,
       `Operational domain scope: ${domainScope}.`,
       platformSummary ? `Current platform context:\n${platformSummary}` : '',
       'Strict safety guardrail: NEVER alter, overwrite, or interfere with the isolated Arma Reforger Fire Control System (arma_reforger) module unless explicitly asked for read-only analysis.',
-      body.jsonOutput
+      body.jsonOutput || body.responseSchema
         ? 'CRITICAL: Output strictly valid JSON only with no markdown wrappers or extra prose.'
         : lang === 'ar'
           ? 'أجب باللغة العربية بوضوح واحترافية، واذكر الخطوات أو المخرجات العملية التي أنجزتها أو تقترحها ضمن نطاق وظيفتك بدقة.'
@@ -494,7 +573,7 @@ async function startServer() {
           .slice(-12)
       : [];
 
-    const contents = [
+    const contents: ServerGeminiContentTurn[] = [
       ...safeHistory.map((turn) => ({
         role: turn.role,
         parts: [{ text: turn.text.trim().slice(0, 3000) }],
@@ -505,92 +584,41 @@ async function startServer() {
       },
     ];
 
-    const attempts: Array<{ model: string; delayMs: number }> = [
-      { model: PRIMARY_MODEL_ID, delayMs: 0 },
-      ...SERVER_BACKUP_MODEL_IDS.map((model) => ({
-        model,
-        delayMs: 800,
-      })),
-    ];
+    try {
+      const result = await generateServerGeminiContent({
+        apiKey: typeof body.apiKey === 'string' ? body.apiKey : undefined,
+        model: typeof body.model === 'string' ? body.model : undefined,
+        contents,
+        systemInstruction,
+        jsonOutput: Boolean(body.jsonOutput || body.responseSchema),
+        responseSchema: body.responseSchema,
+        delayBetweenModelsMs: 800,
+        includeDeepRescue: true,
+        lang,
+      });
 
-    let lastError: unknown = null;
-    const attemptErrors: string[] = [];
-    for (const attempt of attempts) {
-      if (attempt.delayMs > 0) {
-        await new Promise((resolve) => setTimeout(resolve, attempt.delayMs));
+      res.json({
+        reply: result.text,
+        model: result.model,
+        durationMs: Date.now() - startedAt,
+      });
+    } catch (error) {
+      const geminiErr =
+        error instanceof ServerGeminiError
+          ? error
+          : new ServerGeminiError(
+              error instanceof Error ? error.message : String(error),
+              500,
+              'GEMINI_ERROR',
+            );
+      if (geminiErr.diagnostics.length > 0) {
+        console.warn('[ai-agents/chat] failed attempts:', geminiErr.diagnostics.join(' | '));
       }
-      try {
-        const response = await ai.models.generateContent({
-          model: attempt.model,
-          contents,
-          config: {
-            systemInstruction,
-            ...(body.jsonOutput ? { responseMimeType: 'application/json' } : {}),
-          },
-        });
-
-        const reply = response.text?.trim();
-        if (!reply) {
-          throw new Error(
-            lang === 'ar'
-              ? 'أرجع النموذج استجابة فارغة، يرجى إعادة المحاولة.'
-              : 'Model returned an empty response. Please try again.',
-          );
-        }
-
-        res.json({
-          reply,
-          model: attempt.model,
-          durationMs: Date.now() - startedAt,
-        });
-        return;
-      } catch (error) {
-        lastError = error;
-        const msg = error instanceof Error ? error.message : String(error);
-        attemptErrors.push(`${attempt.model}: ${msg.slice(0, 140)}`);
-        const lowerMsg = msg.toLowerCase();
-        const isAuthErr =
-          lowerMsg.includes('401') ||
-          lowerMsg.includes('403') ||
-          lowerMsg.includes('api_key_invalid') ||
-          lowerMsg.includes('permission_denied');
-        if (isAuthErr) {
-          break;
-        }
-      }
+      res.status(geminiErr.status).json({
+        error: geminiErr.message,
+        code: geminiErr.code,
+      });
     }
-
-    const rawMessage = lastError instanceof Error ? lastError.message : String(lastError || '');
-    if (attemptErrors.length > 0) {
-      console.warn('[ai-agents/chat] failed attempts:', attemptErrors.join(' | '));
-    }
-    const lower = rawMessage.toLowerCase();
-    const is503 = isTransientServerOverload(lastError);
-    const status =
-      is503
-        ? 503
-        : lower.includes('429') || lower.includes('quota') || lower.includes('resource_exhausted')
-          ? 429
-          : lower.includes('403') || lower.includes('permission') || lower.includes('api_key')
-            ? 403
-            : 500;
-
-    res.status(status).json({
-      error:
-        status === 503
-          ? lang === 'ar'
-            ? 'خادم الذكاء الاصطناعي مزدحم مؤقتاً (503). أعد المحاولة بعد ثوانٍ.'
-            : 'AI service is temporarily experiencing high demand (503). Please retry shortly.'
-          : status === 429
-            ? lang === 'ar'
-              ? 'تم تجاوز حد الطلبات المؤقت (429). يرجى المحاولة بعد قليل.'
-              : 'Rate limit exceeded (429). Please retry shortly.'
-            : status === 403
-              ? lang === 'ar'
-                ? 'مفتاح Gemini على الخادم يفتقر للصلاحية أو غير صالح (403).'
-                : 'Server Gemini API key is invalid or lacks permission (403).'
-              : rawMessage,
-    });
   });
 
   if (process.env.NODE_ENV !== 'production') {

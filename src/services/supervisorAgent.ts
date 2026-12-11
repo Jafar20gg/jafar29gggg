@@ -1,4 +1,4 @@
-import { Type } from '@google/genai';
+import { Type } from './geminiSchemaTypes';
 import {
   StrictAgentChannel,
   loadChannelHubSettings,
@@ -175,6 +175,7 @@ export async function supervisorInspectAndDispatch(params: {
   let verifiedBySupervisor = true;
   let canAutoFix = true;
   let supervisorAccount: string | undefined;
+  let inspectionFailureReason: string | undefined;
 
   const inspectionSchema = {
     type: Type.OBJECT,
@@ -191,6 +192,7 @@ export async function supervisorInspectAndDispatch(params: {
       jsonOutput: true,
       allowLegacyFallback: true,
       allowServerFallback: true,
+      allowCrossChannelFallback: false,
       responseSchema: inspectionSchema,
     });
     supervisorAccount = res.accountUsed;
@@ -204,16 +206,19 @@ export async function supervisorInspectAndDispatch(params: {
     if (typeof parsed.dispatchInstruction === 'string' && parsed.dispatchInstruction.trim()) {
       dispatchInstruction = parsed.dispatchInstruction.trim().slice(0, 400);
     }
-  } catch {
+  } catch (supErr) {
+    inspectionFailureReason = supErr instanceof Error ? supErr.message : String(supErr);
     if (hubSettings.allowSupervisorHealthBackup) {
       try {
         const fallbackRes = await runChannelWithServerFallback('health_guard', inspectionPrompt, {
           jsonOutput: true,
           allowLegacyFallback: true,
           allowServerFallback: true,
+          allowCrossChannelFallback: true,
           responseSchema: inspectionSchema,
         });
         supervisorAccount = `${fallbackRes.accountUsed} (احتياط)`;
+        inspectionFailureReason = undefined;
         const parsed = JSON.parse(stripJsonCodeFence(fallbackRes.result)) as {
           verified?: boolean;
           dispatchInstruction?: string;
@@ -224,11 +229,18 @@ export async function supervisorInspectAndDispatch(params: {
         if (typeof parsed.dispatchInstruction === 'string' && parsed.dispatchInstruction.trim()) {
           dispatchInstruction = parsed.dispatchInstruction.trim().slice(0, 400);
         }
-      } catch {
+      } catch (hgErr) {
         verifiedBySupervisor = false;
+        inspectionFailureReason = hgErr instanceof Error ? hgErr.message : inspectionFailureReason;
+        if (targetChannel === 'health_guard') {
+          canAutoFix = false;
+        }
       }
     } else {
       verifiedBySupervisor = false;
+      if (targetChannel === 'health_guard' || targetChannel === 'supervisor') {
+        canAutoFix = false;
+      }
     }
   }
 
@@ -241,6 +253,9 @@ export async function supervisorInspectAndDispatch(params: {
     ...(supervisorAccount ? { supervisorAccount } : {}),
     assignedTargetChannel: targetChannel,
     dispatchInstruction,
+    ...(inspectionFailureReason
+      ? { resolutionNote: `تعذر تحقق المشرف: ${inspectionFailureReason.slice(0, 180)}` }
+      : {}),
     status: canAutoFix ? 'dispatched' : 'needs_admin',
     createdAt: new Date().toISOString(),
   };

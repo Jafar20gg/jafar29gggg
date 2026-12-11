@@ -213,23 +213,22 @@ export async function runAdminAiAssistantPrompt(params: {
 
   const browserKey = loadOwnerGeminiKey().trim();
   if (browserKey) {
-    const directRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(browserKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: `${roleDescription}\nContext:\n${platformSummary}` }] },
-          contents: [{ role: 'user', parts: [{ text: cleanPrompt }] }],
-          generationConfig: { responseMimeType: 'application/json' },
-        }),
-      },
-    );
-    if (directRes.ok) {
-      const directJson = (await directRes.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      const txt = directJson.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    const proxyRes = await fetch('/api/gemini/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        apiKey: browserKey,
+        model: 'gemini-2.5-flash',
+        systemInstruction: `${roleDescription}\nContext:\n${platformSummary}`,
+        prompt: cleanPrompt,
+        jsonOutput: true,
+        lang: params.lang === 'ar' ? 'ar' : 'en',
+      }),
+    });
+    const ct = proxyRes.headers.get('content-type') || '';
+    if (proxyRes.ok && ct.includes('application/json')) {
+      const proxyJson = (await proxyRes.json().catch(() => ({}))) as { text?: string };
+      const txt = proxyJson.text?.trim();
       if (txt) {
         return parseAssistantJsonReply(txt, cleanPrompt);
       }

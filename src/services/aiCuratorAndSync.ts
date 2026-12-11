@@ -1,4 +1,4 @@
-import { Type } from '@google/genai';
+import { Type } from './geminiSchemaTypes';
 import type { GameNewsItem, NewsCategory } from '../types';
 import { callSingleKeyByProvider } from './aiProviderRouter';
 import { publishRepoFilesAtomically } from './githubSyncService';

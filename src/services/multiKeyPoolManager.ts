@@ -1,5 +1,4 @@
 import type { AgentRoleId } from './aiMeetingRoom';
-import { emitRoomTransferPulse } from './fiveRooms3DBridge';
 
 export type ErrorCategory = 'api_key' | 'runtime' | 'network_data' | 'seo_build';
 
@@ -85,13 +84,15 @@ export function parseBulkApiKeys(input: string): string[] {
 }
 
 function readKeyRecords(): KeyHealthRecord[] {
+  const storage = getSafeStorage();
+  if (!storage) return [...inMemoryKeysFallback];
   try {
-    const raw = getSafeStorage()?.getItem(KEY_POOL_STORAGE_KEY);
-    if (!raw) return [...inMemoryKeysFallback];
+    const raw = storage.getItem(KEY_POOL_STORAGE_KEY);
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [...inMemoryKeysFallback];
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return [...inMemoryKeysFallback];
+    return [];
   }
 }
 
@@ -112,55 +113,11 @@ export function loadKeyPoolSnapshot(): KeyHealthRecord[] {
 }
 
 /**
- * Auto-discovers public client Vite keys (or Node test/env keys without bundling server secrets into Vite)
- * and registers any unique keys into the shared backup pool.
+ * Server-side Gemini secrets remain strictly on the backend (`/api/gemini/generate`).
+ * This browser pool helper returns an empty array without reading client env vars.
  */
 export function autoDiscoverEnvKeys(): string[] {
-  const discovered: string[] = [];
-
-  try {
-    const metaEnv =
-      typeof import.meta !== 'undefined'
-        ? (import.meta as { env?: Record<string, string | undefined> }).env
-        : undefined;
-    for (const val of [metaEnv?.VITE_GEMINI_API_KEY, metaEnv?.VITE_GEMINI_API_KEYS]) {
-      if (typeof val === 'string' && val.trim()) {
-        discovered.push(...parseBulkApiKeys(val));
-      }
-    }
-  } catch {
-    // ignore import.meta failures
-  }
-
-  try {
-    if (typeof process !== 'undefined' && process.env) {
-      for (const val of [
-        process.env.GEMINI_API_KEY,
-        process.env.GOOGLE_API_KEY,
-        process.env.GEMINI_API_KEYS,
-        process.env.VITE_GEMINI_API_KEY,
-        process.env.VITE_GEMINI_API_KEYS,
-      ]) {
-        if (typeof val === 'string' && val.trim()) {
-          discovered.push(...parseBulkApiKeys(val));
-        }
-      }
-    }
-  } catch {
-    // ignore process failures
-  }
-
-  const uniqueEnvKeys = Array.from(new Set(discovered));
-  if (uniqueEnvKeys.length > 0) {
-    const current = readKeyRecords();
-    const existingSet = new Set(current.map((r) => r.key));
-    const hasNew = uniqueEnvKeys.some((k) => !existingSet.has(k));
-    if (hasNew) {
-      registerKeysInPool(uniqueEnvKeys, 'shared');
-    }
-  }
-
-  return uniqueEnvKeys;
+  return [];
 }
 
 export function registerKeysInPool(
@@ -230,7 +187,47 @@ export function markKeySuccess(key: string): void {
   if (changed) writeKeyRecords(next);
 }
 
-export function markKeyFailure(key: string, reason: string): void {
+function dispatchPoolPulse(from: AgentRoleId, to: AgentRoleId, label: string): void {
+  const pulse = {
+    id: `pulse_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    from,
+    to,
+    label: label.trim().slice(0, 140),
+    timestamp: new Date().toISOString(),
+  };
+  try {
+    const storage = getSafeStorage();
+    if (storage) {
+      const raw = storage.getItem('atlas_five_rooms_pulses_v1');
+      const prev = raw ? JSON.parse(raw) : [];
+      const next = Array.isArray(prev) ? [pulse, ...prev].slice(0, 24) : [pulse];
+      storage.setItem('atlas_five_rooms_pulses_v1', JSON.stringify(next));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.dispatchEvent === 'function' &&
+      typeof CustomEvent !== 'undefined'
+    ) {
+      window.dispatchEvent(new CustomEvent('atlas:five-rooms-pulse', { detail: pulse }));
+    }
+  } catch {
+    // ignore outside browser DOM
+  }
+}
+
+export function markKeyFailure(
+  key: string,
+  reason: string,
+  opts?: { isTransient?: boolean; hasSiblingKeys?: boolean },
+): void {
+  // Never freeze a sole key or spam error logs on transient 503/network congestion
+  if (opts?.isTransient && !opts?.hasSiblingKeys) {
+    return;
+  }
   const now = Date.now();
   const all = readKeyRecords();
   let changed = false;
@@ -253,22 +250,24 @@ export function markKeyFailure(key: string, reason: string): void {
       message: reason.slice(0, 200),
       keyMask: maskKey(key),
     });
-    emitRoomTransferPulse({
-      from: 'health_guard',
-      to: 'supervisor',
-      label: `تهدئة مفتاح (${maskKey(key)}) والتبديل للتالي`,
-    });
+    dispatchPoolPulse(
+      'health_guard',
+      'supervisor',
+      `تهدئة مفتاح (${maskKey(key)}) والتبديل للتالي`,
+    );
   }
 }
 
 export function getErrorLogs(): AppErrorLogItem[] {
+  const storage = getSafeStorage();
+  if (!storage) return [...inMemoryErrorsFallback];
   try {
-    const raw = getSafeStorage()?.getItem(ERROR_LOG_STORAGE_KEY);
-    if (!raw) return [...inMemoryErrorsFallback];
+    const raw = storage.getItem(ERROR_LOG_STORAGE_KEY);
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [...inMemoryErrorsFallback];
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return [...inMemoryErrorsFallback];
+    return [];
   }
 }
 

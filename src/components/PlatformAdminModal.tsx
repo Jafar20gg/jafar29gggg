@@ -207,6 +207,7 @@ import {
   hasAnyConfiguredAiKey,
   loadAiAutopilotLog,
   loadAiAutopilotSettings,
+  probeServerAiConfigured,
   runFullSiteAutopilotCycle,
   saveAiAutopilotSettings,
 } from '../services/aiAutopilotService';
@@ -2896,7 +2897,8 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
       resolveChannelKeyCandidates('auto_coding')[0]?.apiKey ||
       resolveChannelKeyCandidates('data_secrets')[0]?.apiKey ||
       '';
-    if (!key && !hasAnyConfiguredAiKey()) {
+    const hasKeyOrServer = key || hasAnyConfiguredAiKey() || (await probeServerAiConfigured());
+    if (!hasKeyOrServer) {
       setNotice({
         type: 'err',
         text: isAr
