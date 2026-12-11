@@ -48,6 +48,8 @@ import {
   Sliders,
   Wrench,
   Bug,
+  Menu,
+  ChevronDown,
 } from 'lucide-react';
 import {
   AdBannerMode,
@@ -449,6 +451,8 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
 
   // ALL Hooks MUST live above `if (!isOpen) return null;` (fixes React Error #310)
   const [tab, setTab] = useState<AdminModalTab>(initialTab);
+  const [navMenuOpen, setNavMenuOpen] = useState(false);
+  const [navSearchQuery, setNavSearchQuery] = useState('');
   const [focusedAgentChannel, setFocusedAgentChannel] = useState<StrictAgentChannel | null>(null);
   const [meetingSeedInput, setMeetingSeedInput] = useState<MeetingSeedInput | null>(null);
   const [guardrailsCfg, setGuardrailsCfg] = useState<OwnerPlatformGuardrails>(() =>
@@ -665,6 +669,8 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setTab(initialTab);
+      setNavMenuOpen(false);
+      setNavSearchQuery('');
       setFocusedAgentChannel(null);
       setNotice(null);
       setAuthGateError(null);
@@ -3625,6 +3631,8 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                   type="button"
                   onClick={() => {
                     setTab('backup');
+                    setNavMenuOpen(false);
+                    setNavSearchQuery('');
                     setNotice(null);
                   }}
                   className="min-h-[28px] px-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-white cursor-pointer"
@@ -3656,10 +3664,16 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
               </div>
             </div>
 
-            {/* Navigation Tabs */}
-            <div className="px-4 sm:px-6 pt-3 pb-2 border-b border-white/10 flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
-              {[
+            {/* Compact Single-Row Navigation Bar + Collapsible Auto-Closing Section Drawer */}
+            {(() => {
+              const adminNavItems: Array<{
+                id: AdminModalTab;
+                label: string;
+                Icon: React.ComponentType<{ className?: string }>;
+              }> = [
                 { id: 'controls', label: isAr ? 'غرفة التحكم والمفاتيح' : 'Control Switchboard', Icon: Sliders },
+                { id: 'maps', label: isAr ? 'إدارة الخرائط والمصادر' : 'Maps & Sources', Icon: Layers },
+                { id: 'games', label: isAr ? 'الألعاب والترتيب' : 'Games & Order', Icon: FolderOpen },
                 { id: 'analytics', label: isAr ? 'الإحصائيات والعلامات' : 'Analytics & Markers', Icon: BarChart3 },
                 { id: 'live_blueprint', label: isAr ? 'المخطط الحي' : 'Live Blueprint', Icon: Cpu },
                 { id: 'auto_coding_studio', label: isAr ? 'استوديو الصيانة الذاتية' : 'Self-Healing Studio', Icon: Wrench },
@@ -3668,31 +3682,167 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                 { id: 'agents', label: isAr ? 'الأقسام والمفاتيح' : 'AI Sections & Keys', Icon: KeyRound },
                 { id: 'guardrails', label: isAr ? 'القواعد والمحظورات' : 'Guardrails', Icon: Sliders },
                 { id: 'account_access', label: isAr ? 'الحساب والأشخاص' : 'Account & People', Icon: ShieldCheck },
-                { id: 'maps', label: isAr ? 'إدارة الخرائط والمصادر' : 'Maps & Sources', Icon: Layers },
-                { id: 'games', label: isAr ? 'الألعاب والترتيب' : 'Games & Order', Icon: FolderOpen },
                 { id: 'ads', label: isAr ? 'إدارة الإعلانات' : 'Ad Manager', Icon: Megaphone },
                 { id: 'ai_news', label: isAr ? 'الذكاء الاصطناعي والأخبار' : 'AI & News', Icon: Sparkles },
                 { id: 'backup', label: isAr ? 'نشر GitHub و JSON' : 'GitHub Sync & JSON', Icon: Github },
-              ].map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    setTab(t.id as AdminModalTab);
-                    if (t.id !== 'agents') setFocusedAgentChannel(null);
-                    setNotice(null);
-                  }}
-                  className={`min-h-[38px] px-3 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
-                    tab === t.id
-                      ? 'bg-white text-slate-950'
-                      : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                  }`}
-                >
-                  <t.Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t.label}</span>
-                </button>
-              ))}
-            </div>
+              ];
+              const activeNavItem =
+                adminNavItems.find((item) => item.id === tab) || adminNavItems[0];
+              const ActiveTabIcon = activeNavItem.Icon;
+              const q = navSearchQuery.trim().toLowerCase();
+              const filteredNavItems = q
+                ? adminNavItems.filter(
+                    (item) =>
+                      item.label.toLowerCase().includes(q) ||
+                      item.id.toLowerCase().includes(q),
+                  )
+                : adminNavItems;
+
+              const selectAdminTab = (nextId: AdminModalTab) => {
+                setTab(nextId);
+                if (nextId !== 'agents') setFocusedAgentChannel(null);
+                setNotice(null);
+                setNavMenuOpen(false);
+                setNavSearchQuery('');
+              };
+
+              return (
+                <div className="relative px-4 sm:px-6 py-2.5 border-b border-white/10 bg-[#0d131d] shrink-0">
+                  <div className="flex items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      data-testid="admin-nav-drawer-toggle"
+                      aria-expanded={navMenuOpen}
+                      aria-controls="admin-sections-drawer"
+                      onClick={() => setNavMenuOpen((prev) => !prev)}
+                      className={`min-h-[44px] flex-1 lg:flex-none px-3.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                        navMenuOpen
+                          ? 'bg-amber-400 text-slate-950 border-amber-300'
+                          : 'bg-slate-900 hover:bg-slate-800 text-white border-white/15'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        {navMenuOpen ? (
+                          <X className="w-4 h-4 shrink-0" />
+                        ) : (
+                          <Menu className="w-4 h-4 text-amber-300 shrink-0" />
+                        )}
+                        <span className="whitespace-nowrap shrink-0">
+                          {isAr ? 'الأقسام' : 'Sections'}
+                        </span>
+                        <span aria-hidden="true" className="opacity-45 shrink-0">
+                          ·
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                          <ActiveTabIcon className="w-3.5 h-3.5 shrink-0 opacity-85" />
+                          <span className="truncate">{activeNavItem.label}</span>
+                        </span>
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
+                          navMenuOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {/* Desktop single-line horizontal tab strip (never stacks over content) */}
+                    <div className="hidden lg:flex items-center gap-1.5 overflow-x-auto flex-1 min-w-0 pb-0.5">
+                      {adminNavItems.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => selectAdminTab(t.id)}
+                          className={`min-h-[38px] px-3 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
+                            tab === t.id
+                              ? 'bg-white text-slate-950'
+                              : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                          }`}
+                        >
+                          <t.Icon className="w-3.5 h-3.5 shrink-0" />
+                          <span>{t.label}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    {navMenuOpen && (
+                      <button
+                        type="button"
+                        data-testid="admin-nav-drawer-close"
+                        onClick={() => setNavMenuOpen(false)}
+                        className="lg:hidden min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        {isAr ? 'إخفاء' : 'Hide'}
+                      </button>
+                    )}
+                  </div>
+
+                  {navMenuOpen && (
+                    <div
+                      id="admin-sections-drawer"
+                      data-testid="admin-sections-drawer"
+                      className="absolute inset-x-0 top-full z-40 bg-[#0b1018]/95 backdrop-blur-md border-b border-white/15 shadow-2xl p-3 sm:p-4 space-y-2.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <div className="relative flex-1">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+                          <input
+                            type="text"
+                            value={navSearchQuery}
+                            onChange={(e) => setNavSearchQuery(e.target.value)}
+                            placeholder={
+                              isAr ? 'بحث سريع في الأقسام...' : 'Filter sections...'
+                            }
+                            className="w-full min-h-[40px] ps-9 pe-3 rounded-xl bg-slate-950 border border-white/15 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNavMenuOpen(false);
+                            setNavSearchQuery('');
+                          }}
+                          className="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          {isAr ? 'إغلاق القائمة' : 'Close Menu'}
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-[54vh] overflow-y-auto pe-0.5">
+                        {filteredNavItems.map((t) => {
+                          const isSelected = tab === t.id;
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              data-testid={`admin-nav-option-${t.id}`}
+                              onClick={() => selectAdminTab(t.id)}
+                              className={`min-h-[44px] px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer border ${
+                                isSelected
+                                  ? 'bg-white text-slate-950 border-white'
+                                  : 'bg-slate-900/90 text-slate-200 border-white/10 hover:bg-slate-800'
+                              }`}
+                            >
+                              <span className="flex items-center gap-2 min-w-0">
+                                <t.Icon className="w-4 h-4 shrink-0" />
+                                <span className="truncate">{t.label}</span>
+                              </span>
+                              {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                            </button>
+                          );
+                        })}
+                        {filteredNavItems.length === 0 && (
+                          <div className="col-span-full py-4 text-center text-xs text-slate-400">
+                            {isAr
+                              ? 'لا يوجد قسم مطابق لبحثك.'
+                              : 'No matching section found.'}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {notice && (
               <div className="px-4 sm:px-6 pt-3 shrink-0">
@@ -3714,7 +3864,12 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
             )}
 
             {/* Body */}
-            <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6">
+            <div
+              className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6"
+              onClick={() => {
+                if (navMenuOpen) setNavMenuOpen(false);
+              }}
+            >
               {/* TAB: ADMIN CONTROL CENTER, DIAGNOSTICS & AI ASSISTANT */}
               {tab === 'controls' && (
                 <AdminControlCenterPanel
