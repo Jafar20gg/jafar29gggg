@@ -80,8 +80,10 @@ import {
   mergeGameQuestions,
   mergeGameSecretGuides,
   mergeNewsItems,
+  pruneBrokenExploreMapsAndSecrets,
   recordLocalVisitIfNewSession,
   resetPlatformMultiGameData,
+  sanitizeExploreMapConfig,
   saveLocalAdSlots,
   saveLocalAdsConfig,
   saveLocalNewsItems,
@@ -579,7 +581,9 @@ export default function App() {
     };
     localCustomMaps.forEach(putMap);
     cloudMaps.forEach(putMap);
-    return Array.from(byKey.values());
+    return Array.from(byKey.values())
+      .map((m) => sanitizeExploreMapConfig(m))
+      .filter((m): m is ExploreMapConfig => Boolean(m));
   }, [localCustomMaps, cloudMaps]);
 
   const mergedGames = useMemo<GameDefinition[]>(() => {
@@ -651,12 +655,12 @@ export default function App() {
       const bundle = CURATED_GAME_PORTALS[game.id];
       const baseSecrets = game.secrets?.length ? game.secrets : bundle?.secrets;
       const localSecrets = loadLocalGameSecrets(game.id);
-      return {
+      return pruneBrokenExploreMapsAndSecrets({
         ...game,
         maps: Array.from(mapById.values()),
         secrets: mergeGameSecretGuides(baseSecrets, localSecrets),
         settingsGuide: game.settingsGuide?.length ? game.settingsGuide : bundle?.settingsGuide,
-      };
+      });
     });
 
     if (catalogOrder.length === 0) {

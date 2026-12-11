@@ -16,6 +16,9 @@ import {
   adSlotsToAdsConfig,
   buildStaticNewsJson,
   getStaticMapJsonPath,
+  isValidCommunityMarker,
+  pruneBrokenExploreMapsAndSecrets,
+  sanitizeExploreMapConfig,
 } from './staticDataService';
 import {
   buildRobotsTxtContent,
@@ -255,10 +258,12 @@ export function buildPlatformPublishFiles(
       ? adSlotsToAdsConfig(input.adSlots)
       : input.adsConfig;
 
+  const cleanedGames = input.games.map((g) => pruneBrokenExploreMapsAndSecrets(g));
+
   files.push({
     path: 'public/data/games.json',
     content: buildStaticGamesCatalogJson(
-      input.games,
+      cleanedGames,
       input.catalogOrder,
       effectiveAdsConfig,
       input.adSlots,
@@ -281,19 +286,24 @@ export function buildPlatformPublishFiles(
 
   for (const payload of mapPayloads) {
     if (!payload || payload.mapConfig.gameId === 'arma_reforger') continue;
+    const sanitizedMap = sanitizeExploreMapConfig(payload.mapConfig);
+    if (!sanitizedMap) continue;
     const mapJsonPath = getStaticMapJsonPath(
-      payload.mapConfig.gameId,
-      payload.mapConfig.mapId,
-      payload.mapConfig.dataFile,
+      sanitizedMap.gameId,
+      sanitizedMap.mapId,
+      sanitizedMap.dataFile,
     );
     const repoPath = toPublicRepoJsonPath(mapJsonPath);
     if (seenPaths.has(repoPath)) continue;
     seenPaths.add(repoPath);
+    const validMarkers = (payload.markers || []).filter((m) =>
+      isValidCommunityMarker(m, sanitizedMap.coordWidth, sanitizedMap.coordHeight),
+    );
     files.push({
       path: repoPath,
       content: buildStaticMapFileJson(
-        payload.mapConfig,
-        payload.markers,
+        sanitizedMap,
+        validMarkers,
         payload.routes,
       ),
     });

@@ -39,7 +39,14 @@ import {
   recordProviderFailure,
   recordProviderSuccess,
 } from './multiSourceService';
-import { sanitizeInternalOrDirectUrl } from './mapImageService';
+import {
+  isBlockedExternalEmbedSite,
+  isGoogleRedirectUrl,
+  sanitizeBackupSources,
+  sanitizeInternalOrDirectUrl,
+  validateExternalMapUrl,
+  validateIframeEmbedUrl,
+} from './mapImageService';
 import { normalizeFeedNewsCategory, sanitizeNewsHeadline } from './multiGameNewsFeed';
 import {
   fetchGameMapPackage,
@@ -1367,6 +1374,118 @@ export function deleteLocalCustomGame(gameId: string): GameDefinition[] {
   return next;
 }
 
+export function isBrokenOrBlockedExploreMap(mapConfig: ExploreMapConfig | null | undefined): boolean {
+  if (!mapConfig || typeof mapConfig !== 'object') return true;
+  if (canonicalizeGameId(mapConfig.gameId) === 'arma_reforger') return false;
+
+  const rawMapId = String(mapConfig.mapId || '').trim().toLowerCase();
+  const rawName = String(mapConfig.name || '').trim();
+  if (rawMapId.startsWith('https_map_') || rawMapId.startsWith('http_map_') || /^https?:\/\//i.test(rawName)) {
+    return true;
+  }
+
+  const primaryUrl = String(mapConfig.sourceUrl || mapConfig.imageUrl || '').trim();
+  if (mapConfig.sourceType === 'uploaded_image') {
+    if (!primaryUrl && !(Number(mapConfig.chunkCount) > 0)) return true;
+    return false;
+  }
+
+  if (!primaryUrl || isGoogleRedirectUrl(primaryUrl) || isBlockedExternalEmbedSite(primaryUrl)) {
+    return true;
+  }
+
+  if (mapConfig.sourceType === 'iframe_embed') {
+    if (!validateIframeEmbedUrl(primaryUrl).valid) return true;
+    return false;
+  }
+
+  return !validateExternalMapUrl(primaryUrl, mapConfig.sourceType === 'xyz_tiles').valid;
+}
+
+export function sanitizeExploreMapConfig(mapConfig: ExploreMapConfig | null | undefined): ExploreMapConfig | null {
+  if (!mapConfig || isBrokenOrBlockedExploreMap(mapConfig)) return null;
+  const cleanBackups = sanitizeBackupSources(mapConfig.backupSources || []);
+  const { backupSources: _prevBackups, ...rest } = mapConfig;
+  return {
+    ...rest,
+    ...(cleanBackups.length > 0 ? { backupSources: cleanBackups } : {}),
+  };
+}
+
+export function isValidGameSecretGuide(secret: GameSecretGuide | null | undefined): boolean {
+  if (!secret || typeof secret !== 'object') return false;
+  const title = String(secret.title || '').trim();
+  const titleAr = String(secret.titleAr || '').trim();
+  if (title.length < 2 && titleAr.length < 2) return false;
+  if (secret.x !== undefined && (!Number.isFinite(Number(secret.x)) || Number(secret.x) < 0 || Number(secret.x) > 10000)) {
+    return false;
+  }
+  if (secret.z !== undefined && (!Number.isFinite(Number(secret.z)) || Number(secret.z) < 0 || Number(secret.z) > 10000)) {
+    return false;
+  }
+  if (typeof secret.imageUrl === 'string' && secret.imageUrl.trim()) {
+    const img = secret.imageUrl.trim();
+    if (
+      img.includes('..') ||
+      /^(javascript|vbscript|file):/i.test(img) ||
+      isGoogleRedirectUrl(img) ||
+      isBlockedExternalEmbedSite(img)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function isValidCommunityMarker(
+  marker: CommunityMarkerRecord | null | undefined,
+  coordWidth = 10000,
+  coordHeight = 10000,
+): boolean {
+  if (!marker || typeof marker !== 'object') return false;
+  const title = String(marker.title || '').trim();
+  const arTitle = String(marker.localizedTitle?.ar || '').trim();
+  if (title.length < 2 && arTitle.length < 2) return false;
+  const x = Number(marker.x);
+  const z = Number(marker.z);
+  const maxW = Math.max(100, coordWidth);
+  const maxH = Math.max(100, coordHeight);
+  if (!Number.isFinite(x) || !Number.isFinite(z) || x < 0 || x > maxW || z < 0 || z > maxH) {
+    return false;
+  }
+  if (typeof marker.imageUrl === 'string' && marker.imageUrl.trim()) {
+    const img = marker.imageUrl.trim();
+    if (
+      img.includes('..') ||
+      /^(javascript|vbscript|file):/i.test(img) ||
+      isGoogleRedirectUrl(img) ||
+      isBlockedExternalEmbedSite(img)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function pruneBrokenExploreMapsAndSecrets(game: GameDefinition): GameDefinition {
+  if (!game || game.mode === 'tactical_fcs' || canonicalizeGameId(game.id) === 'arma_reforger') {
+    return game;
+  }
+  const cleanMaps = Array.isArray(game.maps)
+    ? game.maps
+        .map((m) => sanitizeExploreMapConfig(m))
+        .filter((m): m is ExploreMapConfig => Boolean(m))
+    : undefined;
+  const cleanSecrets = Array.isArray(game.secrets)
+    ? game.secrets.filter((s) => isValidGameSecretGuide(s))
+    : undefined;
+  return {
+    ...game,
+    ...(cleanMaps !== undefined ? { maps: cleanMaps } : {}),
+    ...(cleanSecrets !== undefined ? { secrets: cleanSecrets } : {}),
+  };
+}
+
 export function loadLocalCustomMaps(): ExploreMapConfig[] {
   try {
     const storage = getStorage();
@@ -1391,7 +1510,10 @@ export function loadLocalCustomMaps(): ExploreMapConfig[] {
         mapId: canonMap,
         ...(isGta6Leonida ? { name: 'Leonida', nameAr: 'ليونيدا' } : {}),
       };
-      byKey.set(key, normalizedEntry);
+      const sanitized = sanitizeExploreMapConfig(normalizedEntry);
+      if (sanitized) {
+        byKey.set(key, sanitized);
+      }
     }
     return Array.from(byKey.values());
   } catch {
@@ -1404,12 +1526,15 @@ export function saveLocalCustomMap(mapConfig: ExploreMapConfig): ExploreMapConfi
   if (canonGame === 'arma_reforger') return loadLocalCustomMaps();
   const canonMap = canonicalizeMapId(canonGame, mapConfig.mapId, mapConfig.name);
   const isGta6Leonida = canonGame === 'gta6' && canonMap === 'leonida';
-  const normalizedMap: ExploreMapConfig = {
+  const normalizedMap = sanitizeExploreMapConfig({
     ...mapConfig,
     gameId: canonGame,
     mapId: canonMap,
     ...(isGta6Leonida ? { name: 'Leonida', nameAr: 'ليونيدا' } : {}),
-  };
+  });
+  if (!normalizedMap) {
+    return loadLocalCustomMaps();
+  }
   const current = loadLocalCustomMaps();
   const idx = current.findIndex((m) => m.mapId === canonMap && m.gameId === canonGame);
   const next =

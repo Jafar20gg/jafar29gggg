@@ -5,8 +5,15 @@ import type {
   GameSecretGuide,
 } from '../types';
 import {
+  isBlockedExternalEmbedSite,
+  isGoogleRedirectUrl,
+  validateExternalMapUrl,
+} from './mapImageService';
+import {
   importLocalGameSecretsBatch,
   importVisitorMarkersBatch,
+  isValidCommunityMarker,
+  isValidGameSecretGuide,
   resolveRelativeAssetUrl,
 } from './staticDataService';
 import {
@@ -59,14 +66,23 @@ function getSafeStorage(): Storage | null {
   return null;
 }
 
+function isCleanSecretTitle(raw: string): boolean {
+  const clean = raw.trim();
+  if (clean.length < 2) return false;
+  if (/https?:\/\/|<script|javascript:/i.test(clean)) return false;
+  return true;
+}
+
 function dedupeAutoSecretItems(items: AutoSecretItem[]): AutoSecretItem[] {
   const mergedByKey = new Map<string, AutoSecretItem>();
   const seenIds = new Set<string>();
   let seq = 1;
   for (const item of items) {
     if (!item || typeof item !== 'object') continue;
-    const titleKey = (item.title?.en || item.title?.ar || '').toLowerCase().trim();
-    if (!titleKey) continue;
+    if (!Number.isFinite(Number(item.x)) || !Number.isFinite(Number(item.y))) continue;
+    const rawTitle = (item.title?.en || item.title?.ar || '').trim();
+    if (!isCleanSecretTitle(rawTitle)) continue;
+    const titleKey = rawTitle.toLowerCase();
     const coordKey = `${titleKey}_${Math.round(item.x)}_${Math.round(item.y)}`;
     if (mergedByKey.has(coordKey)) continue;
     let uniqueId = typeof item.id === 'string' && item.id.trim()
@@ -139,8 +155,14 @@ export function buildUnifiedMapPayload(params: {
   const sources: MapSourceConfig[] = [];
   if (mapConfig) {
     const primaryType = mapConfig.sourceType === 'xyz_tiles' ? 'xyz_tiles' : 'image_overlay';
-    const rawPrimary = mapConfig.primaryMapUrl || mapConfig.sourceUrl || mapConfig.imageUrl || '';
-    if (rawPrimary && mapConfig.sourceType !== 'iframe_embed') {
+    const rawPrimary = (mapConfig.primaryMapUrl || mapConfig.sourceUrl || mapConfig.imageUrl || '').trim();
+    const primaryValid =
+      rawPrimary &&
+      mapConfig.sourceType !== 'iframe_embed' &&
+      !isGoogleRedirectUrl(rawPrimary) &&
+      !isBlockedExternalEmbedSite(rawPrimary) &&
+      validateExternalMapUrl(rawPrimary, primaryType === 'xyz_tiles').valid;
+    if (primaryValid) {
       sources.push({
         id: `${mapConfig.mapId}-primary`,
         name: mapConfig.name || mapConfig.mapId,
@@ -151,24 +173,39 @@ export function buildUnifiedMapPayload(params: {
         priority: 1,
       });
     }
-    if (mapConfig.fallbackMapUrl) {
+    const rawFallback = (mapConfig.fallbackMapUrl || '').trim();
+    if (
+      rawFallback &&
+      !isGoogleRedirectUrl(rawFallback) &&
+      !isBlockedExternalEmbedSite(rawFallback) &&
+      validateExternalMapUrl(rawFallback, false).valid
+    ) {
       sources.push({
         id: `${mapConfig.mapId}-fallback-url`,
         name: 'Cloud Fallback Map',
         type: 'image_overlay',
-        urlTemplate: mapConfig.fallbackMapUrl.startsWith('./')
-          ? resolveRelativeAssetUrl(mapConfig.fallbackMapUrl)
-          : mapConfig.fallbackMapUrl,
+        urlTemplate: rawFallback.startsWith('./')
+          ? resolveRelativeAssetUrl(rawFallback)
+          : rawFallback,
         priority: 2,
       });
     }
     (mapConfig.backupSources || []).forEach((b, idx) => {
       if (b.sourceType === 'iframe_embed') return;
+      const bUrl = (b.sourceUrl || '').trim();
+      if (
+        !bUrl ||
+        isGoogleRedirectUrl(bUrl) ||
+        isBlockedExternalEmbedSite(bUrl) ||
+        !validateExternalMapUrl(bUrl, b.sourceType === 'xyz_tiles').valid
+      ) {
+        return;
+      }
       sources.push({
         id: `${mapConfig.mapId}-backup-${idx}`,
         name: b.label || `Backup ${idx + 1}`,
         type: b.sourceType === 'xyz_tiles' ? 'xyz_tiles' : 'image_overlay',
-        urlTemplate: b.sourceUrl.startsWith('./') ? resolveRelativeAssetUrl(b.sourceUrl) : b.sourceUrl,
+        urlTemplate: bUrl.startsWith('./') ? resolveRelativeAssetUrl(bUrl) : bUrl,
         priority: idx + 3,
       });
     });
@@ -283,26 +320,56 @@ export function persistDiscoveredSecretsToGameStores(
     };
   });
 
-  importVisitorMarkersBatch(gameId, mapId, markerInputs, 'AI Secrets Scout', { mode: 'merge' });
+  const validMarkers: typeof markerInputs = [];
+  const validItems: AutoSecretItem[] = [];
+  for (let i = 0; i < markerInputs.length; i += 1) {
+    const m = markerInputs[i];
+    if (
+      isValidCommunityMarker(
+        {
+          id: m.id,
+          gameId,
+          mapId,
+          title: m.title,
+          description: m.description,
+          category: m.category,
+          x: m.x,
+          z: m.z,
+          moderationStatus: m.moderationStatus,
+          localizedTitle: m.localizedTitle,
+        } as CommunityMarkerRecord,
+        coordWidth,
+        coordHeight,
+      )
+    ) {
+      validMarkers.push(m);
+      validItems.push(items[i]);
+    }
+  }
+  if (validMarkers.length === 0) return;
 
-  const guideItems: GameSecretGuide[] = markerInputs.map((m, idx) => {
-    const srcItem = items[idx];
-    return {
-      id: m.id,
-      title: m.localizedTitle.en || m.title,
-      titleAr: m.localizedTitle.ar || m.title,
-      description: m.localizedDescription.en || m.description,
-      descriptionAr: m.localizedDescription.ar || m.description,
-      unlockSteps: srcItem?.accessGuide?.en || m.accessGuide || '',
-      unlockStepsAr: srcItem?.accessGuide?.ar || m.accessGuide || '',
-      difficulty: 'medium',
-      category: m.category,
-      mapId,
-      x: m.x,
-      z: m.z,
-      verified: true,
-    };
-  });
+  importVisitorMarkersBatch(gameId, mapId, validMarkers, 'AI Secrets Scout', { mode: 'merge' });
+
+  const guideItems: GameSecretGuide[] = validMarkers
+    .map((m, idx) => {
+      const srcItem = validItems[idx];
+      return {
+        id: m.id,
+        title: m.localizedTitle.en || m.title,
+        titleAr: m.localizedTitle.ar || m.title,
+        description: m.localizedDescription.en || m.description,
+        descriptionAr: m.localizedDescription.ar || m.description,
+        unlockSteps: srcItem?.accessGuide?.en || m.accessGuide || '',
+        unlockStepsAr: srcItem?.accessGuide?.ar || m.accessGuide || '',
+        difficulty: 'medium' as const,
+        category: m.category,
+        mapId,
+        x: m.x,
+        z: m.z,
+        verified: true,
+      };
+    })
+    .filter((g) => isValidGameSecretGuide(g));
 
   importLocalGameSecretsBatch(gameId, guideItems, 'merge');
   if (opts?.emitEvent !== false) {
@@ -418,8 +485,26 @@ export async function discoverAndInjectNewSecrets(
       const numX = Number(rawItem.x);
       const numY = Number(rawItem.y ?? rawItem.z);
       if (!Number.isFinite(numX) || !Number.isFinite(numY)) continue;
+      if (hasCustomBounds) {
+        if (numX < 0 || numX > (currentMap.coordWidth || 10000) || numY < 0 || numY > (currentMap.coordHeight || 10000)) {
+          continue;
+        }
+      } else if (Math.abs(numX) > 2000 || Math.abs(numY) > 2000) {
+        continue;
+      }
+
+      const rawTitleObj = rawItem.title as Record<string, unknown> | string | undefined;
+      const rawTitleStr =
+        typeof rawTitleObj === 'string'
+          ? rawTitleObj.trim()
+          : rawTitleObj && typeof rawTitleObj === 'object'
+            ? String(rawTitleObj.ar || rawTitleObj.en || '').trim()
+            : '';
+      if (!isCleanSecretTitle(rawTitleStr)) continue;
 
       const safeTitle = normalizeMultiLangField(rawItem.title, 'New Secret Spot');
+      if (!isCleanSecretTitle(safeTitle.ar) || !isCleanSecretTitle(safeTitle.en)) continue;
+
       const safeDesc = normalizeMultiLangField(rawItem.description, '');
       const safeGuide = rawItem.accessGuide
         ? normalizeMultiLangField(rawItem.accessGuide, '')

@@ -67,6 +67,7 @@ function sanitizeGenre(raw: unknown): GameGenreCategory | undefined {
 import { handleFirestoreError, OperationType } from './communityMarkersService';
 import {
   getCachedMapBlobUrl,
+  isBlockedExternalEmbedSite,
   PreparedUploadedImage,
   reassembleChunksToObjectUrl,
   sanitizeBackupSources,
@@ -75,10 +76,13 @@ import {
   adsConfigToSlotList,
   adSlotsToAdsConfig,
   getStaticMapJsonPath,
+  isValidCommunityMarker,
   normalizeAdSlots,
   normalizeNewsItem,
+  pruneBrokenExploreMapsAndSecrets,
   resolveRelativeAssetUrl,
   sanitizeDirectLinkUrl,
+  sanitizeExploreMapConfig,
 } from './staticDataService';
 
 const LOCAL_GAME_ORDER_KEY = 'multigame_local_game_order_v1';
@@ -212,7 +216,7 @@ export function subscribeToCustomMaps(
         const rawName = String(d.name || 'Custom Map');
         const canonMap = canonicalizeMapId(canonGame, String(d.mapId || docSnap.id), rawName);
         const isGta6Leonida = canonGame === 'gta6' && canonMap === 'leonida';
-        list.push({
+        const sanitizedMap = sanitizeExploreMapConfig({
           mapId: canonMap,
           gameId: canonGame,
           name: isGta6Leonida ? 'Leonida' : rawName,
@@ -236,6 +240,9 @@ export function subscribeToCustomMaps(
           authorUid: String(d.authorUid || ''),
           updatedAtMs: toMillis(d.updatedAt),
         });
+        if (sanitizedMap) {
+          list.push(sanitizedMap);
+        }
       });
       onUpdate(list);
     },
@@ -405,6 +412,9 @@ export async function createExternalCustomMap(
   input: CreateExternalMapInput,
   user: User,
 ): Promise<string> {
+  if (isBlockedExternalEmbedSite(input.sourceUrl)) {
+    throw new Error('Blocked external embed URL cannot be saved as a map source.');
+  }
   const mapId = slugifyId(input.name, 'map');
   const path = `custom_maps/${mapId}`;
   const cleanBackups = sanitizeBackupSources(input.backupSources || []);
@@ -523,7 +533,11 @@ export async function saveCustomMapCloud(
     input.sourceType === 'xyz_tiles' || input.sourceType === 'iframe_embed'
       ? input.sourceType
       : 'image_url';
-  const sourceUrl = (input.sourceUrl || './assets/maps/urban_grid.jpg').trim().slice(0, 1000);
+  const rawUrl = (input.sourceUrl || './assets/maps/urban_grid.jpg').trim().slice(0, 1000);
+  if (isBlockedExternalEmbedSite(rawUrl)) {
+    throw new Error('Blocked external embed URL cannot be saved to cloud custom maps.');
+  }
+  const sourceUrl = rawUrl;
 
   try {
     const ref = doc(db, 'custom_maps', mapId);
@@ -723,10 +737,11 @@ export function buildStaticGamesCatalogJson(
   adSlots?: AdSlotItem[],
 ): string {
   const slots = adSlots || (adsConfig ? adsConfigToSlotList(adsConfig) : undefined);
+  const cleanedGames = games.map((g) => pruneBrokenExploreMapsAndSecrets(g));
   const payload: StaticGamesCatalogFile = {
     schemaVersion: 1,
-    gameOrder: gameOrder.length > 0 ? gameOrder : games.map((g) => g.id),
-    games: games.map((g, idx) => ({
+    gameOrder: gameOrder.length > 0 ? gameOrder : cleanedGames.map((g) => g.id),
+    games: cleanedGames.map((g, idx) => ({
       id: g.id,
       name: g.name,
       nameAr: g.nameAr,
@@ -779,36 +794,41 @@ export function buildStaticMapFileJson(
   markers: CommunityMarkerRecord[],
   routes?: ExplorationRoute[],
 ): string {
+  const sanitizedMap = sanitizeExploreMapConfig(mapConfig) || mapConfig;
+  const maxW = Math.max(100, sanitizedMap.coordWidth || 8000);
+  const maxH = Math.max(100, sanitizedMap.coordHeight || 8000);
+  const validMarkers = markers.filter((m) => isValidCommunityMarker(m, maxW, maxH));
+  const validMarkerIds = new Set(validMarkers.map((m) => m.id));
   const payload: StaticMapFile = {
     schemaVersion: 1,
-    gameId: mapConfig.gameId,
-    mapId: mapConfig.mapId,
+    gameId: sanitizedMap.gameId,
+    mapId: sanitizedMap.mapId,
     mapConfig: {
-      gameId: mapConfig.gameId,
-      mapId: mapConfig.mapId,
-      name: mapConfig.name,
-      nameAr: mapConfig.nameAr,
-      dataFile: getStaticMapJsonPath(mapConfig.gameId, mapConfig.mapId, mapConfig.dataFile),
-      ...(mapConfig.dataFiles && mapConfig.dataFiles.length > 0 ? { dataFiles: mapConfig.dataFiles } : {}),
-      sourceType: mapConfig.sourceType || 'image_url',
-      imageUrl: mapConfig.sourceUrl || mapConfig.imageUrl,
-      sourceUrl: mapConfig.sourceUrl || mapConfig.imageUrl,
-      ...(mapConfig.backupSources && mapConfig.backupSources.length > 0
-        ? { backupSources: sanitizeBackupSources(mapConfig.backupSources) }
+      gameId: sanitizedMap.gameId,
+      mapId: sanitizedMap.mapId,
+      name: sanitizedMap.name,
+      nameAr: sanitizedMap.nameAr,
+      dataFile: getStaticMapJsonPath(sanitizedMap.gameId, sanitizedMap.mapId, sanitizedMap.dataFile),
+      ...(sanitizedMap.dataFiles && sanitizedMap.dataFiles.length > 0 ? { dataFiles: sanitizedMap.dataFiles } : {}),
+      sourceType: sanitizedMap.sourceType || 'image_url',
+      imageUrl: sanitizedMap.sourceUrl || sanitizedMap.imageUrl,
+      sourceUrl: sanitizedMap.sourceUrl || sanitizedMap.imageUrl,
+      ...(sanitizedMap.backupSources && sanitizedMap.backupSources.length > 0
+        ? { backupSources: sanitizeBackupSources(sanitizedMap.backupSources) }
         : {}),
-      coordWidth: mapConfig.coordWidth,
-      coordHeight: mapConfig.coordHeight,
-      ...(mapConfig.minZoom !== undefined ? { minZoom: mapConfig.minZoom } : {}),
-      ...(mapConfig.maxNativeZoom !== undefined ? { maxNativeZoom: mapConfig.maxNativeZoom } : {}),
-      ...(mapConfig.maxZoom !== undefined ? { maxZoom: mapConfig.maxZoom } : {}),
-      ...(mapConfig.tileSize !== undefined ? { tileSize: mapConfig.tileSize } : {}),
-      description: mapConfig.description,
-      descriptionAr: mapConfig.descriptionAr,
+      coordWidth: sanitizedMap.coordWidth,
+      coordHeight: sanitizedMap.coordHeight,
+      ...(sanitizedMap.minZoom !== undefined ? { minZoom: sanitizedMap.minZoom } : {}),
+      ...(sanitizedMap.maxNativeZoom !== undefined ? { maxNativeZoom: sanitizedMap.maxNativeZoom } : {}),
+      ...(sanitizedMap.maxZoom !== undefined ? { maxZoom: sanitizedMap.maxZoom } : {}),
+      ...(sanitizedMap.tileSize !== undefined ? { tileSize: sanitizedMap.tileSize } : {}),
+      description: sanitizedMap.description,
+      descriptionAr: sanitizedMap.descriptionAr,
     },
-    markers: markers.map((m) => ({
+    markers: validMarkers.map((m) => ({
       id: m.id,
-      gameId: mapConfig.gameId,
-      mapId: mapConfig.mapId,
+      gameId: sanitizedMap.gameId,
+      mapId: sanitizedMap.mapId,
       title: m.title,
       description: m.description,
       ...(m.accessGuide ? { accessGuide: m.accessGuide } : {}),
@@ -828,18 +848,24 @@ export function buildStaticMapFileJson(
     })),
     ...(routes && routes.length > 0
       ? {
-          routes: routes.map((r) => ({
-            id: r.id,
-            gameId: mapConfig.gameId,
-            mapId: mapConfig.mapId,
-            title: r.title,
-            description: r.description,
-            markerIds: r.markerIds,
-            authorUid: r.authorUid,
-            authorName: r.authorName,
-            createdAtMs: r.createdAtMs,
-            sourceScope: 'static',
-          })),
+          routes: routes
+            .map((r) => ({
+              ...r,
+              markerIds: (r.markerIds || []).filter((id) => validMarkerIds.has(id)),
+            }))
+            .filter((r) => r.markerIds.length >= 2)
+            .map((r) => ({
+              id: r.id,
+              gameId: sanitizedMap.gameId,
+              mapId: sanitizedMap.mapId,
+              title: r.title,
+              description: r.description,
+              markerIds: r.markerIds,
+              authorUid: r.authorUid,
+              authorName: r.authorName,
+              createdAtMs: r.createdAtMs,
+              sourceScope: 'static',
+            })),
         }
       : {}),
   };

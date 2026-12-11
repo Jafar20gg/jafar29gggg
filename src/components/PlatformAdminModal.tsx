@@ -101,8 +101,10 @@ import {
   buildDataUrlFromChunks,
   computeNormalizedBounds,
   getExternalImageNaturalSize,
+  MapSourceVerificationResult,
   PreparedUploadedImage,
   prepareUploadedMapImage,
+  probeAndVerifyMapSource,
   sanitizeBackupSources,
   validateExternalMapUrl,
   validateIframeEmbedUrl,
@@ -166,6 +168,7 @@ import {
   normalizeNewsItem,
   parseImportedMarkersCsv,
   resolveRelativeAssetUrl,
+  sanitizeExploreMapConfig,
   saveLocalAdSlots,
   saveLocalCustomGame,
   saveLocalCustomMap,
@@ -491,6 +494,8 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   const [backupSourcesText, setBackupSourcesText] = useState('');
   const [extraDataFilesText, setExtraDataFilesText] = useState('');
   const [preparedUpload, setPreparedUpload] = useState<PreparedUploadedImage | null>(null);
+  const [sourceVerifyBusy, setSourceVerifyBusy] = useState(false);
+  const [sourceVerifyStatus, setSourceVerifyStatus] = useState<MapSourceVerificationResult | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // --- Multi-Slot Ad Manager State ---
@@ -1170,11 +1175,18 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
 
     setGithubSyncBusy(true);
     try {
-      const effectiveChangedMap =
+      const rawChangedMap =
         options.overrides?.changedMap !== undefined
           ? options.overrides.changedMap
           : activeGameId !== 'arma_reforger' && activeExploreMap && activeMapMarkers.length > 0
           ? { mapConfig: activeExploreMap, markers: activeMapMarkers }
+          : null;
+      const sanitizedChangedMapConfig = rawChangedMap?.mapConfig
+        ? sanitizeExploreMapConfig(rawChangedMap.mapConfig)
+        : null;
+      const effectiveChangedMap =
+        rawChangedMap && sanitizedChangedMapConfig
+          ? { ...rawChangedMap, mapConfig: sanitizedChangedMapConfig }
           : null;
 
       const baseGames = options.overrides?.games ?? games;
@@ -1661,6 +1673,38 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
     }
   };
 
+  const handleVerifyExternalMapSource = async () => {
+    setSourceVerifyBusy(true);
+    setSourceVerifyStatus(null);
+    setNotice(null);
+    try {
+      const result = await probeAndVerifyMapSource({
+        sourceType: externalKind,
+        sourceUrl: externalUrl,
+        resolveUrl: resolveRelativeAssetUrl,
+      });
+      setSourceVerifyStatus(result);
+      if (result.ok) {
+        if (result.dimensions && externalKind === 'image_url') {
+          const norm = computeNormalizedBounds(result.dimensions.width, result.dimensions.height);
+          setCoordW(norm.coordWidth);
+          setCoordH(norm.coordHeight);
+        }
+        setNotice({
+          type: 'ok',
+          text: isAr ? result.reasonAr : result.reasonEn,
+        });
+      } else {
+        setNotice({
+          type: 'err',
+          text: isAr ? result.reasonAr : result.reasonEn,
+        });
+      }
+    } finally {
+      setSourceVerifyBusy(false);
+    }
+  };
+
   const handleSaveMapSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!mapName.trim()) {
@@ -1676,16 +1720,29 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
       const parsedDataFiles = parseDataFilesInput(extraDataFilesText);
 
       if (mapMode === 'external') {
-        const isXyz = externalKind === 'xyz_tiles';
-        const urlCheck =
-          externalKind === 'iframe_embed'
-            ? validateIframeEmbedUrl(externalUrl)
-            : validateExternalMapUrl(externalUrl, isXyz);
-        if (!urlCheck.valid) {
-          setNotice({ type: 'err', text: urlCheck.error || 'Invalid URL or path' });
+        const verifyRes = await probeAndVerifyMapSource({
+          sourceType: externalKind,
+          sourceUrl: externalUrl,
+          resolveUrl: resolveRelativeAssetUrl,
+        });
+        setSourceVerifyStatus(verifyRes);
+        if (!verifyRes.ok || !verifyRes.normalizedUrl) {
+          setNotice({
+            type: 'err',
+            text: isAr ? verifyRes.reasonAr : verifyRes.reasonEn,
+          });
           setBusy(false);
           return;
         }
+        const effectiveW =
+          verifyRes.dimensions && externalKind === 'image_url'
+            ? computeNormalizedBounds(verifyRes.dimensions.width, verifyRes.dimensions.height).coordWidth
+            : coordW;
+        const effectiveH =
+          verifyRes.dimensions && externalKind === 'image_url'
+            ? computeNormalizedBounds(verifyRes.dimensions.width, verifyRes.dimensions.height).coordHeight
+            : coordH;
+
         if (user) {
           newMapId = await createExternalCustomMap(
             {
@@ -1695,11 +1752,11 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
               description: mapDesc,
               descriptionAr: mapDesc,
               sourceType: externalKind,
-              sourceUrl: urlCheck.normalized,
+              sourceUrl: verifyRes.normalizedUrl,
               backupSources: parsedBackups,
               dataFiles: parsedDataFiles,
-              coordWidth: coordW,
-              coordHeight: coordH,
+              coordWidth: effectiveW,
+              coordHeight: effectiveH,
               minZoom,
               maxNativeZoom,
               maxZoom,
@@ -1721,11 +1778,11 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
           description: mapDesc.trim().slice(0, 300),
           descriptionAr: mapDesc.trim().slice(0, 300),
           sourceType: externalKind,
-          sourceUrl: urlCheck.normalized,
-          imageUrl: urlCheck.normalized,
+          sourceUrl: verifyRes.normalizedUrl,
+          imageUrl: verifyRes.normalizedUrl,
           ...(parsedBackups.length > 0 ? { backupSources: parsedBackups } : {}),
-          coordWidth: Math.max(100, Math.min(10000, Math.round(coordW))),
-          coordHeight: Math.max(100, Math.min(10000, Math.round(coordH))),
+          coordWidth: Math.max(100, Math.min(10000, Math.round(effectiveW))),
+          coordHeight: Math.max(100, Math.min(10000, Math.round(effectiveH))),
           minZoom,
           maxNativeZoom,
           maxZoom,
@@ -1742,6 +1799,22 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
       } else {
         if (!preparedUpload) {
           setNotice({ type: 'err', text: isAr ? 'اختر صورة خريطة من جهازك أولاً.' : 'Select a map image first.' });
+          setBusy(false);
+          return;
+        }
+        const uploadPreviewUrl = buildDataUrlFromChunks(
+          preparedUpload.chunks,
+          preparedUpload.mimeType,
+        );
+        const uploadCheck = await probeAndVerifyMapSource({
+          sourceType: 'uploaded_image',
+          sourceUrl: uploadPreviewUrl,
+        });
+        if (!uploadCheck.ok) {
+          setNotice({
+            type: 'err',
+            text: isAr ? uploadCheck.reasonAr : uploadCheck.reasonEn,
+          });
           setBusy(false);
           return;
         }
@@ -4407,20 +4480,37 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                               </button>
                             )}
                           </div>
-                          <div className="flex gap-2">
+                          <div className="flex flex-wrap gap-2">
                             <input
                               type="text"
                               required
                               value={externalUrl}
-                              onChange={(e) => setExternalUrl(e.target.value)}
+                              onChange={(e) => {
+                                setExternalUrl(e.target.value);
+                                if (sourceVerifyStatus) setSourceVerifyStatus(null);
+                              }}
                               dir="ltr"
-                              placeholder={externalKind === 'iframe_embed' ? 'https://mapgenie.io/...' : ''}
-                              className="flex-1 min-h-[44px] px-3 rounded-xl bg-slate-950 border border-white/10 text-white text-xs sm:text-sm font-mono"
+                              placeholder={externalKind === 'iframe_embed' ? 'https://...' : './assets/maps/...'}
+                              className="flex-1 min-w-[200px] min-h-[44px] px-3 rounded-xl bg-slate-950 border border-white/10 text-white text-xs sm:text-sm font-mono"
                             />
+                            <button
+                              type="button"
+                              disabled={busy || sourceVerifyBusy || !externalUrl.trim()}
+                              onClick={() => void handleVerifyExternalMapSource()}
+                              className="min-h-[44px] px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-xs font-bold text-amber-200 shrink-0 cursor-pointer disabled:opacity-50"
+                            >
+                              {sourceVerifyBusy
+                                ? isAr
+                                  ? 'جارٍ الفحص...'
+                                  : 'Testing...'
+                                : isAr
+                                  ? 'اختبار المصدر'
+                                  : 'Test Source'}
+                            </button>
                             {externalKind === 'image_url' && (
                               <button
                                 type="button"
-                                disabled={busy}
+                                disabled={busy || sourceVerifyBusy}
                                 onClick={() => void handleDetectExternalDimensions()}
                                 className="min-h-[44px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 shrink-0 cursor-pointer"
                               >
@@ -4428,6 +4518,15 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                               </button>
                             )}
                           </div>
+                          {sourceVerifyStatus && (
+                            <p
+                              className={`mt-1.5 text-[11px] font-semibold ${
+                                sourceVerifyStatus.ok ? 'text-emerald-300' : 'text-rose-300'
+                              }`}
+                            >
+                              {isAr ? sourceVerifyStatus.reasonAr : sourceVerifyStatus.reasonEn}
+                            </p>
+                          )}
                         </div>
 
                         {externalKind === 'xyz_tiles' ? (

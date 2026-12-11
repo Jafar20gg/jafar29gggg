@@ -234,6 +234,9 @@ const BLOCKED_EMBED_HOSTS = [
   'www.zeldadungeon.net',
   'jeanropke.github.io',
   'mapchart.net',
+  'map.gtadb.org',
+  'gtadb.org',
+  'www.gtadb.org',
 ];
 
 export function isBlockedExternalEmbedSite(rawUrl: string): boolean {
@@ -533,6 +536,13 @@ export function sanitizeBackupSources(rawList: unknown): MapBackupSource[] {
         : validateExternalMapUrl(rawUrl, kind === 'xyz_tiles');
 
     if (!check.valid || !check.normalized) continue;
+    if (isBlockedExternalEmbedSite(check.normalized)) continue;
+    if (kind === 'iframe_embed') {
+      // Blocked or unverified HTML portals are stripped from automatic backups
+      if (/^https?:\/\/[^/]+\/?(#.*)?$/i.test(check.normalized) && !check.normalized.includes('embed')) {
+        continue;
+      }
+    }
     const dedupKey = `${kind}:${check.normalized}`;
     if (seen.has(dedupKey)) continue;
     seen.add(dedupKey);
@@ -621,6 +631,255 @@ export async function probeIframeSource(url: string, timeoutMs = 2500): Promise<
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+export interface MapSourceVerificationResult {
+  ok: boolean;
+  normalizedType: MapSourceType;
+  normalizedUrl: string;
+  usedProxy: boolean;
+  dimensions?: { width: number; height: number };
+  reasonAr: string;
+  reasonEn: string;
+}
+
+export function probeImageDimensions(
+  url: string,
+  timeoutMs = 3500,
+): Promise<{ ok: boolean; width: number; height: number }> {
+  if (!url) return Promise.resolve({ ok: false, width: 0, height: 0 });
+  if (typeof Image === 'undefined') {
+    const ok =
+      validateExternalMapUrl(url, false).valid ||
+      url.startsWith('data:') ||
+      url.startsWith('blob:');
+    return Promise.resolve({ ok, width: ok ? 2048 : 0, height: ok ? 2048 : 0 });
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve({ ok: false, width: 0, height: 0 });
+      }
+    }, timeoutMs);
+
+    const img = new Image();
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        const w = Number(img.naturalWidth) || 0;
+        const h = Number(img.naturalHeight) || 0;
+        resolve({ ok: w > 0, width: w, height: h });
+      }
+    };
+    img.onerror = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve({ ok: false, width: 0, height: 0 });
+      }
+    };
+    img.src = url;
+  });
+}
+
+function isStaticGitHubPagesHost(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.location) return false;
+    const h = (window.location.hostname || '').toLowerCase();
+    return h.endsWith('.github.io') || h.endsWith('.pages.dev') || h.endsWith('.netlify.app');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Strict pre-flight verification before saving, importing, or uploading any map source.
+ * Probes live accessibility (image decode / XYZ tile response / CORS iframe response),
+ * rejects blocked external embed sites, HTML pages disguised as image_url, and dead links.
+ */
+export async function probeAndVerifyMapSource(params: {
+  sourceType: MapSourceType;
+  sourceUrl: string;
+  resolveUrl?: (raw: string) => string;
+  timeoutMs?: number;
+}): Promise<MapSourceVerificationResult> {
+  const { sourceType, timeoutMs = 4000 } = params;
+  const rawInput = (params.sourceUrl || '').trim();
+  const resolveUrl = params.resolveUrl || ((s: string) => s);
+
+  if (sourceType === 'uploaded_image') {
+    if (!rawInput.startsWith('data:image/') && !rawInput.startsWith('blob:')) {
+      return {
+        ok: false,
+        normalizedType: sourceType,
+        normalizedUrl: '',
+        usedProxy: false,
+        reasonAr: 'ملف الصورة المرفوعة غير صالح أو فارغ.',
+        reasonEn: 'Uploaded map image payload is empty or invalid.',
+      };
+    }
+    const dimCheck = await probeImageDimensions(rawInput, timeoutMs);
+    if (!dimCheck.ok) {
+      return {
+        ok: false,
+        normalizedType: sourceType,
+        normalizedUrl: '',
+        usedProxy: false,
+        reasonAr: 'تعذر فك تشفير صورة الخريطة المرفوعة.',
+        reasonEn: 'Uploaded map image failed to decode.',
+      };
+    }
+    return {
+      ok: true,
+      normalizedType: sourceType,
+      normalizedUrl: rawInput,
+      usedProxy: false,
+      ...(dimCheck.width > 0 ? { dimensions: { width: dimCheck.width, height: dimCheck.height } } : {}),
+      reasonAr: 'تم فحص صورة الخريطة المرفوعة وهي تعمل بنجاح.',
+      reasonEn: 'Uploaded map image verified successfully.',
+    };
+  }
+
+  const check =
+    sourceType === 'iframe_embed'
+      ? validateIframeEmbedUrl(rawInput)
+      : validateExternalMapUrl(rawInput, sourceType === 'xyz_tiles');
+
+  if (!check.valid || !check.normalized) {
+    return {
+      ok: false,
+      normalizedType: sourceType,
+      normalizedUrl: '',
+      usedProxy: false,
+      reasonAr: check.error || 'رابط أو مسار مصدر الخريطة غير صالح.',
+      reasonEn: check.error || 'Invalid map source URL or path.',
+    };
+  }
+
+  const normalized = check.normalized;
+  if (isBlockedExternalEmbedSite(normalized)) {
+    return {
+      ok: false,
+      normalizedType: sourceType,
+      normalizedUrl: '',
+      usedProxy: false,
+      reasonAr: 'هذا الموقع الخارجي محظور أو يمنع التضمين المباشر داخل الخرائط (استخدم رابط صورة مباشر أو رفع ملف).',
+      reasonEn: 'Blocked external embed site (X-Frame-Options/CORS restricted). Use a direct image URL, XYZ tiles, or uploaded image.',
+    };
+  }
+
+  if (sourceType === 'iframe_embed') {
+    const ok = await probeIframeSource(normalized, timeoutMs);
+    if (!ok) {
+      return {
+        ok: false,
+        normalizedType: sourceType,
+        normalizedUrl: '',
+        usedProxy: false,
+        reasonAr: 'فشل اختبار رابط التضمين: الصفحة لا تستجيب أو تمنع العرض داخل الموقع (CORS/HTTP).',
+        reasonEn: 'Iframe source failed live probe: unreachable or blocked from embedding.',
+      };
+    }
+    return {
+      ok: true,
+      normalizedType: sourceType,
+      normalizedUrl: normalized,
+      usedProxy: false,
+      reasonAr: 'رابط التضمين متاح ومفحوص.',
+      reasonEn: 'Iframe embed source verified.',
+    };
+  }
+
+  if (sourceType === 'xyz_tiles') {
+    const tileProbeUrl = resolveUrl(normalizeXyzProbeUrl(normalized));
+    const dimCheck = await probeImageDimensions(tileProbeUrl, timeoutMs);
+    if (!dimCheck.ok) {
+      return {
+        ok: false,
+        normalizedType: sourceType,
+        normalizedUrl: '',
+        usedProxy: false,
+        reasonAr: 'فشل اختبار بلاطات XYZ: البلاطة الأساسية (0/0/0) لم تُحمَّل بنجاح.',
+        reasonEn: 'XYZ tile template failed live probe (tile 0/0/0 did not load).',
+      };
+    }
+    return {
+      ok: true,
+      normalizedType: sourceType,
+      normalizedUrl: normalized,
+      usedProxy: false,
+      ...(dimCheck.width > 0 ? { dimensions: { width: dimCheck.width, height: dimCheck.height } } : {}),
+      reasonAr: 'تم فحص مصدر بلاطات XYZ وهو يعمل بنجاح.',
+      reasonEn: 'XYZ tile source verified successfully.',
+    };
+  }
+
+  // sourceType === 'image_url'
+  if (/\.html?(\?|#|$)/i.test(normalized) || /#[^/]*,[^/]*,/.test(normalized)) {
+    return {
+      ok: false,
+      normalizedType: sourceType,
+      normalizedUrl: '',
+      usedProxy: false,
+      reasonAr: 'الرابط يشير إلى صفحة ويب وليس ملف صورة خريطة مباشر.',
+      reasonEn: 'URL points to a web page rather than a direct map image file.',
+    };
+  }
+
+  const resolvedDirect = resolveUrl(normalized);
+  const directCheck = await probeImageDimensions(resolvedDirect, timeoutMs);
+  if (directCheck.ok) {
+    return {
+      ok: true,
+      normalizedType: sourceType,
+      normalizedUrl: normalized,
+      usedProxy: false,
+      ...(directCheck.width > 0
+        ? { dimensions: { width: directCheck.width, height: directCheck.height } }
+        : {}),
+      reasonAr:
+        directCheck.width > 0
+          ? `تم فحص الصورة بنجاح (${directCheck.width}×${directCheck.height}).`
+          : 'تم فحص مصدر الصورة بنجاح.',
+      reasonEn:
+        directCheck.width > 0
+          ? `Map image verified (${directCheck.width}x${directCheck.height}).`
+          : 'Map image source verified.',
+    };
+  }
+
+  if (!isStaticGitHubPagesHost()) {
+    const proxyUrl = buildMapProxyUrl(normalized);
+    if (proxyUrl) {
+      const proxyCheck = await probeImageDimensions(proxyUrl, timeoutMs);
+      if (proxyCheck.ok) {
+        return {
+          ok: true,
+          normalizedType: sourceType,
+          normalizedUrl: normalized,
+          usedProxy: true,
+          ...(proxyCheck.width > 0
+            ? { dimensions: { width: proxyCheck.width, height: proxyCheck.height } }
+            : {}),
+          reasonAr: 'تم التحقق من الصورة عبر البروكسي الآمن.',
+          reasonEn: 'Map image verified via safe proxy.',
+        };
+      }
+    }
+  }
+
+  return {
+    ok: false,
+    normalizedType: sourceType,
+    normalizedUrl: '',
+    usedProxy: false,
+    reasonAr: 'تعذر تحميل صورة الخريطة: الرابط لا يعيد صورة صالحة أو غير متاح.',
+    reasonEn: 'Map image source failed live check: URL unreachable or not a valid image.',
+  };
 }
 
 export interface ResolvedFallbackSource {

@@ -6,14 +6,18 @@ import {
   MapBackupSource,
   NewsCategory,
 } from '../types';
-import { sanitizeBackupSources } from './mapImageService';
+import {
+  isBlockedExternalEmbedSite,
+  probeAndVerifyMapSource,
+  sanitizeBackupSources,
+} from './mapImageService';
 import {
   mapPlatformNewsCategoryToFeed,
   mergeIncomingGameNews,
   normalizeFeedNewsCategory,
   sanitizeNewsHeadline,
 } from './multiGameNewsFeed';
-import { normalizeNewsItem } from './staticDataService';
+import { normalizeNewsItem, resolveRelativeAssetUrl } from './staticDataService';
 import { recordExternalAiActivity } from './aiWorkspaceService';
 import {
   runChannelWithServerFallback,
@@ -721,7 +725,7 @@ export async function suggestMarkersAndSourcesWithGemini(
     `Game: "${params.gameName}" (id: "${params.gameId}"), Map: "${params.mapName}" (id: "${params.mapId}").`,
     `Map coordinate space: x in [0, ${Math.min(10000, params.coordWidth)}], z in [0, ${Math.min(10000, params.coordHeight)}].`,
     `Owner request: ${params.promptHint || 'Suggest 3 to 5 interesting exploration markers (secrets, treasures, rare spots) with clear descriptions and how-to-reach guides.'}`,
-    `Return valid JSON with suggestedMarkers (category in secret|treasure|mystery|rare_vehicle|weapon|container_poi) and optional suggestedSources (only well-known HTTPS community map URLs if relevant, otherwise empty array).`,
+    `Return valid JSON with suggestedMarkers (category in secret|treasure|mystery|rare_vehicle|weapon|container_poi) and optional suggestedSources (ONLY direct HTTPS map image files like .jpg/.png/.webp or XYZ tile URLs — NEVER return webpage/iframe portal URLs like mapgenie.io, ign.com, map.gtadb.org, or jeanropke.github.io).`,
   ].join('\n');
 
   const { result, accountUsed } = await runChannelWithServerFallback('data_secrets', promptText, {
@@ -758,7 +762,7 @@ export async function suggestMarkersAndSourcesWithGemini(
             properties: {
               sourceType: {
                 type: Type.STRING,
-                enum: ['image_url', 'xyz_tiles', 'iframe_embed'],
+                enum: ['image_url', 'xyz_tiles'],
               },
               sourceUrl: { type: Type.STRING },
               label: { type: Type.STRING },
@@ -787,7 +791,14 @@ export async function suggestMarkersAndSourcesWithGemini(
       const category = ALLOWED_CATEGORIES.includes(rawCat) ? rawCat : 'secret';
       const rawX = Number(m.x);
       const rawZ = Number(m.z);
-      if (title.length < 2 || !Number.isFinite(rawX) || !Number.isFinite(rawZ)) return null;
+      if (
+        title.length < 2 ||
+        /https?:\/\/|<script|javascript:/i.test(title) ||
+        !Number.isFinite(rawX) ||
+        !Number.isFinite(rawZ)
+      ) {
+        return null;
+      }
       return {
         title,
         description: typeof m.description === 'string' ? m.description.trim().slice(0, 600) : '',
@@ -801,11 +812,28 @@ export async function suggestMarkersAndSourcesWithGemini(
     })
     .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
-  const suggestedSources = sanitizeBackupSources(parsed.suggestedSources || []);
+  const candidateSources = sanitizeBackupSources(parsed.suggestedSources || []).filter(
+    (s) => s.sourceType !== 'iframe_embed' && !isBlockedExternalEmbedSite(s.sourceUrl),
+  );
+  const suggestedSources: MapBackupSource[] = [];
+  for (const src of candidateSources) {
+    const check = await probeAndVerifyMapSource({
+      sourceType: src.sourceType,
+      sourceUrl: src.sourceUrl,
+      resolveUrl: resolveRelativeAssetUrl,
+      timeoutMs: 2500,
+    });
+    if (check.ok) {
+      suggestedSources.push({
+        ...src,
+        sourceUrl: check.normalizedUrl || src.sourceUrl,
+      });
+    }
+  }
 
   recordExternalAiActivity({
     agentChannel: 'data_secrets',
-    summary: `اقتراح ${suggestedMarkers.length} علامة و ${suggestedSources.length} مصدر لخريطة ${params.mapName} (${accountUsed})`,
+    summary: `اقتراح ${suggestedMarkers.length} علامة و ${suggestedSources.length} مصدر مفحوص لخريطة ${params.mapName} (${accountUsed})`,
     content: suggestedMarkers.map((m) => m.title).join(' · '),
     status: 'completed',
   });

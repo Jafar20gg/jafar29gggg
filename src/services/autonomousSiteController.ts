@@ -22,7 +22,13 @@ import {
   RepoFilePayload,
 } from './githubSyncService';
 import { canonicalizeGameId, canonicalizeMapId } from './gameIsolation';
-import { sanitizeBackupSources, sanitizeInternalOrDirectUrl, unwrapGoogleRedirectUrl } from './mapImageService';
+import {
+  isBlockedExternalEmbedSite,
+  probeAndVerifyMapSource,
+  sanitizeBackupSources,
+  sanitizeInternalOrDirectUrl,
+  unwrapGoogleRedirectUrl,
+} from './mapImageService';
 import {
   saveCustomGameCloud,
   saveCustomMapCloud,
@@ -36,6 +42,8 @@ import {
   secretMarkerToSecretGuide,
 } from './silentMapImporter';
 import {
+  isValidCommunityMarker,
+  isValidGameSecretGuide,
   loadLocalCustomGames,
   loadLocalCustomMaps,
   loadLocalGameSecrets,
@@ -44,6 +52,9 @@ import {
   loadOwnerGitHubToken,
   loadVisitorMarkers,
   mergeGameSecretGuides,
+  pruneBrokenExploreMapsAndSecrets,
+  resolveRelativeAssetUrl,
+  sanitizeExploreMapConfig,
   saveLocalCustomGame,
   saveLocalCustomMap,
   saveLocalGameSecrets,
@@ -119,15 +130,22 @@ function sanitizePackageSources(
   rawSources: Array<Partial<MapSource>>,
   fallbackGenre: GameDefinition['genre'],
 ): MapSource[] {
-  const candidateUrls: MapBackupSource[] = (Array.isArray(rawSources) ? rawSources : []).map(
-    (s, idx) => ({
+  const candidateUrls: MapBackupSource[] = (Array.isArray(rawSources) ? rawSources : [])
+    .filter((s) => {
+      const url = typeof s?.url === 'string' ? s.url.trim() : '';
+      if (!url || isBlockedExternalEmbedSite(url)) return false;
+      if (/\.html?(\?|#|$)/i.test(url) || /#[^/]*,[^/]*,/.test(url)) return false;
+      return true;
+    })
+    .map((s, idx) => ({
       sourceType: s.type === 'xyz_tiles' ? 'xyz_tiles' : 'image_url',
       sourceUrl: typeof s.url === 'string' ? s.url : '',
       label: typeof s.id === 'string' && s.id.trim() ? s.id.trim().slice(0, 40) : `src_${idx + 1}`,
-    }),
-  );
+    }));
 
-  const sanitized = sanitizeBackupSources(candidateUrls);
+  const sanitized = sanitizeBackupSources(candidateUrls).filter(
+    (b) => !isBlockedExternalEmbedSite(b.sourceUrl),
+  );
   const localFallbackUrl =
     fallbackGenre === 'action_rpg'
       ? './assets/maps/medieval_continent.jpg'
@@ -191,8 +209,23 @@ export async function pushCatalogBundleAndPackagesToGitHub(params: {
   const gamesWithSecrets = params.games.map((g) => {
     if (g.mode === 'tactical_fcs') return g;
     const localSec = loadLocalGameSecrets(g.id);
-    return localSec.length > 0 ? { ...g, secrets: mergeGameSecretGuides(g.secrets, localSec) } : g;
+    const mergedGame =
+      localSec.length > 0 ? { ...g, secrets: mergeGameSecretGuides(g.secrets, localSec) } : g;
+    return pruneBrokenExploreMapsAndSecrets(mergedGame);
   });
+
+  const cleanChangedMaps = (params.changedMaps || [])
+    .map((entry) => {
+      const cleanCfg = sanitizeExploreMapConfig(entry.mapConfig);
+      if (!cleanCfg) return null;
+      return {
+        mapConfig: cleanCfg,
+        markers: (entry.markers || []).filter((m) =>
+          isValidCommunityMarker(m, cleanCfg.coordWidth || 10000, cleanCfg.coordHeight || 10000),
+        ),
+      };
+    })
+    .filter((x): x is { mapConfig: ExploreMapConfig; markers: CommunityMarkerRecord[] } => Boolean(x));
 
   const baseFiles: RepoFilePayload[] = buildPlatformPublishFiles({
     settings: githubCfg,
@@ -201,7 +234,7 @@ export async function pushCatalogBundleAndPackagesToGitHub(params: {
     adSlots: params.adSlots,
     adsConfig: params.adsConfig,
     newsItems: params.newsItems,
-    changedMaps: params.changedMaps,
+    changedMaps: cleanChangedMaps,
   });
 
   const seenPaths = new Set(baseFiles.map((f) => f.path));
@@ -286,8 +319,8 @@ export async function autoImportCompleteGame(params: {
     `1. معرف اللعبة gameId بالإنجليزية بحروف صغيرة (a-z, 0-9, _).`,
     `2. عنوان اللعبة بالعربية (ar) والإنجليزية (en) ووصف مختصر لكل لغة.`,
     `3. لون الثيم (accent hex) وتصنيف genre (open_world أو action_rpg أو survival_classic).`,
-    `4. مصفوفة mapSources من 2 إلى 3 مصادر مرتبة (تأكد من روابط آمنة أو مسارات ./assets/maps/urban_grid.jpg أو ./assets/maps/medieval_continent.jpg).`,
-    `5. مصفوفة markers تضم 12 إلى 16 نقطة دقيقة تغطي الأماكن السرية (secret_location)، الكنوز (treasure)، والمركبات/العتاد النادر (rare_vehicle) بإحداثيات x و y بين 250 و 7800 مع شرح واضح بالعربية والإنجليزية وتصنيف specialty.`,
+    `4. مصفوفة mapSources من 2 إلى 3 مصادر صور مباشرة (png/jpg/webp) أو بلاطات XYZ أو مسارات ./assets/maps/urban_grid.jpg أو ./assets/maps/medieval_continent.jpg — يُمنع تماماً إرجاع روابط مواقع تضمين مثل mapgenie.io أو ign.com أو map.gtadb.org أو صفحات HTML.`,
+    `5. مصفوفة markers تضم 12 إلى 16 نقطة دقيقة تغطي الأماكن السرية (secret_location)، الكنوز (treasure)، والمركبات/العتاد النادر (rare_vehicle) بإحداثيات x و y بين 250 و 7800 مع عنوان وشرح واضح بالعربية والإنجليزية وتصنيف specialty (بدون روابط في العناوين).`,
   ].join('\n');
 
   let rawResult: { result: string; accountUsed: string };
@@ -411,21 +444,61 @@ export async function autoImportCompleteGame(params: {
       : '#fbbf24';
 
   const sanitizedSources = sanitizePackageSources(parsed.mapSources || [], genre);
+  const verifiedRemoteSources: MapSource[] = [];
+  for (const src of sanitizedSources) {
+    if (src.url.startsWith('./assets/')) {
+      verifiedRemoteSources.push(src);
+      continue;
+    }
+    const probeRes = await probeAndVerifyMapSource({
+      sourceType: src.type === 'xyz_tiles' ? 'xyz_tiles' : 'image_url',
+      sourceUrl: src.url,
+      resolveUrl: resolveRelativeAssetUrl,
+      timeoutMs: 2500,
+    });
+    if (probeRes.ok) {
+      verifiedRemoteSources.push({
+        ...src,
+        url: probeRes.normalizedUrl || src.url,
+      });
+    }
+  }
+  const effectiveSanitizedSources =
+    verifiedRemoteSources.length > 0
+      ? verifiedRemoteSources
+      : sanitizePackageSources([], genre);
+
   const existingMap = loadLocalCustomMaps().find((m) => m.gameId === gameId && m.mapId === mapId);
-  const prevBackupAsPkg: MapSource[] = (existingMap?.backupSources || []).map((b, idx) => ({
-    id: b.label || `prev_${idx}`,
-    type: b.sourceType === 'xyz_tiles' ? 'xyz_tiles' : 'image_overlay',
-    url: b.sourceUrl,
-    bounds: [
-      [0, 0],
-      [8192, 8192],
-    ],
-  }));
-  const mergedSources = mergeUniqueSources(prevBackupAsPkg, sanitizedSources);
+  const prevBackupAsPkg: MapSource[] = (existingMap?.backupSources || [])
+    .filter((b) => !isBlockedExternalEmbedSite(b.sourceUrl))
+    .map((b, idx) => ({
+      id: b.label || `prev_${idx}`,
+      type: b.sourceType === 'xyz_tiles' ? 'xyz_tiles' : 'image_overlay',
+      url: b.sourceUrl,
+      bounds: [
+        [0, 0],
+        [8192, 8192],
+      ],
+    }));
+  const mergedSources = mergeUniqueSources(prevBackupAsPkg, effectiveSanitizedSources);
 
   const normalizedMarkers: SecretMarker[] = (Array.isArray(parsed.markers) ? parsed.markers : [])
     .slice(0, 24)
-    .map((m, idx) => {
+    .map((m, idx): SecretMarker | null => {
+      const rawTitleAr = typeof m.title?.ar === 'string' ? m.title.ar.trim() : '';
+      const rawTitleEn = typeof m.title?.en === 'string' ? m.title.en.trim() : '';
+      const combinedTitle = rawTitleAr || rawTitleEn;
+      if (
+        combinedTitle.length < 2 ||
+        /https?:\/\/|<script|javascript:/i.test(combinedTitle)
+      ) {
+        return null;
+      }
+      const rawX = Number(m.x);
+      const rawY = Number(m.y);
+      if (!Number.isFinite(rawX) || !Number.isFinite(rawY)) {
+        return null;
+      }
       const cat: SecretMarker['category'] =
         m.category === 'treasure' ||
         m.category === 'rare_vehicle' ||
@@ -433,8 +506,8 @@ export async function autoImportCompleteGame(params: {
         m.category === 'boss'
           ? m.category
           : 'secret_location';
-      const x = Math.round(Math.max(100, Math.min(7900, Number(m.x) || 2000 + idx * 250)));
-      const y = Math.round(Math.max(100, Math.min(7900, Number(m.y) || 2000 + idx * 180)));
+      const x = Math.round(Math.max(100, Math.min(7900, rawX)));
+      const y = Math.round(Math.max(100, Math.min(7900, rawY)));
       return {
         id:
           typeof m.id === 'string' && m.id.trim()
@@ -445,8 +518,8 @@ export async function autoImportCompleteGame(params: {
         x,
         y,
         title: {
-          ar: m.title?.ar?.trim() || m.title?.en?.trim() || `نقطة ${idx + 1}`,
-          en: m.title?.en?.trim() || m.title?.ar?.trim() || `Spot ${idx + 1}`,
+          ar: rawTitleAr || rawTitleEn,
+          en: rawTitleEn || rawTitleAr,
         },
         description: {
           ar: m.description?.ar?.trim() || m.description?.en?.trim() || '',
@@ -455,9 +528,12 @@ export async function autoImportCompleteGame(params: {
         imageUrl: '',
         verified: true,
       };
-    });
+    })
+    .filter((item): item is SecretMarker => Boolean(item));
 
-  const existingLocalMarkers = loadVisitorMarkers(gameId, mapId);
+  const existingLocalMarkers = loadVisitorMarkers(gameId, mapId).filter((cm) =>
+    isValidCommunityMarker(cm),
+  );
   const existingAsSecret: SecretMarker[] = existingLocalMarkers.map((cm) => ({
     id: cm.id,
     category:
@@ -503,7 +579,7 @@ export async function autoImportCompleteGame(params: {
     label: s.id,
   }));
 
-  const mapConfig: ExploreMapConfig = {
+  const rawMapConfig: ExploreMapConfig = {
     gameId,
     mapId,
     name: `${packageData.title.en} World Map`,
@@ -524,17 +600,18 @@ export async function autoImportCompleteGame(params: {
     isCustom: true,
     updatedAtMs: Date.now(),
   };
+  const mapConfig: ExploreMapConfig = sanitizeExploreMapConfig(rawMapConfig) || rawMapConfig;
 
-  const secretGuides: GameSecretGuide[] = mergedPackageMarkers.map((m) =>
-    secretMarkerToSecretGuide(m, mapId),
-  );
-  const existingSecrets = loadLocalGameSecrets(gameId);
+  const secretGuides: GameSecretGuide[] = mergedPackageMarkers
+    .map((m) => secretMarkerToSecretGuide(m, mapId))
+    .filter((g) => isValidGameSecretGuide(g));
+  const existingSecrets = loadLocalGameSecrets(gameId).filter((g) => isValidGameSecretGuide(g));
   const mergedSecrets = mergeGameSecretGuides(existingSecrets, secretGuides);
   saveLocalGameSecrets(gameId, mergedSecrets);
 
-  const communityMarkers: CommunityMarkerRecord[] = mergedPackageMarkers.map((m, idx) =>
-    secretMarkerToCommunityMarker(m, gameId, mapId, idx),
-  );
+  const communityMarkers: CommunityMarkerRecord[] = mergedPackageMarkers
+    .map((m, idx) => secretMarkerToCommunityMarker(m, gameId, mapId, idx))
+    .filter((cm) => isValidCommunityMarker(cm, mapConfig.coordWidth, mapConfig.coordHeight));
   saveVisitorMarkers(gameId, mapId, communityMarkers);
   saveLocalCustomMap(mapConfig);
 
@@ -659,6 +736,34 @@ export async function autoImportGameFromUrl(params: {
     throw new Error('Arma Reforger معزولة بالكامل ومحمية من الاستيراد أو التعديل الآلي.');
   }
 
+  if (isBlockedExternalEmbedSite(resolvedUrl)) {
+    throw new Error(
+      'تم رفض هذا الرابط لأنه موقع خرائط خارجي يمنع التضمين المباشر ولا يعمل كخريطة داخل الموقع (استخدم رابط صورة مباشر أو قالب XYZ).',
+    );
+  }
+
+  const isXyzCandidate =
+    resolvedUrl.includes('{z}') && resolvedUrl.includes('{x}') && resolvedUrl.includes('{y}');
+  const isImageCandidate = /\.(png|jpe?g|webp|avif|gif|svg)(\?|$)/i.test(resolvedUrl);
+
+  let verifiedDirectSource: MapBackupSource | null = null;
+  if (isXyzCandidate || isImageCandidate) {
+    const candidateType = isXyzCandidate ? 'xyz_tiles' : 'image_url';
+    const probeRes = await probeAndVerifyMapSource({
+      sourceType: candidateType,
+      sourceUrl: resolvedUrl,
+      resolveUrl: resolveRelativeAssetUrl,
+    });
+    if (!probeRes.ok) {
+      throw new Error(probeRes.reasonAr || probeRes.reasonEn);
+    }
+    verifiedDirectSource = {
+      sourceType: candidateType,
+      sourceUrl: probeRes.normalizedUrl || resolvedUrl,
+      label: 'Verified Imported Source',
+    };
+  }
+
   let inferredTitle = '';
   try {
     const u = new URL(resolvedUrl);
@@ -688,21 +793,18 @@ export async function autoImportGameFromUrl(params: {
     apiKeyOverride: params.apiKeyOverride,
   });
 
-  // Attach verified URL cleanly as a backup or iframe reference on the unified map config
-  const nextBackup: MapBackupSource = {
-    sourceType: /\.(png|jpe?g|webp|avif)(\?|$)/i.test(resolvedUrl) ? 'image_url' : 'iframe_embed',
-    sourceUrl: resolvedUrl,
-    label: 'Imported Link Source',
-  };
-  const existingBackups = imported.mapConfig.backupSources || [];
-  if (!existingBackups.some((b) => b.sourceUrl === resolvedUrl)) {
-    const updatedMap: ExploreMapConfig = {
-      ...imported.mapConfig,
-      backupSources: [nextBackup, ...existingBackups].slice(0, 6),
-      updatedAtMs: Date.now(),
-    };
-    saveLocalCustomMap(updatedMap);
-    imported.mapConfig = updatedMap;
+  // Only attach a live-verified direct image or XYZ source (never unverified HTML iframe links)
+  if (verifiedDirectSource) {
+    const existingBackups = imported.mapConfig.backupSources || [];
+    if (!existingBackups.some((b) => b.sourceUrl === verifiedDirectSource.sourceUrl)) {
+      const updatedMap: ExploreMapConfig = {
+        ...imported.mapConfig,
+        backupSources: [verifiedDirectSource, ...existingBackups].slice(0, 6),
+        updatedAtMs: Date.now(),
+      };
+      saveLocalCustomMap(updatedMap);
+      imported.mapConfig = updatedMap;
+    }
   }
 
   return {

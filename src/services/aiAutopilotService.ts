@@ -20,12 +20,17 @@ import {
   draftQuestionAnswerWithGemini,
 } from './aiModeratorService';
 import { syncPlatformBundleToGitHub } from './githubSyncService';
-import { sanitizeBackupSources } from './mapImageService';
+import {
+  probeAndVerifyMapSource,
+  sanitizeBackupSources,
+} from './mapImageService';
 import type { FailoverSwitchEvent } from './multiSourceService';
 import { updateMarkerModerationCloud } from './communityMarkersService';
 import { addCloudGameAnswer, saveCatalogGameOrder, saveLocalGameOrder } from './platformCatalogService';
 import {
   addAnswerToLocalQuestion,
+  isValidCommunityMarker,
+  isValidGameSecretGuide,
   loadLocalCustomMaps,
   loadLocalGameQuestions,
   loadLocalGameSecrets,
@@ -34,7 +39,11 @@ import {
   loadOwnerGitHubToken,
   loadVisitorMarkers,
   mergeGameSecretGuides,
+  pruneBrokenExploreMapsAndSecrets,
+  resolveRelativeAssetUrl,
+  sanitizeExploreMapConfig,
   saveLocalCustomMap,
+  saveLocalGameSecrets,
   saveLocalNewsItems,
   saveOwnerGitHubSyncStatus,
   saveVisitorMarkers,
@@ -783,7 +792,8 @@ export async function runFullSiteAutopilotCycle(
     }
   }
 
-  // 3. Auto-heal duplicate or out-of-bounds local markers
+  // 3. Auto-heal duplicate/invalid markers, broken secrets, and failing map sources
+  let repairedActiveMapConfig: ExploreMapConfig | null = null;
   if (
     settings.autoHealMapIssues &&
     params.activeGameId !== 'arma_reforger' &&
@@ -795,6 +805,10 @@ export async function runFullSiteAutopilotCycle(
     const seen = new Set<string>();
     const repaired: CommunityMarkerRecord[] = [];
     for (const m of localMarkers) {
+      if (!isValidCommunityMarker(m, maxW, maxH)) {
+        healedIssuesCount += 1;
+        continue;
+      }
       const cx = Math.round(Math.max(0, Math.min(maxW, Number(m.x) || 0)) * 100) / 100;
       const cz = Math.round(Math.max(0, Math.min(maxH, Number(m.z) || 0)) * 100) / 100;
       if (cx !== m.x || cz !== m.z) healedIssuesCount += 1;
@@ -806,13 +820,101 @@ export async function runFullSiteAutopilotCycle(
       seen.add(k);
       repaired.push({ ...m, x: cx, z: cz });
     }
-    if (healedIssuesCount > 0) {
+    if (repaired.length !== localMarkers.length || healedIssuesCount > 0) {
       saveVisitorMarkers(params.activeGameId, params.activeExploreMap.mapId, repaired);
+    }
+
+    // Prune broken/invalid local game secrets for active non-Arma game
+    const localSec = loadLocalGameSecrets(params.activeGameId);
+    const validSec = localSec.filter((s) => isValidGameSecretGuide(s));
+    if (validSec.length < localSec.length) {
+      const removedSec = localSec.length - validSec.length;
+      healedIssuesCount += removedSec;
+      saveLocalGameSecrets(params.activeGameId, validSec);
+    }
+
+    // Live-verify active map primary source & backups; failover to healthy backup if broken
+    const sanitizedActive = sanitizeExploreMapConfig(params.activeExploreMap);
+    const candidateMap = sanitizedActive || params.activeExploreMap;
+    const rawBackupCount = params.activeExploreMap.backupSources?.length || 0;
+    const cleanBackupCount = candidateMap.backupSources?.length || 0;
+    if (sanitizedActive && cleanBackupCount < rawBackupCount) {
+      healedIssuesCount += rawBackupCount - cleanBackupCount;
+      repairedActiveMapConfig = { ...sanitizedActive, updatedAtMs: Date.now() };
+    }
+
+    const primaryCheck = await probeAndVerifyMapSource({
+      sourceType: candidateMap.sourceType || 'image_url',
+      sourceUrl: candidateMap.sourceUrl || candidateMap.imageUrl || '',
+      resolveUrl: resolveRelativeAssetUrl,
+      timeoutMs: 2500,
+    });
+
+    if (!primaryCheck.ok) {
+      const safeBackups = sanitizeBackupSources(candidateMap.backupSources || []);
+      const verifiedBackups: typeof safeBackups = [];
+      let promotedSource: (typeof safeBackups)[number] | null = null;
+
+      for (const b of safeBackups) {
+        const bCheck = await probeAndVerifyMapSource({
+          sourceType: b.sourceType,
+          sourceUrl: b.sourceUrl,
+          resolveUrl: resolveRelativeAssetUrl,
+          timeoutMs: 2500,
+        });
+        if (bCheck.ok) {
+          const normalizedB = { ...b, sourceUrl: bCheck.normalizedUrl || b.sourceUrl };
+          if (!promotedSource) {
+            promotedSource = normalizedB;
+          } else {
+            verifiedBackups.push(normalizedB);
+          }
+        } else {
+          healedIssuesCount += 1;
+        }
+      }
+
+      if (!promotedSource) {
+        const activeGame = params.games.find((g) => g.id === params.activeGameId);
+        const safeLocalFallback =
+          params.activeGameId === 'rdr2'
+            ? './assets/maps/rdr2_world.jpg'
+            : params.activeGameId === 'elden_ring'
+              ? './assets/maps/elden_lands_between.jpg'
+              : activeGame?.genre === 'action_rpg'
+                ? './assets/maps/medieval_continent.jpg'
+                : './assets/maps/urban_grid.jpg';
+        promotedSource = {
+          sourceType: 'image_url',
+          sourceUrl: safeLocalFallback,
+          label: 'Auto-Healed Local Atlas',
+        };
+      }
+
+      repairedActiveMapConfig = {
+        ...candidateMap,
+        sourceType: promotedSource.sourceType,
+        sourceUrl: promotedSource.sourceUrl,
+        imageUrl: promotedSource.sourceType === 'image_url' ? promotedSource.sourceUrl : candidateMap.imageUrl,
+        ...(verifiedBackups.length > 0 ? { backupSources: verifiedBackups } : { backupSources: [] }),
+        updatedAtMs: Date.now(),
+      };
+      healedIssuesCount += 1;
+    }
+
+    if (repairedActiveMapConfig) {
+      saveLocalCustomMap(repairedActiveMapConfig);
+    }
+
+    // Purge any broken/blocked custom maps persisted in browser storage
+    loadLocalCustomMaps();
+
+    if (healedIssuesCount > 0) {
       appendAiAutopilotLog({
         kind: 'map_heal',
         gameId: params.activeGameId,
-        summaryAr: `أصلح الذكاء الاصطناعي ${healedIssuesCount} علامة مكررة أو خارج الحدود.`,
-        summaryEn: `AI repaired ${healedIssuesCount} duplicate or out-of-bounds markers.`,
+        summaryAr: `أصلح الذكاء الاصطناعي ${healedIssuesCount} مشكلة (مصادر معطلة أو علامات/أسرار غير صالحة).`,
+        summaryEn: `AI auto-healed ${healedIssuesCount} broken map source, secret, or marker issue(s).`,
         resolvedAutomatically: true,
       });
     }
@@ -936,23 +1038,44 @@ export async function runFullSiteAutopilotCycle(
       const gamesWithSecrets = params.games.map((g) => {
         if (g.mode === 'tactical_fcs') return g;
         const sec = loadLocalGameSecrets(g.id);
-        return sec.length > 0 ? { ...g, secrets: mergeGameSecretGuides(g.secrets, sec) } : g;
+        const withMerged =
+          sec.length > 0 ? { ...g, secrets: mergeGameSecretGuides(g.secrets, sec) } : g;
+        const cleaned = pruneBrokenExploreMapsAndSecrets(withMerged);
+        if (repairedActiveMapConfig && g.id === params.activeGameId) {
+          return {
+            ...cleaned,
+            maps: (cleaned.maps || []).map((m) =>
+              m.mapId === repairedActiveMapConfig?.mapId ? repairedActiveMapConfig : m,
+            ),
+          };
+        }
+        return cleaned;
       });
+      const effectiveChangedMap =
+        params.activeGameId !== 'arma_reforger' && params.activeExploreMap
+          ? sanitizeExploreMapConfig(repairedActiveMapConfig || params.activeExploreMap)
+          : null;
       const latestMapMarkers =
         params.activeGameId !== 'arma_reforger' &&
-        params.activeExploreMap &&
+        effectiveChangedMap &&
         (auditedMarkersCount > 0 || healedIssuesCount > 0)
           ? (() => {
               const localLatest = loadVisitorMarkers(
                 params.activeGameId,
-                params.activeExploreMap.mapId,
+                effectiveChangedMap.mapId,
               );
               const byId = new Map(localLatest.map((m) => [m.id, m]));
               const merged = params.activeMapMarkers.map((m) => byId.get(m.id) || m);
               for (const m of localLatest) {
                 if (!merged.some((x) => x.id === m.id)) merged.push(m);
               }
-              return merged;
+              return merged.filter((m) =>
+                isValidCommunityMarker(
+                  m,
+                  effectiveChangedMap.coordWidth || 10000,
+                  effectiveChangedMap.coordHeight || 10000,
+                ),
+              );
             })()
           : params.activeMapMarkers;
       const pushRes = await syncPlatformBundleToGitHub({
@@ -963,13 +1086,12 @@ export async function runFullSiteAutopilotCycle(
         adSlots: params.adSlots,
         adsConfig: params.adsConfig,
         newsItems: nextNewsList,
-        changedMap:
-          params.activeGameId !== 'arma_reforger' && params.activeExploreMap
-            ? {
-                mapConfig: params.activeExploreMap,
-                markers: latestMapMarkers,
-              }
-            : null,
+        changedMap: effectiveChangedMap
+          ? {
+              mapConfig: effectiveChangedMap,
+              markers: latestMapMarkers,
+            }
+          : null,
         commitMessage: `AI Autopilot: ${repliedCount} Q&A, ${auditedMarkersCount} verified, ${healedIssuesCount} healed, ${addedNewsCount} news`,
       });
       if (pushRes.ok) {
