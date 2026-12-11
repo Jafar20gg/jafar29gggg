@@ -27,13 +27,13 @@ import firebaseConfig from '../firebase-applet-config.json';
 import type { PlatformLocale } from './types';
 
 export const DRIVE_BACKUP_SCOPE = 'https://www.googleapis.com/auth/drive.file';
-export const SCOPES = [DRIVE_BACKUP_SCOPE];
 export const REDIRECT_STARTED_CODE = 'auth/redirect-initiated';
 
 export const firebaseApp = initializeApp(firebaseConfig);
 export const db = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(firebaseApp);
 
+// Strict minimal identity scopes only (openid, email, profile) — never request Drive or extra scopes on sign-in
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
@@ -105,6 +105,11 @@ export function formatFirebaseAuthError(err: unknown, lang: PlatformLocale = 'ar
     return isAr
       ? 'تعذر الاتصال بخدمة المصادقة. تحقق من الشبكة أو مانع الإعلانات.'
       : 'Network error reaching Firebase Auth. Check your connection or ad-blocker.';
+  }
+  if (code === 'auth/web-storage-unsupported') {
+    return isAr
+      ? 'المتصفح يمنع تخزين الجلسة (Third-Party Cookies). فعّل الكوكيز أو افتح الموقع في متصفح Chrome/Safari مباشرة.'
+      : 'Browser blocked web storage / third-party cookies required for redirect sign-in. Enable cookies or use a standard browser tab.';
   }
   return isAr
     ? `تعذر إتمام تسجيل الدخول عبر Google (${code || 'auth-error'}). يمكنك استخدام كلمة مرور المالك أدناه.`

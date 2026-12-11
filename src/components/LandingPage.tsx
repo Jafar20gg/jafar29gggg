@@ -448,7 +448,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <footer className="border-t border-white/10 bg-slate-950/70 py-4 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
           <span>{t.footerIsolationNote}</span>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
+            <a
+              href="./privacy.html"
+              className="text-slate-500 hover:text-slate-300 transition-colors"
+            >
+              {lang === 'ar' ? 'سياسة الخصوصية' : 'Privacy Policy'}
+            </a>
+            <a
+              href="./terms.html"
+              className="text-slate-500 hover:text-slate-300 transition-colors"
+            >
+              {lang === 'ar' ? 'شروط الاستخدام' : 'Terms'}
+            </a>
             <button
               type="button"
               onClick={handleFooterSecretTap}

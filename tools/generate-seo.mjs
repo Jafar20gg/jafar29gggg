@@ -155,6 +155,8 @@ function run() {
     ]),
     buildUrlEntry(`${siteUrl}/?lang=ar`, lastmod, '0.9', 'daily'),
     buildUrlEntry(`${siteUrl}/?lang=en`, lastmod, '0.9', 'daily'),
+    buildUrlEntry(`${siteUrl}/privacy.html`, lastmod, '0.4', 'monthly'),
+    buildUrlEntry(`${siteUrl}/terms.html`, lastmod, '0.4', 'monthly'),
   ];
 
   for (const gid of gameEntries) {
