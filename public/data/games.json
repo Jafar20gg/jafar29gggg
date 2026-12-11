@@ -110,23 +110,16 @@
             "./data/maps/gta6_leonida.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/leonida_map_web.jpg",
-          "sourceUrl": "./assets/leonida_map_web.jpg",
+          "imageUrl": "/assets/leonida_map_web.jpg",
+          "sourceUrl": "/assets/leonida_map_web.jpg",
           "backupSources": [
             {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/urban_grid.jpg",
-              "label": "Atlas Urban Backup"
+              "sourceType": "iframe_embed",
+              "sourceUrl": "https://jeanropke.github.io/GTAVIMap/"
             },
             {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/previews/hero_maps.jpg",
-              "label": "Leonida Aerial Backup"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/previews/vice_city.jpg",
-              "label": "Vice Beach Preview Backup"
+              "sourceType": "iframe_embed",
+              "sourceUrl": "https://www.ign.com/maps/gta-6/leonida"
             }
           ],
           "coordWidth": 5775,
@@ -136,6 +129,51 @@
           "maxZoom": 3,
           "description": "Interactive exploration map covering Vice City, Leonida Keys, Grassrivers, Port Gellhorn, Ambrosia & Mount Kalaga.",
           "descriptionAr": "خريطة استكشاف تفاعلية تشمل فايس سيتي، جزر ليونيدا كيز، جراس ريفرز، بورت جيلهورن، أمبروزيا، وجبل كالاغا."
+        },
+        {
+          "gameId": "gta6",
+          "mapId": "https_map_gtadb_org_eldsk",
+          "name": "https://map.gtadb.org/",
+          "nameAr": "https://map.gtadb.org/",
+          "dataFile": "./data/maps/gta6_https_map_gtadb_org_eldsk.json",
+          "sourceType": "iframe_embed",
+          "imageUrl": "https://map.gtadb.org/#VI,-4000.000,2000.000,1.000",
+          "sourceUrl": "https://map.gtadb.org/#VI,-4000.000,2000.000,1.000",
+          "coordWidth": 8000,
+          "coordHeight": 8000,
+          "minZoom": -3,
+          "maxNativeZoom": 5,
+          "maxZoom": 7,
+          "tileSize": 256,
+          "description": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي",
+          "descriptionAr": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي"
+        },
+        {
+          "gameId": "gta6",
+          "mapId": "https_map_gtadb_org_yf2nk",
+          "name": "https://map.gtadb.org/",
+          "nameAr": "https://map.gtadb.org/",
+          "dataFile": "./data/maps/gta6_https_map_gtadb_org_yf2nk.json",
+          "dataFiles": [
+            "https://map.gtadb.org/"
+          ],
+          "sourceType": "iframe_embed",
+          "imageUrl": "https://map.gtadb.org/",
+          "sourceUrl": "https://map.gtadb.org/",
+          "backupSources": [
+            {
+              "sourceType": "iframe_embed",
+              "sourceUrl": "https://map.gtadb.org/"
+            }
+          ],
+          "coordWidth": 8000,
+          "coordHeight": 8000,
+          "minZoom": -3,
+          "maxNativeZoom": 5,
+          "maxZoom": 7,
+          "tileSize": 256,
+          "description": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي",
+          "descriptionAr": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي"
         }
       ]
     },
@@ -229,8 +267,8 @@
             "./data/maps/elden_ring_lands_between.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/elden_lands_between.jpg",
-          "sourceUrl": "./assets/maps/elden_lands_between.jpg",
+          "imageUrl": "/assets/maps/elden_lands_between.jpg",
+          "sourceUrl": "/assets/maps/elden_lands_between.jpg",
           "coordWidth": 8000,
           "coordHeight": 8000,
           "minZoom": -4,
@@ -249,8 +287,8 @@
             "./data/maps/elden_ring_shadow_realm.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/elden_shadow_realm.jpg",
-          "sourceUrl": "./assets/maps/elden_shadow_realm.jpg",
+          "imageUrl": "/assets/maps/elden_shadow_realm.jpg",
+          "sourceUrl": "/assets/maps/elden_shadow_realm.jpg",
           "coordWidth": 8000,
           "coordHeight": 8000,
           "minZoom": -4,
@@ -336,8 +374,8 @@
             "./data/maps/cyberpunk2077_night_city.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/urban_grid.jpg",
-          "sourceUrl": "./assets/maps/urban_grid.jpg",
+          "imageUrl": "/assets/maps/urban_grid.jpg",
+          "sourceUrl": "/assets/maps/urban_grid.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "High-contrast metro grid map of Night City districts and Badlands tunnels.",
@@ -420,8 +458,8 @@
             "./data/maps/rdr2_world.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/rdr2_world.jpg",
-          "sourceUrl": "./assets/maps/rdr2_world.jpg",
+          "imageUrl": "/assets/maps/rdr2_world.jpg",
+          "sourceUrl": "/assets/maps/rdr2_world.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "minZoom": -3,
@@ -507,8 +545,8 @@
             "./data/maps/gtav_los_santos.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/urban_grid.jpg",
-          "sourceUrl": "./assets/maps/urban_grid.jpg",
+          "imageUrl": "/assets/maps/urban_grid.jpg",
+          "sourceUrl": "/assets/maps/urban_grid.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Interactive map for Los Santos mysteries, Slasher clues, and rare vehicles.",
@@ -591,8 +629,8 @@
             "./data/maps/witcher3_continent.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/medieval_continent.jpg",
-          "sourceUrl": "./assets/maps/medieval_continent.jpg",
+          "imageUrl": "/assets/maps/medieval_continent.jpg",
+          "sourceUrl": "/assets/maps/medieval_continent.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Northern Realms & Toussaint map for Witcher school gear and hidden contracts.",
@@ -675,8 +713,8 @@
             "./data/maps/zelda_totk_hyrule.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/elden_lands_between.jpg",
-          "sourceUrl": "./assets/maps/elden_lands_between.jpg",
+          "imageUrl": "/assets/maps/elden_lands_between.jpg",
+          "sourceUrl": "/assets/maps/elden_lands_between.jpg",
           "coordWidth": 8000,
           "coordHeight": 8000,
           "description": "Multi-layer Hyrule map covering shrines, Korok seeds, and Depths secrets.",
@@ -759,8 +797,8 @@
             "./data/maps/dayz_chernarus.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/rdr2_world.jpg",
-          "sourceUrl": "./assets/maps/rdr2_world.jpg",
+          "imageUrl": "/assets/maps/rdr2_world.jpg",
+          "sourceUrl": "/assets/maps/rdr2_world.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Survival loot map for bunkers, medical tents, and vehicle spawns.",
@@ -843,8 +881,8 @@
             "./data/maps/starfield_settled_systems.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/urban_grid.jpg",
-          "sourceUrl": "./assets/maps/urban_grid.jpg",
+          "imageUrl": "/assets/maps/urban_grid.jpg",
+          "sourceUrl": "/assets/maps/urban_grid.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Sector navigation map for secret ship lairs, temples, and city vendors.",
@@ -927,8 +965,8 @@
             "./data/maps/skyrim_tamriel_north.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/medieval_continent.jpg",
-          "sourceUrl": "./assets/maps/medieval_continent.jpg",
+          "imageUrl": "/assets/maps/medieval_continent.jpg",
+          "sourceUrl": "/assets/maps/medieval_continent.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Classic Nordic holds map with dungeon secrets and hidden chests.",
@@ -1011,8 +1049,8 @@
             "./data/maps/ghost_of_tsushima_tsushima.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/medieval_continent.jpg",
-          "sourceUrl": "./assets/maps/medieval_continent.jpg",
+          "imageUrl": "/assets/maps/medieval_continent.jpg",
+          "sourceUrl": "/assets/maps/medieval_continent.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Island exploration map for shrines, duels, hot springs, and secret armors.",
@@ -1095,8 +1133,8 @@
             "./data/maps/gta_sa_san_andreas.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/urban_grid.jpg",
-          "sourceUrl": "./assets/maps/urban_grid.jpg",
+          "imageUrl": "/assets/maps/urban_grid.jpg",
+          "sourceUrl": "/assets/maps/urban_grid.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Classic map covering Los Santos, San Fierro, Las Venturas & Area 69.",
@@ -1179,8 +1217,8 @@
             "./data/maps/rust_island.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/rdr2_world.jpg",
-          "sourceUrl": "./assets/maps/rdr2_world.jpg",
+          "imageUrl": "/assets/maps/rdr2_world.jpg",
+          "sourceUrl": "/assets/maps/rdr2_world.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Monument keycard reference & Oil Rig tactical coordinates.",
@@ -1263,8 +1301,8 @@
             "./data/maps/minecraft_overworld.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/medieval_continent.jpg",
-          "sourceUrl": "./assets/maps/medieval_continent.jpg",
+          "imageUrl": "/assets/maps/medieval_continent.jpg",
+          "sourceUrl": "/assets/maps/medieval_continent.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Coordinate notebook for Deep Dark cities, Strongholds, and biome secrets.",
@@ -1347,8 +1385,8 @@
             "./data/maps/assassins_creed_world.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/medieval_continent.jpg",
-          "sourceUrl": "./assets/maps/medieval_continent.jpg",
+          "imageUrl": "/assets/maps/medieval_continent.jpg",
+          "sourceUrl": "/assets/maps/medieval_continent.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Interactive map for Isu chambers, viewpoints, and secret armor sets.",

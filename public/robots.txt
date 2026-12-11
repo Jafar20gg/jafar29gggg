@@ -4,4 +4,4 @@ Disallow: /admin
 Disallow: /owner-panel-99
 Disallow: /owner-gate-99
 
-Sitemap: https://jafar20gg.github.io/jafar29gggg/sitemap.xml
+Sitemap: https://atlas-gamenews.pages.dev/sitemap.xml
