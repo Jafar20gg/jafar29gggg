@@ -29,8 +29,14 @@ import type { PlatformLocale } from './types';
 export const DRIVE_BACKUP_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const REDIRECT_STARTED_CODE = 'auth/redirect-initiated';
 
+const optionalDatabaseId = (
+  firebaseConfig as { firestoreDatabaseId?: string }
+).firestoreDatabaseId?.trim();
+
 export const firebaseApp = initializeApp(firebaseConfig);
-export const db = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
+export const db = optionalDatabaseId
+  ? getFirestore(firebaseApp, optionalDatabaseId)
+  : getFirestore(firebaseApp);
 export const auth = getAuth(firebaseApp);
 
 // Strict minimal identity scopes only (openid, email, profile) — never request Drive or extra scopes on sign-in
