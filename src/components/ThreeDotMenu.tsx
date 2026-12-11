@@ -103,6 +103,11 @@ interface ThreeDotMenuProps {
   urlImportBusy?: boolean;
   isIframeWorkspace?: boolean;
   hasPortalTabs?: boolean;
+  /** Owner-only quick actions (hidden for public visitors and Arma workspace) */
+  isOwner?: boolean;
+  onOwnerFetchSecrets?: () => void;
+  isOwnerFetchBusy?: boolean;
+  onOwnerOpenUrlImport?: () => void;
 }
 
 interface SwitchRowProps {
@@ -253,6 +258,10 @@ export const ThreeDotMenu: React.FC<ThreeDotMenuProps> = ({
   urlImportBusy = false,
   isIframeWorkspace = false,
   hasPortalTabs = false,
+  isOwner = false,
+  onOwnerFetchSecrets,
+  isOwnerFetchBusy = false,
+  onOwnerOpenUrlImport,
 }) => {
   const effectiveLocale: PlatformLocale = platformLang || lang;
   const pt = getPlatformText(effectiveLocale);
@@ -288,8 +297,11 @@ export const ThreeDotMenu: React.FC<ThreeDotMenuProps> = ({
     ? v?.menuButtonPosition || 'top-right'
     : exploreUi?.menuButtonPosition || 'top-right';
 
-  const exploreTopOffset =
-    !isArma && hasPortalTabs
+  const exploreTopOffset = isArma
+    ? v?.showHeader
+      ? 'top-[74px] sm:top-[78px]'
+      : 'top-[72px] sm:top-[76px]'
+    : hasPortalTabs
       ? exploreUi?.showTopBar !== false
         ? 'top-[116px] sm:top-[120px]'
         : 'top-[62px] sm:top-[66px]'
@@ -298,8 +310,8 @@ export const ThreeDotMenu: React.FC<ThreeDotMenuProps> = ({
   const posClasses: Record<QuickMenuCorner, string> = {
     'top-right': `${exploreTopOffset} right-3 sm:right-4`,
     'top-left': `${exploreTopOffset} left-3 sm:left-4`,
-    'bottom-right': isArma ? 'bottom-16 right-3 sm:bottom-4 sm:right-4' : 'bottom-20 right-3 sm:bottom-20 sm:right-4',
-    'bottom-left': isArma ? 'bottom-16 left-3 sm:bottom-4 sm:left-4' : 'bottom-20 left-3 sm:bottom-20 sm:left-4',
+    'bottom-right': isArma ? 'bottom-36 right-3 sm:bottom-4 sm:right-4' : 'bottom-20 right-3 sm:bottom-20 sm:right-4',
+    'bottom-left': isArma ? 'bottom-36 left-3 sm:bottom-4 sm:left-4' : 'bottom-20 left-3 sm:bottom-20 sm:left-4',
   };
 
   const size = isArma ? v?.menuButtonSize || 'md' : exploreUi?.menuButtonSize || 'md';
@@ -359,7 +371,7 @@ export const ThreeDotMenu: React.FC<ThreeDotMenuProps> = ({
       {/* Unified Corner Floating Trigger Button */}
       <div
         style={themeVars}
-        className={`fixed z-[1050] ${posClasses[pos]} pointer-events-auto`}
+        className={`fixed z-[1045] ${posClasses[pos]} pointer-events-auto`}
       >
         <button
           type="button"
@@ -874,6 +886,44 @@ export const ThreeDotMenu: React.FC<ThreeDotMenuProps> = ({
                           <span className="truncate">{pt.qcExplorersToolBtn}</span>
                         </button>
                       </div>
+
+                      {isOwner && (onOwnerFetchSecrets || onOwnerOpenUrlImport) && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs">
+                          {onOwnerFetchSecrets && (
+                            <button
+                              type="button"
+                              disabled={isOwnerFetchBusy}
+                              onClick={() => {
+                                onOwnerFetchSecrets();
+                                onClose();
+                              }}
+                              style={{ borderRadius: resolvedTheme.radiusControl }}
+                              className="min-h-[38px] px-2.5 border border-emerald-400/35 bg-emerald-950/35 hover:bg-emerald-950/55 text-emerald-200 font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-55"
+                            >
+                              <Sparkles className={`w-3.5 h-3.5 shrink-0 ${isOwnerFetchBusy ? 'animate-spin' : ''}`} />
+                              <span className="truncate">
+                                {isAr ? '+ جلب وإضافة أماكن سرية جديدة' : '+ Fetch New Secrets'}
+                              </span>
+                            </button>
+                          )}
+                          {onOwnerOpenUrlImport && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onOwnerOpenUrlImport();
+                                onClose();
+                              }}
+                              style={{ borderRadius: resolvedTheme.radiusControl }}
+                              className="min-h-[38px] px-2.5 border border-amber-400/35 bg-amber-950/25 hover:bg-amber-950/45 text-amber-200 font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <Link2 className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">
+                                {isAr ? 'الاستيراد التلقائي من رابط' : 'Auto-Import URL'}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {(onAiUpdateNow || onAutoImportUrl) && (

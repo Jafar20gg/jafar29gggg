@@ -44,8 +44,8 @@ export const Header: React.FC<HeaderProps> = ({
       className="h-14 bg-slate-950 border-b border-slate-800 px-3 sm:px-4 flex items-center justify-between z-10 shrink-0 gap-2"
       style={{
         // keep the top bar content clear of the floating ⋮ button
-        paddingRight: menuPos === 'top-right' ? 60 : undefined,
-        paddingLeft: menuPos === 'top-left' ? 60 : undefined,
+        paddingRight: menuPos === 'top-right' ? 64 : undefined,
+        paddingLeft: menuPos === 'top-left' ? 64 : undefined,
       }}
     >
       {/* Brand & Title */}
