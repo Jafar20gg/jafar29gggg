@@ -102,36 +102,6 @@
       "maps": [
         {
           "gameId": "gta6",
-          "mapId": "leonida",
-          "name": "Leonida",
-          "nameAr": "ليونيدا",
-          "dataFile": "./data/maps/gta6_leonida.json",
-          "dataFiles": [
-            "./data/maps/gta6_leonida.json"
-          ],
-          "sourceType": "image_url",
-          "imageUrl": "/assets/leonida_map_web.jpg",
-          "sourceUrl": "/assets/leonida_map_web.jpg",
-          "backupSources": [
-            {
-              "sourceType": "iframe_embed",
-              "sourceUrl": "https://jeanropke.github.io/GTAVIMap/"
-            },
-            {
-              "sourceType": "iframe_embed",
-              "sourceUrl": "https://www.ign.com/maps/gta-6/leonida"
-            }
-          ],
-          "coordWidth": 5775,
-          "coordHeight": 7900,
-          "minZoom": -4,
-          "maxNativeZoom": 2,
-          "maxZoom": 3,
-          "description": "Interactive exploration map covering Vice City, Leonida Keys, Grassrivers, Port Gellhorn, Ambrosia & Mount Kalaga.",
-          "descriptionAr": "خريطة استكشاف تفاعلية تشمل فايس سيتي، جزر ليونيدا كيز، جراس ريفرز، بورت جيلهورن، أمبروزيا، وجبل كالاغا."
-        },
-        {
-          "gameId": "gta6",
           "mapId": "https_map_gtadb_org_eldsk",
           "name": "https://map.gtadb.org/",
           "nameAr": "https://map.gtadb.org/",
