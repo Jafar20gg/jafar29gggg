@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="1000" height="750">
+  <defs>
+    <linearGradient id="dzSea" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#091620"/>
+      <stop offset="100%" stop-color="#0d2232"/>
+    </linearGradient>
+    <pattern id="dzGrid" width="50" height="50" patternUnits="userSpaceOnUse">
+      <path d="M 50 0 L 0 0 0 50" fill="none" stroke="rgba(132,204,22,0.10)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1000" height="750" fill="url(#dzSea)"/>
+  <rect width="1000" height="750" fill="url(#dzGrid)"/>
+  <!-- Chernarus Mainland with South & East Coastline -->
+  <path d="M 60 60 L 885 60 L 860 390 Q 775 565 655 595 L 180 615 L 60 560 Z" fill="#162116" stroke="#84cc16" stroke-opacity="0.4" stroke-width="3"/>
+  <!-- Topographic Contours NW -->
+  <g fill="none" stroke="#65a30d" stroke-opacity="0.28" stroke-width="1.6">
+    <ellipse cx="220" cy="180" rx="120" ry="70"/>
+    <ellipse cx="220" cy="180" rx="75" ry="42"/>
+    <ellipse cx="520" cy="340" rx="140" ry="90"/>
+  </g>
+  <!-- NWAF Runway -->
+  <line x1="255" y1="245" x2="385" y2="305" stroke="#ef4444" stroke-width="5"/>
+  <rect x="120" y="105" width="75" height="45" rx="6" fill="#291616" stroke="#ef4444" stroke-width="2"/>
+  <!-- Coastal Highway & Rail Artery -->
+  <path d="M 135 600 L 420 595 L 660 580 L 820 390 L 860 120" fill="none" stroke="#eab308" stroke-opacity="0.48" stroke-width="3"/>
+  <g font-family="system-ui, sans-serif" font-weight="700" font-size="14" letter-spacing="1.5" text-anchor="middle" fill="#cbd5e1">
+    <text x="158" y="132" fill="#f87171">TISY</text>
+    <text x="325" y="255" fill="#fca5a5">NWAF AIRFIELD</text>
+    <text x="530" y="210">SEVEROGRAD</text>
+    <text x="535" y="345" fill="#bef264">STARY SOBOR</text>
+    <text x="835" y="345">BEREZINO</text>
+    <text x="360" y="575" fill="#fde047">CHERNOGORSK</text>
+    <text x="645" y="560" fill="#fde047">ELEKTROZAVODSK</text>
+  </g>
+  <rect width="1000" height="1000" fill="rgba(2,6,23,0.28)" pointer-events="none"/>
+</svg>

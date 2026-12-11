@@ -8,14 +8,28 @@
     "name": "Skyrim & Solstheim",
     "nameAr": "سكايرم وسولسثيم",
     "dataFile": "./data/maps/skyrim_tamriel_north.json",
-    "dataFiles": ["./data/maps/skyrim_tamriel_north.json"],
+    "dataFiles": [
+      "./data/maps/skyrim_tamriel_north.json"
+    ],
     "sourceType": "image_url",
-    "imageUrl": "./assets/maps/medieval_continent.jpg",
-    "sourceUrl": "./assets/maps/medieval_continent.jpg",
+    "imageUrl": "./assets/maps/skyrim_tamriel.svg",
+    "sourceUrl": "./assets/maps/skyrim_tamriel.svg",
     "backupSources": [
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/elden_lands_between.jpg", "label": "Tamriel Nordic Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/rdr2_world.jpg", "label": "Solstheim Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/items/item_mystery_anomaly.jpg", "label": "Nordic Word Wall Backup" }
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/skyrim_tamriel_topo.svg",
+        "label": "Layer Mirror B"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/skyrim_tamriel_night.svg",
+        "label": "Layer Mirror C"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/skyrim_tamriel_grid.svg",
+        "label": "Layer Mirror D"
+      }
     ],
     "coordWidth": 8000,
     "coordHeight": 6000,
@@ -115,7 +129,12 @@
       "mapId": "tamriel_north",
       "title": "مسار الكنوز السرية والحصان الخالد",
       "description": "ابدأ بصندوق Dawnstar المجاني ثم فتح بوابة Blackreach والحصان Shadowmere.",
-      "markerIds": ["sky_dawnstar_chest", "sky_blackreach_dragon", "sky_dawnbreaker_shrine", "sky_shadowmere_mount"],
+      "markerIds": [
+        "sky_dawnstar_chest",
+        "sky_blackreach_dragon",
+        "sky_dawnbreaker_shrine",
+        "sky_shadowmere_mount"
+      ],
       "authorUid": "seed_dragonborn",
       "authorName": "Nordic Scout",
       "createdAtMs": 1764805700000,

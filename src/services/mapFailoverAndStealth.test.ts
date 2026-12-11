@@ -1,0 +1,230 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import type { ExploreMapConfig, GameDefinition } from '../types';
+import { GAMES_REGISTRY } from '../data/games';
+import {
+  buildOrderedRuntimeMapCandidates,
+  classifyMapSourceUrl,
+  getDefaultSameGameMapAsset,
+  probeIframeSource,
+  resolveBestMapSourceWithFallback,
+  sanitizeVisitorMapTitle,
+} from './mapImageService';
+import { resetAllCircuitBreakers } from './multiSourceService';
+
+function normalizePublicAssetRelPath(rawUrl: string): string {
+  return rawUrl
+    .trim()
+    .replace(/^\.\//, '')
+    .replace(/^\//, '');
+}
+
+function collectMapRefs(map: ExploreMapConfig): string[] {
+  const refs: string[] = [];
+  if (map.imageUrl) refs.push(map.imageUrl);
+  if (map.sourceUrl) refs.push(map.sourceUrl);
+  if (map.fallbackMapUrl) refs.push(map.fallbackMapUrl);
+  for (const backup of map.backupSources || []) {
+    if (backup?.sourceUrl) refs.push(backup.sourceUrl);
+  }
+  return refs;
+}
+
+describe('Map Same-Game Isolation, Heterogeneous Multi-Source Failover & Visitor Stealth', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    resetAllCircuitBreakers();
+    vi.restoreAllMocks();
+  });
+
+  it('prevents cross-game map leakage and thumbnail fallbacks across GAMES_REGISTRY, games.json, and all maps/*.json', () => {
+    const publicDir = path.resolve(process.cwd(), 'public');
+    const gamesJsonPath = path.join(publicDir, 'data', 'games.json');
+    const gamesJson = JSON.parse(fs.readFileSync(gamesJsonPath, 'utf-8')) as {
+      games: GameDefinition[];
+    };
+
+    const assertNoWrongGameOrThumb = (gameId: string, map: ExploreMapConfig, sourceLabel: string) => {
+      const refs = collectMapRefs(map);
+      for (const ref of refs) {
+        const lower = ref.toLowerCase();
+        expect(lower, `${sourceLabel} must never reference item thumbnails`).not.toContain('assets/items/');
+        expect(lower, `${sourceLabel} must never reference preview thumbnails`).not.toContain('assets/previews/');
+        if (gameId !== 'elden_ring') {
+          expect(lower, `${sourceLabel} leaked elden map`).not.toContain('elden_lands_between');
+          expect(lower, `${sourceLabel} leaked shadow realm map`).not.toContain('elden_shadow_realm');
+        }
+        if (gameId !== 'rdr2') {
+          expect(lower, `${sourceLabel} leaked rdr2 map`).not.toContain('rdr2_world');
+        }
+        if (gameId !== 'gta6') {
+          expect(lower, `${sourceLabel} leaked gta6 leonida map`).not.toContain('leonida_map_web');
+          expect(lower, `${sourceLabel} leaked gta6 svg map`).not.toContain('gta6_leonida');
+        }
+
+        // Verify local static assets exist on disk
+        if (!/^https?:\/\//i.test(ref) && !ref.includes('{z}')) {
+          const diskPath = path.join(publicDir, normalizePublicAssetRelPath(ref));
+          expect(fs.existsSync(diskPath), `${sourceLabel} missing static asset: ${diskPath}`).toBe(true);
+        }
+      }
+    };
+
+    for (const game of GAMES_REGISTRY) {
+      if (game.mode === 'tactical_fcs') {
+        expect(game.id).toBe('arma_reforger');
+        continue;
+      }
+      expect(game.maps && game.maps.length > 0, `Registry game ${game.id} must have maps`).toBe(true);
+      for (const map of game.maps || []) {
+        assertNoWrongGameOrThumb(game.id, map, `GAMES_REGISTRY:${game.id}/${map.mapId}`);
+      }
+    }
+
+    for (const game of gamesJson.games) {
+      if (game.mode === 'tactical_fcs') continue;
+      for (const map of game.maps || []) {
+        assertNoWrongGameOrThumb(game.id, map, `games.json:${game.id}/${map.mapId}`);
+        if (map.dataFile) {
+          const mapJsonPath = path.join(publicDir, normalizePublicAssetRelPath(map.dataFile));
+          expect(fs.existsSync(mapJsonPath), `Missing map JSON file ${mapJsonPath}`).toBe(true);
+          const pkg = JSON.parse(fs.readFileSync(mapJsonPath, 'utf-8')) as {
+            mapConfig?: ExploreMapConfig;
+          };
+          if (pkg.mapConfig) {
+            assertNoWrongGameOrThumb(game.id, pkg.mapConfig, `mapJson:${map.dataFile}`);
+            expect(pkg.mapConfig.sourceUrl).toBe(map.sourceUrl);
+            expect(pkg.mapConfig.imageUrl).toBe(map.imageUrl);
+          }
+        }
+      }
+    }
+  });
+
+  it('auto-classifies mixed source URLs accurately and rejects blocked portals', () => {
+    const xyz = classifyMapSourceUrl('https://tiles.example.org/hyrule/{z}/{x}/{y}.png');
+    expect(xyz.valid).toBe(true);
+    expect(xyz.sourceType).toBe('xyz_tiles');
+
+    const img = classifyMapSourceUrl('https://cdn.example.org/maps/night_city.webp');
+    expect(img.valid).toBe(true);
+    expect(img.sourceType).toBe('image_url');
+
+    const localSvg = classifyMapSourceUrl('./assets/maps/zelda_hyrule.svg');
+    expect(localSvg.valid).toBe(true);
+    expect(localSvg.sourceType).toBe('image_url');
+
+    const embed = classifyMapSourceUrl('https://atlas.example.org/viewer/map.html?layer=1');
+    expect(embed.valid).toBe(true);
+    expect(embed.sourceType).toBe('iframe_embed');
+
+    for (const blockedUrl of [
+      'https://mapgenie.io/gta-6/maps/leonida',
+      'https://map.gtadb.org/',
+      'https://jeanropke.github.io/RDR2CollectorsMap/',
+      'https://www.ign.com/maps/elden-ring/lands-between',
+    ]) {
+      const res = classifyMapSourceUrl(blockedUrl);
+      expect(res.valid).toBe(false);
+      expect(res.blocked).toBe(true);
+    }
+  });
+
+  it('strips source domains, hostnames, and URLs from visitor-facing map titles', () => {
+    expect(sanitizeVisitorMapTitle('https://cdn.example.com/maps/hyrule.jpg', 'Hyrule')).toBe('Hyrule');
+    expect(sanitizeVisitorMapTitle('map.example.org', 'Night City')).toBe('Night City');
+    expect(sanitizeVisitorMapTitle('www.gamerguides.com/zelda', 'Hyrule')).toBe('Hyrule');
+    expect(sanitizeVisitorMapTitle('Hyrule Surface (https://cdn.example.com/map)', 'Hyrule')).toBe('Hyrule Surface');
+    expect(sanitizeVisitorMapTitle('Tamriel', 'World Map')).toBe('Tamriel');
+  });
+
+  it('orders runtime failover candidates deterministically across mixed source types and fails over when primary dies', async () => {
+    const mapCfg: ExploreMapConfig = {
+      gameId: 'cyberpunk2077',
+      mapId: 'night_city',
+      name: 'Night City',
+      nameAr: 'نايت سيتي',
+      description: 'Night City interactive map',
+      descriptionAr: 'خريطة نايت سيتي التفاعلية',
+      sourceType: 'xyz_tiles',
+      sourceUrl: 'https://down-cdn.example.com/nc/{z}/{x}/{y}.png',
+      imageUrl: 'https://down-cdn.example.com/nc/{z}/{x}/{y}.png',
+      backupSources: [
+        { sourceType: 'iframe_embed', sourceUrl: 'https://mapgenie.io/cyberpunk-2077/maps/night-city' },
+        { sourceType: 'xyz_tiles', sourceUrl: 'https://backup-tiles.example.com/nc/{z}/{x}/{y}.png' },
+        { sourceType: 'image_url', sourceUrl: './assets/maps/cyberpunk_night_city.svg' },
+      ],
+      coordWidth: 8000,
+      coordHeight: 8000,
+    };
+
+    const resolveUrl = (raw: string) => raw;
+    const ordered = buildOrderedRuntimeMapCandidates(mapCfg, resolveUrl, mapCfg.sourceUrl, 'open_world');
+    expect(ordered.map((c) => c.sourceType)).toEqual(['xyz_tiles', 'xyz_tiles', 'image_url']);
+    expect(ordered.some((c) => c.resolvedUrl.includes('mapgenie.io'))).toBe(false);
+    expect(ordered[ordered.length - 1].resolvedUrl).toBe(
+      getDefaultSameGameMapAsset('cyberpunk2077', 'night_city', 'open_world'),
+    );
+
+    const origImage = globalThis.Image;
+    class FailoverMockImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      referrerPolicy = '';
+      naturalWidth = 0;
+      naturalHeight = 0;
+      set src(val: string) {
+        setTimeout(() => {
+          if (val.includes('down-cdn.example.com')) {
+            this.onerror?.();
+          } else {
+            this.naturalWidth = 2048;
+            this.naturalHeight = 2048;
+            this.onload?.();
+          }
+        }, 0);
+      }
+    }
+    vi.stubGlobal('Image', FailoverMockImage as unknown as typeof Image);
+    try {
+      const winner = await resolveBestMapSourceWithFallback(mapCfg, resolveUrl, mapCfg.sourceUrl, {
+        allowIframeEmbed: false,
+        activeGameGenre: 'open_world',
+      });
+      expect(winner).not.toBeNull();
+      expect(winner?.sourceType).toBe('xyz_tiles');
+      expect(winner?.sourceUrl).toBe('https://backup-tiles.example.com/nc/{z}/{x}/{y}.png');
+      expect(winner?.usedBackupIndex).toBe(0);
+    } finally {
+      vi.stubGlobal('Image', origImage);
+    }
+  });
+
+  it('rejects iframe sources that report blocked X-Frame-Options via /api/map-probe', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('/api/map-probe')) {
+        return new Response(
+          JSON.stringify({ ok: true, embeddable: false, reason: 'X-Frame-Options: SAMEORIGIN' }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+      return new Response(null, { status: 200 });
+    });
+    vi.stubGlobal('window', {
+      location: { origin: 'http://localhost:3000', hostname: 'localhost' },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const allowed = await probeIframeSource('https://some-site.example.org/map');
+      expect(allowed).toBe(false);
+      expect(fetchMock).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

@@ -23,6 +23,7 @@ import {
 } from './githubSyncService';
 import { canonicalizeGameId, canonicalizeMapId } from './gameIsolation';
 import {
+  getDefaultSameGameMapAsset,
   isBlockedExternalEmbedSite,
   probeAndVerifyMapSource,
   sanitizeBackupSources,
@@ -129,6 +130,7 @@ function mergeUniqueSources(existing: MapSource[], incoming: MapSource[]): MapSo
 function sanitizePackageSources(
   rawSources: Array<Partial<MapSource>>,
   fallbackGenre: GameDefinition['genre'],
+  gameId = '',
 ): MapSource[] {
   const candidateUrls: MapBackupSource[] = (Array.isArray(rawSources) ? rawSources : [])
     .filter((s) => {
@@ -146,10 +148,7 @@ function sanitizePackageSources(
   const sanitized = sanitizeBackupSources(candidateUrls).filter(
     (b) => !isBlockedExternalEmbedSite(b.sourceUrl),
   );
-  const localFallbackUrl =
-    fallbackGenre === 'action_rpg'
-      ? './assets/maps/medieval_continent.jpg'
-      : './assets/maps/urban_grid.jpg';
+  const localFallbackUrl = getDefaultSameGameMapAsset(gameId, undefined, fallbackGenre);
 
   if (sanitized.length === 0) {
     return [
@@ -443,7 +442,7 @@ export async function autoImportCompleteGame(params: {
       ? parsed.theme.accent
       : '#fbbf24';
 
-  const sanitizedSources = sanitizePackageSources(parsed.mapSources || [], genre);
+  const sanitizedSources = sanitizePackageSources(parsed.mapSources || [], genre, gameId);
   const verifiedRemoteSources: MapSource[] = [];
   for (const src of sanitizedSources) {
     if (src.url.startsWith('./assets/')) {
@@ -466,7 +465,7 @@ export async function autoImportCompleteGame(params: {
   const effectiveSanitizedSources =
     verifiedRemoteSources.length > 0
       ? verifiedRemoteSources
-      : sanitizePackageSources([], genre);
+      : sanitizePackageSources([], genre, gameId);
 
   const existingMap = loadLocalCustomMaps().find((m) => m.gameId === gameId && m.mapId === mapId);
   const prevBackupAsPkg: MapSource[] = (existingMap?.backupSources || [])
@@ -588,8 +587,8 @@ export async function autoImportCompleteGame(params: {
     descriptionAr:
       parsed.description?.ar?.trim() || `خريطة استكشاف تفاعلية شاملة للعبة ${packageData.title.ar}.`,
     sourceType: primarySrc?.type === 'xyz_tiles' ? 'xyz_tiles' : 'image_url',
-    sourceUrl: primarySrc?.url || './assets/maps/urban_grid.jpg',
-    imageUrl: primarySrc?.url || './assets/maps/urban_grid.jpg',
+    sourceUrl: primarySrc?.url || getDefaultSameGameMapAsset(gameId, mapId, genre),
+    imageUrl: primarySrc?.url || getDefaultSameGameMapAsset(gameId, mapId, genre),
     ...(backupSrcs.length > 0 ? { backupSources: backupSrcs } : {}),
     coordWidth: 8192,
     coordHeight: 8192,

@@ -21,6 +21,7 @@ import {
 } from './aiModeratorService';
 import { syncPlatformBundleToGitHub } from './githubSyncService';
 import {
+  getDefaultSameGameMapAsset,
   probeAndVerifyMapSource,
   sanitizeBackupSources,
 } from './mapImageService';
@@ -876,18 +877,15 @@ export async function runFullSiteAutopilotCycle(
 
       if (!promotedSource) {
         const activeGame = params.games.find((g) => g.id === params.activeGameId);
-        const safeLocalFallback =
-          params.activeGameId === 'rdr2'
-            ? './assets/maps/rdr2_world.jpg'
-            : params.activeGameId === 'elden_ring'
-              ? './assets/maps/elden_lands_between.jpg'
-              : activeGame?.genre === 'action_rpg'
-                ? './assets/maps/medieval_continent.jpg'
-                : './assets/maps/urban_grid.jpg';
+        const safeLocalFallback = getDefaultSameGameMapAsset(
+          params.activeGameId,
+          candidateMap.mapId,
+          activeGame?.genre,
+        );
         promotedSource = {
           sourceType: 'image_url',
           sourceUrl: safeLocalFallback,
-          label: 'Auto-Healed Local Atlas',
+          label: 'Verified Map',
         };
       }
 

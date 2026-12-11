@@ -57,6 +57,7 @@ import {
 import {
   probeIframeSource,
   sanitizeBackupSources,
+  sanitizeVisitorMapTitle,
   validateIframeEmbedUrl,
   validateMarkerImageUrl,
 } from '../services/mapImageService';
@@ -154,7 +155,10 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
   const gameDisplayName = activeGame
     ? pickLocalizedText({ en: activeGame.name, ar: activeGame.nameAr }, lang, activeGame.name)
     : mapConfig.gameId;
-  const mapTitle = pickLocalizedText({ en: mapConfig.name, ar: mapConfig.nameAr }, lang, mapConfig.name);
+  const mapTitle = sanitizeVisitorMapTitle(
+    pickLocalizedText({ en: mapConfig.name, ar: mapConfig.nameAr }, lang, mapConfig.name),
+    gameDisplayName,
+  );
 
   const iframeCandidates = useMemo(() => {
     const primaryCheck = validateIframeEmbedUrl(mapConfig.sourceUrl || mapConfig.imageUrl);
@@ -677,10 +681,6 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
             <span className="text-xs font-semibold truncate" style={{ color: effectiveTheme.accent }}>
               {mapTitle}
             </span>
-            <span className="text-slate-600">·</span>
-            <span className="text-[11px] text-slate-400 truncate">
-              {t.exploreIframeSubtitle}
-            </span>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -742,12 +742,11 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
             />
           ) : (
             <div className="h-full flex items-center justify-center p-6">
-              <div className="max-w-md rounded-2xl bg-slate-900 border border-rose-500/40 p-5 text-center space-y-2">
-                <AlertCircle className="w-7 h-7 text-rose-400 mx-auto" />
+              <div className="max-w-md rounded-2xl bg-slate-900 border border-slate-700/60 p-5 text-center space-y-2">
+                <AlertCircle className="w-7 h-7 text-amber-400 mx-auto" />
                 <p className="text-sm font-bold text-white">
-                  {t.exploreBlockedEmbedTitle}
+                  {t.exploreStatusLoadingMap}
                 </p>
-                <p className="text-xs text-slate-400">{iframeCandidates.primaryError || t.exploreMapFallbackNotice}</p>
               </div>
             </div>
           )}

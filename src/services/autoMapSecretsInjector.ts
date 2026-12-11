@@ -5,6 +5,7 @@ import type {
   GameSecretGuide,
 } from '../types';
 import {
+  getDefaultSameGameMapAsset,
   isBlockedExternalEmbedSite,
   isGoogleRedirectUrl,
   validateExternalMapUrl,
@@ -211,15 +212,12 @@ export function buildUnifiedMapPayload(params: {
     });
   }
 
-  // Always include safe local genre fallback image at lowest priority
-  const localGenreFallback =
-    game.id === 'rdr2'
-      ? './assets/maps/rdr2_world.jpg'
-      : game.id === 'elden_ring'
-        ? './assets/maps/elden_lands_between.jpg'
-        : game.genre === 'action_rpg'
-          ? './assets/maps/medieval_continent.jpg'
-          : './assets/maps/urban_grid.jpg';
+  // Always include safe same-game fallback image at lowest priority
+  const localGenreFallback = getDefaultSameGameMapAsset(
+    game.id,
+    mapConfig?.mapId,
+    game.genre,
+  );
 
   const resolvedFallbackUrl = mapConfig?.fallbackMapUrl
     ? mapConfig.fallbackMapUrl.startsWith('./')

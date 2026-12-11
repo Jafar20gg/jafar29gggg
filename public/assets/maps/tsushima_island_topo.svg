@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="1000" height="750">
+  <defs>
+    <linearGradient id="tsSea" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1017"/>
+      <stop offset="100%" stop-color="#171620"/>
+    </linearGradient>
+    <pattern id="tsGrid" width="50" height="50" patternUnits="userSpaceOnUse">
+      <path d="M 50 0 L 0 0 0 50" fill="none" stroke="rgba(225,29,72,0.09)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1000" height="750" fill="url(#tsSea)"/>
+  <rect width="1000" height="750" fill="url(#tsGrid)"/>
+  <!-- Tsushima North & South Halves Split by Aso Bay -->
+  <path d="M 455 75 L 625 90 L 650 265 L 555 340 L 420 310 L 415 170 Z" fill="#1f2428" stroke="#e11d48" stroke-opacity="0.45" stroke-width="3"/>
+  <path d="M 415 350 L 580 355 L 610 585 L 495 660 L 365 605 L 360 440 Z" fill="#212026" stroke="#f43f5e" stroke-opacity="0.45" stroke-width="3"/>
+  <!-- Iki Island Southwest -->
+  <ellipse cx="195" cy="560" rx="85" ry="62" fill="#241d22" stroke="#fb7185" stroke-opacity="0.45" stroke-width="2.5"/>
+  <!-- Ridge Lines -->
+  <path d="M 520 120 Q 545 215 495 305 M 485 385 Q 515 495 475 615" fill="none" stroke="#94a3b8" stroke-opacity="0.35" stroke-width="2.5" stroke-dasharray="6 4"/>
+  <g font-family="system-ui, sans-serif" font-weight="700" font-size="15" letter-spacing="2" text-anchor="middle" fill="#f1f5f9">
+    <text x="530" y="185" fill="#bae6fd">KAMIAGATA</text>
+    <text x="495" y="420" fill="#fbbf24">TOYOTAMA</text>
+    <text x="485" y="575" fill="#fb7185">IZUHARA</text>
+    <text x="310" y="510" fill="#cbd5e1" font-size="12">KOMODA BEACH</text>
+    <text x="195" y="566" fill="#fda4af">IKI ISLAND</text>
+  </g>
+  <g fill="none" stroke="rgba(56,189,248,0.16)" stroke-width="1.5" stroke-dasharray="6 4"><circle cx="500" cy="500" r="180"/><circle cx="500" cy="500" r="320"/><circle cx="500" cy="500" r="450"/></g>
+</svg>

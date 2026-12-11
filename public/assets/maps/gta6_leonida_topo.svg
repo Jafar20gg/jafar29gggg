@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1155 1580" width="1155" height="1580">
+  <defs>
+    <linearGradient id="ocean" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#061423"/>
+      <stop offset="100%" stop-color="#092138"/>
+    </linearGradient>
+    <linearGradient id="land" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#192836"/>
+      <stop offset="55%" stop-color="#15232e"/>
+      <stop offset="100%" stop-color="#111d27"/>
+    </linearGradient>
+    <pattern id="grid" width="77" height="79" patternUnits="userSpaceOnUse">
+      <path d="M 77 0 L 0 0 0 79" fill="none" stroke="rgba(56,189,248,0.08)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1155" height="1580" fill="url(#ocean)"/>
+  <rect width="1155" height="1580" fill="url(#grid)"/>
+  <!-- Leonida Peninsula & Mount Kalaga -->
+  <path d="M 140 80 L 820 80 L 850 280 L 905 560 L 930 880 L 895 1130 L 810 1230 L 660 1245 L 490 1160 L 385 1010 L 310 860 L 210 740 L 180 510 L 125 320 Z" fill="url(#land)" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="3"/>
+  <!-- Port Gellhorn West Bay -->
+  <path d="M 210 740 Q 330 780 355 875 Q 290 915 245 840 Z" fill="#07192b" stroke="#38bdf8" stroke-opacity="0.25" stroke-width="2"/>
+  <!-- Lake Leonida Interior -->
+  <path d="M 595 790 Q 715 760 755 865 Q 725 975 615 955 Q 540 900 595 790 Z" fill="#082036" stroke="#22d3ee" stroke-opacity="0.4" stroke-width="2.5"/>
+  <!-- Grassrivers Wetlands -->
+  <path d="M 455 1030 Q 610 1015 745 1125 Q 665 1210 515 1145 Z" fill="#102924" stroke="#34d399" stroke-opacity="0.3" stroke-width="2"/>
+  <!-- Mount Kalaga Contours -->
+  <g fill="none" stroke="#f59e0b" stroke-opacity="0.28" stroke-width="1.8">
+    <ellipse cx="645" cy="245" rx="145" ry="95"/>
+    <ellipse cx="645" cy="245" rx="98" ry="62"/>
+    <ellipse cx="645" cy="245" rx="52" ry="32"/>
+  </g>
+  <!-- Vice City Coastal Grid -->
+  <g stroke="#fbbf24" stroke-opacity="0.32" stroke-width="1.6" fill="none">
+    <path d="M 760 880 L 890 880 M 775 940 L 905 940 M 780 1000 L 895 1000 M 820 830 L 820 1100 M 860 845 L 860 1120"/>
+    <path d="M 325 815 Q 520 790 845 910 M 640 245 Q 690 540 845 910 M 330 825 Q 480 1020 560 1310" stroke="#fb7185" stroke-opacity="0.4" stroke-width="2.2" stroke-dasharray="10 6"/>
+  </g>
+  <!-- Leonida Keys Chain -->
+  <g fill="#192a36" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="2">
+    <ellipse cx="755" cy="1305" rx="34" ry="13" transform="rotate(-24 755 1305)"/>
+    <ellipse cx="670" cy="1365" rx="42" ry="14" transform="rotate(-20 670 1365)"/>
+    <ellipse cx="565" cy="1415" rx="38" ry="13" transform="rotate(-14 565 1415)"/>
+    <ellipse cx="450" cy="1450" rx="46" ry="15" transform="rotate(-8 450 1450)"/>
+    <ellipse cx="330" cy="1465" rx="28" ry="12"/>
+  </g>
+  <!-- Region Labels -->
+  <g fill="#94a3b8" font-family="system-ui, sans-serif" font-weight="700" font-size="22" letter-spacing="3" text-anchor="middle">
+    <text x="645" y="210" fill="#fbbf24">MOUNT KALAGA</text>
+    <text x="530" y="545">AMBROSIA</text>
+    <text x="290" y="710">PORT GELLHORN</text>
+    <text x="665" y="885" fill="#38bdf8" font-size="18">LAKE LEONIDA</text>
+    <text x="855" y="1025" fill="#fb7185">VICE CITY</text>
+    <text x="595" y="1105" fill="#34d399">GRASSRIVERS</text>
+    <text x="545" y="1495" fill="#22d3ee">LEONIDA KEYS</text>
+  </g>
+  <g fill="none" stroke="rgba(56,189,248,0.16)" stroke-width="1.5" stroke-dasharray="6 4"><circle cx="500" cy="500" r="180"/><circle cx="500" cy="500" r="320"/><circle cx="500" cy="500" r="450"/></g>
+</svg>

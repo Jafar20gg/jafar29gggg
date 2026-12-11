@@ -88,7 +88,10 @@ import {
 import { resolveMapRenderUrl } from '../services/platformCatalogService';
 import {
   buildMapProxyUrl,
+  buildOrderedRuntimeMapCandidates,
+  getDefaultSameGameMapAsset,
   resolveBestMapSourceWithFallback,
+  sanitizeVisitorMapTitle,
   validateMarkerImageUrl,
 } from '../services/mapImageService';
 import {
@@ -194,6 +197,7 @@ interface CommunityExploreMapProps {
   focusMode?: boolean;
   onToggleFocusMode?: () => void;
   onViewportChange?: (vp: { centerX: number; centerZ: number; zoom: number }) => void;
+  onEscalateToEmbed?: (embedUrl: string) => void;
   globalAppConfig?: GlobalAppConfig;
   isOwner?: boolean;
 }
@@ -288,6 +292,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
   urlImportBusy = false,
   hasPortalTabs = false,
   onViewportChange,
+  onEscalateToEmbed,
   globalAppConfig,
   isOwner = false,
 }) => {
@@ -318,7 +323,23 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     : mapConfig.gameId;
   const dateLocale =
     lang === 'ar' ? 'ar-EG' : lang === 'fr' ? 'fr-FR' : lang === 'es' ? 'es-ES' : lang === 'tr' ? 'tr-TR' : 'en-US';
-  const mapTitle = pickLocalizedText({ en: mapConfig.name, ar: mapConfig.nameAr }, lang, mapConfig.name);
+  const mapTitle = sanitizeVisitorMapTitle(
+    pickLocalizedText({ en: mapConfig.name, ar: mapConfig.nameAr }, lang, mapConfig.name),
+    gameDisplayName,
+  );
+  const [forcedRuntimeSource, setForcedRuntimeSource] = useState<{
+    sourceType: 'image_url' | 'xyz_tiles' | 'uploaded_image';
+    sourceUrl: string;
+    queueStartIndex: number;
+  } | null>(null);
+  const mapIdentityKey = `${mapConfig.gameId}:${mapConfig.mapId}:${mapConfig.sourceUrl}:${mapConfig.updatedAtMs || 0}`;
+  const lastMapIdentityRef = useRef<string>(mapIdentityKey);
+  if (lastMapIdentityRef.current !== mapIdentityKey) {
+    lastMapIdentityRef.current = mapIdentityKey;
+  }
+  useEffect(() => {
+    setForcedRuntimeSource(null);
+  }, [mapIdentityKey]);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
@@ -706,6 +727,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     let cancelled = false;
     let activeMap: L.Map | null = null;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let stallWatchdog: ReturnType<typeof setTimeout> | null = null;
     let invalidateRafId: number | null = null;
 
     setImageReady(false);
@@ -742,33 +764,71 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
         const pkg = await fetchGameMapPackage(mapConfig.gameId);
         if (cancelled) return;
         const effectiveMapCfg = mergePackageIntoMapConfig(mapConfig, pkg);
-
-        const bestSource = await resolveBestMapSourceWithFallback(
+        const orderedCandidates = buildOrderedRuntimeMapCandidates(
           effectiveMapCfg,
           resolveRelativeAssetUrl,
           primaryResolved,
+          activeGame?.genre,
         );
-        if (cancelled) return;
+        const sameGameSafeAsset = resolveRelativeAssetUrl(
+          getDefaultSameGameMapAsset(
+            effectiveMapCfg.gameId,
+            effectiveMapCfg.mapId,
+            activeGame?.genre,
+          ),
+        );
 
-        // Never open blocked external sites (e.g. MapGenie) inside an iframe; stay on interactive local/R2/proxy map + markers
-        const safeSource =
-          bestSource?.sourceType === 'iframe_embed'
-            ? {
-                sourceType: 'image_url' as const,
-                sourceUrl:
-                  (effectiveMapCfg.fallbackMapUrl
-                    ? resolveRelativeAssetUrl(effectiveMapCfg.fallbackMapUrl)
-                    : '') ||
-                  resolveRelativeAssetUrl(
-                    activeGame?.genre === 'action_rpg'
-                      ? './assets/maps/medieval_continent.jpg'
-                      : './assets/maps/urban_grid.jpg',
-                  ),
-              }
-            : bestSource;
+        let chosenSource: {
+          sourceType: 'image_url' | 'xyz_tiles' | 'uploaded_image';
+          sourceUrl: string;
+        } | null = null;
+        let candidateStartIndex = 0;
 
-        const isXyz = safeSource?.sourceType === 'xyz_tiles';
-        const resolvedUrl = safeSource?.sourceUrl || '';
+        if (forcedRuntimeSource) {
+          chosenSource = {
+            sourceType: forcedRuntimeSource.sourceType,
+            sourceUrl: forcedRuntimeSource.sourceUrl,
+          };
+          candidateStartIndex = Math.max(0, forcedRuntimeSource.queueStartIndex);
+        } else {
+          const bestSource = await resolveBestMapSourceWithFallback(
+            effectiveMapCfg,
+            resolveRelativeAssetUrl,
+            primaryResolved,
+            { allowIframeEmbed: false, activeGameGenre: activeGame?.genre },
+          );
+          if (cancelled) return;
+
+          if (bestSource && bestSource.sourceType !== 'iframe_embed') {
+            chosenSource = {
+              sourceType: bestSource.sourceType,
+              sourceUrl: bestSource.sourceUrl,
+            };
+            const matchedIdx = orderedCandidates.findIndex(
+              (c) => c.resolvedUrl === bestSource.sourceUrl && c.sourceType === bestSource.sourceType,
+            );
+            candidateStartIndex = matchedIdx >= 0 ? matchedIdx : 0;
+          } else {
+            const firstDirect = orderedCandidates.find((c) => c.sourceType !== 'iframe_embed');
+            if (firstDirect && firstDirect.sourceType !== 'iframe_embed') {
+              chosenSource = {
+                sourceType: firstDirect.sourceType,
+                sourceUrl: firstDirect.resolvedUrl,
+              };
+              candidateStartIndex = orderedCandidates.indexOf(firstDirect);
+            } else {
+              chosenSource = {
+                sourceType: 'image_url',
+                sourceUrl: sameGameSafeAsset,
+              };
+              candidateStartIndex = Math.max(0, orderedCandidates.length - 1);
+            }
+          }
+        }
+
+        const remainingQueue = orderedCandidates.slice(candidateStartIndex + 1);
+        const isXyz = chosenSource.sourceType === 'xyz_tiles';
+        const resolvedUrl = chosenSource.sourceUrl || '';
         const tileSize = mapConfig.tileSize || 256;
         const worldSpan = Math.max(mapConfig.coordWidth, mapConfig.coordHeight);
 
@@ -799,13 +859,83 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
         activeMap = map;
         mapInstanceRef.current = map;
 
-        if (!safeSource || !resolvedUrl) {
+        const clearStallWatchdog = () => {
+          if (stallWatchdog) {
+            clearTimeout(stallWatchdog);
+            stallWatchdog = null;
+          }
+        };
+
+        const advanceToNextQueueSource = (
+          failedUrl: string,
+          onHotSwapImageUrl?: (nextUrl: string) => void,
+        ) => {
+          if (cancelled) return;
+          clearStallWatchdog();
+          while (remainingQueue.length > 0) {
+            const nextCand = remainingQueue.shift()!;
+            if (nextCand.sourceType === 'iframe_embed') {
+              if (onEscalateToEmbed) {
+                emitCircuitFailover({
+                  resourceKind: 'embed',
+                  gameId: mapConfig.gameId,
+                  mapId: mapConfig.mapId,
+                  fromUrl: failedUrl,
+                  toUrl: nextCand.resolvedUrl,
+                  usedBackupIndex: Math.max(0, nextCand.priorityIndex),
+                  circuitTripped: true,
+                  timestampMs: Date.now(),
+                });
+                onEscalateToEmbed(nextCand.resolvedUrl);
+                return;
+              }
+              continue;
+            }
+            if (nextCand.resolvedUrl === failedUrl) continue;
+
+            const nextIdx = orderedCandidates.indexOf(nextCand);
+            emitCircuitFailover({
+              resourceKind: 'map',
+              gameId: mapConfig.gameId,
+              mapId: mapConfig.mapId,
+              fromUrl: failedUrl,
+              toUrl: nextCand.resolvedUrl,
+              usedBackupIndex: Math.max(0, nextCand.priorityIndex),
+              circuitTripped: true,
+              timestampMs: Date.now(),
+            });
+
+            // Hot-swap inside active Leaflet map when source stays non-XYZ image overlay;
+            // remount cleanly with matching CRS whenever switching into/out of XYZ tiles.
+            if (!isXyz && nextCand.sourceType !== 'xyz_tiles' && onHotSwapImageUrl) {
+              onHotSwapImageUrl(nextCand.resolvedUrl);
+              return;
+            }
+            setForcedRuntimeSource({
+              sourceType: nextCand.sourceType,
+              sourceUrl: nextCand.resolvedUrl,
+              queueStartIndex: Math.max(0, nextIdx),
+            });
+            return;
+          }
+
+          if (sameGameSafeAsset && failedUrl !== sameGameSafeAsset && !isXyz && onHotSwapImageUrl) {
+            onHotSwapImageUrl(sameGameSafeAsset);
+            return;
+          }
+          mountTacticalGridLayer(map);
+          setUsingGridFallback(true);
+          setImageReady(true);
+        };
+
+        if (!resolvedUrl) {
           mountTacticalGridLayer(map);
           setUsingGridFallback(true);
           setImageReady(true);
         } else if (isXyz) {
           let loadedTiles = 0;
           let failedTiles = 0;
+          let switchedFromXyz = false;
           const tileLayer = L.tileLayer(resolvedUrl, {
             minZoom: mapConfig.minZoom ?? 0,
             maxNativeZoom: mapConfig.maxNativeZoom ?? 4,
@@ -816,48 +946,35 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
             crossOrigin: 'anonymous',
           }).addTo(map);
 
+          const triggerXyzFailover = () => {
+            if (cancelled || switchedFromXyz || loadedTiles > 0) return;
+            switchedFromXyz = true;
+            recordProviderFailure(resolvedUrl);
+            map.removeLayer(tileLayer);
+            advanceToNextQueueSource(resolvedUrl);
+          };
+
           tileLayer.on('tileload', () => {
             loadedTiles += 1;
+            clearStallWatchdog();
             recordProviderSuccess(resolvedUrl);
             if (!cancelled) setImageReady(true);
           });
           tileLayer.on('load', () => {
+            clearStallWatchdog();
             if (!cancelled) setImageReady(true);
           });
           tileLayer.on('tileerror', () => {
             failedTiles += 1;
             if (!cancelled && loadedTiles === 0 && failedTiles >= 6) {
-              recordProviderFailure(resolvedUrl);
-              const safeImg = resolveRelativeAssetUrl(mapConfig.imageUrl || './assets/maps/urban_grid.jpg');
-              if (safeImg && safeImg !== resolvedUrl) {
-                emitCircuitFailover({
-                  resourceKind: 'map',
-                  gameId: mapConfig.gameId,
-                  mapId: mapConfig.mapId,
-                  fromUrl: resolvedUrl,
-                  toUrl: safeImg,
-                  usedBackupIndex: 0,
-                  circuitTripped: true,
-                  timestampMs: Date.now(),
-                });
-                map.removeLayer(tileLayer);
-                const fallbackOverlay = L.imageOverlay(safeImg, bounds, { interactive: false }).addTo(map);
-                fallbackOverlay.on('error', () => {
-                  if (!cancelled) {
-                    map.removeLayer(fallbackOverlay);
-                    mountTacticalGridLayer(map);
-                    setUsingGridFallback(true);
-                  }
-                });
-                setImageReady(true);
-              } else {
-                map.removeLayer(tileLayer);
-                mountTacticalGridLayer(map);
-                setUsingGridFallback(true);
-                setImageReady(true);
-              }
+              triggerXyzFailover();
             }
           });
+          stallWatchdog = setTimeout(() => {
+            if (!cancelled && loadedTiles === 0) {
+              triggerXyzFailover();
+            }
+          }, 8000);
           fallbackTimer = setTimeout(() => {
             if (!cancelled) setImageReady(true);
           }, 900);
@@ -867,58 +984,57 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           }).addTo(map);
 
           const imgEl = overlay.getElement();
-          if (imgEl && safeSource.sourceType === 'image_url') {
+          if (imgEl && chosenSource.sourceType === 'image_url') {
             imgEl.setAttribute('referrerpolicy', 'no-referrer');
           }
 
           let proxyAttempted = resolvedUrl.startsWith('/api/map-proxy');
-          let fallbackAttempted = false;
           let activeOverlayUrl = resolvedUrl;
+          let settledCurrentOverlay = false;
 
-          overlay.on('load', () => {
-            recordProviderSuccess(activeOverlayUrl);
-            if (!cancelled) setImageReady(true);
-          });
-          overlay.on('error', () => {
+          const armOverlayWatchdog = (expectedUrl: string) => {
+            clearStallWatchdog();
+            if (/^https?:\/\//i.test(expectedUrl)) {
+              stallWatchdog = setTimeout(() => {
+                if (!cancelled && !settledCurrentOverlay && activeOverlayUrl === expectedUrl) {
+                  handleOverlayError();
+                }
+              }, 8000);
+            }
+          };
+
+          const handleOverlayError = () => {
             if (cancelled) return;
+            clearStallWatchdog();
             recordProviderFailure(activeOverlayUrl);
             if (!proxyAttempted) {
-              const proxyUrl = buildMapProxyUrl(resolvedUrl);
+              const proxyUrl = buildMapProxyUrl(activeOverlayUrl);
               if (proxyUrl) {
                 proxyAttempted = true;
                 activeOverlayUrl = proxyUrl;
+                settledCurrentOverlay = false;
                 overlay.setUrl(proxyUrl);
+                armOverlayWatchdog(proxyUrl);
                 return;
               }
             }
-            const fallbackLocal = resolveRelativeAssetUrl(
-              mapConfig.fallbackMapUrl ||
-                (activeGame?.genre === 'action_rpg'
-                  ? './assets/maps/medieval_continent.jpg'
-                  : './assets/maps/urban_grid.jpg'),
-            );
-            if (!fallbackAttempted && fallbackLocal && fallbackLocal !== activeOverlayUrl) {
-              fallbackAttempted = true;
-              emitCircuitFailover({
-                resourceKind: 'map',
-                gameId: mapConfig.gameId,
-                mapId: mapConfig.mapId,
-                fromUrl: activeOverlayUrl,
-                toUrl: fallbackLocal,
-                usedBackupIndex: 0,
-                circuitTripped: true,
-                timestampMs: Date.now(),
-              });
-              activeOverlayUrl = fallbackLocal;
-              overlay.setUrl(fallbackLocal);
-              setImageReady(true);
-            } else {
-              map.removeLayer(overlay);
-              mountTacticalGridLayer(map);
-              setUsingGridFallback(true);
-              setImageReady(true);
-            }
+            advanceToNextQueueSource(activeOverlayUrl, (nextUrl) => {
+              proxyAttempted = nextUrl.startsWith('/api/map-proxy');
+              activeOverlayUrl = nextUrl;
+              settledCurrentOverlay = false;
+              overlay.setUrl(nextUrl);
+              armOverlayWatchdog(nextUrl);
+            });
+          };
+
+          overlay.on('load', () => {
+            settledCurrentOverlay = true;
+            clearStallWatchdog();
+            recordProviderSuccess(activeOverlayUrl);
+            if (!cancelled) setImageReady(true);
           });
+          overlay.on('error', handleOverlayError);
+          armOverlayWatchdog(resolvedUrl);
         }
 
         const routesGroup = L.layerGroup().addTo(map);
@@ -1041,6 +1157,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
         invalidateRafId = null;
       }
       if (fallbackTimer) clearTimeout(fallbackTimer);
+      if (stallWatchdog) clearTimeout(stallWatchdog);
       window.removeEventListener('resize', handleResize);
       if (activeMap) {
         const extraCleanup = (activeMap as unknown as { _atlasViewportCleanup?: () => void })
@@ -1054,7 +1171,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
       routesLayerRef.current = null;
       rulerLayerRef.current = null;
     };
-  }, [mapConfig, onViewportChange]);
+  }, [mapConfig, activeGame?.genre, forcedRuntimeSource, onViewportChange, onEscalateToEmbed]);
 
   // 3. Handle map click for Ruler & Add Marker mode
   useEffect(() => {

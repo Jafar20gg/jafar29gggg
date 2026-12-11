@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="1000" height="750">
+  <defs>
+    <linearGradient id="ncBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070a14"/>
+      <stop offset="100%" stop-color="#110a1a"/>
+    </linearGradient>
+    <pattern id="ncGrid" width="50" height="50" patternUnits="userSpaceOnUse">
+      <path d="M 50 0 L 0 0 0 50" fill="none" stroke="rgba(6,182,212,0.11)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1000" height="750" fill="url(#ncBg)"/>
+  <rect width="1000" height="750" fill="url(#ncGrid)"/>
+  <!-- Del Coronado Bay West -->
+  <path d="M 0 140 L 240 180 L 295 360 L 250 560 L 0 650 Z" fill="#041524" stroke="#06b6d4" stroke-opacity="0.35" stroke-width="2"/>
+  <!-- Watson North -->
+  <path d="M 270 75 L 555 75 L 560 250 L 310 250 Z" fill="#13192b" stroke="#22d3ee" stroke-opacity="0.4" stroke-width="2"/>
+  <!-- Westbrook E -->
+  <path d="M 575 170 L 820 150 L 845 365 L 575 365 Z" fill="#1a162b" stroke="#f43f5e" stroke-opacity="0.4" stroke-width="2"/>
+  <!-- City Center / Corpo Plaza -->
+  <polygon points="330,275 555,275 555,405 330,405" fill="#1d1b26" stroke="#facc15" stroke-opacity="0.65" stroke-width="2.5"/>
+  <!-- Heywood & Pacifica -->
+  <path d="M 280 420 L 545 420 L 545 555 L 300 560 Z" fill="#141b26" stroke="#f59e0b" stroke-opacity="0.4" stroke-width="2"/>
+  <path d="M 190 540 L 420 565 L 410 695 L 160 665 Z" fill="#191326" stroke="#a855f7" stroke-opacity="0.45" stroke-width="2"/>
+  <!-- Santo Domingo & Dogtown -->
+  <path d="M 565 390 L 805 390 L 790 610 L 565 610 Z" fill="#171e24" stroke="#fb923c" stroke-opacity="0.4" stroke-width="2"/>
+  <path d="M 435 565 L 595 565 L 595 695 L 435 695 Z" fill="#261414" stroke="#ef4444" stroke-opacity="0.55" stroke-width="2.5"/>
+  <!-- NCART Transit Lines -->
+  <g fill="none" stroke="#facc15" stroke-opacity="0.5" stroke-width="2" stroke-dasharray="10 5">
+    <path d="M 415 110 L 440 340 L 410 500 L 320 620"/>
+    <path d="M 275 340 L 440 340 L 710 300 L 905 465"/>
+  </g>
+  <g font-family="system-ui, sans-serif" font-weight="800" font-size="16" letter-spacing="2" text-anchor="middle">
+    <text x="430" y="165" fill="#22d3ee">WATSON</text>
+    <text x="705" y="265" fill="#fb7185">WESTBROOK</text>
+    <text x="442" y="346" fill="#facc15">CORPO PLAZA</text>
+    <text x="415" y="492" fill="#fbbf24">HEYWOOD</text>
+    <text x="685" y="505" fill="#fb923c">SANTO DOMINGO</text>
+    <text x="290" y="630" fill="#c084fc">PACIFICA</text>
+    <text x="515" y="638" fill="#f87171">DOGTOWN</text>
+    <text x="900" y="295" fill="#94a3b8" transform="rotate(90 900 295)">BADLANDS</text>
+  </g>
+  <rect width="1000" height="1000" fill="rgba(2,6,23,0.28)" pointer-events="none"/>
+</svg>

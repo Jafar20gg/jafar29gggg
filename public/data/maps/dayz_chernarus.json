@@ -8,14 +8,28 @@
     "name": "Chernarus & Livonia",
     "nameAr": "تشيرناروس وليفونيا",
     "dataFile": "./data/maps/dayz_chernarus.json",
-    "dataFiles": ["./data/maps/dayz_chernarus.json"],
+    "dataFiles": [
+      "./data/maps/dayz_chernarus.json"
+    ],
     "sourceType": "image_url",
-    "imageUrl": "./assets/maps/rdr2_world.jpg",
-    "sourceUrl": "./assets/maps/rdr2_world.jpg",
+    "imageUrl": "./assets/maps/dayz_chernarus.svg",
+    "sourceUrl": "./assets/maps/dayz_chernarus.svg",
     "backupSources": [
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/medieval_continent.jpg", "label": "Chernarus Tactical Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/previews/kalaga.jpg", "label": "Northern Forest Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/items/item_secret_bunker.jpg", "label": "Livonia Bunker Backup" }
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/dayz_chernarus_topo.svg",
+        "label": "Layer Mirror B"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/dayz_chernarus_night.svg",
+        "label": "Layer Mirror C"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/dayz_chernarus_grid.svg",
+        "label": "Layer Mirror D"
+      }
     ],
     "coordWidth": 8000,
     "coordHeight": 6000,
@@ -115,7 +129,12 @@
       "mapId": "chernarus",
       "title": "مسار عتاد Tier 4 والملجأ السري",
       "description": "تجميع بدلة الغاز ثم قافلة المركبات وصولاً إلى ملجأ Dambog.",
-      "markerIds": ["dayz_pavlovo_nbc", "dayz_green_mountain", "dayz_humvee_convoy", "dayz_dambog_bunker"],
+      "markerIds": [
+        "dayz_pavlovo_nbc",
+        "dayz_green_mountain",
+        "dayz_humvee_convoy",
+        "dayz_dambog_bunker"
+      ],
       "authorUid": "seed_survivor",
       "authorName": "Cherno Survivor",
       "createdAtMs": 1764808200000,

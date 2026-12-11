@@ -8,14 +8,28 @@
     "name": "State of San Andreas",
     "nameAr": "ولاية سان أندرياس",
     "dataFile": "./data/maps/gta_sa_san_andreas.json",
-    "dataFiles": ["./data/maps/gta_sa_san_andreas.json"],
+    "dataFiles": [
+      "./data/maps/gta_sa_san_andreas.json"
+    ],
     "sourceType": "image_url",
-    "imageUrl": "./assets/maps/urban_grid.jpg",
-    "sourceUrl": "./assets/maps/urban_grid.jpg",
+    "imageUrl": "./assets/maps/gta_sa_san_andreas.svg",
+    "sourceUrl": "./assets/maps/gta_sa_san_andreas.svg",
     "backupSources": [
-      { "sourceType": "image_url", "sourceUrl": "./assets/leonida_map_web.jpg", "label": "San Andreas Metro Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/previews/port_gellhorn.jpg", "label": "Bone County Desert Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/items/item_rare_vehicle.jpg", "label": "Venturas Strip Backup" }
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/gta_sa_san_andreas_topo.svg",
+        "label": "Layer Mirror B"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/gta_sa_san_andreas_night.svg",
+        "label": "Layer Mirror C"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/gta_sa_san_andreas_grid.svg",
+        "label": "Layer Mirror D"
+      }
     ],
     "coordWidth": 8000,
     "coordHeight": 6000,
@@ -115,7 +129,11 @@
       "mapId": "san_andreas",
       "title": "مسار أساطير سان أندرياس والنفاثة",
       "description": "يجمع سيارة الشبح، حاملة الطائرات، والمنطقة 69 السرية.",
-      "markerIds": ["gtasa_backobeyond_ghostcar", "gtasa_hydra_carrier", "gtasa_area69_jetpack"],
+      "markerIds": [
+        "gtasa_backobeyond_ghostcar",
+        "gtasa_hydra_carrier",
+        "gtasa_area69_jetpack"
+      ],
       "authorUid": "seed_grove_scout",
       "authorName": "Grove St. Scout",
       "createdAtMs": 1764807700000,

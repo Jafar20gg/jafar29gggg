@@ -8,14 +8,28 @@
     "name": "Settled Systems Sector Map",
     "nameAr": "خريطة قطاع الأنظمة المأهولة",
     "dataFile": "./data/maps/starfield_settled_systems.json",
-    "dataFiles": ["./data/maps/starfield_settled_systems.json"],
+    "dataFiles": [
+      "./data/maps/starfield_settled_systems.json"
+    ],
     "sourceType": "image_url",
-    "imageUrl": "./assets/maps/urban_grid.jpg",
-    "sourceUrl": "./assets/maps/urban_grid.jpg",
+    "imageUrl": "./assets/maps/starfield_systems.svg",
+    "sourceUrl": "./assets/maps/starfield_systems.svg",
     "backupSources": [
-      { "sourceType": "image_url", "sourceUrl": "./assets/items/item_starship_gear.jpg", "label": "Starship Bay Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/elden_shadow_realm.jpg", "label": "Deep Sector Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/previews/hero_maps.jpg", "label": "Settled Systems Atlas Backup" }
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/starfield_systems_topo.svg",
+        "label": "Layer Mirror B"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/starfield_systems_night.svg",
+        "label": "Layer Mirror C"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/starfield_systems_grid.svg",
+        "label": "Layer Mirror D"
+      }
     ],
     "coordWidth": 8000,
     "coordHeight": 6000,
@@ -115,7 +129,11 @@
       "mapId": "settled_systems",
       "title": "مسار السفينة السرية والمهربات",
       "description": "الحصول على درع Mark I ثم سفينة Razorleaf ثم غنائم Vulture's Roost.",
-      "markerIds": ["sf_new_atlantis_lodge", "sf_mantis_razorleaf", "sf_vultures_roost"],
+      "markerIds": [
+        "sf_new_atlantis_lodge",
+        "sf_mantis_razorleaf",
+        "sf_vultures_roost"
+      ],
       "authorUid": "seed_constellation",
       "authorName": "Constellation Scout",
       "createdAtMs": 1764806700000,

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="1000" height="750">
+  <defs>
+    <radialGradient id="sfBg" cx="0.5" cy="0.5" r="0.7">
+      <stop offset="0%" stop-color="#11182d"/>
+      <stop offset="100%" stop-color="#050811"/>
+    </radialGradient>
+    <pattern id="sfGrid" width="50" height="50" patternUnits="userSpaceOnUse">
+      <path d="M 50 0 L 0 0 0 50" fill="none" stroke="rgba(99,102,241,0.11)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1000" height="750" fill="url(#sfBg)"/>
+  <rect width="1000" height="750" fill="url(#sfGrid)"/>
+  <!-- Sector Concentric Rings -->
+  <g fill="none" stroke="#6366f1" stroke-opacity="0.28" stroke-width="1.5">
+    <circle cx="500" cy="375" r="110"/>
+    <circle cx="500" cy="375" r="225"/>
+    <circle cx="500" cy="375" r="340"/>
+  </g>
+  <!-- Grav Jump Routes -->
+  <g stroke="#38bdf8" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="6 5">
+    <line x1="500" y1="375" x2="365" y2="275"/>
+    <line x1="500" y1="375" x2="290" y2="470"/>
+    <line x1="500" y1="375" x2="680" y2="480"/>
+    <line x1="500" y1="375" x2="735" y2="230"/>
+    <line x1="735" y1="230" x2="860" y2="165"/>
+  </g>
+  <!-- Star Nodes -->
+  <g>
+    <circle cx="500" cy="375" r="14" fill="#fbbf24"/>
+    <circle cx="365" cy="275" r="10" fill="#38bdf8"/>
+    <circle cx="290" cy="470" r="11" fill="#f97316"/>
+    <circle cx="680" cy="480" r="11" fill="#c084fc"/>
+    <circle cx="735" cy="230" r="10" fill="#ef4444"/>
+    <circle cx="860" cy="165" r="9" fill="#94a3b8"/>
+  </g>
+  <g font-family="system-ui, sans-serif" font-weight="700" font-size="14" letter-spacing="1.5" text-anchor="middle" fill="#e2e8f0">
+    <text x="500" y="348" fill="#fbbf24">ALPHA CENTAURI (JEMISON)</text>
+    <text x="365" y="250" fill="#7dd3fc">SOL</text>
+    <text x="290" y="505" fill="#fb923c">CHEYENNE (AKILA)</text>
+    <text x="680" y="515" fill="#d8b4fe">VOLII (NEON)</text>
+    <text x="735" y="205" fill="#fca5a5">KRYX</text>
+    <text x="860" y="142" fill="#cbd5e1">SERPENTIS</text>
+  </g>
+  <g stroke="rgba(251,191,36,0.12)" stroke-width="1"><line x1="0" y1="250" x2="1000" y2="250"/><line x1="0" y1="500" x2="1000" y2="500"/><line x1="0" y1="750" x2="1000" y2="750"/><line x1="250" y1="0" x2="250" y2="1000"/><line x1="500" y1="0" x2="500" y2="1000"/><line x1="750" y1="0" x2="750" y2="1000"/></g>
+</svg>

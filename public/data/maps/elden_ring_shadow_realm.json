@@ -8,14 +8,28 @@
     "name": "Shadow Realm (DLC)",
     "nameAr": "أرض الظلال (DLC)",
     "dataFile": "./data/maps/elden_ring_shadow_realm.json",
-    "dataFiles": ["./data/maps/elden_ring_shadow_realm.json"],
+    "dataFiles": [
+      "./data/maps/elden_ring_shadow_realm.json"
+    ],
     "sourceType": "image_url",
     "imageUrl": "./assets/maps/elden_shadow_realm.jpg",
     "sourceUrl": "./assets/maps/elden_shadow_realm.jpg",
     "backupSources": [
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/elden_lands_between.jpg", "label": "Lands Between Fallback" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/medieval_continent.jpg", "label": "Atlas Continent Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/items/item_mystery_anomaly.jpg", "label": "Shadow Realm Rune Backup" }
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/elden_shadow_realm_atlas.svg",
+        "label": "Layer Mirror B"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/elden_shadow_realm_topo.svg",
+        "label": "Layer Mirror C"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/elden_shadow_realm_night.svg",
+        "label": "Layer Mirror D"
+      }
     ],
     "coordWidth": 8000,
     "coordHeight": 8000,
@@ -94,7 +108,11 @@
       "mapId": "shadow_realm",
       "title": "مسار شظايا السكادوتري المبكر",
       "description": "جمع شظايا الترقية الأولى في أرض الظلال قبل مواجهة الرؤساء الكبار.",
-      "markerIds": ["er_dlc_first_scadu", "er_dlc_belurat_cross", "er_dlc_shadow_keep_back"],
+      "markerIds": [
+        "er_dlc_first_scadu",
+        "er_dlc_belurat_cross",
+        "er_dlc_shadow_keep_back"
+      ],
       "authorUid": "seed_tarnished",
       "authorName": "Tarnished Guide",
       "createdAtMs": 1764803600000,

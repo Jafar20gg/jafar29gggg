@@ -607,18 +607,217 @@ export function probeXyzTileSource(templateUrl: string, timeoutMs = 2500): Promi
 }
 
 /**
- * Strict pre-flight iframe probe: rejects HTTP 404/403, blocked CORS/X-Frame-Options,
- * or slow timeouts (> 2.5s) instead of falsely passing blind no-cors requests.
+ * Returns the dedicated, same-game fallback raster/vector map asset so a game NEVER falls back
+ * to another game's artwork or promo thumbnail.
+ */
+export function getDefaultSameGameMapAsset(
+  gameId: string,
+  mapId?: string,
+  genre?: string,
+): string {
+  switch (gameId) {
+    case 'gta6':
+      return './assets/maps/gta6_leonida.svg';
+    case 'rdr2':
+      return './assets/maps/rdr2_world.jpg';
+    case 'elden_ring':
+      return mapId === 'shadow_realm'
+        ? './assets/maps/elden_shadow_realm.jpg'
+        : './assets/maps/elden_lands_between.jpg';
+    case 'zelda_totk':
+      return './assets/maps/zelda_hyrule.svg';
+    case 'cyberpunk2077':
+      return './assets/maps/cyberpunk_night_city.svg';
+    case 'gtav':
+      return './assets/maps/gtav_los_santos.svg';
+    case 'gta_sa':
+      return './assets/maps/gta_sa_san_andreas.svg';
+    case 'witcher3':
+      return './assets/maps/witcher3_continent.svg';
+    case 'skyrim':
+      return './assets/maps/skyrim_tamriel.svg';
+    case 'dayz':
+      return './assets/maps/dayz_chernarus.svg';
+    case 'rust':
+      return './assets/maps/rust_island.svg';
+    case 'starfield':
+      return './assets/maps/starfield_systems.svg';
+    case 'ghost_of_tsushima':
+      return './assets/maps/tsushima_island.svg';
+    case 'minecraft':
+      return './assets/maps/minecraft_overworld.svg';
+    case 'assassins_creed':
+      return './assets/maps/ac_world.svg';
+    default:
+      return genre === 'action_rpg'
+        ? './assets/maps/medieval_continent.jpg'
+        : './assets/maps/urban_grid.jpg';
+  }
+}
+
+/**
+ * Strips raw URLs, hostnames, or provider identifiers from visitor-visible map titles
+ * so regular players never see underlying third-party source origins.
+ */
+export function sanitizeVisitorMapTitle(
+  rawTitle: string | undefined,
+  fallbackTitle = 'World Map',
+): string {
+  const withoutParenUrls = (rawTitle || '')
+    .trim()
+    .replace(/\s*\(https?:\/\/[^)]+\)/gi, '')
+    .trim();
+  if (!withoutParenUrls) return fallbackTitle;
+  const looksLikeUrlOrDomain =
+    /^https?:\/\//i.test(withoutParenUrls) ||
+    /^www\./i.test(withoutParenUrls) ||
+    /\b[a-z0-9-]+\.(com|net|org|io|gg|xyz|app|dev|tv|me|uk|de|fr|ru|info|top)(\/|$)/i.test(
+      withoutParenUrls,
+    );
+  if (looksLikeUrlOrDomain) {
+    return fallbackTitle;
+  }
+  return withoutParenUrls;
+}
+
+/**
+ * Smart classifier for mixed source lists (image_url, xyz_tiles, iframe_embed).
+ */
+export function classifyMapSourceUrl(
+  rawUrl: string,
+  preferredKind?: MapBackupSourceType,
+): {
+  valid: boolean;
+  sourceType: MapBackupSourceType;
+  normalized: string;
+  blocked: boolean;
+  error?: string;
+} {
+  const unwrapped = unwrapGoogleRedirectUrl(rawUrl || '').url.trim();
+  if (!unwrapped) {
+    return {
+      valid: false,
+      sourceType: preferredKind || 'image_url',
+      normalized: '',
+      blocked: false,
+      error: 'Empty source URL.',
+    };
+  }
+  if (isBlockedExternalEmbedSite(unwrapped)) {
+    return {
+      valid: false,
+      sourceType: preferredKind || 'iframe_embed',
+      normalized: '',
+      blocked: true,
+      error: 'Blocked external portal (X-Frame-Options/CORS restricted).',
+    };
+  }
+  const hasXyzPlaceholders =
+    /\{z\}|\{x\}|\{y\}|%7Bz%7D|%7Bx%7D|%7By%7D/i.test(unwrapped);
+  if (hasXyzPlaceholders) {
+    const check = validateExternalMapUrl(unwrapped, true);
+    return {
+      valid: check.valid,
+      sourceType: 'xyz_tiles',
+      normalized: check.normalized,
+      blocked: false,
+      error: check.error,
+    };
+  }
+
+  const isExplicitImagePath =
+    unwrapped.startsWith('./') ||
+    unwrapped.startsWith('/assets/') ||
+    unwrapped.startsWith('/maps/') ||
+    unwrapped.startsWith('/api/map-proxy') ||
+    /\.(jpg|jpeg|png|webp|avif|gif|svg)(\?|#|$)/i.test(unwrapped);
+
+  if (isExplicitImagePath) {
+    const check = validateExternalMapUrl(unwrapped, false);
+    return {
+      valid: check.valid,
+      sourceType: 'image_url',
+      normalized: check.normalized,
+      blocked: false,
+      error: check.error,
+    };
+  }
+
+  const isHtmlLike =
+    /\.html?(\?|#|$)/i.test(unwrapped) || /#[^/]*,[^/]*,/.test(unwrapped);
+  if (isHtmlLike || preferredKind === 'iframe_embed') {
+    const check = validateIframeEmbedUrl(unwrapped);
+    return {
+      valid: check.valid,
+      sourceType: 'iframe_embed',
+      normalized: check.normalized,
+      blocked: false,
+      error: check.error,
+    };
+  }
+
+  const imgCheck = validateExternalMapUrl(unwrapped, false);
+  if (imgCheck.valid) {
+    return {
+      valid: true,
+      sourceType: preferredKind || 'image_url',
+      normalized: imgCheck.normalized,
+      blocked: false,
+    };
+  }
+
+  const iframeCheck = validateIframeEmbedUrl(unwrapped);
+  return {
+    valid: iframeCheck.valid,
+    sourceType: 'iframe_embed',
+    normalized: iframeCheck.normalized,
+    blocked: false,
+    error: iframeCheck.error || imgCheck.error,
+  };
+}
+
+/**
+ * Strict pre-flight iframe probe: rejects HTTP 404/403, blocked X-Frame-Options/CSP,
+ * or slow timeouts instead of falsely passing blind no-cors requests.
+ * Uses server-side /api/map-probe when Express runtime is active, else browser CORS HEAD check.
  */
 export async function probeIframeSource(url: string, timeoutMs = 2500): Promise<boolean> {
   const check = validateIframeEmbedUrl(url);
   if (!check.valid) return false;
+  if (isBlockedExternalEmbedSite(check.normalized)) return false;
   if (typeof fetch !== 'function') return false;
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
+    if (!isStaticGitHubPagesHost() && typeof window !== 'undefined' && window.location?.origin) {
+      try {
+        const probeRes = await fetch(
+          `/api/map-probe?url=${encodeURIComponent(check.normalized)}`,
+          {
+            method: 'GET',
+            cache: 'no-cache',
+            ...(controller ? { signal: controller.signal } : {}),
+          },
+        );
+        if (probeRes.ok) {
+          const ct = (probeRes.headers.get('content-type') || '').toLowerCase();
+          if (ct.includes('application/json')) {
+            const payload = (await probeRes.json()) as {
+              ok?: boolean;
+              embeddable?: boolean;
+            };
+            if (typeof payload.embeddable === 'boolean') {
+              return Boolean(payload.ok && payload.embeddable);
+            }
+          }
+        }
+      } catch {
+        // Fall through to direct browser CORS HEAD probe (e.g. unit tests or static runtime)
+      }
+    }
+
     const res = await fetch(check.normalized, {
       method: 'HEAD',
       mode: 'cors',
@@ -698,7 +897,7 @@ function isStaticGitHubPagesHost(): boolean {
 
 /**
  * Strict pre-flight verification before saving, importing, or uploading any map source.
- * Probes live accessibility (image decode / XYZ tile response / CORS iframe response),
+ * Probes live accessibility (image decode / XYZ tile response / iframe header response),
  * rejects blocked external embed sites, HTML pages disguised as image_url, and dead links.
  */
 export async function probeAndVerifyMapSource(params: {
@@ -888,17 +1087,57 @@ export interface ResolvedFallbackSource {
   usedBackupIndex: number; // -1 = primary, 0+ = backup index
 }
 
+export function buildOrderedRuntimeMapCandidates(
+  mapConfig: ExploreMapConfig,
+  resolveUrl: (raw: string) => string,
+  primaryResolvedUrl?: string,
+  activeGameGenre?: string,
+): Array<{
+  sourceType: MapSourceType;
+  rawUrl: string;
+  resolvedUrl: string;
+  priorityIndex: number;
+}> {
+  const safeAsset = getDefaultSameGameMapAsset(mapConfig.gameId, mapConfig.mapId, activeGameGenre);
+  const extraFallbacks = [
+    ...(mapConfig.fallbackMapUrl ? [mapConfig.fallbackMapUrl] : []),
+    safeAsset,
+  ];
+  const rawList = buildPriorityMapSourceList(
+    mapConfig,
+    resolveUrl,
+    sanitizeBackupSources,
+    primaryResolvedUrl,
+    extraFallbacks,
+  );
+  return rawList
+    .filter((item) => !isBlockedExternalEmbedSite(item.resolvedUrl))
+    .map((item) => ({
+      sourceType: item.sourceType,
+      rawUrl: item.rawUrl,
+      resolvedUrl: item.resolvedUrl,
+      priorityIndex: item.priorityIndex,
+    }));
+}
+
 export async function resolveBestMapSourceWithFallback(
   mapConfig: ExploreMapConfig,
   resolveUrl: (raw: string) => string,
   primaryResolvedUrl?: string,
+  options?: { allowIframeEmbed?: boolean; activeGameGenre?: string },
 ): Promise<ResolvedFallbackSource | null> {
+  const safeFallback = getDefaultSameGameMapAsset(
+    mapConfig.gameId,
+    mapConfig.mapId,
+    options?.activeGameGenre,
+  );
   const candidates = buildPriorityMapSourceList(
     mapConfig,
     resolveUrl,
     sanitizeBackupSources,
     primaryResolvedUrl,
-  );
+    [safeFallback],
+  ).filter((c) => options?.allowIframeEmbed !== false || c.sourceType !== 'iframe_embed');
 
   const result = await resolveMapSourceWithCircuitBreaker({
     candidates,
@@ -916,10 +1155,12 @@ export async function resolveBestMapSourceWithFallback(
       }
       const directOk = await probeImageSource(cand.resolvedUrl);
       if (directOk) return true;
-      const proxyUrl = buildMapProxyUrl(cand.resolvedUrl);
-      if (proxyUrl && (await probeImageSource(proxyUrl))) {
-        cand.resolvedUrl = proxyUrl;
-        return true;
+      if (!isStaticGitHubPagesHost()) {
+        const proxyUrl = buildMapProxyUrl(cand.resolvedUrl);
+        if (proxyUrl && (await probeImageSource(proxyUrl))) {
+          cand.resolvedUrl = proxyUrl;
+          return true;
+        }
       }
       return false;
     },
@@ -932,5 +1173,6 @@ export async function resolveBestMapSourceWithFallback(
     usedBackupIndex: result.candidate.priorityIndex,
   };
 }
+
 
 

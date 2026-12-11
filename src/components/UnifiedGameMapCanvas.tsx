@@ -6,6 +6,8 @@ import {
 } from '../services/autoMapSecretsInjector';
 import {
   buildMapProxyUrl,
+  getDefaultSameGameMapAsset,
+  sanitizeVisitorMapTitle,
   unwrapGoogleRedirectUrl,
 } from '../services/mapImageService';
 import { AutoSecretItem, MultiLangText } from '../services/universalGameAutoSync';
@@ -58,6 +60,14 @@ export function buildUnifiedMapImageAttempts(
   }
 
   pushUrl(`${mapData.gameId}-fallback-url`, 'Fallback Map', mapData.fallbackMapUrl, true);
+  if (!attempts.some((a) => a.directUrl.startsWith('./assets/') || a.directUrl.startsWith('/assets/'))) {
+    pushUrl(
+      `${mapData.gameId}-same-game-safe`,
+      mapData.gameTitle,
+      getDefaultSameGameMapAsset(mapData.gameId, mapData.mapId),
+      true,
+    );
+  }
 
   return attempts;
 }
@@ -504,7 +514,7 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
           {!imageBroken && activeImgSrc ? (
             <img
               src={activeImgSrc}
-              alt={mapData.gameTitle}
+              alt={sanitizeVisitorMapTitle(mapData.gameTitle, 'Map')}
               loading="lazy"
               decoding="async"
               referrerPolicy="no-referrer"
@@ -534,7 +544,7 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
                 <line x1="0" y1="200" x2="800" y2="200" stroke="rgba(251,191,36,0.2)" strokeDasharray="6 6" />
               </svg>
               <div className="absolute bottom-2.5 start-3 rounded-md border border-slate-700/70 bg-slate-950/85 px-2.5 py-1 text-[11px] font-mono text-slate-300">
-                {mapData.gameTitle} · {isAr ? 'شبكة إحداثيات SVG' : 'SVG Coordinate Grid'}
+                {sanitizeVisitorMapTitle(mapData.gameTitle, 'Map')}
               </div>
             </div>
           )}

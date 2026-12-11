@@ -14,6 +14,7 @@ import {
   runChannelWithServerFallback,
   stripJsonCodeFence,
 } from './strictIsolatedAgentHub';
+import { getDefaultSameGameMapAsset } from './mapImageService';
 
 const GEMINI_FREE_MODEL = 'gemini-2.5-flash';
 const RATE_LIMIT_KEY = 'multigame_visitor_submit_timestamps_v1';
@@ -512,14 +513,8 @@ export async function generateGamePortalWithGemini(params: {
           name: `${params.gameTitle.trim()} World Map`,
           nameAr: `خريطة ${params.gameTitle.trim()}`,
           sourceType: 'image_url',
-          imageUrl:
-            genre === 'action_rpg'
-              ? './assets/maps/medieval_continent.jpg'
-              : './assets/maps/urban_grid.jpg',
-          sourceUrl:
-            genre === 'action_rpg'
-              ? './assets/maps/medieval_continent.jpg'
-              : './assets/maps/urban_grid.jpg',
+          imageUrl: getDefaultSameGameMapAsset(slug, `${slug}_world`, genre),
+          sourceUrl: getDefaultSameGameMapAsset(slug, `${slug}_world`, genre),
           coordWidth: 8000,
           coordHeight: 6000,
           description: `Interactive world map for ${params.gameTitle.trim()}.`,

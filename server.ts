@@ -4,7 +4,7 @@ import express, { type Request, type Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI } from '@google/genai';
-import { handleMapProxyRequest } from './functions/api/map-proxy.ts';
+import { handleMapProxyRequest, validateMapProxyTargetUrl } from './functions/api/map-proxy.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -213,6 +213,60 @@ async function startServer() {
     }
     const buf = Buffer.from(await webRes.arrayBuffer());
     res.send(buf);
+  });
+
+  app.get('/api/map-probe', async (req: Request, res: Response) => {
+    const rawUrl = typeof req.query?.url === 'string' ? req.query.url.trim() : '';
+    const checked = validateMapProxyTargetUrl(rawUrl);
+    if (!checked.valid || !checked.url) {
+      res.status(400).json({ ok: false, embeddable: false, reason: checked.error || 'Invalid URL' });
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      let upstream = await fetch(checked.url.toString(), {
+        method: 'HEAD',
+        redirect: 'follow',
+        signal: controller.signal,
+        headers: { 'User-Agent': 'AtlasMapProbe/1.0' },
+      });
+      if (upstream.status === 405 || upstream.status === 501) {
+        upstream = await fetch(checked.url.toString(), {
+          method: 'GET',
+          redirect: 'follow',
+          signal: controller.signal,
+          headers: { Range: 'bytes=0-1024', 'User-Agent': 'AtlasMapProbe/1.0' },
+        });
+      }
+      const xfo = (upstream.headers.get('x-frame-options') || '').toLowerCase();
+      const csp = (upstream.headers.get('content-security-policy') || '').toLowerCase();
+      const blocksFrame =
+        xfo.includes('deny') ||
+        xfo.includes('sameorigin') ||
+        /frame-ancestors\s+[^;]*('none'|'self')/i.test(csp);
+
+      res.json({
+        ok: upstream.ok,
+        status: upstream.status,
+        embeddable: upstream.ok && !blocksFrame,
+        contentType: upstream.headers.get('content-type') || '',
+        reason: blocksFrame
+          ? 'Blocked by X-Frame-Options or CSP frame-ancestors.'
+          : upstream.ok
+            ? 'Reachable and embeddable.'
+            : `HTTP ${upstream.status}`,
+      });
+    } catch (err) {
+      res.json({
+        ok: false,
+        embeddable: false,
+        reason: err instanceof Error ? err.message : 'Probe timeout or network error',
+      });
+    } finally {
+      clearTimeout(timer);
+    }
   });
 
   app.get('/api/admin-auth/status', (_req: Request, res: Response) => {

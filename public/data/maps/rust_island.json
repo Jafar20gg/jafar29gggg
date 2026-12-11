@@ -8,14 +8,28 @@
     "name": "Procedural Island & Monuments",
     "nameAr": "الجزيرة والمنشآت العسكرية",
     "dataFile": "./data/maps/rust_island.json",
-    "dataFiles": ["./data/maps/rust_island.json"],
+    "dataFiles": [
+      "./data/maps/rust_island.json"
+    ],
     "sourceType": "image_url",
-    "imageUrl": "./assets/maps/rdr2_world.jpg",
-    "sourceUrl": "./assets/maps/rdr2_world.jpg",
+    "imageUrl": "./assets/maps/rust_island.svg",
+    "sourceUrl": "./assets/maps/rust_island.svg",
     "backupSources": [
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/urban_grid.jpg", "label": "Monument Grid Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/previews/port_gellhorn.jpg", "label": "Oil Rig Harbor Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/items/item_secret_bunker.jpg", "label": "Missile Silo Backup" }
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/rust_island_topo.svg",
+        "label": "Layer Mirror B"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/rust_island_night.svg",
+        "label": "Layer Mirror C"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/rust_island_grid.svg",
+        "label": "Layer Mirror D"
+      }
     ],
     "coordWidth": 8000,
     "coordHeight": 6000,
@@ -115,7 +129,11 @@
       "mapId": "island",
       "title": "مسار البطاقات الملونة ومنصة النفط",
       "description": "من الغواصة والمختبرات إلى أنفاق الجيش ثم منصة النفط الكبرى.",
-      "markerIds": ["rust_underwater_sub", "rust_military_tunnels", "rust_large_oilrig"],
+      "markerIds": [
+        "rust_underwater_sub",
+        "rust_military_tunnels",
+        "rust_large_oilrig"
+      ],
       "authorUid": "seed_rust_raider",
       "authorName": "Monument Raider",
       "createdAtMs": 1764808700000,

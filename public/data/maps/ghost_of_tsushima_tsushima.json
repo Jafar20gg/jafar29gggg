@@ -8,14 +8,28 @@
     "name": "Tsushima & Iki Island",
     "nameAr": "تسوشيما وجزيرة إيكي",
     "dataFile": "./data/maps/ghost_of_tsushima_tsushima.json",
-    "dataFiles": ["./data/maps/ghost_of_tsushima_tsushima.json"],
+    "dataFiles": [
+      "./data/maps/ghost_of_tsushima_tsushima.json"
+    ],
     "sourceType": "image_url",
-    "imageUrl": "./assets/maps/medieval_continent.jpg",
-    "sourceUrl": "./assets/maps/medieval_continent.jpg",
+    "imageUrl": "./assets/maps/tsushima_island.svg",
+    "sourceUrl": "./assets/maps/tsushima_island.svg",
     "backupSources": [
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/elden_lands_between.jpg", "label": "Iki Island Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/previews/kalaga.jpg", "label": "Kamiagata Peaks Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/items/item_mystery_anomaly.jpg", "label": "Shrine Sanctuary Backup" }
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/tsushima_island_topo.svg",
+        "label": "Layer Mirror B"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/tsushima_island_night.svg",
+        "label": "Layer Mirror C"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/tsushima_island_grid.svg",
+        "label": "Layer Mirror D"
+      }
     ],
     "coordWidth": 8000,
     "coordHeight": 6000,
@@ -115,7 +129,12 @@
       "mapId": "tsushima",
       "title": "مسار الدروع الأسطورية ودرع الحصان",
       "description": "رحلة سريعة لجمع درع الحصان ودرع Tadayori وسر ضريح الظل.",
-      "markerIds": ["got_tadayori_myth", "got_gosaku_armor", "got_shrine_shadow", "got_sarugami_horse"],
+      "markerIds": [
+        "got_tadayori_myth",
+        "got_gosaku_armor",
+        "got_shrine_shadow",
+        "got_sarugami_horse"
+      ],
       "authorUid": "seed_tsushima_ghost",
       "authorName": "Tsushima Ghost",
       "createdAtMs": 1764807200000,

@@ -8,14 +8,28 @@
     "name": "Overworld & Ancient Depths",
     "nameAr": "العالم الرئيسي والأعماق",
     "dataFile": "./data/maps/minecraft_overworld.json",
-    "dataFiles": ["./data/maps/minecraft_overworld.json"],
+    "dataFiles": [
+      "./data/maps/minecraft_overworld.json"
+    ],
     "sourceType": "image_url",
-    "imageUrl": "./assets/maps/medieval_continent.jpg",
-    "sourceUrl": "./assets/maps/medieval_continent.jpg",
+    "imageUrl": "./assets/maps/minecraft_overworld.svg",
+    "sourceUrl": "./assets/maps/minecraft_overworld.svg",
     "backupSources": [
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/elden_lands_between.jpg", "label": "Biome Overworld Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/elden_shadow_realm.jpg", "label": "Deep Dark Depths Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/items/item_treasure_vault.jpg", "label": "Ancient Vault Backup" }
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/minecraft_overworld_topo.svg",
+        "label": "Layer Mirror B"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/minecraft_overworld_night.svg",
+        "label": "Layer Mirror C"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/minecraft_overworld_grid.svg",
+        "label": "Layer Mirror D"
+      }
     ],
     "coordWidth": 8000,
     "coordHeight": 6000,
@@ -115,7 +129,12 @@
       "mapId": "overworld",
       "title": "مسار النواة الثقيلة والأجنحة الطائرة",
       "description": "جمع كنوز Deep Dark ثم غرف التحدي وصولاً لبوابة النهاية وأجنحة Elytra.",
-      "markerIds": ["mc_ancient_city", "mc_trial_chambers", "mc_stronghold_portal", "mc_endship_elytra"],
+      "markerIds": [
+        "mc_ancient_city",
+        "mc_trial_chambers",
+        "mc_stronghold_portal",
+        "mc_endship_elytra"
+      ],
       "authorUid": "seed_block_miner",
       "authorName": "Chunk Explorer",
       "createdAtMs": 1764809200000,

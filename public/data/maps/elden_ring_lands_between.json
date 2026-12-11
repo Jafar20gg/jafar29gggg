@@ -8,14 +8,28 @@
     "name": "The Lands Between",
     "nameAr": "الأراضي الوسطى",
     "dataFile": "./data/maps/elden_ring_lands_between.json",
-    "dataFiles": ["./data/maps/elden_ring_lands_between.json"],
+    "dataFiles": [
+      "./data/maps/elden_ring_lands_between.json"
+    ],
     "sourceType": "image_url",
     "imageUrl": "./assets/maps/elden_lands_between.jpg",
     "sourceUrl": "./assets/maps/elden_lands_between.jpg",
     "backupSources": [
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/medieval_continent.jpg", "label": "Atlas Continent Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/elden_shadow_realm.jpg", "label": "Shadow Realm Atlas Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/items/item_mystery_anomaly.jpg", "label": "Rune Atlas Backup" }
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/elden_lands_between_atlas.svg",
+        "label": "Layer Mirror B"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/elden_lands_between_topo.svg",
+        "label": "Layer Mirror C"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/elden_lands_between_night.svg",
+        "label": "Layer Mirror D"
+      }
     ],
     "coordWidth": 8000,
     "coordHeight": 8000,
@@ -115,7 +129,12 @@
       "mapId": "lands_between",
       "title": "مسار القوة المبكرة في الأراضي الوسطى",
       "description": "فتح الحصان الطيفي وجمع أقوى التعاويذ المبكرة والعصا النيزكية بدون قتال زعماء.",
-      "markerIds": ["er_torrent_steed", "er_fringe_hero_grave", "er_meteorite_staff", "er_radagon_soreseal"],
+      "markerIds": [
+        "er_torrent_steed",
+        "er_fringe_hero_grave",
+        "er_meteorite_staff",
+        "er_radagon_soreseal"
+      ],
       "authorUid": "seed_tarnished",
       "authorName": "Tarnished Guide",
       "createdAtMs": 1764803300000,

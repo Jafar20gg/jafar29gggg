@@ -67,6 +67,7 @@ function sanitizeGenre(raw: unknown): GameGenreCategory | undefined {
 import { handleFirestoreError, OperationType } from './communityMarkersService';
 import {
   getCachedMapBlobUrl,
+  getDefaultSameGameMapAsset,
   isBlockedExternalEmbedSite,
   PreparedUploadedImage,
   reassembleChunksToObjectUrl,
@@ -533,7 +534,7 @@ export async function saveCustomMapCloud(
     input.sourceType === 'xyz_tiles' || input.sourceType === 'iframe_embed'
       ? input.sourceType
       : 'image_url';
-  const rawUrl = (input.sourceUrl || './assets/maps/urban_grid.jpg').trim().slice(0, 1000);
+  const rawUrl = (input.sourceUrl || getDefaultSameGameMapAsset(gameId, mapId)).trim().slice(0, 1000);
   if (isBlockedExternalEmbedSite(rawUrl)) {
     throw new Error('Blocked external embed URL cannot be saved to cloud custom maps.');
   }

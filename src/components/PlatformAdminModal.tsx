@@ -99,6 +99,7 @@ import { GAME_THEME_PRESET_OPTIONS, resolveGameTheme } from '../services/gameThe
 import { getMarkerVerificationStatus } from '../services/gameIsolation';
 import {
   buildDataUrlFromChunks,
+  classifyMapSourceUrl,
   computeNormalizedBounds,
   getExternalImageNaturalSize,
   MapSourceVerificationResult,
@@ -318,38 +319,63 @@ interface PlatformAdminModalProps {
 
 const ACCENT_SWATCHES = ['#fbbf24', '#38bdf8', '#10b981', '#a855f7', '#ec4899', '#f97316'];
 
-function parseBackupSourcesInput(
+function analyzeBackupSourcesInput(
   rawText: string,
   defaultExternalKind: 'image_url' | 'xyz_tiles' | 'iframe_embed',
-): MapBackupSource[] {
+): {
+  backups: MapBackupSource[];
+  blockedLines: string[];
+  invalidLines: string[];
+} {
   const lines = rawText
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
 
-  const candidates: Partial<MapBackupSource>[] = lines.map((line) => {
+  const candidates: Partial<MapBackupSource>[] = [];
+  const blockedLines: string[] = [];
+  const invalidLines: string[] = [];
+
+  for (const line of lines) {
+    let explicitKind: 'image_url' | 'xyz_tiles' | 'iframe_embed' | undefined;
+    let rawTarget = line;
     const pipeIdx = line.indexOf('|');
     if (pipeIdx > 0) {
       const prefix = line.slice(0, pipeIdx).trim().toLowerCase();
       const rest = line.slice(pipeIdx + 1).trim();
       if (prefix === 'xyz_tiles' || prefix === 'image_url' || prefix === 'iframe_embed') {
-        return { sourceType: prefix, sourceUrl: rest };
+        explicitKind = prefix;
+        rawTarget = rest;
       }
     }
-    if (line.includes('{z}') && line.includes('{x}') && line.includes('{y}')) {
-      return { sourceType: 'xyz_tiles', sourceUrl: line };
-    }
-    if (
-      defaultExternalKind === 'iframe_embed' &&
-      /^https:\/\//i.test(line) &&
-      !/\.(png|jpe?g|webp|avif|svg)(\?.*)?$/i.test(line)
-    ) {
-      return { sourceType: 'iframe_embed', sourceUrl: line };
-    }
-    return { sourceType: 'image_url', sourceUrl: line };
-  });
 
-  return sanitizeBackupSources(candidates);
+    const classified = classifyMapSourceUrl(rawTarget, explicitKind || defaultExternalKind);
+    if (classified.blocked) {
+      blockedLines.push(rawTarget);
+      continue;
+    }
+    if (!classified.valid || !classified.normalized) {
+      invalidLines.push(rawTarget);
+      continue;
+    }
+    candidates.push({
+      sourceType: explicitKind || classified.sourceType,
+      sourceUrl: classified.normalized,
+    });
+  }
+
+  return {
+    backups: sanitizeBackupSources(candidates),
+    blockedLines,
+    invalidLines,
+  };
+}
+
+function parseBackupSourcesInput(
+  rawText: string,
+  defaultExternalKind: 'image_url' | 'xyz_tiles' | 'iframe_embed',
+): MapBackupSource[] {
+  return analyzeBackupSourcesInput(rawText, defaultExternalKind).backups;
 }
 
 function parseDataFilesInput(rawText: string): string[] {
@@ -496,6 +522,9 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   const [preparedUpload, setPreparedUpload] = useState<PreparedUploadedImage | null>(null);
   const [sourceVerifyBusy, setSourceVerifyBusy] = useState(false);
   const [sourceVerifyStatus, setSourceVerifyStatus] = useState<MapSourceVerificationResult | null>(null);
+  const [backupVerifyReport, setBackupVerifyReport] = useState<
+    Array<{ sourceType: string; ok: boolean; reasonAr: string; reasonEn: string }>
+  >([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // --- Multi-Slot Ad Manager State ---
@@ -1676,6 +1705,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   const handleVerifyExternalMapSource = async () => {
     setSourceVerifyBusy(true);
     setSourceVerifyStatus(null);
+    setBackupVerifyReport([]);
     setNotice(null);
     try {
       const result = await probeAndVerifyMapSource({
@@ -1684,6 +1714,41 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
         resolveUrl: resolveRelativeAssetUrl,
       });
       setSourceVerifyStatus(result);
+
+      const backupAnalysis = analyzeBackupSourcesInput(backupSourcesText, externalKind);
+      const backupResults: Array<{ sourceType: string; ok: boolean; reasonAr: string; reasonEn: string }> = [];
+      for (const blocked of backupAnalysis.blockedLines) {
+        backupResults.push({
+          sourceType: 'blocked',
+          ok: false,
+          reasonAr: `مصدر مرفوض (يمنع التضمين): ${blocked}`,
+          reasonEn: `Blocked embed portal rejected: ${blocked}`,
+        });
+      }
+      for (const invalid of backupAnalysis.invalidLines) {
+        backupResults.push({
+          sourceType: 'invalid',
+          ok: false,
+          reasonAr: `رابط بديل غير صالح: ${invalid}`,
+          reasonEn: `Invalid backup URL: ${invalid}`,
+        });
+      }
+      for (const backup of backupAnalysis.backups) {
+        const probeRes = await probeAndVerifyMapSource({
+          sourceType: backup.sourceType,
+          sourceUrl: backup.sourceUrl,
+          resolveUrl: resolveRelativeAssetUrl,
+        });
+        backupResults.push({
+          sourceType: backup.sourceType,
+          ok: probeRes.ok,
+          reasonAr: `[${backup.sourceType}] ${probeRes.reasonAr}`,
+          reasonEn: `[${backup.sourceType}] ${probeRes.reasonEn}`,
+        });
+      }
+      setBackupVerifyReport(backupResults);
+
+      const workingBackupCount = backupResults.filter((b) => b.ok).length;
       if (result.ok) {
         if (result.dimensions && externalKind === 'image_url') {
           const norm = computeNormalizedBounds(result.dimensions.width, result.dimensions.height);
@@ -1692,7 +1757,14 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
         }
         setNotice({
           type: 'ok',
-          text: isAr ? result.reasonAr : result.reasonEn,
+          text:
+            backupResults.length > 0
+              ? isAr
+                ? `${result.reasonAr} · البدائل الجاهزة: ${workingBackupCount}/${backupResults.length}`
+                : `${result.reasonEn} · Ready backups: ${workingBackupCount}/${backupResults.length}`
+              : isAr
+                ? result.reasonAr
+                : result.reasonEn,
         });
       } else {
         setNotice({
@@ -1716,7 +1788,8 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
     try {
       let newMapId = '';
       let savedMapConfig: ExploreMapConfig;
-      const parsedBackups = parseBackupSourcesInput(backupSourcesText, externalKind);
+      const backupAnalysis = analyzeBackupSourcesInput(backupSourcesText, externalKind);
+      const parsedBackups = backupAnalysis.backups;
       const parsedDataFiles = parseDataFilesInput(extraDataFilesText);
 
       if (mapMode === 'external') {
@@ -1888,14 +1961,23 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
       setMapDesc('');
       setExternalUrl('');
       setBackupSourcesText('');
+      setSourceVerifyStatus(null);
+      setBackupVerifyReport([]);
       setExtraDataFilesText('');
       setPreparedUpload(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
       onSelectExploreMap(mapTargetGameId, newMapId);
+      const blockedNote =
+        backupAnalysis.blockedLines.length > 0
+          ? isAr
+            ? ` (تم استبعاد ${backupAnalysis.blockedLines.length} مصدر بديل محظور)`
+            : ` (skipped ${backupAnalysis.blockedLines.length} blocked backup source(s))`
+          : '';
       setNotice({
         type: 'ok',
         text:
           (isAr ? 'تم حفظ الخريطة وفتحها بنجاح!' : 'Map saved and opened!') +
+          blockedNote +
           (ghRes?.ok
             ? isAr
               ? ' · تم النشر إلى GitHub'
@@ -4455,8 +4537,8 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                                   : 'Local XYZ Path or CDN URL'
                                 : externalKind === 'iframe_embed'
                                 ? isAr
-                                  ? 'رابط HTTPS الآمن للتضمين (مثل MapGenie)'
-                                  : 'Safe HTTPS Embed URL (e.g., MapGenie)'
+                                  ? 'رابط تضمين HTTPS مباشر (غير محظور بـ X-Frame-Options)'
+                                  : 'Direct HTTPS Embed URL (must allow framing)'
                                 : isAr
                                 ? 'رابط الصورة المباشر أو مسار نسبي'
                                 : 'Direct Image URL or Relative Path'}
@@ -4634,17 +4716,34 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                       <div>
                         <label className="text-xs font-semibold text-slate-300 block mb-1">
                           {isAr
-                            ? 'روابط المصادر البديلة التلقائية (سطر لكل رابط — اختياري)'
-                            : 'Auto-Fallback Backup Map Sources (one URL per line — optional)'}
+                            ? 'مصادر احتياطية متعددة الأنواع (تلقائي الصمت — صور، بلاطات XYZ، أو تضمين مباشر، سطر لكل رابط)'
+                            : 'Multi-Source Failover Backups (mix image URLs, XYZ {z}/{x}/{y}, or iframe embeds — silent to players)'}
                         </label>
                         <textarea
-                          rows={2}
+                          rows={3}
                           dir="ltr"
                           value={backupSourcesText}
-                          onChange={(e) => setBackupSourcesText(e.target.value)}
-                          placeholder={'https://cdn.example.com/map_backup.jpg\n./maps/gta6/leonida/{z}/{x}/{y}.png'}
+                          onChange={(e) => {
+                            setBackupSourcesText(e.target.value);
+                            if (backupVerifyReport.length > 0) setBackupVerifyReport([]);
+                          }}
+                          placeholder={'https://cdn.example.com/map_backup.jpg\n./maps/gta6/leonida/{z}/{x}/{y}.png\nhttps://embed-map.example.com/atlas'}
                           className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-white text-xs font-mono resize-none"
                         />
+                        {backupVerifyReport.length > 0 && (
+                          <div className="mt-1.5 space-y-1">
+                            {backupVerifyReport.map((entry, idx) => (
+                              <p
+                                key={`${entry.sourceType}-${idx}`}
+                                className={`text-[11px] font-semibold ${
+                                  entry.ok ? 'text-emerald-300' : 'text-rose-300'
+                                }`}
+                              >
+                                {isAr ? entry.reasonAr : entry.reasonEn}
+                              </p>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
                       <div>

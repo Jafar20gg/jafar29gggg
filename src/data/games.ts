@@ -68,20 +68,20 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         sourceUrl: `${BASE_URL}assets/leonida_map_web.jpg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/urban_grid.jpg`,
-            label: 'Atlas Urban Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/gta6_leonida.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/previews/hero_maps.jpg`,
-            label: 'Leonida Aerial Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/gta6_leonida_topo.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/previews/vice_city.jpg`,
-            label: 'Vice Beach Preview Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/gta6_leonida_night.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 5775,
         coordHeight: 7900,
@@ -127,20 +127,20 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         sourceUrl: `${BASE_URL}assets/maps/rdr2_world.jpg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/medieval_continent.jpg`,
-            label: 'Atlas Frontier Fallback',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/rdr2_world_atlas.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/previews/kalaga.jpg`,
-            label: 'Highland Frontier Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/rdr2_world_topo.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/items/item_frontier_mount.jpg`,
-            label: 'Valley Vista Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/rdr2_world_night.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 8000,
         coordHeight: 6000,
@@ -186,20 +186,20 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         sourceUrl: `${BASE_URL}assets/maps/elden_lands_between.jpg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/medieval_continent.jpg`,
-            label: 'Lands Between Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/elden_lands_between_atlas.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/elden_shadow_realm.jpg`,
-            label: 'Shadow Realm Atlas Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/elden_lands_between_topo.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/items/item_mystery_anomaly.jpg`,
-            label: 'Rune Atlas Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/elden_lands_between_night.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 8000,
         coordHeight: 8000,
@@ -223,20 +223,20 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         sourceUrl: `${BASE_URL}assets/maps/elden_shadow_realm.jpg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/elden_lands_between.jpg`,
-            label: 'Shadow Realm Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/elden_shadow_realm_atlas.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/medieval_continent.jpg`,
-            label: 'Atlas Continent Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/elden_shadow_realm_topo.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/items/item_mystery_anomaly.jpg`,
-            label: 'Shadow Realm Rune Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/elden_shadow_realm_night.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 8000,
         coordHeight: 8000,
@@ -278,24 +278,24 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/gtav_los_santos.json',
         dataFiles: ['./data/maps/gtav_los_santos.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/urban_grid.jpg`,
-        sourceUrl: `${BASE_URL}assets/maps/urban_grid.jpg`,
+        imageUrl: `${BASE_URL}assets/maps/gtav_los_santos.svg`,
+        sourceUrl: `${BASE_URL}assets/maps/gtav_los_santos.svg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/leonida_map_web.jpg`,
-            label: 'Coastal City Grid Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/gtav_los_santos_topo.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/previews/vice_city.jpg`,
-            label: 'Downtown Metro Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/gtav_los_santos_night.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/previews/kalaga.jpg`,
-            label: 'Blaine County Peaks Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/gtav_los_santos_grid.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 8000,
         coordHeight: 6000,
@@ -332,24 +332,24 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/witcher3_continent.json',
         dataFiles: ['./data/maps/witcher3_continent.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/medieval_continent.jpg`,
-        sourceUrl: `${BASE_URL}assets/maps/medieval_continent.jpg`,
+        imageUrl: `${BASE_URL}assets/maps/witcher3_continent.svg`,
+        sourceUrl: `${BASE_URL}assets/maps/witcher3_continent.svg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/elden_lands_between.jpg`,
-            label: 'Northern Realms Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/witcher3_continent_topo.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/rdr2_world.jpg`,
-            label: 'Toussaint Valley Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/witcher3_continent_night.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/items/item_treasure_vault.jpg`,
-            label: 'Contract Vault Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/witcher3_continent_grid.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 8000,
         coordHeight: 6000,
@@ -386,24 +386,24 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/cyberpunk2077_night_city.json',
         dataFiles: ['./data/maps/cyberpunk2077_night_city.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/urban_grid.jpg`,
-        sourceUrl: `${BASE_URL}assets/maps/urban_grid.jpg`,
+        imageUrl: `${BASE_URL}assets/maps/cyberpunk_night_city.svg`,
+        sourceUrl: `${BASE_URL}assets/maps/cyberpunk_night_city.svg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/leonida_map_web.jpg`,
-            label: 'Night City District Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/cyberpunk_night_city_topo.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/previews/vice_city.jpg`,
-            label: 'Neon Metro Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/cyberpunk_night_city_night.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/items/item_rare_vehicle.jpg`,
-            label: 'Badlands Garage Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/cyberpunk_night_city_grid.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 8000,
         coordHeight: 6000,
@@ -440,24 +440,24 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/skyrim_tamriel_north.json',
         dataFiles: ['./data/maps/skyrim_tamriel_north.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/medieval_continent.jpg`,
-        sourceUrl: `${BASE_URL}assets/maps/medieval_continent.jpg`,
+        imageUrl: `${BASE_URL}assets/maps/skyrim_tamriel.svg`,
+        sourceUrl: `${BASE_URL}assets/maps/skyrim_tamriel.svg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/elden_lands_between.jpg`,
-            label: 'Tamriel Nordic Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/skyrim_tamriel_topo.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/rdr2_world.jpg`,
-            label: 'Solstheim Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/skyrim_tamriel_night.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/items/item_mystery_anomaly.jpg`,
-            label: 'Nordic Word Wall Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/skyrim_tamriel_grid.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 8000,
         coordHeight: 6000,
@@ -494,24 +494,24 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/zelda_totk_hyrule.json',
         dataFiles: ['./data/maps/zelda_totk_hyrule.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/elden_lands_between.jpg`,
-        sourceUrl: `${BASE_URL}assets/maps/elden_lands_between.jpg`,
+        imageUrl: `${BASE_URL}assets/maps/zelda_hyrule.svg`,
+        sourceUrl: `${BASE_URL}assets/maps/zelda_hyrule.svg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/medieval_continent.jpg`,
-            label: 'Hyrule Surface Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/zelda_hyrule_topo.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/elden_shadow_realm.jpg`,
-            label: 'Depths Zone Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/zelda_hyrule_night.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/items/item_mystery_anomaly.jpg`,
-            label: 'Zonai Shrine Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/zelda_hyrule_grid.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 8000,
         coordHeight: 8000,
@@ -548,24 +548,24 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/starfield_settled_systems.json',
         dataFiles: ['./data/maps/starfield_settled_systems.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/urban_grid.jpg`,
-        sourceUrl: `${BASE_URL}assets/maps/urban_grid.jpg`,
+        imageUrl: `${BASE_URL}assets/maps/starfield_systems.svg`,
+        sourceUrl: `${BASE_URL}assets/maps/starfield_systems.svg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/items/item_starship_gear.jpg`,
-            label: 'Starship Bay Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/starfield_systems_topo.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/elden_shadow_realm.jpg`,
-            label: 'Deep Sector Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/starfield_systems_night.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/previews/hero_maps.jpg`,
-            label: 'Settled Systems Atlas Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/starfield_systems_grid.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 8000,
         coordHeight: 6000,
@@ -602,24 +602,24 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/ghost_of_tsushima_tsushima.json',
         dataFiles: ['./data/maps/ghost_of_tsushima_tsushima.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/medieval_continent.jpg`,
-        sourceUrl: `${BASE_URL}assets/maps/medieval_continent.jpg`,
+        imageUrl: `${BASE_URL}assets/maps/tsushima_island.svg`,
+        sourceUrl: `${BASE_URL}assets/maps/tsushima_island.svg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/elden_lands_between.jpg`,
-            label: 'Iki Island Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/tsushima_island_topo.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/previews/kalaga.jpg`,
-            label: 'Kamiagata Peaks Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/tsushima_island_night.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/items/item_mystery_anomaly.jpg`,
-            label: 'Shrine Sanctuary Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/tsushima_island_grid.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 8000,
         coordHeight: 6000,
@@ -656,24 +656,24 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/gta_sa_san_andreas.json',
         dataFiles: ['./data/maps/gta_sa_san_andreas.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/urban_grid.jpg`,
-        sourceUrl: `${BASE_URL}assets/maps/urban_grid.jpg`,
+        imageUrl: `${BASE_URL}assets/maps/gta_sa_san_andreas.svg`,
+        sourceUrl: `${BASE_URL}assets/maps/gta_sa_san_andreas.svg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/leonida_map_web.jpg`,
-            label: 'San Andreas Metro Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/gta_sa_san_andreas_topo.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/previews/port_gellhorn.jpg`,
-            label: 'Bone County Desert Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/gta_sa_san_andreas_night.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/items/item_rare_vehicle.jpg`,
-            label: 'Venturas Strip Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/gta_sa_san_andreas_grid.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 8000,
         coordHeight: 6000,
@@ -710,24 +710,24 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/dayz_chernarus.json',
         dataFiles: ['./data/maps/dayz_chernarus.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/rdr2_world.jpg`,
-        sourceUrl: `${BASE_URL}assets/maps/rdr2_world.jpg`,
+        imageUrl: `${BASE_URL}assets/maps/dayz_chernarus.svg`,
+        sourceUrl: `${BASE_URL}assets/maps/dayz_chernarus.svg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/medieval_continent.jpg`,
-            label: 'Chernarus Tactical Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/dayz_chernarus_topo.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/previews/kalaga.jpg`,
-            label: 'Northern Forest Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/dayz_chernarus_night.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/items/item_secret_bunker.jpg`,
-            label: 'Livonia Bunker Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/dayz_chernarus_grid.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 8000,
         coordHeight: 6000,
@@ -764,24 +764,24 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/rust_island.json',
         dataFiles: ['./data/maps/rust_island.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/rdr2_world.jpg`,
-        sourceUrl: `${BASE_URL}assets/maps/rdr2_world.jpg`,
+        imageUrl: `${BASE_URL}assets/maps/rust_island.svg`,
+        sourceUrl: `${BASE_URL}assets/maps/rust_island.svg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/urban_grid.jpg`,
-            label: 'Monument Grid Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/rust_island_topo.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/previews/port_gellhorn.jpg`,
-            label: 'Oil Rig Harbor Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/rust_island_night.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/items/item_secret_bunker.jpg`,
-            label: 'Missile Silo Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/rust_island_grid.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 8000,
         coordHeight: 6000,
@@ -818,24 +818,24 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/minecraft_overworld.json',
         dataFiles: ['./data/maps/minecraft_overworld.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/medieval_continent.jpg`,
-        sourceUrl: `${BASE_URL}assets/maps/medieval_continent.jpg`,
+        imageUrl: `${BASE_URL}assets/maps/minecraft_overworld.svg`,
+        sourceUrl: `${BASE_URL}assets/maps/minecraft_overworld.svg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/elden_lands_between.jpg`,
-            label: 'Biome Overworld Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/minecraft_overworld_topo.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/elden_shadow_realm.jpg`,
-            label: 'Deep Dark Depths Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/minecraft_overworld_night.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/items/item_treasure_vault.jpg`,
-            label: 'Ancient Vault Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/minecraft_overworld_grid.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 8000,
         coordHeight: 6000,
@@ -872,24 +872,24 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/assassins_creed_world.json',
         dataFiles: ['./data/maps/assassins_creed_world.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/medieval_continent.jpg`,
-        sourceUrl: `${BASE_URL}assets/maps/medieval_continent.jpg`,
+        imageUrl: `${BASE_URL}assets/maps/ac_world.svg`,
+        sourceUrl: `${BASE_URL}assets/maps/ac_world.svg`,
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/elden_lands_between.jpg`,
-            label: 'Ancient Oasis Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/ac_world_topo.svg`,
+                    'label': 'Layer Mirror B'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/maps/rdr2_world.jpg`,
-            label: 'Baghdad Atlas Backup',
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/ac_world_night.svg`,
+                    'label': 'Layer Mirror C'
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `${BASE_URL}assets/items/item_secret_bunker.jpg`,
-            label: 'Isu Chamber Backup',
-          },
+                    'sourceType': 'image_url',
+                    'sourceUrl': `${BASE_URL}assets/maps/ac_world_grid.svg`,
+                    'label': 'Layer Mirror D'
+          }
         ],
         coordWidth: 8000,
         coordHeight: 6000,

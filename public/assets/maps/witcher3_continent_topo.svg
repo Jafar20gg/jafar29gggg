@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="1000" height="750">
+  <defs>
+    <linearGradient id="wSea" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#08121a"/>
+      <stop offset="100%" stop-color="#0e1c26"/>
+    </linearGradient>
+    <pattern id="wGrid" width="50" height="50" patternUnits="userSpaceOnUse">
+      <path d="M 50 0 L 0 0 0 50" fill="none" stroke="rgba(249,115,22,0.08)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1000" height="750" fill="url(#wSea)"/>
+  <rect width="1000" height="750" fill="url(#wGrid)"/>
+  <!-- Continent Mainland (Velen / Redania / Novigrad / Kaer Morhen) -->
+  <path d="M 330 70 L 920 70 L 920 680 L 420 680 L 340 480 L 295 300 Z" fill="#18201b" stroke="#f97316" stroke-opacity="0.38" stroke-width="3"/>
+  <!-- Pontar River & Oxenfurt Delta -->
+  <path d="M 335 280 Q 485 265 620 330 Q 745 385 900 355" fill="none" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="8"/>
+  <!-- Toussaint Sunny Valley SE -->
+  <path d="M 620 475 L 895 475 L 895 660 L 620 660 Z" fill="#231c15" stroke="#fbbf24" stroke-opacity="0.4" stroke-width="2"/>
+  <!-- Kaer Morhen Mountains NE -->
+  <g fill="none" stroke="#94a3b8" stroke-opacity="0.38" stroke-width="2">
+    <ellipse cx="790" cy="175" rx="90" ry="55"/>
+    <ellipse cx="790" cy="175" rx="48" ry="28"/>
+  </g>
+  <!-- Skellige Isles Archipelago West -->
+  <g fill="#19252d" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="2">
+    <ellipse cx="165" cy="365" rx="68" ry="52"/>
+    <ellipse cx="115" cy="245" rx="34" ry="24"/>
+    <ellipse cx="235" cy="245" rx="30" ry="22"/>
+    <ellipse cx="215" cy="500" rx="40" ry="28"/>
+    <ellipse cx="115" cy="485" rx="30" ry="20"/>
+  </g>
+  <g font-family="system-ui, sans-serif" font-weight="700" font-size="16" letter-spacing="2" text-anchor="middle">
+    <text x="165" y="370" fill="#7dd3fc">SKELLIGE</text>
+    <text x="455" y="215" fill="#fb923c">NOVIGRAD</text>
+    <text x="580" y="290" fill="#cbd5e1">OXENFURT</text>
+    <text x="790" y="180" fill="#e2e8f0">KAER MORHEN</text>
+    <text x="475" y="455" fill="#a3e635">VELEN</text>
+    <text x="758" y="575" fill="#fbbf24">TOUSSAINT</text>
+  </g>
+  <g fill="none" stroke="rgba(56,189,248,0.16)" stroke-width="1.5" stroke-dasharray="6 4"><circle cx="500" cy="500" r="180"/><circle cx="500" cy="500" r="320"/><circle cx="500" cy="500" r="450"/></g>
+</svg>

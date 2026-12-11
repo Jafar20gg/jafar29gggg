@@ -8,14 +8,28 @@
     "name": "World Map",
     "nameAr": "الخريطة الكاملة",
     "dataFile": "./data/maps/rdr2_world.json",
-    "dataFiles": ["./data/maps/rdr2_world.json"],
+    "dataFiles": [
+      "./data/maps/rdr2_world.json"
+    ],
     "sourceType": "image_url",
     "imageUrl": "./assets/maps/rdr2_world.jpg",
     "sourceUrl": "./assets/maps/rdr2_world.jpg",
     "backupSources": [
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/medieval_continent.jpg", "label": "Atlas Frontier Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/previews/kalaga.jpg", "label": "Highland Frontier Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/items/item_frontier_mount.jpg", "label": "Valley Vista Backup" }
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/rdr2_world_atlas.svg",
+        "label": "Layer Mirror B"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/rdr2_world_topo.svg",
+        "label": "Layer Mirror C"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/rdr2_world_night.svg",
+        "label": "Layer Mirror D"
+      }
     ],
     "coordWidth": 8000,
     "coordHeight": 6000,
@@ -136,7 +150,11 @@
       "mapId": "world",
       "title": "مسار الذهب والحصان الأسطوري (البداية)",
       "description": "أهم 3 محطات لبداية غنية في الفصل الثاني: الذهب السريع، التماثيل، والحصان العربي الأبيض.",
-      "markerIds": ["rdr2_limpany_gold", "rdr2_strange_statues", "rdr2_white_arabian"],
+      "markerIds": [
+        "rdr2_limpany_gold",
+        "rdr2_strange_statues",
+        "rdr2_white_arabian"
+      ],
       "authorUid": "seed_rdr2_scout",
       "authorName": "Arthur Tracker",
       "createdAtMs": 1764802300000,

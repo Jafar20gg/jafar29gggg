@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="1000" height="750">
+  <defs>
+    <linearGradient id="skyBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b111a"/>
+      <stop offset="100%" stop-color="#141b26"/>
+    </linearGradient>
+    <pattern id="skyGrid" width="50" height="50" patternUnits="userSpaceOnUse">
+      <path d="M 50 0 L 0 0 0 50" fill="none" stroke="rgba(148,163,184,0.09)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1000" height="750" fill="url(#skyBg)"/>
+  <rect width="1000" height="750" fill="url(#skyGrid)"/>
+  <!-- Sea of Ghosts North -->
+  <path d="M 0 0 L 1000 0 L 1000 175 Q 720 130 480 165 Q 240 185 0 130 Z" fill="#071928" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="2"/>
+  <!-- Skyrim Holds Mainland -->
+  <path d="M 75 160 L 795 165 L 820 675 L 95 675 Z" fill="#182026" stroke="#94a3b8" stroke-opacity="0.45" stroke-width="3"/>
+  <!-- Hold Borders -->
+  <g stroke="#64748b" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="6 4" fill="none">
+    <path d="M 320 165 L 340 430 L 100 450"/>
+    <path d="M 555 165 L 545 430 L 340 430"/>
+    <path d="M 545 430 L 810 420"/>
+    <path d="M 465 430 L 455 675"/>
+  </g>
+  <!-- Throat of the World Central Massif -->
+  <g fill="none" stroke="#e2e8f0" stroke-opacity="0.38" stroke-width="2">
+    <ellipse cx="525" cy="435" rx="75" ry="52"/>
+    <ellipse cx="525" cy="435" rx="40" ry="26"/>
+  </g>
+  <!-- Solstheim Island NE -->
+  <path d="M 845 75 L 960 85 L 950 235 L 840 220 Z" fill="#1f242c" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="2"/>
+  <g font-family="system-ui, sans-serif" font-weight="700" font-size="15" letter-spacing="2" text-anchor="middle" fill="#cbd5e1">
+    <text x="200" y="255">SOLITUDE</text>
+    <text x="445" y="255">DAWNSTAR</text>
+    <text x="685" y="265">WINTERHOLD</text>
+    <text x="900" y="160" fill="#bae6fd" font-size="13">SOLSTHEIM</text>
+    <text x="195" y="555">MARKARTH</text>
+    <text x="445" y="385" fill="#fbbf24">WHITERUN</text>
+    <text x="525" y="445" fill="#f8fafc" font-size="12">HIGH HROTHGAR</text>
+    <text x="705" y="365">WINDHELM</text>
+    <text x="685" y="575">RIFTEN</text>
+    <text x="355" y="595">FALKREATH</text>
+  </g>
+  <g stroke="rgba(251,191,36,0.12)" stroke-width="1"><line x1="0" y1="250" x2="1000" y2="250"/><line x1="0" y1="500" x2="1000" y2="500"/><line x1="0" y1="750" x2="1000" y2="750"/><line x1="250" y1="0" x2="250" y2="1000"/><line x1="500" y1="0" x2="500" y2="1000"/><line x1="750" y1="0" x2="750" y2="1000"/></g>
+</svg>

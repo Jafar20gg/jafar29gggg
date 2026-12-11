@@ -130,7 +130,13 @@ import {
 import { AdminModalTab, PlatformAdminModal } from './components/PlatformAdminModal';
 import { ArmaReforgerWorkspace } from './components/ArmaReforgerWorkspace';
 import { CommunityExploreMap, ExploreFocusRequest } from './components/CommunityExploreMap';
+import { IframeMapWorkspace } from './components/IframeMapWorkspace';
 import { SpatialQuickDock } from './components/SpatialQuickDock';
+import {
+  getDefaultSameGameMapAsset,
+  isBlockedExternalEmbedSite,
+  sanitizeVisitorMapTitle,
+} from './services/mapImageService';
 import {
   buildGlobalSearchCatalog,
   GlobalSearchEntry,
@@ -294,6 +300,8 @@ export default function App() {
     userRole,
     serverAdminSession,
   });
+  const isOwnerRef = useRef(isOwner);
+  isOwnerRef.current = isOwner;
   const isNonAdminUser = isRegularSignedInUser({
     user,
     userRole,
@@ -362,6 +370,8 @@ export default function App() {
   const [portalQaAiBusyId, setPortalQaAiBusyId] = useState<string | null>(null);
   const [gameAiUpdateBusy, setGameAiUpdateBusy] = useState<boolean>(false);
   const [gameUrlImportBusy, setGameUrlImportBusy] = useState<boolean>(false);
+  const [iframeBypassedByMapKey, setIframeBypassedByMapKey] = useState<Record<string, boolean>>({});
+  const [escalatedEmbedByMapKey, setEscalatedEmbedByMapKey] = useState<Record<string, string>>({});
 
   const hasManuallySwitchedRef = useRef<boolean>(false);
 
@@ -479,18 +489,18 @@ export default function App() {
     };
   }, []);
 
-  // Subscribe to multi-source circuit-breaker failover events for subtle toast feedback & AI self-healing
+  // Subscribe to multi-source circuit-breaker failover events (100% silent for visitors; diagnostic log/AI heal for owner)
   useEffect(() => {
     let hideTimer: ReturnType<typeof setTimeout> | null = null;
     const unsub = subscribeCircuitFailover((event) => {
-      const msg = event.toLabel
-        ? `${t.circuitSwitchNotice} (${event.toLabel})`
-        : t.circuitSwitchNotice;
-      setFailoverToast(msg);
-      if (hideTimer) clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => {
-        setFailoverToast((prev) => (prev === msg ? null : prev));
-      }, 3600);
+      if (isOwnerRef.current) {
+        const msg = t.circuitSwitchNotice;
+        setFailoverToast(msg);
+        if (hideTimer) clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => {
+          setFailoverToast((prev) => (prev === msg ? null : prev));
+        }, 3200);
+      }
 
       if (event.gameId !== 'arma_reforger' && isAiAutopilotReady('autoHealMapIssues')) {
         void autoHealMapFailureWithGemini({
@@ -763,41 +773,65 @@ export default function App() {
     return activeGame.maps.find((m) => m.mapId === chosenId) || activeGame.maps[0];
   }, [activeGame, selectedMapByGame]);
 
+  const activeExploreMapKey = activeExploreMap
+    ? `${activeExploreMap.gameId}:${activeExploreMap.mapId}:${activeExploreMap.updatedAtMs || 0}`
+    : '';
+
   const resolvedExploreMapConfig = useMemo<ExploreMapConfig | null>(() => {
     if (!activeExploreMap) return null;
     const safeBackups = (activeExploreMap.backupSources || []).filter(
-      (b) => b.sourceType !== 'iframe_embed',
+      (b) => !isBlockedExternalEmbedSite(b.sourceUrl),
     );
+    const bypassed = Boolean(activeExploreMapKey && iframeBypassedByMapKey[activeExploreMapKey]);
+    const escalatedEmbed = activeExploreMapKey ? escalatedEmbedByMapKey[activeExploreMapKey] : '';
+
+    if (escalatedEmbed && !bypassed && !isBlockedExternalEmbedSite(escalatedEmbed)) {
+      return {
+        ...activeExploreMap,
+        sourceType: 'iframe_embed',
+        sourceUrl: escalatedEmbed,
+        backupSources: safeBackups,
+      };
+    }
+
     if (activeExploreMap.sourceType !== 'iframe_embed') {
       return {
         ...activeExploreMap,
         backupSources: safeBackups,
       };
     }
-    // Never open blocked external sites (e.g. MapGenie) inside <iframe>; use R2 / backup / local interactive map directly
-    const backupDirect = safeBackups.find(
+
+    // Verified non-blocked iframe_embed sources run cleanly inside IframeMapWorkspace until bypassed/failed
+    if (!bypassed && !isBlockedExternalEmbedSite(activeExploreMap.sourceUrl || activeExploreMap.imageUrl)) {
+      return {
+        ...activeExploreMap,
+        backupSources: safeBackups,
+      };
+    }
+
+    // Never open blocked external sites inside <iframe>; step through healthy non-iframe backups or same-game map
+    const nonIframeBackups = safeBackups.filter((b) => b.sourceType !== 'iframe_embed');
+    const backupDirect = nonIframeBackups.find(
       (b) => b.sourceType === 'image_url' || b.sourceType === 'xyz_tiles',
     );
-    const localFallbackAsset =
-      activeExploreMap.gameId === 'rdr2'
-        ? './assets/maps/rdr2_world.jpg'
-        : activeExploreMap.gameId === 'elden_ring'
-          ? './assets/maps/elden_lands_between.jpg'
-          : activeGame.genre === 'action_rpg'
-            ? './assets/maps/medieval_continent.jpg'
-            : './assets/maps/urban_grid.jpg';
+    const sameGameFallback = getDefaultSameGameMapAsset(
+      activeExploreMap.gameId,
+      activeExploreMap.mapId,
+      activeGame.genre,
+    );
     const chosenUrl =
       activeExploreMap.fallbackMapUrl ||
       backupDirect?.sourceUrl ||
-      localFallbackAsset;
+      sameGameFallback;
     return {
       ...activeExploreMap,
-      sourceType: backupDirect && !activeExploreMap.fallbackMapUrl ? backupDirect.sourceType : 'image_url',
+      sourceType:
+        backupDirect && !activeExploreMap.fallbackMapUrl ? backupDirect.sourceType : 'image_url',
       imageUrl: chosenUrl,
       sourceUrl: chosenUrl,
-      backupSources: safeBackups,
+      backupSources: nonIframeBackups,
     };
-  }, [activeExploreMap, activeGame.genre]);
+  }, [activeExploreMap, activeExploreMapKey, activeGame.genre, iframeBypassedByMapKey, escalatedEmbedByMapKey]);
 
   const activeGameRef = useRef(activeGame);
   activeGameRef.current = activeGame;
@@ -1079,10 +1113,13 @@ export default function App() {
     activeGame.mode === 'tactical_fcs'
       ? TERRAINS[activeArmaTerrainId]?.name || 'Everon'
       : activeExploreMap
-      ? pickLocalizedText(
-          { en: activeExploreMap.name, ar: activeExploreMap.nameAr },
-          uiLang,
-          activeExploreMap.name,
+      ? sanitizeVisitorMapTitle(
+          pickLocalizedText(
+            { en: activeExploreMap.name, ar: activeExploreMap.nameAr },
+            uiLang,
+            activeExploreMap.name,
+          ),
+          activeGameName,
         )
       : t.noMapTitle;
 
@@ -1640,6 +1677,35 @@ export default function App() {
                   }}
                 />
               ) : activeExploreMap && resolvedExploreMapConfig ? (
+                resolvedExploreMapConfig.sourceType === 'iframe_embed' &&
+                !isBlockedExternalEmbedSite(resolvedExploreMapConfig.sourceUrl || '') &&
+                !iframeBypassedByMapKey[activeExploreMapKey] ? (
+                  <IframeMapWorkspace
+                    key={`iframe:${activeExploreMapKey}:${exploreRefreshNonce}`}
+                    mapConfig={resolvedExploreMapConfig}
+                    lang={uiLang}
+                    user={user}
+                    onRequestSignIn={handleSignIn}
+                    focusRequest={exploreFocusRequest}
+                    onMarkersChange={setActiveExploreMarkers}
+                    activeGame={activeGame}
+                    themeTokens={activeTheme}
+                    exploreUi={activeExploreUi}
+                    onUpdateExploreUi={handleUpdateExploreUi}
+                    onQuickShowAll={handleExploreQuickShowAll}
+                    onQuickMapOnly={handleExploreQuickMapOnly}
+                    onQuickRestoreDefault={handleExploreQuickRestoreDefault}
+                    onSelectPlatformLang={handleSelectLang}
+                    hasPortalTabs={!focusMode}
+                    onFailoverToInteractive={() => {
+                      if (!activeExploreMapKey) return;
+                      setIframeBypassedByMapKey((prev) => ({
+                        ...prev,
+                        [activeExploreMapKey]: true,
+                      }));
+                    }}
+                  />
+                ) : (
                   <CommunityExploreMap
                     key={`${resolvedExploreMapConfig.gameId}:${resolvedExploreMapConfig.mapId}:${resolvedExploreMapConfig.updatedAtMs || 0}:${exploreRefreshNonce}`}
                     mapConfig={resolvedExploreMapConfig}
@@ -1665,6 +1731,13 @@ export default function App() {
                     onToggleFocusMode={handleToggleFocusMode}
                     globalAppConfig={globalAppConfig}
                     isOwner={isOwner}
+                    onEscalateToEmbed={(embedUrl) => {
+                      if (!activeExploreMapKey || isBlockedExternalEmbedSite(embedUrl)) return;
+                      setEscalatedEmbedByMapKey((prev) => ({
+                        ...prev,
+                        [activeExploreMapKey]: embedUrl,
+                      }));
+                    }}
                     onViewportChange={({ centerX, centerZ, zoom }) => {
                       syncSessionToUrl({
                         inWorkspace: !showLanding,
@@ -1677,6 +1750,7 @@ export default function App() {
                       });
                     }}
                   />
+                )
               ) : (
                 <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-[#070b11]">
                   <div className="max-w-5xl mx-auto space-y-4">

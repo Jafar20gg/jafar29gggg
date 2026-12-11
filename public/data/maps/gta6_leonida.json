@@ -8,14 +8,28 @@
     "name": "Leonida",
     "nameAr": "ليونيدا",
     "dataFile": "./data/maps/gta6_leonida.json",
-    "dataFiles": ["./data/maps/gta6_leonida.json"],
+    "dataFiles": [
+      "./data/maps/gta6_leonida.json"
+    ],
     "sourceType": "image_url",
     "imageUrl": "./assets/leonida_map_web.jpg",
     "sourceUrl": "./assets/leonida_map_web.jpg",
     "backupSources": [
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/urban_grid.jpg", "label": "Atlas Urban Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/previews/hero_maps.jpg", "label": "Leonida Aerial Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/previews/vice_city.jpg", "label": "Vice Beach Preview Backup" }
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/gta6_leonida.svg",
+        "label": "Layer Mirror B"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/gta6_leonida_topo.svg",
+        "label": "Layer Mirror C"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/gta6_leonida_night.svg",
+        "label": "Layer Mirror D"
+      }
     ],
     "coordWidth": 5775,
     "coordHeight": 7900,

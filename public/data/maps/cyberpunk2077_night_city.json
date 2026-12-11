@@ -8,14 +8,28 @@
     "name": "Night City & Dogtown",
     "nameAr": "نايت سيتي ودوغتاون",
     "dataFile": "./data/maps/cyberpunk2077_night_city.json",
-    "dataFiles": ["./data/maps/cyberpunk2077_night_city.json"],
+    "dataFiles": [
+      "./data/maps/cyberpunk2077_night_city.json"
+    ],
     "sourceType": "image_url",
-    "imageUrl": "./assets/maps/urban_grid.jpg",
-    "sourceUrl": "./assets/maps/urban_grid.jpg",
+    "imageUrl": "./assets/maps/cyberpunk_night_city.svg",
+    "sourceUrl": "./assets/maps/cyberpunk_night_city.svg",
     "backupSources": [
-      { "sourceType": "image_url", "sourceUrl": "./assets/leonida_map_web.jpg", "label": "Night City District Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/previews/vice_city.jpg", "label": "Neon Metro Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/items/item_rare_vehicle.jpg", "label": "Badlands Garage Backup" }
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/cyberpunk_night_city_topo.svg",
+        "label": "Layer Mirror B"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/cyberpunk_night_city_night.svg",
+        "label": "Layer Mirror C"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/cyberpunk_night_city_grid.svg",
+        "label": "Layer Mirror D"
+      }
     ],
     "coordWidth": 8000,
     "coordHeight": 6000,
@@ -136,7 +150,12 @@
       "mapId": "night_city",
       "title": "مسار السيارات المجانية الخارقة في نايت سيتي",
       "description": "جمع Caliburn و Type-66 Hoon المسلحة وأسرار Dogtown في جولة واحدة.",
-      "markerIds": ["cp_quadra_kenblock", "cp_konpeki_satori", "cp_dogtown_relic", "cp_murkmobile_caliburn"],
+      "markerIds": [
+        "cp_quadra_kenblock",
+        "cp_konpeki_satori",
+        "cp_dogtown_relic",
+        "cp_murkmobile_caliburn"
+      ],
       "authorUid": "seed_netrunner",
       "authorName": "Night City Fixer",
       "createdAtMs": 1764805250000,

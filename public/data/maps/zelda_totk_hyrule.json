@@ -8,14 +8,28 @@
     "name": "Hyrule, Sky & Depths",
     "nameAr": "هايرول والسماء والأعماق",
     "dataFile": "./data/maps/zelda_totk_hyrule.json",
-    "dataFiles": ["./data/maps/zelda_totk_hyrule.json"],
+    "dataFiles": [
+      "./data/maps/zelda_totk_hyrule.json"
+    ],
     "sourceType": "image_url",
-    "imageUrl": "./assets/maps/elden_lands_between.jpg",
-    "sourceUrl": "./assets/maps/elden_lands_between.jpg",
+    "imageUrl": "./assets/maps/zelda_hyrule.svg",
+    "sourceUrl": "./assets/maps/zelda_hyrule.svg",
     "backupSources": [
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/medieval_continent.jpg", "label": "Hyrule Surface Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/maps/elden_shadow_realm.jpg", "label": "Depths Zone Backup" },
-      { "sourceType": "image_url", "sourceUrl": "./assets/items/item_mystery_anomaly.jpg", "label": "Zonai Shrine Backup" }
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/zelda_hyrule_topo.svg",
+        "label": "Layer Mirror B"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/zelda_hyrule_night.svg",
+        "label": "Layer Mirror C"
+      },
+      {
+        "sourceType": "image_url",
+        "sourceUrl": "./assets/maps/zelda_hyrule_grid.svg",
+        "label": "Layer Mirror D"
+      }
     ],
     "coordWidth": 8000,
     "coordHeight": 8000,
@@ -115,7 +129,12 @@
       "mapId": "hyrule",
       "title": "مسار البناء التلقائي وعتاد القصر",
       "description": "فتح قدرة Autobuild في الأعماق ثم جمع عتاد قصر هايرول والحصان العملاق.",
-      "markerIds": ["totk_hyrule_castle_bow", "totk_autobuild_mine", "totk_hoverbike_blueprint", "totk_giant_stallion"],
+      "markerIds": [
+        "totk_hyrule_castle_bow",
+        "totk_autobuild_mine",
+        "totk_hoverbike_blueprint",
+        "totk_giant_stallion"
+      ],
       "authorUid": "seed_hyrule_sage",
       "authorName": "Zonai Engineer",
       "createdAtMs": 1764806200000,
