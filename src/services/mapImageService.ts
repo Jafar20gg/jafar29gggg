@@ -89,15 +89,26 @@ export function sanitizeInternalOrDirectUrl(
     };
   }
 
+  const isRootRelativeAsset =
+    allowRelative &&
+    (trimmed.startsWith('/assets/') ||
+      trimmed.startsWith('/maps/') ||
+      trimmed.startsWith('/data/'));
+
   const isRelative =
     allowRelative &&
     (trimmed.startsWith('./') ||
       trimmed.startsWith('maps/') ||
       trimmed.startsWith('assets/') ||
-      trimmed.startsWith('data/'));
+      trimmed.startsWith('data/') ||
+      isRootRelativeAsset);
 
   if (isRelative) {
-    const normalized = trimmed.startsWith('./') ? trimmed : `./${trimmed}`;
+    const normalized = trimmed.startsWith('./')
+      ? trimmed
+      : trimmed.startsWith('/')
+        ? `.${trimmed}`
+        : `./${trimmed}`;
     return { valid: true, normalized, wasRedirectWrapper: unwrapped.wasRedirectWrapper };
   }
 
