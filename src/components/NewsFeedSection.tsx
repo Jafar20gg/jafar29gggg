@@ -17,6 +17,12 @@ import {
   pickLocalizedText,
 } from '../i18n/platformI18n';
 import { resolveRelativeAssetUrl } from '../services/staticDataService';
+import {
+  GameNewsCategory,
+  getFeedCategoryLabel,
+  mapPlatformNewsCategoryToFeed,
+  sanitizeNewsHeadline,
+} from '../services/multiGameNewsFeed';
 
 interface NewsFeedSectionProps {
   items: GameNewsItem[];
@@ -40,6 +46,7 @@ export const NewsFeedSection: React.FC<NewsFeedSectionProps> = ({
   const JumpArrow = isRtl ? ArrowLeft : ArrowRight;
 
   const [gameFilter, setGameFilter] = useState<string>('all');
+  const [categoryFilter, setCategoryFilter] = useState<GameNewsCategory | 'all'>('all');
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [activeBriefItem, setActiveBriefItem] = useState<GameNewsItem | null>(null);
 
@@ -50,12 +57,20 @@ export const NewsFeedSection: React.FC<NewsFeedSectionProps> = ({
 
   const visibleItems = useMemo(() => {
     const effectiveFilter = fixedGameId || gameFilter;
-    const filtered =
-      effectiveFilter === 'all'
-        ? items
-        : items.filter((n) => n.gameId === effectiveFilter);
+    const filtered = items.filter((n) => {
+      if (effectiveFilter !== 'all' && n.gameId !== effectiveFilter) return false;
+      if (categoryFilter !== 'all') {
+        const feedCat = mapPlatformNewsCategoryToFeed(
+          n.category,
+          `${n.title?.en || ''} ${n.title?.ar || ''} ${n.summary?.en || ''}`,
+          n.feedCategory,
+        );
+        if (feedCat !== categoryFilter) return false;
+      }
+      return true;
+    });
     return variant === 'hub' ? filtered.slice(0, 4) : filtered.slice(0, 6);
-  }, [items, gameFilter, fixedGameId, variant]);
+  }, [items, gameFilter, categoryFilter, fixedGameId, variant]);
 
   const filterGames = useMemo(() => {
     const presentIds = new Set(items.map((i) => i.gameId));
@@ -90,32 +105,51 @@ export const NewsFeedSection: React.FC<NewsFeedSectionProps> = ({
         </div>
 
         {!fixedGameId && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-            <button
-              type="button"
-              onClick={() => setGameFilter('all')}
-              className={`min-h-[32px] px-2.5 rounded-lg text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                gameFilter === 'all'
-                  ? 'bg-amber-400 text-slate-950 border-amber-300'
-                  : 'bg-slate-900/70 text-slate-300 border-white/10 hover:border-white/25'
-              }`}
-            >
-              {t.newsAllGames}
-            </button>
-            {filterGames.map((g) => (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+              {(['all', 'updates', 'fixes', 'events', 'general'] as const).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`min-h-[32px] px-2.5 rounded-lg text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    categoryFilter === cat
+                      ? 'bg-sky-400 text-slate-950 border-sky-300'
+                      : 'bg-slate-900/70 text-slate-300 border-white/10 hover:border-white/25'
+                  }`}
+                >
+                  {getFeedCategoryLabel(cat, locale)}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
               <button
-                key={g.id}
                 type="button"
-                onClick={() => setGameFilter(g.id)}
+                onClick={() => setGameFilter('all')}
                 className={`min-h-[32px] px-2.5 rounded-lg text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  gameFilter === g.id
+                  gameFilter === 'all'
                     ? 'bg-amber-400 text-slate-950 border-amber-300'
                     : 'bg-slate-900/70 text-slate-300 border-white/10 hover:border-white/25'
                 }`}
               >
-                {isRtl ? g.nameAr : g.shortName || g.name}
+                {t.newsAllGames}
               </button>
-            ))}
+              {filterGames.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setGameFilter(g.id)}
+                  className={`min-h-[32px] px-2.5 rounded-lg text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    gameFilter === g.id
+                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                      : 'bg-slate-900/70 text-slate-300 border-white/10 hover:border-white/25'
+                  }`}
+                >
+                  {isRtl ? g.nameAr : g.shortName || g.name}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -136,9 +170,19 @@ export const NewsFeedSection: React.FC<NewsFeedSectionProps> = ({
           {visibleItems.map((item) => {
             const game = gameById[item.gameId];
             const accent = game?.accentColor || '#fbbf24';
-            const gameTitle = game ? (isRtl ? game.nameAr : game.shortName || game.name) : item.gameId;
-            const titleText = pickLocalizedText(item.title, locale);
-            const catLabel = getNewsCategoryLabel(item.category, locale);
+            const gameTitle = game
+              ? isRtl
+                ? game.nameAr
+                : game.shortName || game.name
+              : item.gameId === 'general'
+                ? isRtl
+                  ? 'أخبار عامة'
+                  : 'Gaming News'
+                : item.gameId;
+            const titleText = sanitizeNewsHeadline(pickLocalizedText(item.title, locale));
+            const catLabel = item.feedCategory
+              ? getFeedCategoryLabel(item.feedCategory, locale)
+              : getNewsCategoryLabel(item.category, locale);
             const dateLabel = formatNewsDate(item.publishedAt, locale);
             const resolvedThumb =
               item.imageUrl && !failedImages[item.id]
@@ -286,7 +330,7 @@ export const NewsFeedSection: React.FC<NewsFeedSectionProps> = ({
                     )}
                   </div>
                   <h3 className="text-base sm:text-lg font-bold text-white leading-snug">
-                    {pickLocalizedText(activeBriefItem.title, locale)}
+                    {sanitizeNewsHeadline(pickLocalizedText(activeBriefItem.title, locale))}
                   </h3>
                 </div>
 
@@ -302,7 +346,7 @@ export const NewsFeedSection: React.FC<NewsFeedSectionProps> = ({
 
               {pickLocalizedText(activeBriefItem.summary, locale) && (
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed rounded-xl bg-slate-950/70 border border-white/10 p-3">
-                  {pickLocalizedText(activeBriefItem.summary, locale)}
+                  {sanitizeNewsHeadline(pickLocalizedText(activeBriefItem.summary, locale))}
                 </p>
               )}
 

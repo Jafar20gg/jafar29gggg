@@ -14,7 +14,7 @@ import { resolveRelativeAssetUrl } from '../services/staticDataService';
 import { AdBannerBar } from './AdBannerBar';
 import { LanguageSelector } from './LanguageSelector';
 import { NewsFeedSection } from './NewsFeedSection';
-import { NewsHeadlinesTicker } from './NewsHeadlinesTicker';
+import { GameNewsTickerBar } from './GameNewsTickerBar';
 import { PWAInstallButton } from './PWAStatusBar';
 import {
   AtlasLogoMark2039,
@@ -198,12 +198,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       {/* Main Content */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10 pb-24">
-        {/* Compact Auto-Scrolling Brief News Headlines */}
+        {/* Multi-Game Category News Ticker Bar (Updates, Fixes, Events, General) */}
         {cfg.sections.landingNews && (
-          <NewsHeadlinesTicker
-            items={newsItems}
+          <GameNewsTickerBar
+            lang={lang}
+            newsItems={newsItems}
             games={games}
-            locale={lang}
             onOpenGame={onQuickJumpGame}
           />
         )}

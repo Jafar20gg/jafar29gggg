@@ -4,6 +4,12 @@ import { callSingleKeyByProvider } from './aiProviderRouter';
 import { publishRepoFilesAtomically } from './githubSyncService';
 import type { SecretMarker } from './silentMapImporter';
 import { normalizeNewsItem } from './staticDataService';
+import {
+  mapFeedCategoryToPlatformNewsCategory,
+  mergeIncomingGameNews,
+  normalizeFeedNewsCategory,
+  sanitizeNewsHeadline,
+} from './multiGameNewsFeed';
 import { recordExternalAiActivity } from './aiWorkspaceService';
 import {
   runChannelWithServerFallback,
@@ -15,10 +21,23 @@ const GEMINI_FREE_MODEL = 'gemini-2.5-flash';
 export interface ShortNewsHeadline {
   id: string;
   gameId: string;
+  gameName?: string;
   headlineAr: string;
   headlineEn: string;
+  headlineFr?: string;
+  headlineEs?: string;
+  headlineTr?: string;
+  headlineRu?: string;
   publishedAt: string;
-  category: 'update' | 'secret_found' | 'vehicle_drop' | 'patch';
+  category:
+    | 'updates'
+    | 'fixes'
+    | 'events'
+    | 'general'
+    | 'update'
+    | 'secret_found'
+    | 'vehicle_drop'
+    | 'patch';
 }
 
 export interface GitHubPatCheckResult {
@@ -181,7 +200,7 @@ export async function autoVerifyPlayerMarker(
 }
 
 /**
- * Generates compact, headline-only news items across games (no external redirect URLs).
+ * Generates compact, multi-game, multi-category headline-only news items (no external redirect URLs).
  */
 export async function fetchShortNewsHeadlines(
   geminiKey: string,
@@ -192,10 +211,15 @@ export async function fetchShortNewsHeadlines(
   const today = new Date().toISOString().slice(0, 10);
 
   const promptText = [
-    `Generate 6 crisp, 1-line gaming map update headlines (secrets, treasures, rare vehicles, map patches).`,
-    `Target games: ${targetIds.join(', ') || 'gta6, rdr2, elden_ring, cyberpunk2077'}.`,
-    `Rules: headline-only (max 85 characters), ZERO URLs or outbound links, return Arabic (headlineAr) and English (headlineEn).`,
-    `Return valid JSON: {"headlines": [{"gameId":"...","headlineAr":"...","headlineEn":"...","category":"update|secret_found|vehicle_drop|patch"}]}.`,
+    `Generate 6 crisp, 1-line multi-game gaming news headlines covering diverse topics (NOT restricted to map secrets):`,
+    `- updates: new patches, features, or content updates (e.g. GTA 6, open-world & action titles)`,
+    `- fixes: bug fixes, crash/glitch solutions, frame-rate & stability improvements`,
+    `- events: seasonal events, limited-time missions, rewards & community challenges`,
+    `- general: general PC/console gaming, GPU driver & platform news (use gameId "general" when platform-wide)`,
+    `Target games: ${targetIds.join(', ') || 'gta6, rdr2, elden_ring, cyberpunk2077, general'}. Never include arma_reforger.`,
+    `Rules: headline-only (max 88 characters per language), ZERO URLs, zero google.com/url or outbound links.`,
+    `Provide concise 1-line translations in headlineAr (Arabic), headlineEn (English), headlineEs (Spanish), headlineFr (French), headlineRu (Russian).`,
+    `Return valid JSON: {"headlines": [{"gameId":"...","gameName":"...","headlineAr":"...","headlineEn":"...","headlineEs":"...","headlineFr":"...","headlineRu":"...","category":"updates|fixes|events|general"}]}.`,
   ].join('\n');
 
   const { result, accountUsed } = await runChannelWithServerFallback('news_publish', promptText, {
@@ -213,11 +237,15 @@ export async function fetchShortNewsHeadlines(
             type: Type.OBJECT,
             properties: {
               gameId: { type: Type.STRING },
+              gameName: { type: Type.STRING },
               headlineAr: { type: Type.STRING },
               headlineEn: { type: Type.STRING },
+              headlineEs: { type: Type.STRING },
+              headlineFr: { type: Type.STRING },
+              headlineRu: { type: Type.STRING },
               category: {
                 type: Type.STRING,
-                enum: ['update', 'secret_found', 'vehicle_drop', 'patch'],
+                enum: ['updates', 'fixes', 'events', 'general', 'update', 'secret_found', 'vehicle_drop', 'patch'],
               },
             },
             required: ['gameId', 'headlineAr', 'headlineEn', 'category'],
@@ -231,34 +259,59 @@ export async function fetchShortNewsHeadlines(
   const parsed = JSON.parse(stripJsonCodeFence(result || '{}')) as {
     headlines?: Array<{
       gameId?: string;
+      gameName?: string;
       headlineAr?: string;
       headlineEn?: string;
+      headlineEs?: string;
+      headlineFr?: string;
+      headlineTr?: string;
+      headlineRu?: string;
       category?: ShortNewsHeadline['category'];
     }>;
   };
 
   const rows = Array.isArray(parsed.headlines) ? parsed.headlines : [];
-  const items = rows
+  const items: ShortNewsHeadline[] = rows
     .slice(0, 8)
-    .filter((r) => Boolean(r && (r.headlineEn?.trim() || r.headlineAr?.trim())))
-    .map((r, idx) => ({
-      id: `hl_${Date.now().toString(36)}_${idx}`,
-      gameId: (r.gameId || targetIds[0] || 'gta6').trim(),
-      headlineAr: (r.headlineAr || r.headlineEn || '').trim().slice(0, 100),
-      headlineEn: (r.headlineEn || r.headlineAr || '').trim().slice(0, 100),
-      publishedAt: today,
-      category:
-        r.category === 'secret_found' ||
-        r.category === 'vehicle_drop' ||
-        r.category === 'patch'
-          ? r.category
-          : ('update' as const),
-    }));
+    .filter((r) => Boolean(r && r.gameId !== 'arma_reforger' && (r.headlineEn?.trim() || r.headlineAr?.trim())))
+    .map((r, idx) => {
+      const cleanAr = sanitizeNewsHeadline(r.headlineAr || r.headlineEn || '').slice(0, 100);
+      const cleanEn = sanitizeNewsHeadline(r.headlineEn || r.headlineAr || '').slice(0, 100);
+      const cleanEs = sanitizeNewsHeadline(r.headlineEs || '').slice(0, 100);
+      const cleanFr = sanitizeNewsHeadline(r.headlineFr || '').slice(0, 100);
+      const cleanTr = sanitizeNewsHeadline(r.headlineTr || '').slice(0, 100);
+      const cleanRu = sanitizeNewsHeadline(r.headlineRu || '').slice(0, 100);
+      const validCategories: ShortNewsHeadline['category'][] = [
+        'updates',
+        'fixes',
+        'events',
+        'general',
+        'update',
+        'secret_found',
+        'vehicle_drop',
+        'patch',
+      ];
+      return {
+        id: `hl_${Date.now().toString(36)}_${idx}`,
+        gameId: (r.gameId || targetIds[0] || 'gta6').trim(),
+        ...(r.gameName?.trim() ? { gameName: sanitizeNewsHeadline(r.gameName).slice(0, 60) } : {}),
+        headlineAr: cleanAr || cleanEn,
+        headlineEn: cleanEn || cleanAr,
+        ...(cleanEs ? { headlineEs: cleanEs } : {}),
+        ...(cleanFr ? { headlineFr: cleanFr } : {}),
+        ...(cleanTr ? { headlineTr: cleanTr } : {}),
+        ...(cleanRu ? { headlineRu: cleanRu } : {}),
+        publishedAt: today,
+        category: validCategories.includes(r.category as ShortNewsHeadline['category'])
+          ? (r.category as ShortNewsHeadline['category'])
+          : ('updates' as const),
+      };
+    });
 
   if (items.length > 0) {
     recordExternalAiActivity({
       agentChannel: 'news_publish',
-      summary: `توليد ${items.length} عنوان مختصر للأخبار (${accountUsed})`,
+      summary: `توليد ${items.length} خبر متنوع للألعاب والتحديثات (${accountUsed})`,
       content: items.map((h) => h.headlineAr).join(' · '),
       status: 'completed',
     });
@@ -272,30 +325,61 @@ function mapHeadlineCategoryToNewsCategory(
   if (cat === 'secret_found') return 'secret';
   if (cat === 'vehicle_drop') return 'promo';
   if (cat === 'patch') return 'guide';
+  if (cat === 'events') return 'event';
+  if (cat === 'general') return 'guide';
+  if (cat === 'updates' || cat === 'fixes') return mapFeedCategoryToPlatformNewsCategory(cat);
   return 'update';
 }
 
 export function shortHeadlinesToGameNewsItems(headlines: ShortNewsHeadline[]): GameNewsItem[] {
-  return headlines
-    .map((h, idx) =>
-      normalizeNewsItem(
+  const validHeadlines = headlines.filter((h) => h && h.gameId !== 'arma_reforger');
+  const feedItems = validHeadlines.map((h, idx) => {
+    const cleanAr = sanitizeNewsHeadline(h.headlineAr || h.headlineEn || '');
+    const cleanEn = sanitizeNewsHeadline(h.headlineEn || h.headlineAr || '');
+    const cleanFr = sanitizeNewsHeadline(h.headlineFr || '') || cleanEn;
+    const cleanEs = sanitizeNewsHeadline(h.headlineEs || '') || cleanEn;
+    const cleanTr = sanitizeNewsHeadline(h.headlineTr || '') || cleanEn;
+    const cleanRu = sanitizeNewsHeadline(h.headlineRu || '') || cleanEn;
+    const feedCat = normalizeFeedNewsCategory(h.category);
+
+    return {
+      feedItem: {
+        id: h.id || `mgn_${Date.now().toString(36)}_${idx}`,
+        gameId: h.gameId || 'general',
+        gameName: sanitizeNewsHeadline(h.gameName || h.gameId || 'Gaming News'),
+        category: feedCat,
+        headline: {
+          ar: cleanAr,
+          en: cleanEn,
+          fr: cleanFr,
+          es: cleanEs,
+          tr: cleanTr,
+          ru: cleanRu,
+        },
+        updatedAt: h.publishedAt || new Date().toISOString(),
+        aiGenerated: true,
+      },
+      platformItem: normalizeNewsItem(
         {
           id: h.id,
           gameId: h.gameId,
           category: mapHeadlineCategoryToNewsCategory(h.category),
+          feedCategory: feedCat,
           title: {
-            ar: h.headlineAr,
-            en: h.headlineEn,
-            fr: h.headlineEn,
-            es: h.headlineEn,
-            tr: h.headlineEn,
+            ar: cleanAr,
+            en: cleanEn,
+            fr: cleanFr,
+            es: cleanEs,
+            tr: cleanTr,
+            ru: cleanRu,
           },
           summary: {
-            ar: h.headlineAr,
-            en: h.headlineEn,
-            fr: h.headlineEn,
-            es: h.headlineEn,
-            tr: h.headlineEn,
+            ar: cleanAr,
+            en: cleanEn,
+            fr: cleanFr,
+            es: cleanEs,
+            tr: cleanTr,
+            ru: cleanRu,
           },
           publishedAt: h.publishedAt,
           aiGenerated: true,
@@ -303,7 +387,16 @@ export function shortHeadlinesToGameNewsItems(headlines: ShortNewsHeadline[]): G
         },
         idx,
       ),
-    )
+    };
+  });
+
+  const validFeed = feedItems.map((x) => x.feedItem).filter((f) => f.headline.en || f.headline.ar);
+  if (validFeed.length > 0) {
+    mergeIncomingGameNews(validFeed);
+  }
+
+  return feedItems
+    .map((x) => x.platformItem)
     .filter((item): item is GameNewsItem => Boolean(item));
 }
 

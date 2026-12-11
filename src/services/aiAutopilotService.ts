@@ -835,10 +835,15 @@ export async function runFullSiteAutopilotCycle(
       newsCandidates.length > 0
         ? newsCandidates
         : [{ id: 'auto_fallback', accountName: 'الاحتياط التلقائي', apiKey: params.apiKeyOverride || '', channel: 'news_publish' as const }];
-    const targetIds = params.games
-      .filter((g) => g.mode !== 'tactical_fcs')
-      .map((g) => g.id)
-      .slice(0, 6);
+    const targetIds = Array.from(
+      new Set([
+        ...params.games
+          .filter((g) => g.mode !== 'tactical_fcs')
+          .map((g) => g.id)
+          .slice(0, 5),
+        'general',
+      ]),
+    );
 
     for (const cand of loopCandidates) {
       try {

@@ -624,7 +624,9 @@ export interface PlatformSearchResult {
 
 export type NewsCategory = 'update' | 'event' | 'promo' | 'secret' | 'guide';
 
-export type LocalizedTextMap = Partial<Record<PlatformLocale, string>> & {
+export type MultiGameFeedCategory = 'updates' | 'fixes' | 'events' | 'general';
+
+export type LocalizedTextMap = Partial<Record<PlatformLocale | 'ru', string>> & {
   en: string;
   ar: string;
 };
@@ -633,6 +635,7 @@ export interface GameNewsItem {
   id: string;
   gameId: string;
   category: NewsCategory;
+  feedCategory?: MultiGameFeedCategory;
   title: LocalizedTextMap;
   summary: LocalizedTextMap;
   imageUrl?: string;

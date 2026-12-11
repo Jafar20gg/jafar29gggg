@@ -7,6 +7,12 @@ import {
   NewsCategory,
 } from '../types';
 import { sanitizeBackupSources } from './mapImageService';
+import {
+  mapPlatformNewsCategoryToFeed,
+  mergeIncomingGameNews,
+  normalizeFeedNewsCategory,
+  sanitizeNewsHeadline,
+} from './multiGameNewsFeed';
 import { normalizeNewsItem } from './staticDataService';
 import { recordExternalAiActivity } from './aiWorkspaceService';
 import {
@@ -556,13 +562,14 @@ export async function generateGameNewsWithGemini(
   const today = new Date().toISOString().slice(0, 10);
 
   const promptText = [
-    `You are an editorial assistant for an interactive game-maps platform.`,
-    `Create ${count} crisp, headline-only game news/update items for "${params.gameName}" (gameId: "${params.gameId}").`,
-    `Topic / Focus: ${params.topicPrompt || 'Recent secret locations, treasures, rare vehicles/mounts, and player map guides.'}`,
+    `You are an editorial assistant for a multi-game news & interactive atlas platform.`,
+    `Create ${count} crisp, diverse game news/update items for "${params.gameName}" (gameId: "${params.gameId}").`,
+    `Topic / Focus: ${params.topicPrompt || 'Latest game updates & patches, bug/crash/performance fixes, seasonal events & community challenges, and general gaming/hardware news (NOT limited to secret map spots).'}`,
     `Date: ${today}.`,
-    `Translate EVERY title and summary accurately into ALL 5 languages: ar (Arabic), en (English), fr (French), es (Spanish), tr (Turkish).`,
-    `Keep titles under 70 characters (punchy headline style) and summaries as a single compact brief note under 95 characters (no long articles). Strictly omit linkUrl and never include external URLs.`,
-    `Return valid JSON matching {"items": [{"category": "update|event|promo|secret|guide", "title": {"ar":"","en":"","fr":"","es":"","tr":""}, "summary": {"ar":"","en":"","fr":"","es":"","tr":""}}]}.`,
+    `Translate EVERY title and summary accurately into ALL 6 languages: ar (Arabic), en (English), fr (French), es (Spanish), tr (Turkish), ru (Russian).`,
+    `Keep titles under 75 characters (punchy 1-line headline style) and summaries as a single compact brief note under 105 characters. Strictly omit linkUrl and NEVER include external URLs or google.com/url.`,
+    `Classify feedCategory accurately as one of: "updates" | "fixes" | "events" | "general".`,
+    `Return valid JSON matching {"items": [{"category": "update|event|promo|secret|guide", "feedCategory": "updates|fixes|events|general", "title": {"ar":"","en":"","fr":"","es":"","tr":"","ru":""}, "summary": {"ar":"","en":"","fr":"","es":"","tr":"","ru":""}}]}.`,
   ].join('\n');
 
   const { result, accountUsed } = await runChannelWithServerFallback('news_publish', promptText, {
@@ -583,6 +590,10 @@ export async function generateGameNewsWithGemini(
                 type: Type.STRING,
                 enum: ['update', 'event', 'promo', 'secret', 'guide'],
               },
+              feedCategory: {
+                type: Type.STRING,
+                enum: ['updates', 'fixes', 'events', 'general'],
+              },
               title: {
                 type: Type.OBJECT,
                 properties: {
@@ -591,8 +602,9 @@ export async function generateGameNewsWithGemini(
                   fr: { type: Type.STRING },
                   es: { type: Type.STRING },
                   tr: { type: Type.STRING },
+                  ru: { type: Type.STRING },
                 },
-                required: ['ar', 'en', 'fr', 'es', 'tr'],
+                required: ['ar', 'en', 'fr', 'es', 'tr', 'ru'],
               },
               summary: {
                 type: Type.OBJECT,
@@ -602,11 +614,12 @@ export async function generateGameNewsWithGemini(
                   fr: { type: Type.STRING },
                   es: { type: Type.STRING },
                   tr: { type: Type.STRING },
+                  ru: { type: Type.STRING },
                 },
-                required: ['ar', 'en', 'fr', 'es', 'tr'],
+                required: ['ar', 'en', 'fr', 'es', 'tr', 'ru'],
               },
             },
-            required: ['category', 'title', 'summary'],
+            required: ['category', 'feedCategory', 'title', 'summary'],
           },
         },
       },
@@ -624,13 +637,34 @@ export async function generateGameNewsWithGemini(
     const category = ALLOWED_NEWS_CATS.includes(raw.category as NewsCategory)
       ? (raw.category as NewsCategory)
       : 'update';
+    const rawTitle = (raw.title || {}) as Record<string, string | undefined>;
+    const rawSummary = (raw.summary || {}) as Record<string, string | undefined>;
+    const resolvedFeedCategory = raw.feedCategory
+      ? normalizeFeedNewsCategory(raw.feedCategory)
+      : mapPlatformNewsCategoryToFeed(category, `${rawTitle.en || ''} ${rawTitle.ar || ''}`);
+
     const item = normalizeNewsItem(
       {
         id: `ai_${params.gameId}_${Date.now().toString(36)}_${idx}`,
         gameId: params.gameId,
         category,
-        title: raw.title as GameNewsItem['title'],
-        summary: raw.summary as GameNewsItem['summary'],
+        feedCategory: resolvedFeedCategory,
+        title: {
+          ar: sanitizeNewsHeadline(rawTitle.ar || rawTitle.en || ''),
+          en: sanitizeNewsHeadline(rawTitle.en || rawTitle.ar || ''),
+          fr: sanitizeNewsHeadline(rawTitle.fr || rawTitle.en || ''),
+          es: sanitizeNewsHeadline(rawTitle.es || rawTitle.en || ''),
+          tr: sanitizeNewsHeadline(rawTitle.tr || rawTitle.en || ''),
+          ru: sanitizeNewsHeadline(rawTitle.ru || rawTitle.en || ''),
+        },
+        summary: {
+          ar: sanitizeNewsHeadline(rawSummary.ar || rawSummary.en || ''),
+          en: sanitizeNewsHeadline(rawSummary.en || rawSummary.ar || ''),
+          fr: sanitizeNewsHeadline(rawSummary.fr || rawSummary.en || ''),
+          es: sanitizeNewsHeadline(rawSummary.es || rawSummary.en || ''),
+          tr: sanitizeNewsHeadline(rawSummary.tr || rawSummary.en || ''),
+          ru: sanitizeNewsHeadline(rawSummary.ru || rawSummary.en || ''),
+        },
         publishedAt: today,
         aiGenerated: true,
         sourceScope: 'local',
@@ -643,9 +677,25 @@ export async function generateGameNewsWithGemini(
   if (out.length === 0) {
     throw new Error('Gemini returned no valid news items.');
   }
+
+  if (params.gameId !== 'arma_reforger') {
+    mergeIncomingGameNews(
+      out.map((item) => ({
+        id: item.id,
+        gameId: item.gameId,
+        gameName: sanitizeNewsHeadline(params.gameName || item.gameId),
+        category: item.feedCategory || mapPlatformNewsCategoryToFeed(item.category, item.title.en),
+        headline: item.title,
+        summary: item.summary,
+        updatedAt: today,
+        aiGenerated: true,
+      })),
+    );
+  }
+
   recordExternalAiActivity({
     agentChannel: 'news_publish',
-    summary: `نشر ${out.length} خبر بـ 5 لغات للعبة ${params.gameName} (${accountUsed})`,
+    summary: `نشر ${out.length} خبر بـ 6 لغات للعبة ${params.gameName} (${accountUsed})`,
     content: out.map((x) => x.title.ar || x.title.en).join(' · '),
     status: 'completed',
   });

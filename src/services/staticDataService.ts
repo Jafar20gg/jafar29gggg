@@ -40,6 +40,7 @@ import {
   recordProviderSuccess,
 } from './multiSourceService';
 import { sanitizeInternalOrDirectUrl } from './mapImageService';
+import { normalizeFeedNewsCategory, sanitizeNewsHeadline } from './multiGameNewsFeed';
 import {
   fetchGameMapPackage,
   importAndMergeGameSecrets,
@@ -1137,6 +1138,7 @@ export function sanitizeDirectLinkUrl(rawUrl: unknown): string {
   if (typeof rawUrl !== 'string') return '';
   const trimmed = rawUrl.trim();
   if (!trimmed) return '';
+  if (/google\.com\/url/i.test(trimmed)) return '';
   const checked = sanitizeInternalOrDirectUrl(trimmed, { allowHttp: true, allowRelative: false });
   return checked.valid ? checked.normalized.slice(0, 1000) : '';
 }
@@ -1449,12 +1451,21 @@ const VALID_NEWS_CATEGORIES: readonly NewsCategory[] = [
 
 function normalizeLocalizedMap(raw: unknown, fallbackStr = ''): LocalizedTextMap {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const en = typeof obj.en === 'string' && obj.en.trim() ? obj.en.trim().slice(0, 500) : fallbackStr;
-  const ar = typeof obj.ar === 'string' && obj.ar.trim() ? obj.ar.trim().slice(0, 500) : en;
+  const cleanText = (val: unknown) =>
+    typeof val === 'string' && val.trim()
+      ? sanitizeNewsHeadline(val).slice(0, 500)
+      : '';
+  const en = cleanText(obj.en) || sanitizeNewsHeadline(fallbackStr).slice(0, 500);
+  const ar = cleanText(obj.ar) || en;
   const out: LocalizedTextMap = { en, ar };
-  if (typeof obj.fr === 'string' && obj.fr.trim()) out.fr = obj.fr.trim().slice(0, 500);
-  if (typeof obj.es === 'string' && obj.es.trim()) out.es = obj.es.trim().slice(0, 500);
-  if (typeof obj.tr === 'string' && obj.tr.trim()) out.tr = obj.tr.trim().slice(0, 500);
+  const fr = cleanText(obj.fr);
+  const es = cleanText(obj.es);
+  const tr = cleanText(obj.tr);
+  const ru = cleanText(obj.ru);
+  if (fr) out.fr = fr;
+  if (es) out.es = es;
+  if (tr) out.tr = tr;
+  if (ru) out.ru = ru;
   return out;
 }
 
@@ -1482,6 +1493,7 @@ export function normalizeNewsItem(raw: Partial<GameNewsItem>, idx = 0): GameNews
         : `news_${Date.now().toString(36)}_${idx}`,
     gameId: typeof raw.gameId === 'string' && raw.gameId.trim() ? raw.gameId.trim().slice(0, 40) : 'gta6',
     category,
+    ...(raw.feedCategory ? { feedCategory: normalizeFeedNewsCategory(raw.feedCategory) } : {}),
     title,
     summary,
     ...(safeImageUrl ? { imageUrl: safeImageUrl } : {}),
