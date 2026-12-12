@@ -17,9 +17,15 @@
       "bounds": [[0, 0], [6000, 8000]]
     },
     {
-      "id": "backup-medieval-continent",
+      "id": "backup-rdr2-atlas",
       "type": "image_overlay",
-      "url": "./assets/maps/medieval_continent.jpg",
+      "url": "./assets/maps/rdr2_world_atlas.svg",
+      "bounds": [[0, 0], [6000, 8000]]
+    },
+    {
+      "id": "backup-rdr2-topo",
+      "type": "image_overlay",
+      "url": "./assets/maps/rdr2_world_topo.svg",
       "bounds": [[0, 0], [6000, 8000]]
     }
   ],

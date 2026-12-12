@@ -13,14 +13,20 @@
     {
       "id": "primary-night-city",
       "type": "image_overlay",
-      "url": "./assets/maps/urban_grid.jpg",
-      "bounds": [[0, 0], [8000, 8000]]
+      "url": "./assets/maps/cyberpunk_night_city.svg",
+      "bounds": [[0, 0], [6000, 8000]]
     },
     {
-      "id": "backup-leonida-grid",
+      "id": "backup-night-city-topo",
       "type": "image_overlay",
-      "url": "./assets/leonida_map_web.jpg",
-      "bounds": [[0, 0], [8000, 8000]]
+      "url": "./assets/maps/cyberpunk_night_city_topo.svg",
+      "bounds": [[0, 0], [6000, 8000]]
+    },
+    {
+      "id": "backup-night-city-night",
+      "type": "image_overlay",
+      "url": "./assets/maps/cyberpunk_night_city_night.svg",
+      "bounds": [[0, 0], [6000, 8000]]
     }
   ],
   "secretDataFeeds": [],

@@ -90,6 +90,7 @@ import {
   buildMapProxyUrl,
   buildOrderedRuntimeMapCandidates,
   getDefaultSameGameMapAsset,
+  isStaticGitHubPagesHost,
   resolveBestMapSourceWithFallback,
   sanitizeVisitorMapTitle,
   validateMarkerImageUrl,
@@ -1007,7 +1008,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
             if (cancelled) return;
             clearStallWatchdog();
             recordProviderFailure(activeOverlayUrl);
-            if (!proxyAttempted) {
+            if (!proxyAttempted && !isStaticGitHubPagesHost()) {
               const proxyUrl = buildMapProxyUrl(activeOverlayUrl);
               if (proxyUrl) {
                 proxyAttempted = true;
@@ -1028,6 +1029,11 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           };
 
           overlay.on('load', () => {
+            const el = overlay.getElement();
+            if (el && el.naturalWidth === 0) {
+              handleOverlayError();
+              return;
+            }
             settledCurrentOverlay = true;
             clearStallWatchdog();
             recordProviderSuccess(activeOverlayUrl);

@@ -7,6 +7,7 @@ import {
 import {
   buildMapProxyUrl,
   getDefaultSameGameMapAsset,
+  isStaticGitHubPagesHost,
   sanitizeVisitorMapTitle,
   unwrapGoogleRedirectUrl,
 } from '../services/mapImageService';
@@ -44,7 +45,7 @@ export function buildUnifiedMapImageAttempts(
       id,
       name,
       directUrl: unwrapped,
-      proxyUrl: buildMapProxyUrl(unwrapped),
+      proxyUrl: isStaticGitHubPagesHost() ? '' : buildMapProxyUrl(unwrapped),
       isFallback,
     });
   };
@@ -231,7 +232,7 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
   }, [mapData.coordWidth, mapData.coordHeight, mapData.markers]);
 
   const handleImageError = () => {
-    if (!tryingProxy && activeSource?.proxyUrl) {
+    if (!tryingProxy && !isStaticGitHubPagesHost() && activeSource?.proxyUrl) {
       setTryingProxy(true);
       setImageBroken(false);
       return;
@@ -518,6 +519,11 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
               loading="lazy"
               decoding="async"
               referrerPolicy="no-referrer"
+              onLoad={(e) => {
+                if (e.currentTarget.naturalWidth === 0) {
+                  handleImageError();
+                }
+              }}
               onError={handleImageError}
               draggable={false}
               className="h-full w-full object-cover opacity-85"

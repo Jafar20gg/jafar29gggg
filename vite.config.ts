@@ -58,9 +58,10 @@ export default defineConfig(({ command }) => {
           runtimeCaching: [
             {
               urlPattern: /\/data\/.*\.json$/i,
-              handler: 'StaleWhileRevalidate',
+              handler: 'NetworkFirst',
               options: {
                 cacheName: 'atlas-json-feeds',
+                networkTimeoutSeconds: 3,
                 expiration: {
                   maxEntries: 60,
                   maxAgeSeconds: 60 * 60 * 24 * 7,

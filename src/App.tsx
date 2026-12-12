@@ -136,6 +136,8 @@ import { SpatialQuickDock } from './components/SpatialQuickDock';
 import {
   getDefaultSameGameMapAsset,
   isBlockedExternalEmbedSite,
+  normalizePortableAssetPath,
+  sanitizeBackupSources,
   sanitizeVisitorMapTitle,
 } from './services/mapImageService';
 import {
@@ -598,7 +600,10 @@ export default function App() {
   }, [localCustomMaps, cloudMaps]);
 
   const mergedGames = useMemo<GameDefinition[]>(() => {
-    const baseList = staticGames && staticGames.length > 0 ? staticGames : GAMES_REGISTRY;
+    const baseList =
+      staticGames && staticGames.length > 0
+        ? [...GAMES_REGISTRY, ...staticGames]
+        : GAMES_REGISTRY;
     const byId = new Map<string, GameDefinition>();
 
     const mergeGameEntry = (incoming: GameDefinition) => {
@@ -629,10 +634,16 @@ export default function App() {
     localCustomGames.forEach(mergeGameEntry);
     cloudGames.forEach(mergeGameEntry);
 
+    const isGenericPlaceholderMapUrl = (url: string) =>
+      /\/(urban_grid|medieval_continent)\.(jpg|jpeg|png|webp)$/i.test(url.trim());
+
     const combined = Array.from(byId.values()).map((game) => {
       if (game.mode === 'tactical_fcs') return game;
       const mapById = new Map<string, ExploreMapConfig>();
-      const pushMap = (m: ExploreMapConfig) => {
+      const pushMap = (rawMap: ExploreMapConfig) => {
+        const sanitized = sanitizeExploreMapConfig(rawMap);
+        if (!sanitized) return;
+        const m = sanitized;
         const canonMapId = canonicalizeMapId(game.id, m.mapId, m.name);
         const isGta6Leonida = game.id === 'gta6' && canonMapId === 'leonida';
         const prev = mapById.get(canonMapId);
@@ -644,18 +655,42 @@ export default function App() {
             ...(isGta6Leonida ? { name: 'Leonida', nameAr: 'ليونيدا' } : {}),
           });
         } else {
-          const backups = [
-            ...(prev.backupSources || []),
-            ...(m.backupSources || []),
-            ...(m.sourceUrl && m.sourceUrl !== prev.sourceUrl
-              ? [{ sourceType: m.sourceType === 'xyz_tiles' ? ('xyz_tiles' as const) : ('image_url' as const), sourceUrl: m.sourceUrl, label: m.name }]
+          const prevUrl = normalizePortableAssetPath(prev.sourceUrl || prev.imageUrl);
+          const nextUrl = normalizePortableAssetPath(m.sourceUrl || m.imageUrl);
+          const shouldPromoteIncoming =
+            m.isCustom === true &&
+            (m.sourceType === 'uploaded_image' || !isGenericPlaceholderMapUrl(nextUrl)) &&
+            nextUrl !== prevUrl;
+
+          const primary = shouldPromoteIncoming ? m : prev;
+          const secondary = shouldPromoteIncoming ? prev : m;
+          const secondaryUrl = normalizePortableAssetPath(secondary.sourceUrl || secondary.imageUrl);
+          const primaryUrl = normalizePortableAssetPath(primary.sourceUrl || primary.imageUrl);
+
+          const rawBackups = [
+            ...(primary.backupSources || []),
+            ...(secondary.backupSources || []),
+            ...(secondaryUrl &&
+            secondaryUrl !== primaryUrl &&
+            !isGenericPlaceholderMapUrl(secondaryUrl)
+              ? [
+                  {
+                    sourceType:
+                      secondary.sourceType === 'xyz_tiles'
+                        ? ('xyz_tiles' as const)
+                        : ('image_url' as const),
+                    sourceUrl: secondaryUrl,
+                    label: secondary.name,
+                  },
+                ]
               : []),
-          ].filter(
-            (b, idx, arr) =>
-              b?.sourceUrl && arr.findIndex((x) => x.sourceUrl === b.sourceUrl) === idx,
-          );
+          ];
+          const backups = sanitizeBackupSources(rawBackups, game.id);
+
           mapById.set(canonMapId, {
-            ...prev,
+            ...primary,
+            gameId: game.id,
+            mapId: canonMapId,
             ...(isGta6Leonida ? { name: 'Leonida', nameAr: 'ليونيدا' } : {}),
             ...(backups.length > 0 ? { backupSources: backups } : {}),
           });

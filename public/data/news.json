@@ -1,7 +1,100 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T11:18:39.564Z",
+  "updatedAt": "2026-12-12T11:30:10.068Z",
   "items": [
+    {
+      "id": "news_gta6_perf_update_2026",
+      "gameId": "gta6",
+      "category": "update",
+      "feedCategory": "updates",
+      "title": {
+        "en": "GTA 6 Update: Performance Optimization & Dynamic Lighting Improvements",
+        "ar": "تحديث GTA 6 الجديد: تحسين الأداء وثبات الإطارات والإضاءة في ليونيدا",
+        "fr": "Mise à jour GTA 6 : optimisation des performances et éclairage dynamique",
+        "es": "Actualización de GTA 6: mejoras de rendimiento e iluminación dinámica",
+        "tr": "GTA 6 Güncellemesi: Performans ve Dinamik Işık İyileştirmeleri",
+        "ru": "Обновление GTA 6: оптимизация производительности и динамическое освещение"
+      },
+      "summary": {
+        "en": "Latest update boosts frame pacing in dense Vice City districts and cuts loading times.",
+        "ar": "التحديث يرفع ثبات الإطارات في المناطق المزدحمة ويقلل أوقات الانتقال داخل ليونيدا.",
+        "fr": "La mise à jour stabilise les FPS à Vice City et accélère les temps de chargement.",
+        "es": "El parche estabiliza los FPS en Vice City y reduce los tiempos de carga.",
+        "tr": "Yama Vice City bölgelerinde kare hızını dengeler ve yükleme süresini kısaltır.",
+        "ru": "Патч стабилизирует FPS в плотных районах Вайс-Сити и ускоряет загрузки."
+      },
+      "publishedAt": "2026-12-11",
+      "pinned": true
+    },
+    {
+      "id": "news_general_gpu_drivers_fix",
+      "gameId": "general",
+      "category": "guide",
+      "feedCategory": "general",
+      "title": {
+        "en": "PC & Console Hardware: New GPU Driver Boosts Open-World Ray-Tracing FPS",
+        "ar": "أخبار المنصات والعتاد: تعريف جديد يرفع أداء الألعاب المفتوحة وتقليل التقطيع",
+        "fr": "Matériel PC & Console : nouveau pilote GPU pour plus de FPS en monde ouvert",
+        "es": "Hardware PC y Consola: nuevo driver GPU mejora FPS en mundos abiertos",
+        "tr": "PC ve Konsol Haberleri: Yeni GPU Sürücüsü Açık Dünya FPS Değerlerini Artırdı",
+        "ru": "ПК и консоли: новый драйвер GPU повышает FPS в играх с открытым миром"
+      },
+      "summary": {
+        "en": "Reduces shader stutter and improves latency across major open-world releases.",
+        "ar": "يقلل تقطيع الشيدر ويحسن سرعة الاستجابة في أحدث ألعاب العالم المفتوح.",
+        "fr": "Réduit les saccades de shaders et améliore la réactivité dans les jeux récents.",
+        "es": "Reduce tirones de shaders y mejora la latencia en lanzamientos recientes.",
+        "tr": "Gölgelendirici takılmalarını azaltır ve güncel oyunlarda tepki süresini iyileştirir.",
+        "ru": "Снижает статтеры шейдеров и улучшает отклик в современных играх."
+      },
+      "publishedAt": "2026-12-11",
+      "pinned": true
+    },
+    {
+      "id": "news_gta6_leonida_6regions",
+      "gameId": "gta6",
+      "category": "secret",
+      "feedCategory": "general",
+      "title": {
+        "en": "GTA 6: Neon Hypercar Spawns & All 6 Leonida Region Vaults Live",
+        "ar": "GTA 6: أماكن السيارات الخارقة ومخابئ ليونيدا الست الآن على الخريطة",
+        "fr": "GTA 6 : Hypercars néon et coffres des 6 régions de Leonida en ligne",
+        "es": "GTA 6: Hiperdeportivos y bóvedas en las 6 regiones de Leonida",
+        "tr": "GTA 6: Neon Süper Araç Noktaları ve 6 Leonida Bölge Kasası Yayında"
+      },
+      "summary": {
+        "en": "Includes Vice City exotic spawn, Grassrivers airboat, Keys sunken yacht & Kalaga bunker.",
+        "ar": "نقطة السيارة المصفحة في Vice City، القارب الهوائي في Grassrivers، وملجأ جبل كالاغا.",
+        "fr": "Inclut le garage Vice City, l’hydroglisseur Grassrivers et le bunker du mont Kalaga.",
+        "es": "Incluye aparición nocturna en Vice City, hidrodeslizador y búnker del monte Kalaga.",
+        "tr": "Vice City gece garajı, Grassrivers teknesi ve Mount Kalaga sığınağı haritada."
+      },
+      "imageUrl": "./assets/items/item_rare_vehicle.jpg",
+      "publishedAt": "2026-12-07",
+      "pinned": true
+    },
+    {
+      "id": "news_cyberpunk_hypercars_dogtown",
+      "gameId": "cyberpunk2077",
+      "category": "update",
+      "title": {
+        "en": "Cyberpunk 2077: Free Caliburn & Type-66 Hoon Locations Mapped",
+        "ar": "Cyberpunk 2077: خريطة سيارات البادلاندز المجانية ونقاط Relic في دوغتاون",
+        "fr": "Cyberpunk 2077 : Voitures gratuites Caliburn et Type-66 Hoon cartographiées",
+        "es": "Cyberpunk 2077: Ubicación de los coches gratis Caliburn y Type-66 Hoon",
+        "tr": "Cyberpunk 2077: Ücretsiz Caliburn ve Type-66 Hoon Konumları Eklendi"
+      },
+      "summary": {
+        "en": "Badlands tunnel hypercar, Watson weaponized Hoon car, and Dogtown Relic terminals.",
+        "ar": "أسرع سيارة مجانية في النفق الصحراوي مع محطات Relic السرية داخل Dogtown.",
+        "fr": "Hypercar du tunnel des Badlands, Hoon armée à Watson et terminaux Relic à Dogtown.",
+        "es": "Hiperdeportivo del túnel, coche armado Type-66 Hoon y terminales Relic en Dogtown.",
+        "tr": "Badlands tünelindeki ücretsiz hiper araç ve Dogtown Relic terminalleri."
+      },
+      "imageUrl": "./assets/items/item_secret_bunker.jpg",
+      "publishedAt": "2026-12-07",
+      "pinned": true
+    },
     {
       "id": "hl_mxkbkt8z_0",
       "gameId": "gta6",
@@ -129,48 +222,50 @@
       "aiGenerated": true
     },
     {
-      "id": "news_gta6_leonida_6regions",
-      "gameId": "gta6",
-      "category": "secret",
+      "id": "news_rdr2_winter_event",
+      "gameId": "rdr2",
+      "category": "event",
+      "feedCategory": "events",
       "title": {
-        "en": "GTA 6: Neon Hypercar Spawns & All 6 Leonida Region Vaults Live",
-        "ar": "GTA 6: أماكن السيارات الخارقة ومخابئ ليونيدا الست الآن على الخريطة",
-        "fr": "GTA 6 : Hypercars néon et coffres des 6 régions de Leonida en ligne",
-        "es": "GTA 6: Hiperdeportivos y bóvedas en las 6 regiones de Leonida",
-        "tr": "GTA 6: Neon Süper Araç Noktaları ve 6 Leonida Bölge Kasası Yayında"
+        "en": "Red Dead Redemption 2: Seasonal Winter Event & Double Bounty Rewards Live",
+        "ar": "RDR2: انطلاق الفعالية الشتوية ومضاعفة مكافآت المهام الأسبوعية",
+        "fr": "RDR2 : événement hivernal et récompenses doublées en ligne",
+        "es": "RDR2: evento invernal de temporada y recompensas dobles disponibles",
+        "tr": "RDR2: Kış Sezonu Etkinliği ve Çift Ödül Görevleri Başladı",
+        "ru": "RDR2: стартовало зимнее событие с двойными наградами за задания"
       },
       "summary": {
-        "en": "Includes Vice City exotic spawn, Grassrivers airboat, Keys sunken yacht & Kalaga bunker.",
-        "ar": "نقطة السيارة المصفحة في Vice City، القارب الهوائي في Grassrivers، وملجأ جبل كالاغا.",
-        "fr": "Inclut le garage Vice City, l’hydroglisseur Grassrivers et le bunker du mont Kalaga.",
-        "es": "Incluye aparición nocturna en Vice City, hidrodeslizador y búnker del monte Kalaga.",
-        "tr": "Vice City gece garajı, Grassrivers teknesi ve Mount Kalaga sığınağı haritada."
+        "en": "Limited-time winter bounties, festive camp upgrades, and weekly posse bonuses.",
+        "ar": "مهام صيد محدودة الوقت ومكافآت جماعية أسبوعية وتحديات موسمية للاعبين.",
+        "fr": "Primes limitées d'hiver, bonus de camp et défis coopératifs hebdomadaires.",
+        "es": "Recompensas invernales por tiempo limitado y bonificaciones semanales.",
+        "tr": "Sınırlı süreli kış görevleri ve haftalık ekip bonusları aktif.",
+        "ru": "Временные зимние заказы и еженедельные бонусы для отрядов."
       },
-      "imageUrl": "./assets/items/item_rare_vehicle.jpg",
-      "publishedAt": "2026-12-07",
-      "pinned": true
+      "publishedAt": "2026-12-10"
     },
     {
-      "id": "news_cyberpunk_hypercars_dogtown",
-      "gameId": "cyberpunk2077",
+      "id": "news_elden_ring_crash_fix",
+      "gameId": "elden_ring",
       "category": "update",
+      "feedCategory": "fixes",
       "title": {
-        "en": "Cyberpunk 2077: Free Caliburn & Type-66 Hoon Locations Mapped",
-        "ar": "Cyberpunk 2077: خريطة سيارات البادلاندز المجانية ونقاط Relic في دوغتاون",
-        "fr": "Cyberpunk 2077 : Voitures gratuites Caliburn et Type-66 Hoon cartographiées",
-        "es": "Cyberpunk 2077: Ubicación de los coches gratis Caliburn y Type-66 Hoon",
-        "tr": "Cyberpunk 2077: Ücretsiz Caliburn ve Type-66 Hoon Konumları Eklendi"
+        "en": "Elden Ring Hotfix: Resolves Co-op Disconnects & Save-Sync Crashes",
+        "ar": "إصلاح مشاكل Elden Ring: معالجة فصل الاتصال الجماعي وأعطال الحفظ",
+        "fr": "Correctif Elden Ring : résolution des déconnexions coop et crashs de sauvegarde",
+        "es": "Parche Elden Ring: corrige desconexiones cooperativas y cierres al guardar",
+        "tr": "Elden Ring Düzeltmesi: Eşli Bağlantı Kopmaları ve Kayıt Çökmeleri Giderildi",
+        "ru": "Хотфикс Elden Ring: исправлены разрывы кооператива и вылеты сохранений"
       },
       "summary": {
-        "en": "Badlands tunnel hypercar, Watson weaponized Hoon car, and Dogtown Relic terminals.",
-        "ar": "أسرع سيارة مجانية في النفق الصحراوي مع محطات Relic السرية داخل Dogtown.",
-        "fr": "Hypercar du tunnel des Badlands, Hoon armée à Watson et terminaux Relic à Dogtown.",
-        "es": "Hiperdeportivo del túnel, coche armado Type-66 Hoon y terminales Relic en Dogtown.",
-        "tr": "Badlands tünelindeki ücretsiz hiper araç ve Dogtown Relic terminalleri."
+        "en": "Stabilizes multiplayer summoning and prevents rare frame drops during boss transitions.",
+        "ar": "يعالج مشاكل استقرار الاتصال في اللعب الجماعي ويمنع هبوط الإطارات المفاجئ.",
+        "fr": "Stabilise l'invocation multijoueur et évite les chutes de FPS en combat.",
+        "es": "Estabiliza la invocación cooperativa y evita caídas de FPS en jefes.",
+        "tr": "Çok oyunculu bağlantıyı dengeler ve boss savaşlarındaki ani FPS düşüşlerini önler.",
+        "ru": "Стабилизирует призыв в кооперативе и убирает просадки FPS на боссах."
       },
-      "imageUrl": "./assets/items/item_secret_bunker.jpg",
-      "publishedAt": "2026-12-07",
-      "pinned": true
+      "publishedAt": "2026-12-10"
     },
     {
       "id": "ai_gta6_mxf29e3o_0",
@@ -626,78 +721,6 @@
         "ar": "إصلاح فجوات الخريطة وتحسين الأداء العام"
       },
       "publishedAt": "2026-12-08",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxelvdfc_4",
-      "gameId": "witcher3",
-      "category": "secret",
-      "title": {
-        "en": "Rare ancient treasure found buried under ruins",
-        "ar": "العثور على كنز أثري مدفون تحت الأنقاض"
-      },
-      "summary": {
-        "en": "Rare ancient treasure found buried under ruins",
-        "ar": "العثور على كنز أثري مدفون تحت الأنقاض"
-      },
-      "publishedAt": "2026-12-08",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxelvdfc_5",
-      "gameId": "cyberpunk2077",
-      "category": "promo",
-      "title": {
-        "en": "Armored transport vehicle dropped in Night City",
-        "ar": "وصول مركبة النقل المصفحة إلى منطقة نايت سيتي"
-      },
-      "summary": {
-        "en": "Armored transport vehicle dropped in Night City",
-        "ar": "وصول مركبة النقل المصفحة إلى منطقة نايت سيتي"
-      },
-      "publishedAt": "2026-12-08",
-      "aiGenerated": true
-    },
-    {
-      "id": "ai_gta6_mxdrbw0k_0",
-      "gameId": "gta6",
-      "category": "secret",
-      "title": {
-        "en": "Hidden Leonida Swamp Vault Holds Rare Classic Supercar",
-        "ar": "قبو سري في مستنقعات ليونيدا يخبئ سيارة خارقة نادرة",
-        "fr": "Un coffre caché dans les marais abrite une supercar rare",
-        "es": "Bóveda oculta en el pantano guarda un superdeportivo raro",
-        "tr": "Leonida Bataklığındaki Gizli Kasada Nadir Süper Araba"
-      },
-      "summary": {
-        "en": "Explore the flooded bunker east of Vice City to unlock the custom retro coupe.",
-        "ar": "استكشف المخبأ المغمور شرق فايس سيتي لفتح السيارة الكلاسيكية المعدلة.",
-        "fr": "Explorez le bunker inondé à l'est de Vice City pour débloquer ce coupé rétro.",
-        "es": "Explora el búnker inundado al este de Vice City para obtener este coupé retro.",
-        "tr": "Özel retro coupe'yi açmak için Vice City'nin doğusundaki sığınağı keşfedin."
-      },
-      "publishedAt": "2026-12-07",
-      "aiGenerated": true
-    },
-    {
-      "id": "ai_gta6_mxdrbw0k_1",
-      "gameId": "gta6",
-      "category": "guide",
-      "title": {
-        "en": "Interactive Map Guide: All 25 Coastal Treasure Stashes",
-        "ar": "دليل الخريطة التفاعلية: جميع مخابئ الكنوز الساحلية الـ 25",
-        "fr": "Guide de la carte : Les 25 trésors côtiers localisés",
-        "es": "Guía del mapa: Los 25 tesoros costeros ocultos",
-        "tr": "Etkileşimli Harita Rehberi: Tüm 25 Kıyı Hazine Noktası"
-      },
-      "summary": {
-        "en": "Pinpoint every submerged chest and hidden reef route across the Keys.",
-        "ar": "حدد موقع كل صندوق مغمور ومسار شعاب مخفي عبر جزر كيز.",
-        "fr": "Repérez chaque coffre immergé et récif caché à travers les Keys.",
-        "es": "Ubica cada cofre sumergido y ruta de arrecife secreta en los Cayos.",
-        "tr": "Keys bölgesindeki tüm batık sandıkları ve gizli resif rotalarını bulun."
-      },
-      "publishedAt": "2026-12-07",
       "aiGenerated": true
     }
   ]

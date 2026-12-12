@@ -13,6 +13,12 @@ import {
   recordProviderFailure,
   recordProviderSuccess,
 } from './multiSourceService';
+import {
+  isBlockedExternalEmbedSite,
+  isCrossGameLeakageUrl,
+  normalizePortableAssetPath,
+  validateExternalMapUrl,
+} from './mapImageService';
 
 export interface MapSource {
   id: string;
@@ -306,14 +312,30 @@ export function secretMarkerToSecretGuide(
   };
 }
 
-export function packageMapSourcesToBackups(sources: MapSource[]): MapBackupSource[] {
-  return sources
-    .filter((s) => Boolean(s && s.url))
-    .map((s) => ({
-      sourceType: s.type === 'xyz_tiles' ? 'xyz_tiles' : 'image_url',
-      sourceUrl: s.url,
+export function packageMapSourcesToBackups(
+  sources: MapSource[],
+  gameId?: string,
+): MapBackupSource[] {
+  const out: MapBackupSource[] = [];
+  const seen = new Set<string>();
+  for (const s of sources) {
+    if (!s || !s.url) continue;
+    const isXyz = s.type === 'xyz_tiles';
+    const check = validateExternalMapUrl(s.url, isXyz);
+    if (!check.valid || !check.normalized) continue;
+    const normalized = normalizePortableAssetPath(check.normalized);
+    if (isBlockedExternalEmbedSite(normalized)) continue;
+    if (isCrossGameLeakageUrl(gameId || '', normalized)) continue;
+    const key = `${isXyz ? 'xyz_tiles' : 'image_url'}:${normalized}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      sourceType: isXyz ? 'xyz_tiles' : 'image_url',
+      sourceUrl: normalized,
       label: s.id,
-    }));
+    });
+  }
+  return out;
 }
 
 export async function fetchGameMapPackage(
@@ -358,12 +380,14 @@ export function mergePackageIntoMapConfig(
   if (!pkg || pkg.gameId !== mapConfig.gameId || !Array.isArray(pkg.mapSources) || pkg.mapSources.length === 0) {
     return mapConfig;
   }
-  const extraBackups = packageMapSourcesToBackups(pkg.mapSources);
+  const extraBackups = packageMapSourcesToBackups(pkg.mapSources, mapConfig.gameId);
   const seen = new Set<string>(
-    [mapConfig.sourceUrl, mapConfig.imageUrl].filter((u): u is string => typeof u === 'string' && u.length > 0),
+    [mapConfig.sourceUrl, mapConfig.imageUrl]
+      .filter((u): u is string => typeof u === 'string' && u.length > 0)
+      .map((u) => normalizePortableAssetPath(u)),
   );
   const existingBackups = Array.isArray(mapConfig.backupSources) ? mapConfig.backupSources : [];
-  existingBackups.forEach((b) => seen.add(b.sourceUrl));
+  existingBackups.forEach((b) => seen.add(normalizePortableAssetPath(b.sourceUrl)));
   const appended = extraBackups.filter((b) => !seen.has(b.sourceUrl));
   if (appended.length === 0) return mapConfig;
   return {

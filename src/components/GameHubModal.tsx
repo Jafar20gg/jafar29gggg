@@ -24,6 +24,7 @@ import {
 import { getPlatformText, isRtlLocale } from '../i18n/platformI18n';
 import { getMarkerVerificationStatus, canonicalizeMapId } from '../services/gameIsolation';
 import { getThemeCssVariables, resolveGameTheme } from '../services/gameThemeService';
+import { sanitizeVisitorMapTitle } from '../services/mapImageService';
 import {
   fetchMultiSourceMapFeeds,
   loadVisitorMarkers,
@@ -454,7 +455,12 @@ export const GameHubModal: React.FC<GameHubModalProps> = ({
                               ) : (
                                 <ImageIcon className="w-3.5 h-3.5 shrink-0" />
                               )}
-                              <span>{isRtl ? m.nameAr : m.name}</span>
+                              <span>
+                                {sanitizeVisitorMapTitle(
+                                  isRtl ? m.nameAr : m.name,
+                                  isRtl ? game.nameAr : game.name,
+                                )}
+                              </span>
                             </button>
                           );
                         })}

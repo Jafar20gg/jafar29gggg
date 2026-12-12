@@ -515,7 +515,63 @@ export async function prepareMarkerThumbnailImage(file: File): Promise<string> {
   }
 }
 
-export function sanitizeBackupSources(rawList: unknown): MapBackupSource[] {
+const CROSS_GAME_ASSET_OWNER_RULES: ReadonlyArray<{ token: string; ownerGameId: string }> = [
+  { token: 'elden_lands_between', ownerGameId: 'elden_ring' },
+  { token: 'elden_shadow_realm', ownerGameId: 'elden_ring' },
+  { token: 'rdr2_world', ownerGameId: 'rdr2' },
+  { token: 'leonida_map_web', ownerGameId: 'gta6' },
+  { token: 'gta6_leonida', ownerGameId: 'gta6' },
+  { token: 'leonida_world', ownerGameId: 'gta6' },
+  { token: 'zelda_hyrule', ownerGameId: 'zelda_totk' },
+  { token: 'cyberpunk_night_city', ownerGameId: 'cyberpunk2077' },
+  { token: 'gtav_los_santos', ownerGameId: 'gtav' },
+  { token: 'gta_sa_san_andreas', ownerGameId: 'gta_sa' },
+  { token: 'witcher3_continent', ownerGameId: 'witcher3' },
+  { token: 'skyrim_tamriel', ownerGameId: 'skyrim' },
+  { token: 'dayz_chernarus', ownerGameId: 'dayz' },
+  { token: 'rust_island', ownerGameId: 'rust' },
+  { token: 'starfield_systems', ownerGameId: 'starfield' },
+  { token: 'tsushima_island', ownerGameId: 'ghost_of_tsushima' },
+  { token: 'minecraft_overworld', ownerGameId: 'minecraft' },
+  { token: 'ac_world', ownerGameId: 'assassins_creed' },
+];
+
+export function normalizePortableAssetPath(rawUrl: string): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (
+    trimmed.startsWith('/assets/') ||
+    trimmed.startsWith('/maps/') ||
+    trimmed.startsWith('/data/')
+  ) {
+    return `.${trimmed}`;
+  }
+  if (
+    trimmed.startsWith('assets/') ||
+    trimmed.startsWith('maps/') ||
+    trimmed.startsWith('data/')
+  ) {
+    return `./${trimmed}`;
+  }
+  return trimmed;
+}
+
+export function isCrossGameLeakageUrl(gameId: string, rawUrl: string): boolean {
+  const lower = (rawUrl || '').trim().toLowerCase();
+  if (!lower) return false;
+  if (lower.includes('assets/items/') || lower.includes('assets/previews/')) {
+    return true;
+  }
+  const normalizedGame = (gameId || '').trim().toLowerCase();
+  for (const rule of CROSS_GAME_ASSET_OWNER_RULES) {
+    if (lower.includes(rule.token) && normalizedGame && normalizedGame !== rule.ownerGameId) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function sanitizeBackupSources(rawList: unknown, gameId?: string): MapBackupSource[] {
   if (!Array.isArray(rawList)) return [];
   const out: MapBackupSource[] = [];
   const seen = new Set<string>();
@@ -536,20 +592,22 @@ export function sanitizeBackupSources(rawList: unknown): MapBackupSource[] {
         : validateExternalMapUrl(rawUrl, kind === 'xyz_tiles');
 
     if (!check.valid || !check.normalized) continue;
-    if (isBlockedExternalEmbedSite(check.normalized)) continue;
+    const normalized = normalizePortableAssetPath(check.normalized);
+    if (isBlockedExternalEmbedSite(normalized)) continue;
+    if (isCrossGameLeakageUrl(gameId || '', normalized)) continue;
     if (kind === 'iframe_embed') {
       // Blocked or unverified HTML portals are stripped from automatic backups
-      if (/^https?:\/\/[^/]+\/?(#.*)?$/i.test(check.normalized) && !check.normalized.includes('embed')) {
+      if (/^https?:\/\/[^/]+\/?(#.*)?$/i.test(normalized) && !normalized.includes('embed')) {
         continue;
       }
     }
-    const dedupKey = `${kind}:${check.normalized}`;
+    const dedupKey = `${kind}:${normalized}`;
     if (seen.has(dedupKey)) continue;
     seen.add(dedupKey);
 
     out.push({
       sourceType: kind,
-      sourceUrl: check.normalized,
+      sourceUrl: normalized,
       ...(typeof candidate.label === 'string' && candidate.label.trim()
         ? { label: candidate.label.trim().slice(0, 60) }
         : {}),
@@ -885,7 +943,7 @@ export function probeImageDimensions(
   });
 }
 
-function isStaticGitHubPagesHost(): boolean {
+export function isStaticGitHubPagesHost(): boolean {
   try {
     if (typeof window === 'undefined' || !window.location) return false;
     const h = (window.location.hostname || '').toLowerCase();

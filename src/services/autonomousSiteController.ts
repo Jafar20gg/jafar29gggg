@@ -25,6 +25,7 @@ import { canonicalizeGameId, canonicalizeMapId } from './gameIsolation';
 import {
   getDefaultSameGameMapAsset,
   isBlockedExternalEmbedSite,
+  isCrossGameLeakageUrl,
   probeAndVerifyMapSource,
   sanitizeBackupSources,
   sanitizeInternalOrDirectUrl,
@@ -145,8 +146,8 @@ function sanitizePackageSources(
       label: typeof s.id === 'string' && s.id.trim() ? s.id.trim().slice(0, 40) : `src_${idx + 1}`,
     }));
 
-  const sanitized = sanitizeBackupSources(candidateUrls).filter(
-    (b) => !isBlockedExternalEmbedSite(b.sourceUrl),
+  const sanitized = sanitizeBackupSources(candidateUrls, gameId).filter(
+    (b) => !isBlockedExternalEmbedSite(b.sourceUrl) && !isCrossGameLeakageUrl(gameId, b.sourceUrl),
   );
   const localFallbackUrl = getDefaultSameGameMapAsset(gameId, undefined, fallbackGenre);
 
@@ -318,7 +319,7 @@ export async function autoImportCompleteGame(params: {
     `1. معرف اللعبة gameId بالإنجليزية بحروف صغيرة (a-z, 0-9, _).`,
     `2. عنوان اللعبة بالعربية (ar) والإنجليزية (en) ووصف مختصر لكل لغة.`,
     `3. لون الثيم (accent hex) وتصنيف genre (open_world أو action_rpg أو survival_classic).`,
-    `4. مصفوفة mapSources من 2 إلى 3 مصادر صور مباشرة (png/jpg/webp) أو بلاطات XYZ أو مسارات ./assets/maps/urban_grid.jpg أو ./assets/maps/medieval_continent.jpg — يُمنع تماماً إرجاع روابط مواقع تضمين مثل mapgenie.io أو ign.com أو map.gtadb.org أو صفحات HTML.`,
+    `4. مصفوفة mapSources من 2 إلى 3 مصادر صور مباشرة (png/jpg/webp) أو بلاطات XYZ مخصصة للعبة نفسها — يُمنع تماماً إرجاع روابط مواقع تضمين مثل mapgenie.io أو ign.com أو map.gtadb.org أو صفحات HTML أو مسارات مصغرات المعاينة.`,
     `5. مصفوفة markers تضم 12 إلى 16 نقطة دقيقة تغطي الأماكن السرية (secret_location)، الكنوز (treasure)، والمركبات/العتاد النادر (rare_vehicle) بإحداثيات x و y بين 250 و 7800 مع عنوان وشرح واضح بالعربية والإنجليزية وتصنيف specialty (بدون روابط في العناوين).`,
   ].join('\n');
 

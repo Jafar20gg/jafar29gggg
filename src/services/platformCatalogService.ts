@@ -69,6 +69,7 @@ import {
   getCachedMapBlobUrl,
   getDefaultSameGameMapAsset,
   isBlockedExternalEmbedSite,
+  normalizePortableAssetPath,
   PreparedUploadedImage,
   reassembleChunksToObjectUrl,
   sanitizeBackupSources,
@@ -752,6 +753,8 @@ export function buildStaticGamesCatalogJson(
       descriptionAr: g.descriptionAr || '',
       accentColor: g.accentColor || (g.mode === 'tactical_fcs' ? '#38bdf8' : '#fbbf24'),
       ...(g.themePreset ? { themePreset: g.themePreset } : {}),
+      ...(g.genre ? { genre: g.genre } : {}),
+      ...(g.releaseYear ? { releaseYear: g.releaseYear } : {}),
       sortOrder: idx,
       isBuiltIn: Boolean(g.isBuiltIn),
       mode: g.mode,
@@ -759,28 +762,40 @@ export function buildStaticGamesCatalogJson(
       ...(g.secrets && g.secrets.length > 0 ? { secrets: g.secrets } : {}),
       ...(g.maps
         ? {
-            maps: g.maps.map((m) => ({
-              gameId: m.gameId,
-              mapId: m.mapId,
-              name: m.name,
-              nameAr: m.nameAr,
-              dataFile: getStaticMapJsonPath(m.gameId, m.mapId, m.dataFile),
-              ...(m.dataFiles && m.dataFiles.length > 0 ? { dataFiles: m.dataFiles } : {}),
-              sourceType: m.sourceType || 'image_url',
-              imageUrl: m.sourceUrl || m.imageUrl,
-              sourceUrl: m.sourceUrl || m.imageUrl,
-              ...(m.backupSources && m.backupSources.length > 0
-                ? { backupSources: sanitizeBackupSources(m.backupSources) }
-                : {}),
-              coordWidth: m.coordWidth,
-              coordHeight: m.coordHeight,
-              ...(m.minZoom !== undefined ? { minZoom: m.minZoom } : {}),
-              ...(m.maxNativeZoom !== undefined ? { maxNativeZoom: m.maxNativeZoom } : {}),
-              ...(m.maxZoom !== undefined ? { maxZoom: m.maxZoom } : {}),
-              ...(m.tileSize !== undefined ? { tileSize: m.tileSize } : {}),
-              description: m.description,
-              descriptionAr: m.descriptionAr,
-            })),
+            maps: g.maps.map((m) => {
+              const primaryImgUrl = normalizePortableAssetPath(m.sourceUrl || m.imageUrl);
+              const cleanDataFile = normalizePortableAssetPath(
+                getStaticMapJsonPath(m.gameId, m.mapId, m.dataFile),
+              );
+              const cleanDataFiles =
+                m.dataFiles && m.dataFiles.length > 0
+                  ? m.dataFiles.map((d) => normalizePortableAssetPath(d)).filter(Boolean)
+                  : undefined;
+              const cleanBackups =
+                m.backupSources && m.backupSources.length > 0
+                  ? sanitizeBackupSources(m.backupSources, m.gameId)
+                  : [];
+              return {
+                gameId: m.gameId,
+                mapId: m.mapId,
+                name: m.name,
+                nameAr: m.nameAr,
+                dataFile: cleanDataFile,
+                ...(cleanDataFiles && cleanDataFiles.length > 0 ? { dataFiles: cleanDataFiles } : {}),
+                sourceType: m.sourceType || 'image_url',
+                imageUrl: primaryImgUrl,
+                sourceUrl: primaryImgUrl,
+                ...(cleanBackups.length > 0 ? { backupSources: cleanBackups } : {}),
+                coordWidth: m.coordWidth,
+                coordHeight: m.coordHeight,
+                ...(m.minZoom !== undefined ? { minZoom: m.minZoom } : {}),
+                ...(m.maxNativeZoom !== undefined ? { maxNativeZoom: m.maxNativeZoom } : {}),
+                ...(m.maxZoom !== undefined ? { maxZoom: m.maxZoom } : {}),
+                ...(m.tileSize !== undefined ? { tileSize: m.tileSize } : {}),
+                description: m.description,
+                descriptionAr: m.descriptionAr,
+              };
+            }),
           }
         : {}),
     })),
@@ -800,6 +815,18 @@ export function buildStaticMapFileJson(
   const maxH = Math.max(100, sanitizedMap.coordHeight || 8000);
   const validMarkers = markers.filter((m) => isValidCommunityMarker(m, maxW, maxH));
   const validMarkerIds = new Set(validMarkers.map((m) => m.id));
+  const primaryImgUrl = normalizePortableAssetPath(sanitizedMap.sourceUrl || sanitizedMap.imageUrl);
+  const cleanDataFile = normalizePortableAssetPath(
+    getStaticMapJsonPath(sanitizedMap.gameId, sanitizedMap.mapId, sanitizedMap.dataFile),
+  );
+  const cleanDataFiles =
+    sanitizedMap.dataFiles && sanitizedMap.dataFiles.length > 0
+      ? sanitizedMap.dataFiles.map((d) => normalizePortableAssetPath(d)).filter(Boolean)
+      : undefined;
+  const cleanBackups =
+    sanitizedMap.backupSources && sanitizedMap.backupSources.length > 0
+      ? sanitizeBackupSources(sanitizedMap.backupSources, sanitizedMap.gameId)
+      : [];
   const payload: StaticMapFile = {
     schemaVersion: 1,
     gameId: sanitizedMap.gameId,
@@ -809,14 +836,12 @@ export function buildStaticMapFileJson(
       mapId: sanitizedMap.mapId,
       name: sanitizedMap.name,
       nameAr: sanitizedMap.nameAr,
-      dataFile: getStaticMapJsonPath(sanitizedMap.gameId, sanitizedMap.mapId, sanitizedMap.dataFile),
-      ...(sanitizedMap.dataFiles && sanitizedMap.dataFiles.length > 0 ? { dataFiles: sanitizedMap.dataFiles } : {}),
+      dataFile: cleanDataFile,
+      ...(cleanDataFiles && cleanDataFiles.length > 0 ? { dataFiles: cleanDataFiles } : {}),
       sourceType: sanitizedMap.sourceType || 'image_url',
-      imageUrl: sanitizedMap.sourceUrl || sanitizedMap.imageUrl,
-      sourceUrl: sanitizedMap.sourceUrl || sanitizedMap.imageUrl,
-      ...(sanitizedMap.backupSources && sanitizedMap.backupSources.length > 0
-        ? { backupSources: sanitizeBackupSources(sanitizedMap.backupSources) }
-        : {}),
+      imageUrl: primaryImgUrl,
+      sourceUrl: primaryImgUrl,
+      ...(cleanBackups.length > 0 ? { backupSources: cleanBackups } : {}),
       coordWidth: sanitizedMap.coordWidth,
       coordHeight: sanitizedMap.coordHeight,
       ...(sanitizedMap.minZoom !== undefined ? { minZoom: sanitizedMap.minZoom } : {}),

@@ -7,11 +7,18 @@ import {
   buildOrderedRuntimeMapCandidates,
   classifyMapSourceUrl,
   getDefaultSameGameMapAsset,
+  isCrossGameLeakageUrl,
+  isStaticGitHubPagesHost,
   probeIframeSource,
   resolveBestMapSourceWithFallback,
   sanitizeVisitorMapTitle,
 } from './mapImageService';
 import { resetAllCircuitBreakers } from './multiSourceService';
+import { buildStaticGamesCatalogJson } from './platformCatalogService';
+import { mergePackageIntoMapConfig, packageMapSourcesToBackups } from './silentMapImporter';
+import { buildStaticNewsJson } from './staticDataService';
+import { runFullSiteAutopilotCycle, saveAiAutopilotSettings } from './aiAutopilotService';
+import { saveOwnerGitHubConfig, saveOwnerGitHubToken } from './staticDataService';
 
 function normalizePublicAssetRelPath(rawUrl: string): string {
   return rawUrl
@@ -224,6 +231,182 @@ describe('Map Same-Game Isolation, Heterogeneous Multi-Source Failover & Visitor
       expect(allowed).toBe(false);
       expect(fetchMock).toHaveBeenCalled();
     } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('rejects cross-game leaks & preview/item thumbnails in silentMapImporter and preserves feedCategory & portable ./assets paths', () => {
+    expect(isCrossGameLeakageUrl('zelda_totk', './assets/maps/elden_lands_between.jpg')).toBe(true);
+    expect(isCrossGameLeakageUrl('zelda_totk', './assets/previews/hero_maps.jpg')).toBe(true);
+    expect(isCrossGameLeakageUrl('zelda_totk', './assets/maps/zelda_hyrule.svg')).toBe(false);
+
+    const backups = packageMapSourcesToBackups(
+      [
+        { id: 'bad_portal', type: 'image_overlay', url: 'https://map.gtadb.org/', bounds: [[0, 0], [8000, 8000]] },
+        { id: 'bad_thumb', type: 'image_overlay', url: './assets/previews/hero_maps.jpg', bounds: [[0, 0], [8000, 8000]] },
+        { id: 'cross_leak', type: 'image_overlay', url: './assets/maps/rdr2_world.jpg', bounds: [[0, 0], [8000, 8000]] },
+        { id: 'valid_svg', type: 'image_overlay', url: '/assets/maps/zelda_hyrule.svg', bounds: [[0, 0], [8000, 8000]] },
+      ],
+      'zelda_totk',
+    );
+    expect(backups).toHaveLength(1);
+    expect(backups[0].sourceUrl).toBe('./assets/maps/zelda_hyrule.svg');
+
+    const baseMap: ExploreMapConfig = {
+      gameId: 'zelda_totk',
+      mapId: 'hyrule',
+      name: 'Hyrule',
+      nameAr: 'هايرول',
+      description: 'Hyrule',
+      descriptionAr: 'هايرول',
+      sourceType: 'image_url',
+      sourceUrl: '/assets/maps/zelda_hyrule.svg',
+      imageUrl: '/assets/maps/zelda_hyrule.svg',
+      coordWidth: 8000,
+      coordHeight: 8000,
+    };
+    const mergedPkg = mergePackageIntoMapConfig(baseMap, {
+      gameId: 'zelda_totk',
+      title: { en: 'Zelda', ar: 'زيلدا' },
+      theme: { accent: '#fbbf24', surface: '#0b1018', cardRadius: '10px' },
+      mapSources: [
+        { id: 'leak', type: 'image_overlay', url: './assets/maps/elden_lands_between.jpg', bounds: [[0, 0], [8000, 8000]] },
+        { id: 'topo', type: 'image_overlay', url: './assets/maps/zelda_hyrule_topo.svg', bounds: [[0, 0], [8000, 8000]] },
+      ],
+      secretDataFeeds: [],
+      markers: [],
+    });
+    expect(mergedPkg.backupSources?.map((b) => b.sourceUrl)).toEqual(['./assets/maps/zelda_hyrule_topo.svg']);
+
+    const serializedCatalog = buildStaticGamesCatalogJson(GAMES_REGISTRY, ['gta6', 'arma_reforger']);
+    const parsedCatalog = JSON.parse(serializedCatalog) as { games: GameDefinition[] };
+    for (const game of parsedCatalog.games) {
+      if (game.mode === 'tactical_fcs') continue;
+      for (const m of game.maps || []) {
+        expect(Boolean(m.sourceUrl?.startsWith('/assets/'))).toBe(false);
+        expect(Boolean(m.imageUrl?.startsWith('/assets/'))).toBe(false);
+      }
+    }
+
+    const serializedNews = JSON.parse(
+      buildStaticNewsJson([
+        {
+          id: 'n1',
+          gameId: 'general',
+          category: 'update',
+          feedCategory: 'fixes',
+          title: { en: 'Patch Fix', ar: 'إصلاح التحديث' },
+          summary: { en: 'Fixes stability', ar: 'يصلح الاستقرار' },
+          publishedAt: '2026-12-12',
+          pinned: true,
+        },
+      ]),
+    ) as { items: Array<{ feedCategory?: string }> };
+    expect(serializedNews.items[0].feedCategory).toBe('fixes');
+  });
+
+  it('prevents AI Autopilot from overwriting static map markers with empty arrays when triggered with empty activeMapMarkers', async () => {
+    saveAiAutopilotSettings({
+      enabled: true,
+      autoReplyQa: false,
+      autoVerifyMarkers: false,
+      autoHealMapIssues: true,
+      autoRefreshNews: false,
+      autoSyncRepairsToGitHub: true,
+    });
+    saveOwnerGitHubConfig({
+      owner: 'Jafar20gg',
+      repo: 'jafar29gggg',
+      branch: 'main',
+      autoSyncOnSave: true,
+    });
+    saveOwnerGitHubToken('ghp_1234567890abcdefghijklmnop123456');
+
+    const staticLeonidaRaw = fs.readFileSync(
+      path.resolve(process.cwd(), 'public', 'data', 'maps', 'gta6_leonida.json'),
+      'utf8',
+    );
+    const staticLeonida = JSON.parse(staticLeonidaRaw) as {
+      mapConfig: ExploreMapConfig;
+      markers: Array<Record<string, unknown>>;
+    };
+    expect(staticLeonida.markers.length).toBeGreaterThanOrEqual(3);
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('data/maps/gta6_leonida.json')) {
+        return new Response(staticLeonidaRaw, {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('data/games/gta6.json')) {
+        return new Response(null, { status: 404 });
+      }
+      if (url.includes('api.github.com')) {
+        if (init?.method === 'POST' || init?.method === 'PATCH') {
+          return new Response(JSON.stringify({ sha: 'abc1234567', html_url: 'https://github.com/test/commit/abc' }), {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({ object: { sha: 'base123' }, tree: { sha: 'tree123' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(null, { status: 404 });
+    });
+
+    const origImage = globalThis.Image;
+    class GoodImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      referrerPolicy = '';
+      naturalWidth = 2048;
+      naturalHeight = 2048;
+      set src(_val: string) {
+        setTimeout(() => this.onload?.(), 0);
+      }
+    }
+    vi.stubGlobal('Image', GoodImage as unknown as typeof Image);
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('window', {
+      location: { origin: 'https://jafar20gg.github.io', hostname: 'jafar20gg.github.io' },
+    });
+
+    try {
+      expect(isStaticGitHubPagesHost()).toBe(true);
+      await runFullSiteAutopilotCycle({
+        games: GAMES_REGISTRY,
+        activeGameId: 'gta6',
+        activeExploreMap: staticLeonida.mapConfig,
+        activeMapMarkers: [], // simulates LandingPage background trigger before map mount
+        questions: [],
+        newsItems: [
+          {
+            id: 'n_today',
+            gameId: 'gta6',
+            category: 'update',
+            title: { en: 'Update', ar: 'تحديث' },
+            summary: { en: 'Summary', ar: 'ملخص' },
+            publishedAt: new Date().toISOString().slice(0, 10),
+          },
+        ],
+        catalogOrder: GAMES_REGISTRY.map((g) => g.id),
+        adSlots: [],
+        locale: 'ar',
+        manual: false,
+      });
+
+      const blobBodies = fetchMock.mock.calls
+        .filter((call) => String(call[0]).includes('/git/blobs'))
+        .map((call) => String(call[1]?.body || ''));
+      for (const body of blobBodies) {
+        expect(body).not.toContain('"markers": []');
+      }
+    } finally {
+      vi.stubGlobal('Image', origImage);
       vi.unstubAllGlobals();
     }
   });

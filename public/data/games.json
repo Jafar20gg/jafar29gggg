@@ -20,6 +20,23 @@
   ],
   "games": [
     {
+      "id": "arma_reforger",
+      "name": "Arma Reforger",
+      "nameAr": "Arma Reforger",
+      "shortName": "Arma FCS",
+      "badgeText": "FCS",
+      "description": "Tactical ballistic fire control, grid coordinates & artillery planner for Everon, Arland, and Kolguyev.",
+      "descriptionAr": "منظومة حسابات الهاون التكتيكية وإحداثيات الشبكة لخرائط Everon و Arland و Kolguyev.",
+      "accentColor": "#38bdf8",
+      "themePreset": "arma_tactical",
+      "genre": "survival_classic",
+      "releaseYear": 2023,
+      "sortOrder": 0,
+      "isBuiltIn": true,
+      "mode": "tactical_fcs",
+      "storageNamespace": "arma_reforger_fcs"
+    },
+    {
       "id": "gta6",
       "name": "GTA 6",
       "nameAr": "GTA 6",
@@ -29,7 +46,9 @@
       "descriptionAr": "خريطة استكشاف ولاية ليونيدا بمناطقها الست للأسرار والكنوز والسيارات النادرة ومسارات الاستكشاف.",
       "accentColor": "#fbbf24",
       "themePreset": "gta_vice",
-      "sortOrder": 0,
+      "genre": "open_world",
+      "releaseYear": 2026,
+      "sortOrder": 1,
       "isBuiltIn": true,
       "mode": "community_explore",
       "storageNamespace": "game_gta6",
@@ -110,16 +129,23 @@
             "./data/maps/gta6_leonida.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "/assets/leonida_map_web.jpg",
-          "sourceUrl": "/assets/leonida_map_web.jpg",
+          "imageUrl": "./assets/leonida_map_web.jpg",
+          "sourceUrl": "./assets/leonida_map_web.jpg",
           "backupSources": [
             {
-              "sourceType": "iframe_embed",
-              "sourceUrl": "https://jeanropke.github.io/GTAVIMap/"
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/gta6_leonida.svg",
+              "label": "Layer Mirror B"
             },
             {
-              "sourceType": "iframe_embed",
-              "sourceUrl": "https://www.ign.com/maps/gta-6/leonida"
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/gta6_leonida_topo.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/gta6_leonida_night.svg",
+              "label": "Layer Mirror D"
             }
           ],
           "coordWidth": 5775,
@@ -129,257 +155,6 @@
           "maxZoom": 3,
           "description": "Interactive exploration map covering Vice City, Leonida Keys, Grassrivers, Port Gellhorn, Ambrosia & Mount Kalaga.",
           "descriptionAr": "خريطة استكشاف تفاعلية تشمل فايس سيتي، جزر ليونيدا كيز، جراس ريفرز، بورت جيلهورن، أمبروزيا، وجبل كالاغا."
-        },
-        {
-          "gameId": "gta6",
-          "mapId": "https_map_gtadb_org_eldsk",
-          "name": "https://map.gtadb.org/",
-          "nameAr": "https://map.gtadb.org/",
-          "dataFile": "./data/maps/gta6_https_map_gtadb_org_eldsk.json",
-          "sourceType": "iframe_embed",
-          "imageUrl": "https://map.gtadb.org/#VI,-4000.000,2000.000,1.000",
-          "sourceUrl": "https://map.gtadb.org/#VI,-4000.000,2000.000,1.000",
-          "coordWidth": 8000,
-          "coordHeight": 8000,
-          "minZoom": -3,
-          "maxNativeZoom": 5,
-          "maxZoom": 7,
-          "tileSize": 256,
-          "description": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي",
-          "descriptionAr": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي"
-        },
-        {
-          "gameId": "gta6",
-          "mapId": "https_map_gtadb_org_yf2nk",
-          "name": "https://map.gtadb.org/",
-          "nameAr": "https://map.gtadb.org/",
-          "dataFile": "./data/maps/gta6_https_map_gtadb_org_yf2nk.json",
-          "dataFiles": [
-            "https://map.gtadb.org/"
-          ],
-          "sourceType": "iframe_embed",
-          "imageUrl": "https://map.gtadb.org/",
-          "sourceUrl": "https://map.gtadb.org/",
-          "backupSources": [
-            {
-              "sourceType": "iframe_embed",
-              "sourceUrl": "https://map.gtadb.org/"
-            }
-          ],
-          "coordWidth": 8000,
-          "coordHeight": 8000,
-          "minZoom": -3,
-          "maxNativeZoom": 5,
-          "maxZoom": 7,
-          "tileSize": 256,
-          "description": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي",
-          "descriptionAr": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي"
-        }
-      ]
-    },
-    {
-      "id": "arma_reforger",
-      "name": "Arma Reforger",
-      "nameAr": "Arma Reforger",
-      "shortName": "Arma FCS",
-      "badgeText": "FCS",
-      "description": "Tactical ballistic fire control, grid coordinates & artillery planner for Everon, Arland, and Kolguyev.",
-      "descriptionAr": "منظومة حسابات الهاون التكتيكية وإحداثيات الشبكة لخرائط Everon و Arland و Kolguyev.",
-      "accentColor": "#38bdf8",
-      "themePreset": "arma_tactical",
-      "sortOrder": 1,
-      "isBuiltIn": true,
-      "mode": "tactical_fcs",
-      "storageNamespace": "arma_reforger_fcs"
-    },
-    {
-      "id": "elden_ring",
-      "name": "Elden Ring",
-      "nameAr": "Elden Ring",
-      "shortName": "Elden Ring",
-      "badgeText": "Lands Between",
-      "description": "Explore bosses, illusory walls, Sites of Grace, and Shadow of the Erdtree secrets with community routes.",
-      "descriptionAr": "استكشاف الزعماء والممرات السرية ونقاط النعمة وتوسعة Shadow of the Erdtree مع مسارات اللاعبين.",
-      "accentColor": "#eab308",
-      "themePreset": "elden_gold",
-      "sortOrder": 2,
-      "isBuiltIn": true,
-      "mode": "community_explore",
-      "storageNamespace": "game_elden_ring",
-      "secrets": [
-        {
-          "id": "er_sec_radagon",
-          "title": "Fort Faroth Radagon Soreseal Talisman",
-          "titleAr": "تميمة راداغون الأسطورية في قلعة فاروث",
-          "description": "Boosts Vigor, Endurance, Strength, and Dexterity by +5 early in Caelid without fighting bosses.",
-          "descriptionAr": "تزيد 4 خصائص قتالية بمقدار +5 داخل قلعة فاروث في كيليد في بداية اللعبة.",
-          "unlockSteps": "Sprint past the bats inside Fort Faroth, climb the ladder, drop onto the rafters and grab the chest.",
-          "unlockStepsAr": "تجاوز الخفافيش في Fort Faroth واصعد السلم ثم اهبط عبر الألواح الخشبية للصندوق.",
-          "imageUrl": "./assets/items/item_treasure_vault.jpg",
-          "difficulty": "easy",
-          "category": "treasure",
-          "mapId": "lands_between",
-          "x": 5950,
-          "z": 4920,
-          "verified": true
-        },
-        {
-          "id": "er_sec_torrent",
-          "title": "Spectral Steed Ring (Torrent Mount)",
-          "titleAr": "خاتم استدعاء الحصان الطيفي السريع Torrent",
-          "description": "Grants double-jumping Spectral Steed Torrent for crossing cliffs and wind-spirit springs.",
-          "descriptionAr": "يمنحك الحصان الطيفي السريع للقفز المزدوج واجتياز الوديان بسرعة عالية.",
-          "unlockSteps": "Rest at 3 open-world Sites of Grace and accept Melina’s accord at Gatefront Ruins.",
-          "unlockStepsAr": "استرح عند 3 مواقع نعمة خارجية ثم تحاور مع Melina في أطلال Gatefront.",
-          "imageUrl": "./assets/items/item_frontier_mount.jpg",
-          "difficulty": "easy",
-          "category": "rare_vehicle",
-          "mapId": "lands_between",
-          "x": 3840,
-          "z": 5850,
-          "verified": true
-        },
-        {
-          "id": "er_sec_haligtree",
-          "title": "Consecrated Snowfield Secret Medallion",
-          "titleAr": "ميدالية شجرة هاليجتري السرية",
-          "description": "Unlocks the hidden northern snowfield path to Miquella’s Haligtree and Malenia.",
-          "descriptionAr": "تفتح الطريق السري نحو الحقل الثلجي المقدس ومواجهة مالينيا.",
-          "unlockSteps": "Combine the Right Half from Village of the Albinaurics (disguised pot) and Left Half from Castle Sol.",
-          "unlockStepsAr": "اجمع النصف الأيمن من قرية Albinaurics والنصف الأيسر من قلعة Sol ثم فعّلهما في المصعد.",
-          "imageUrl": "./assets/items/item_secret_bunker.jpg",
-          "difficulty": "hard",
-          "category": "secret",
-          "mapId": "lands_between",
-          "x": 4720,
-          "z": 1450,
-          "verified": true
-        }
-      ],
-      "maps": [
-        {
-          "gameId": "elden_ring",
-          "mapId": "lands_between",
-          "name": "The Lands Between",
-          "nameAr": "الأراضي الوسطى",
-          "dataFile": "./data/maps/elden_ring_lands_between.json",
-          "dataFiles": [
-            "./data/maps/elden_ring_lands_between.json"
-          ],
-          "sourceType": "image_url",
-          "imageUrl": "/assets/maps/elden_lands_between.jpg",
-          "sourceUrl": "/assets/maps/elden_lands_between.jpg",
-          "coordWidth": 8000,
-          "coordHeight": 8000,
-          "minZoom": -4,
-          "maxNativeZoom": 2,
-          "maxZoom": 3,
-          "description": "Complete interactive map for The Lands Between — bosses, dungeons, talismans & secrets.",
-          "descriptionAr": "خريطة الأراضي الوسطى التفاعلية الكاملة — الزعماء والسراديب والتعاويذ والأسرار."
-        },
-        {
-          "gameId": "elden_ring",
-          "mapId": "shadow_realm",
-          "name": "Shadow Realm (DLC)",
-          "nameAr": "أرض الظلال (DLC)",
-          "dataFile": "./data/maps/elden_ring_shadow_realm.json",
-          "dataFiles": [
-            "./data/maps/elden_ring_shadow_realm.json"
-          ],
-          "sourceType": "image_url",
-          "imageUrl": "/assets/maps/elden_shadow_realm.jpg",
-          "sourceUrl": "/assets/maps/elden_shadow_realm.jpg",
-          "coordWidth": 8000,
-          "coordHeight": 8000,
-          "minZoom": -4,
-          "maxNativeZoom": 2,
-          "maxZoom": 3,
-          "description": "Shadow of the Erdtree Realm of Shadow interactive map with Scadutree Fragments and boss notes.",
-          "descriptionAr": "خريطة توسعة Shadow of the Erdtree لشظايا السكادوتري والزعماء والأسرار."
-        }
-      ]
-    },
-    {
-      "id": "cyberpunk2077",
-      "name": "Cyberpunk 2077",
-      "nameAr": "Cyberpunk 2077 · نايت سيتي",
-      "shortName": "Cyberpunk 2077",
-      "badgeText": "Night City",
-      "description": "Iconic cyberware, free hypercars, Tarot murals, and Dogtown relic terminals across Night City.",
-      "descriptionAr": "العتاد السيبراني النادر والسيارات المجانية وجداريات التاروت ومحطات دوغتاون في نايت سيتي.",
-      "accentColor": "#06b6d4",
-      "themePreset": "cyberpunk_amber",
-      "sortOrder": 3,
-      "isBuiltIn": true,
-      "mode": "community_explore",
-      "storageNamespace": "game_cyberpunk2077",
-      "secrets": [
-        {
-          "id": "cp_sec_caliburn",
-          "title": "Murkmobile Free Rayfield Caliburn Hypercar",
-          "titleAr": "سيارة رايفيلد كاليبورن السوداء المجانية",
-          "description": "Fastest hypercar parked inside a dark Badlands mine shipping container.",
-          "descriptionAr": "أسرع سيارة خارقة في اللعبة مخبأة مجاناً داخل حاوية في نفق البادلاندز.",
-          "unlockSteps": "Finish Ghost Town, wait 48 hours, and drive into the Sunset Motel mine tunnel.",
-          "unlockStepsAr": "بعد إنهاء مهمة Ghost Town انتظر 48 ساعة وادخل نفق المنجم في البادلاندز.",
-          "imageUrl": "./assets/items/item_rare_vehicle.jpg",
-          "difficulty": "easy",
-          "category": "rare_vehicle",
-          "mapId": "night_city",
-          "x": 6420,
-          "z": 3680,
-          "verified": true
-        },
-        {
-          "id": "cp_sec_hoon",
-          "title": "Northside Weaponized Type-66 Hoon Car",
-          "titleAr": "سيارة Type-66 Hoon المسلحة المجانية",
-          "description": "Dual-machine-gun armored rally muscle car parked inside an abandoned Watson warehouse.",
-          "descriptionAr": "سيارة مسلحة بمدافع رشاشة أمامية مجاناً في مستودع مهجور في Northside.",
-          "unlockSteps": "Enter the open industrial hangar in Watson Northside and loot the keys beside the toolbox.",
-          "unlockStepsAr": "ادخل المستودع المفتوح في شمال واتسون وخذ المفاتيح من صندوق الأدوات.",
-          "imageUrl": "./assets/items/item_rare_vehicle.jpg",
-          "difficulty": "easy",
-          "category": "rare_vehicle",
-          "mapId": "night_city",
-          "x": 2820,
-          "z": 4680,
-          "verified": true
-        },
-        {
-          "id": "cp_sec_dogtown_relic",
-          "title": "Dogtown Militech Relic Terminal",
-          "titleAr": "محطة نقاط Relic السرية في دوغتاون",
-          "description": "Hidden black-market data terminal awarding a Relic Perk Point.",
-          "descriptionAr": "محطة بيانات سرية تمنح نقطة تطوير Relic إضافية في Phantom Liberty.",
-          "unlockSteps": "Sneak behind the heavily guarded Militech cargo drop wall in Dogtown and jack into the glowing terminal.",
-          "unlockStepsAr": "تسلل خلف الجدار العسكري في Dogtown واتصل بالمحطة الزرقاء.",
-          "imageUrl": "./assets/items/item_secret_bunker.jpg",
-          "difficulty": "medium",
-          "category": "secret",
-          "mapId": "night_city",
-          "x": 3880,
-          "z": 2120,
-          "verified": true
-        }
-      ],
-      "maps": [
-        {
-          "gameId": "cyberpunk2077",
-          "mapId": "night_city",
-          "name": "Night City & Dogtown",
-          "nameAr": "نايت سيتي ودوغتاون",
-          "dataFile": "./data/maps/cyberpunk2077_night_city.json",
-          "dataFiles": [
-            "./data/maps/cyberpunk2077_night_city.json"
-          ],
-          "sourceType": "image_url",
-          "imageUrl": "/assets/maps/urban_grid.jpg",
-          "sourceUrl": "/assets/maps/urban_grid.jpg",
-          "coordWidth": 8000,
-          "coordHeight": 6000,
-          "description": "High-contrast metro grid map of Night City districts and Badlands tunnels.",
-          "descriptionAr": "خريطة مناطق نايت سيتي والضواحي ودوغتاون."
         }
       ]
     },
@@ -393,7 +168,9 @@
       "descriptionAr": "خريطة الغرب المتوحش التفاعلية للكنوز الذهبية والحيوانات الأسطورية والأسرار ونقاط المجتمع.",
       "accentColor": "#ef4444",
       "themePreset": "rdr_frontier",
-      "sortOrder": 4,
+      "genre": "open_world",
+      "releaseYear": 2018,
+      "sortOrder": 2,
       "isBuiltIn": true,
       "mode": "community_explore",
       "storageNamespace": "game_rdr2",
@@ -458,8 +235,25 @@
             "./data/maps/rdr2_world.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "/assets/maps/rdr2_world.jpg",
-          "sourceUrl": "/assets/maps/rdr2_world.jpg",
+          "imageUrl": "./assets/maps/rdr2_world.jpg",
+          "sourceUrl": "./assets/maps/rdr2_world.jpg",
+          "backupSources": [
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/rdr2_world_atlas.svg",
+              "label": "Layer Mirror B"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/rdr2_world_topo.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/rdr2_world_night.svg",
+              "label": "Layer Mirror D"
+            }
+          ],
           "coordWidth": 8000,
           "coordHeight": 6000,
           "minZoom": -3,
@@ -467,6 +261,149 @@
           "maxZoom": 3,
           "description": "High-resolution interactive RDR2 frontier map with zero-error local assets and community pins.",
           "descriptionAr": "خريطة RDR2 الكاملة التفاعلية عالية الدقة مع حماية تلقائية ضد الأعطال ونقاط المجتمع."
+        }
+      ]
+    },
+    {
+      "id": "elden_ring",
+      "name": "Elden Ring",
+      "nameAr": "Elden Ring",
+      "shortName": "Elden Ring",
+      "badgeText": "Lands Between",
+      "description": "Explore bosses, illusory walls, Sites of Grace, and Shadow of the Erdtree secrets with community routes.",
+      "descriptionAr": "استكشاف الزعماء والممرات السرية ونقاط النعمة وتوسعة Shadow of the Erdtree مع مسارات اللاعبين.",
+      "accentColor": "#eab308",
+      "themePreset": "elden_gold",
+      "genre": "action_rpg",
+      "releaseYear": 2022,
+      "sortOrder": 3,
+      "isBuiltIn": true,
+      "mode": "community_explore",
+      "storageNamespace": "game_elden_ring",
+      "secrets": [
+        {
+          "id": "er_sec_radagon",
+          "title": "Fort Faroth Radagon Soreseal Talisman",
+          "titleAr": "تميمة راداغون الأسطورية في قلعة فاروث",
+          "description": "Boosts Vigor, Endurance, Strength, and Dexterity by +5 early in Caelid without fighting bosses.",
+          "descriptionAr": "تزيد 4 خصائص قتالية بمقدار +5 داخل قلعة فاروث في كيليد في بداية اللعبة.",
+          "unlockSteps": "Sprint past the bats inside Fort Faroth, climb the ladder, drop onto the rafters and grab the chest.",
+          "unlockStepsAr": "تجاوز الخفافيش في Fort Faroth واصعد السلم ثم اهبط عبر الألواح الخشبية للصندوق.",
+          "imageUrl": "./assets/items/item_treasure_vault.jpg",
+          "difficulty": "easy",
+          "category": "treasure",
+          "mapId": "lands_between",
+          "x": 5950,
+          "z": 4920,
+          "verified": true
+        },
+        {
+          "id": "er_sec_torrent",
+          "title": "Spectral Steed Ring (Torrent Mount)",
+          "titleAr": "خاتم استدعاء الحصان الطيفي السريع Torrent",
+          "description": "Grants double-jumping Spectral Steed Torrent for crossing cliffs and wind-spirit springs.",
+          "descriptionAr": "يمنحك الحصان الطيفي السريع للقفز المزدوج واجتياز الوديان بسرعة عالية.",
+          "unlockSteps": "Rest at 3 open-world Sites of Grace and accept Melina’s accord at Gatefront Ruins.",
+          "unlockStepsAr": "استرح عند 3 مواقع نعمة خارجية ثم تحاور مع Melina في أطلال Gatefront.",
+          "imageUrl": "./assets/items/item_frontier_mount.jpg",
+          "difficulty": "easy",
+          "category": "rare_vehicle",
+          "mapId": "lands_between",
+          "x": 3840,
+          "z": 5850,
+          "verified": true
+        },
+        {
+          "id": "er_sec_haligtree",
+          "title": "Consecrated Snowfield Secret Medallion",
+          "titleAr": "ميدالية شجرة هاليجتري السرية",
+          "description": "Unlocks the hidden northern snowfield path to Miquella’s Haligtree and Malenia.",
+          "descriptionAr": "تفتح الطريق السري نحو الحقل الثلجي المقدس ومواجهة مالينيا.",
+          "unlockSteps": "Combine the Right Half from Village of the Albinaurics (disguised pot) and Left Half from Castle Sol.",
+          "unlockStepsAr": "اجمع النصف الأيمن من قرية Albinaurics والنصف الأيسر من قلعة Sol ثم فعّلهما في المصعد.",
+          "imageUrl": "./assets/items/item_secret_bunker.jpg",
+          "difficulty": "hard",
+          "category": "secret",
+          "mapId": "lands_between",
+          "x": 4720,
+          "z": 1450,
+          "verified": true
+        }
+      ],
+      "maps": [
+        {
+          "gameId": "elden_ring",
+          "mapId": "lands_between",
+          "name": "The Lands Between",
+          "nameAr": "الأراضي الوسطى",
+          "dataFile": "./data/maps/elden_ring_lands_between.json",
+          "dataFiles": [
+            "./data/maps/elden_ring_lands_between.json"
+          ],
+          "sourceType": "image_url",
+          "imageUrl": "./assets/maps/elden_lands_between.jpg",
+          "sourceUrl": "./assets/maps/elden_lands_between.jpg",
+          "backupSources": [
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/elden_lands_between_atlas.svg",
+              "label": "Layer Mirror B"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/elden_lands_between_topo.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/elden_lands_between_night.svg",
+              "label": "Layer Mirror D"
+            }
+          ],
+          "coordWidth": 8000,
+          "coordHeight": 8000,
+          "minZoom": -4,
+          "maxNativeZoom": 2,
+          "maxZoom": 3,
+          "description": "Complete interactive map for The Lands Between — bosses, dungeons, talismans & secrets.",
+          "descriptionAr": "خريطة الأراضي الوسطى التفاعلية الكاملة — الزعماء والسراديب والتعاويذ والأسرار."
+        },
+        {
+          "gameId": "elden_ring",
+          "mapId": "shadow_realm",
+          "name": "Shadow Realm (DLC)",
+          "nameAr": "أرض الظلال (DLC)",
+          "dataFile": "./data/maps/elden_ring_shadow_realm.json",
+          "dataFiles": [
+            "./data/maps/elden_ring_shadow_realm.json"
+          ],
+          "sourceType": "image_url",
+          "imageUrl": "./assets/maps/elden_shadow_realm.jpg",
+          "sourceUrl": "./assets/maps/elden_shadow_realm.jpg",
+          "backupSources": [
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/elden_shadow_realm_atlas.svg",
+              "label": "Layer Mirror B"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/elden_shadow_realm_topo.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/elden_shadow_realm_night.svg",
+              "label": "Layer Mirror D"
+            }
+          ],
+          "coordWidth": 8000,
+          "coordHeight": 8000,
+          "minZoom": -4,
+          "maxNativeZoom": 2,
+          "maxZoom": 3,
+          "description": "Shadow of the Erdtree Realm of Shadow interactive map with Scadutree Fragments and boss notes.",
+          "descriptionAr": "خريطة توسعة Shadow of the Erdtree لشظايا السكادوتري والزعماء والأسرار."
         }
       ]
     },
@@ -480,7 +417,9 @@
       "descriptionAr": "خريطة لوس سانتوس ومقاطعة بلين لأسرار جبل تشيلياد والأسلحة المخفية وقفزات الاستعراض.",
       "accentColor": "#22c55e",
       "themePreset": "gta_vice",
-      "sortOrder": 5,
+      "genre": "open_world",
+      "releaseYear": 2013,
+      "sortOrder": 4,
       "isBuiltIn": true,
       "mode": "community_explore",
       "storageNamespace": "game_gtav",
@@ -545,8 +484,25 @@
             "./data/maps/gtav_los_santos.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "/assets/maps/urban_grid.jpg",
-          "sourceUrl": "/assets/maps/urban_grid.jpg",
+          "imageUrl": "./assets/maps/gtav_los_santos.svg",
+          "sourceUrl": "./assets/maps/gtav_los_santos.svg",
+          "backupSources": [
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/gtav_los_santos_topo.svg",
+              "label": "Layer Mirror B"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/gtav_los_santos_night.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/gtav_los_santos_grid.svg",
+              "label": "Layer Mirror D"
+            }
+          ],
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Interactive map for Los Santos mysteries, Slasher clues, and rare vehicles.",
@@ -564,7 +520,9 @@
       "descriptionAr": "مواضع القوة ومخططات دروع الويتشر وبطاقات الغوينت وعقود الوحوش.",
       "accentColor": "#f97316",
       "themePreset": "witcher_steel",
-      "sortOrder": 6,
+      "genre": "action_rpg",
+      "releaseYear": 2015,
+      "sortOrder": 5,
       "isBuiltIn": true,
       "mode": "community_explore",
       "storageNamespace": "game_witcher3",
@@ -629,12 +587,235 @@
             "./data/maps/witcher3_continent.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "/assets/maps/medieval_continent.jpg",
-          "sourceUrl": "/assets/maps/medieval_continent.jpg",
+          "imageUrl": "./assets/maps/witcher3_continent.svg",
+          "sourceUrl": "./assets/maps/witcher3_continent.svg",
+          "backupSources": [
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/witcher3_continent_topo.svg",
+              "label": "Layer Mirror B"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/witcher3_continent_night.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/witcher3_continent_grid.svg",
+              "label": "Layer Mirror D"
+            }
+          ],
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Northern Realms & Toussaint map for Witcher school gear and hidden contracts.",
           "descriptionAr": "خريطة الممالك الشمالية وتوسان لمعدات المدارس والكنوز."
+        }
+      ]
+    },
+    {
+      "id": "cyberpunk2077",
+      "name": "Cyberpunk 2077",
+      "nameAr": "Cyberpunk 2077 · نايت سيتي",
+      "shortName": "Cyberpunk 2077",
+      "badgeText": "Night City",
+      "description": "Iconic cyberware, free hypercars, Tarot murals, and Dogtown relic terminals across Night City.",
+      "descriptionAr": "العتاد السيبراني النادر والسيارات المجانية وجداريات التاروت ومحطات دوغتاون في نايت سيتي.",
+      "accentColor": "#06b6d4",
+      "themePreset": "cyberpunk_amber",
+      "genre": "open_world",
+      "releaseYear": 2020,
+      "sortOrder": 6,
+      "isBuiltIn": true,
+      "mode": "community_explore",
+      "storageNamespace": "game_cyberpunk2077",
+      "secrets": [
+        {
+          "id": "cp_sec_caliburn",
+          "title": "Murkmobile Free Rayfield Caliburn Hypercar",
+          "titleAr": "سيارة رايفيلد كاليبورن السوداء المجانية",
+          "description": "Fastest hypercar parked inside a dark Badlands mine shipping container.",
+          "descriptionAr": "أسرع سيارة خارقة في اللعبة مخبأة مجاناً داخل حاوية في نفق البادلاندز.",
+          "unlockSteps": "Finish Ghost Town, wait 48 hours, and drive into the Sunset Motel mine tunnel.",
+          "unlockStepsAr": "بعد إنهاء مهمة Ghost Town انتظر 48 ساعة وادخل نفق المنجم في البادلاندز.",
+          "imageUrl": "./assets/items/item_rare_vehicle.jpg",
+          "difficulty": "easy",
+          "category": "rare_vehicle",
+          "mapId": "night_city",
+          "x": 6420,
+          "z": 3680,
+          "verified": true
+        },
+        {
+          "id": "cp_sec_hoon",
+          "title": "Northside Weaponized Type-66 Hoon Car",
+          "titleAr": "سيارة Type-66 Hoon المسلحة المجانية",
+          "description": "Dual-machine-gun armored rally muscle car parked inside an abandoned Watson warehouse.",
+          "descriptionAr": "سيارة مسلحة بمدافع رشاشة أمامية مجاناً في مستودع مهجور في Northside.",
+          "unlockSteps": "Enter the open industrial hangar in Watson Northside and loot the keys beside the toolbox.",
+          "unlockStepsAr": "ادخل المستودع المفتوح في شمال واتسون وخذ المفاتيح من صندوق الأدوات.",
+          "imageUrl": "./assets/items/item_rare_vehicle.jpg",
+          "difficulty": "easy",
+          "category": "rare_vehicle",
+          "mapId": "night_city",
+          "x": 2820,
+          "z": 4680,
+          "verified": true
+        },
+        {
+          "id": "cp_sec_dogtown_relic",
+          "title": "Dogtown Militech Relic Terminal",
+          "titleAr": "محطة نقاط Relic السرية في دوغتاون",
+          "description": "Hidden black-market data terminal awarding a Relic Perk Point.",
+          "descriptionAr": "محطة بيانات سرية تمنح نقطة تطوير Relic إضافية في Phantom Liberty.",
+          "unlockSteps": "Sneak behind the heavily guarded Militech cargo drop wall in Dogtown and jack into the glowing terminal.",
+          "unlockStepsAr": "تسلل خلف الجدار العسكري في Dogtown واتصل بالمحطة الزرقاء.",
+          "imageUrl": "./assets/items/item_secret_bunker.jpg",
+          "difficulty": "medium",
+          "category": "secret",
+          "mapId": "night_city",
+          "x": 3880,
+          "z": 2120,
+          "verified": true
+        }
+      ],
+      "maps": [
+        {
+          "gameId": "cyberpunk2077",
+          "mapId": "night_city",
+          "name": "Night City & Dogtown",
+          "nameAr": "نايت سيتي ودوغتاون",
+          "dataFile": "./data/maps/cyberpunk2077_night_city.json",
+          "dataFiles": [
+            "./data/maps/cyberpunk2077_night_city.json"
+          ],
+          "sourceType": "image_url",
+          "imageUrl": "./assets/maps/cyberpunk_night_city.svg",
+          "sourceUrl": "./assets/maps/cyberpunk_night_city.svg",
+          "backupSources": [
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/cyberpunk_night_city_topo.svg",
+              "label": "Layer Mirror B"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/cyberpunk_night_city_night.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/cyberpunk_night_city_grid.svg",
+              "label": "Layer Mirror D"
+            }
+          ],
+          "coordWidth": 8000,
+          "coordHeight": 6000,
+          "description": "High-contrast metro grid map of Night City districts and Badlands tunnels.",
+          "descriptionAr": "خريطة مناطق نايت سيتي والضواحي ودوغتاون."
+        }
+      ]
+    },
+    {
+      "id": "skyrim",
+      "name": "The Elder Scrolls V: Skyrim",
+      "nameAr": "Skyrim · سكايرم",
+      "shortName": "Skyrim",
+      "badgeText": "Tamriel",
+      "description": "Dragon Priest masks, Daedric artifacts, secret merchant chests, and Word Walls.",
+      "descriptionAr": "أقنعة كهنة التنين والقطع الأثرية وجدران الكلمات والصناديق السرية.",
+      "accentColor": "#94a3b8",
+      "themePreset": "skyrim_nordic",
+      "genre": "action_rpg",
+      "releaseYear": 2011,
+      "sortOrder": 7,
+      "isBuiltIn": true,
+      "mode": "community_explore",
+      "storageNamespace": "game_skyrim",
+      "secrets": [
+        {
+          "id": "sky_sec_dawnstar",
+          "title": "Dawnstar Hidden Khajiit Chest",
+          "titleAr": "صندوق التجار المخفي في دونستار",
+          "description": "Secret underground merchant chest packed with enchanted gear and soul gems.",
+          "descriptionAr": "صندوق مخفي تحت الصخور قرب المنجم يحتوي على جواهر أرواح ومعدات مسحورة.",
+          "unlockSteps": "Walk left of Iron-Breaker Mine entrance, crouch between the three rocks near the pine tree.",
+          "unlockStepsAr": "توجه يسار مدخل منجم Iron-Breaker وانحنِ بين الصخور الثلاث لتفتح الصندوق المخفي.",
+          "imageUrl": "./assets/items/item_treasure_vault.jpg",
+          "difficulty": "easy",
+          "category": "treasure",
+          "mapId": "tamriel_north",
+          "x": 4280,
+          "z": 1420,
+          "verified": true
+        },
+        {
+          "id": "sky_sec_shadowmere",
+          "title": "Shadowmere Immortal Demon Steed",
+          "titleAr": "الحصان الشيطاني الخالد Shadowmere",
+          "description": "Immortal black horse with glowing red eyes that helps fight dragons and regenerates quickly.",
+          "descriptionAr": "حصان أسطوري خالد بعيون حمراء يقاتل معك التنانين ولا يموت في المعارك.",
+          "unlockSteps": "Progress through the Dark Brotherhood questline until The Cure for Madness outside the sanctuary pond.",
+          "unlockStepsAr": "أكمل مهام Dark Brotherhood حتى مهمة The Cure for Madness ليظهر من البركة السوداء.",
+          "imageUrl": "./assets/items/item_frontier_mount.jpg",
+          "difficulty": "medium",
+          "category": "rare_vehicle",
+          "mapId": "tamriel_north",
+          "x": 2960,
+          "z": 4520,
+          "verified": true
+        },
+        {
+          "id": "sky_sec_blackreach",
+          "title": "Blackreach Secret Sun Dragon Anomaly",
+          "titleAr": "سر التنين الخفي في كهف Blackreach",
+          "description": "Summons hidden dragon Vulthuryol inside the glowing underground Dwemer cavern.",
+          "descriptionAr": "استدعاء التنين الخفي داخل الكهف العميق عند الصراخ نحو الشمس الصفراء المعلقة.",
+          "unlockSteps": "Enter Blackreach via Tower of Mzark and cast Unrelenting Force (Fus Ro Dah) at the glowing yellow orb.",
+          "unlockStepsAr": "ادخل Blackreach وأطلق صرخة Unrelenting Force نحو الكرة الذهبية بالسقف.",
+          "imageUrl": "./assets/items/item_mystery_anomaly.jpg",
+          "difficulty": "hard",
+          "category": "mystery",
+          "mapId": "tamriel_north",
+          "x": 5120,
+          "z": 2180,
+          "verified": true
+        }
+      ],
+      "maps": [
+        {
+          "gameId": "skyrim",
+          "mapId": "tamriel_north",
+          "name": "Skyrim & Solstheim",
+          "nameAr": "سكايرم وسولسثيم",
+          "dataFile": "./data/maps/skyrim_tamriel_north.json",
+          "dataFiles": [
+            "./data/maps/skyrim_tamriel_north.json"
+          ],
+          "sourceType": "image_url",
+          "imageUrl": "./assets/maps/skyrim_tamriel.svg",
+          "sourceUrl": "./assets/maps/skyrim_tamriel.svg",
+          "backupSources": [
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/skyrim_tamriel_topo.svg",
+              "label": "Layer Mirror B"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/skyrim_tamriel_night.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/skyrim_tamriel_grid.svg",
+              "label": "Layer Mirror D"
+            }
+          ],
+          "coordWidth": 8000,
+          "coordHeight": 6000,
+          "description": "Classic Nordic holds map with dungeon secrets and hidden chests.",
+          "descriptionAr": "خريطة مقاطعات سكايرم والكهوف والكنوز المخفية."
         }
       ]
     },
@@ -648,7 +829,9 @@
       "descriptionAr": "جزر السماء ومعابد هايرول وجذور النور في الأعماق ومخططات زوناي السرية.",
       "accentColor": "#10b981",
       "themePreset": "zelda_zonai",
-      "sortOrder": 7,
+      "genre": "action_rpg",
+      "releaseYear": 2023,
+      "sortOrder": 8,
       "isBuiltIn": true,
       "mode": "community_explore",
       "storageNamespace": "game_zelda_totk",
@@ -713,96 +896,29 @@
             "./data/maps/zelda_totk_hyrule.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "/assets/maps/elden_lands_between.jpg",
-          "sourceUrl": "/assets/maps/elden_lands_between.jpg",
+          "imageUrl": "./assets/maps/zelda_hyrule.svg",
+          "sourceUrl": "./assets/maps/zelda_hyrule.svg",
+          "backupSources": [
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/zelda_hyrule_topo.svg",
+              "label": "Layer Mirror B"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/zelda_hyrule_night.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/zelda_hyrule_grid.svg",
+              "label": "Layer Mirror D"
+            }
+          ],
           "coordWidth": 8000,
           "coordHeight": 8000,
           "description": "Multi-layer Hyrule map covering shrines, Korok seeds, and Depths secrets.",
           "descriptionAr": "خريطة هايرول للمعابد ومخططات الأعماق والأسرار."
-        }
-      ]
-    },
-    {
-      "id": "dayz",
-      "name": "DayZ Standalone",
-      "nameAr": "DayZ · تشيرناروس وليفونيا",
-      "shortName": "DayZ",
-      "badgeText": "Chernarus",
-      "description": "Military convoys, Livonia Dambog bunker, helicopter crash routes & NBC loot zones.",
-      "descriptionAr": "القوافل العسكرية وملجأ ليفونيا ومواقع تحطم المروحيات ومناطق الغاز.",
-      "accentColor": "#84cc16",
-      "themePreset": "survival_tactical",
-      "sortOrder": 8,
-      "isBuiltIn": true,
-      "mode": "community_explore",
-      "storageNamespace": "game_dayz",
-      "secrets": [
-        {
-          "id": "dayz_sec_bunker",
-          "title": "Livonia Dambog Underground Bunker",
-          "titleAr": "الملجأ العسكري السري في ليفونيا",
-          "description": "High-tier Tier 4 military loot vault requiring a Punched Card and careful water drainage.",
-          "descriptionAr": "مخزن عتاد عسكري نادر يتطلب بطاقة مثقوبة وتعاون للتحكم بمنسوب المياه.",
-          "unlockSteps": "Find a Punched Card at static gas zones or convoys, swipe at the Dambog entrance terminal.",
-          "unlockStepsAr": "ابحث عن البطاقة المثقوبة في القوافل العسكرية أو مناطق الغاز ثم مررها عند البوابة.",
-          "imageUrl": "./assets/items/item_secret_bunker.jpg",
-          "difficulty": "hard",
-          "category": "secret",
-          "mapId": "chernarus",
-          "x": 2450,
-          "z": 2150,
-          "verified": true
-        },
-        {
-          "id": "dayz_sec_humvee",
-          "title": "M1025 Humvee Military Convoy Spawn",
-          "titleAr": "نقطة ظهور الهامفي العسكرية M1025",
-          "description": "Armored high-torque tactical vehicle spawn along northern military convoy routes.",
-          "descriptionAr": "مركبة عسكرية مصفحة ذات دفع رباعي عالي التحمل على طرق القوافل الشمالية.",
-          "unlockSteps": "Bring a Glow Plug and fresh Battery before searching the northern NWAF–Tisy convoy loop.",
-          "unlockStepsAr": "احمل معك Glow Plug وبطارية صالحة قبل تمشيط طريق القوافل شمال المطار.",
-          "imageUrl": "./assets/items/item_rare_vehicle.jpg",
-          "difficulty": "medium",
-          "category": "rare_vehicle",
-          "mapId": "chernarus",
-          "x": 4280,
-          "z": 1680,
-          "verified": true
-        },
-        {
-          "id": "dayz_sec_pavlovo",
-          "title": "Pavlovo Static Toxic Gas Vault",
-          "titleAr": "مخزن أسلحة الغاز السام في Pavlovo",
-          "description": "Suppressed M4A1, VSD, and top-tier NBC loot inside the permanently gassed hospital base.",
-          "descriptionAr": "أسلحة كاتمة نادرة وعتاد قنص داخل المستشفى العسكري المحاط بالغاز الدائم.",
-          "unlockSteps": "Wear full sealed NBC suit + 3 gas mask filters before entering the toxic fog perimeter.",
-          "unlockStepsAr": "ارتدِ بدلة NBC كاملة مع 3 فلاتر على الأقل قبل الدخول لمنطقة الغاز.",
-          "imageUrl": "./assets/items/item_treasure_vault.jpg",
-          "difficulty": "hard",
-          "category": "container_poi",
-          "mapId": "chernarus",
-          "x": 1620,
-          "z": 4520,
-          "verified": true
-        }
-      ],
-      "maps": [
-        {
-          "gameId": "dayz",
-          "mapId": "chernarus",
-          "name": "Chernarus & Livonia",
-          "nameAr": "تشيرناروس وليفونيا",
-          "dataFile": "./data/maps/dayz_chernarus.json",
-          "dataFiles": [
-            "./data/maps/dayz_chernarus.json"
-          ],
-          "sourceType": "image_url",
-          "imageUrl": "/assets/maps/rdr2_world.jpg",
-          "sourceUrl": "/assets/maps/rdr2_world.jpg",
-          "coordWidth": 8000,
-          "coordHeight": 6000,
-          "description": "Survival loot map for bunkers, medical tents, and vehicle spawns.",
-          "descriptionAr": "خريطة البقاء للملاجئ العسكرية والمستشفيات ونقاط المركبات."
         }
       ]
     },
@@ -816,6 +932,8 @@
       "descriptionAr": "مهام السفن الأسطورية ومخازن الموارد والأنظمة النجمية والمزارات الغامضة.",
       "accentColor": "#6366f1",
       "themePreset": "cyberpunk_amber",
+      "genre": "open_world",
+      "releaseYear": 2023,
       "sortOrder": 9,
       "isBuiltIn": true,
       "mode": "community_explore",
@@ -881,96 +999,29 @@
             "./data/maps/starfield_settled_systems.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "/assets/maps/urban_grid.jpg",
-          "sourceUrl": "/assets/maps/urban_grid.jpg",
+          "imageUrl": "./assets/maps/starfield_systems.svg",
+          "sourceUrl": "./assets/maps/starfield_systems.svg",
+          "backupSources": [
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/starfield_systems_topo.svg",
+              "label": "Layer Mirror B"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/starfield_systems_night.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/starfield_systems_grid.svg",
+              "label": "Layer Mirror D"
+            }
+          ],
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Sector navigation map for secret ship lairs, temples, and city vendors.",
           "descriptionAr": "خريطة ملاحة قطاع الأنظمة المأهولة ومواقع السفن السرية."
-        }
-      ]
-    },
-    {
-      "id": "skyrim",
-      "name": "The Elder Scrolls V: Skyrim",
-      "nameAr": "Skyrim · سكايرم",
-      "shortName": "Skyrim",
-      "badgeText": "Tamriel",
-      "description": "Dragon Priest masks, Daedric artifacts, secret merchant chests, and Word Walls.",
-      "descriptionAr": "أقنعة كهنة التنين والقطع الأثرية وجدران الكلمات والصناديق السرية.",
-      "accentColor": "#94a3b8",
-      "themePreset": "skyrim_nordic",
-      "sortOrder": 10,
-      "isBuiltIn": true,
-      "mode": "community_explore",
-      "storageNamespace": "game_skyrim",
-      "secrets": [
-        {
-          "id": "sky_sec_dawnstar",
-          "title": "Dawnstar Hidden Khajiit Chest",
-          "titleAr": "صندوق التجار المخفي في دونستار",
-          "description": "Secret underground merchant chest packed with enchanted gear and soul gems.",
-          "descriptionAr": "صندوق مخفي تحت الصخور قرب المنجم يحتوي على جواهر أرواح ومعدات مسحورة.",
-          "unlockSteps": "Walk left of Iron-Breaker Mine entrance, crouch between the three rocks near the pine tree.",
-          "unlockStepsAr": "توجه يسار مدخل منجم Iron-Breaker وانحنِ بين الصخور الثلاث لتفتح الصندوق المخفي.",
-          "imageUrl": "./assets/items/item_treasure_vault.jpg",
-          "difficulty": "easy",
-          "category": "treasure",
-          "mapId": "tamriel_north",
-          "x": 4280,
-          "z": 1420,
-          "verified": true
-        },
-        {
-          "id": "sky_sec_shadowmere",
-          "title": "Shadowmere Immortal Demon Steed",
-          "titleAr": "الحصان الشيطاني الخالد Shadowmere",
-          "description": "Immortal black horse with glowing red eyes that helps fight dragons and regenerates quickly.",
-          "descriptionAr": "حصان أسطوري خالد بعيون حمراء يقاتل معك التنانين ولا يموت في المعارك.",
-          "unlockSteps": "Progress through the Dark Brotherhood questline until The Cure for Madness outside the sanctuary pond.",
-          "unlockStepsAr": "أكمل مهام Dark Brotherhood حتى مهمة The Cure for Madness ليظهر من البركة السوداء.",
-          "imageUrl": "./assets/items/item_frontier_mount.jpg",
-          "difficulty": "medium",
-          "category": "rare_vehicle",
-          "mapId": "tamriel_north",
-          "x": 2960,
-          "z": 4520,
-          "verified": true
-        },
-        {
-          "id": "sky_sec_blackreach",
-          "title": "Blackreach Secret Sun Dragon Anomaly",
-          "titleAr": "سر التنين الخفي في كهف Blackreach",
-          "description": "Summons hidden dragon Vulthuryol inside the glowing underground Dwemer cavern.",
-          "descriptionAr": "استدعاء التنين الخفي داخل الكهف العميق عند الصراخ نحو الشمس الصفراء المعلقة.",
-          "unlockSteps": "Enter Blackreach via Tower of Mzark and cast Unrelenting Force (Fus Ro Dah) at the glowing yellow orb.",
-          "unlockStepsAr": "ادخل Blackreach وأطلق صرخة Unrelenting Force نحو الكرة الذهبية بالسقف.",
-          "imageUrl": "./assets/items/item_mystery_anomaly.jpg",
-          "difficulty": "hard",
-          "category": "mystery",
-          "mapId": "tamriel_north",
-          "x": 5120,
-          "z": 2180,
-          "verified": true
-        }
-      ],
-      "maps": [
-        {
-          "gameId": "skyrim",
-          "mapId": "tamriel_north",
-          "name": "Skyrim & Solstheim",
-          "nameAr": "سكايرم وسولسثيم",
-          "dataFile": "./data/maps/skyrim_tamriel_north.json",
-          "dataFiles": [
-            "./data/maps/skyrim_tamriel_north.json"
-          ],
-          "sourceType": "image_url",
-          "imageUrl": "/assets/maps/medieval_continent.jpg",
-          "sourceUrl": "/assets/maps/medieval_continent.jpg",
-          "coordWidth": 8000,
-          "coordHeight": 6000,
-          "description": "Classic Nordic holds map with dungeon secrets and hidden chests.",
-          "descriptionAr": "خريطة مقاطعات سكايرم والكهوف والكنوز المخفية."
         }
       ]
     },
@@ -984,7 +1035,9 @@
       "descriptionAr": "الحكايات الأسطورية وأضرحة الثعالب وتحديات الخيزران وأسرار جزيرة إيكي.",
       "accentColor": "#e11d48",
       "themePreset": "witcher_steel",
-      "sortOrder": 11,
+      "genre": "action_rpg",
+      "releaseYear": 2020,
+      "sortOrder": 10,
       "isBuiltIn": true,
       "mode": "community_explore",
       "storageNamespace": "game_ghost_of_tsushima",
@@ -1049,8 +1102,25 @@
             "./data/maps/ghost_of_tsushima_tsushima.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "/assets/maps/medieval_continent.jpg",
-          "sourceUrl": "/assets/maps/medieval_continent.jpg",
+          "imageUrl": "./assets/maps/tsushima_island.svg",
+          "sourceUrl": "./assets/maps/tsushima_island.svg",
+          "backupSources": [
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/tsushima_island_topo.svg",
+              "label": "Layer Mirror B"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/tsushima_island_night.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/tsushima_island_grid.svg",
+              "label": "Layer Mirror D"
+            }
+          ],
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Island exploration map for shrines, duels, hot springs, and secret armors.",
@@ -1068,7 +1138,9 @@
       "descriptionAr": "أسرار الكلاسيكية الأشهر: النفاثة في المنطقة 69، اللوحات، والمحار، وأساطير الغابات.",
       "accentColor": "#f59e0b",
       "themePreset": "gta_vice",
-      "sortOrder": 12,
+      "genre": "survival_classic",
+      "releaseYear": 2004,
+      "sortOrder": 11,
       "isBuiltIn": true,
       "mode": "community_explore",
       "storageNamespace": "game_gta_sa",
@@ -1133,12 +1205,132 @@
             "./data/maps/gta_sa_san_andreas.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "/assets/maps/urban_grid.jpg",
-          "sourceUrl": "/assets/maps/urban_grid.jpg",
+          "imageUrl": "./assets/maps/gta_sa_san_andreas.svg",
+          "sourceUrl": "./assets/maps/gta_sa_san_andreas.svg",
+          "backupSources": [
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/gta_sa_san_andreas_topo.svg",
+              "label": "Layer Mirror B"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/gta_sa_san_andreas_night.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/gta_sa_san_andreas_grid.svg",
+              "label": "Layer Mirror D"
+            }
+          ],
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Classic map covering Los Santos, San Fierro, Las Venturas & Area 69.",
           "descriptionAr": "خريطة لوس سانتوس وسان فييرو ولاس فينتوراس والمنطقة 69."
+        }
+      ]
+    },
+    {
+      "id": "dayz",
+      "name": "DayZ Standalone",
+      "nameAr": "DayZ · تشيرناروس وليفونيا",
+      "shortName": "DayZ",
+      "badgeText": "Chernarus",
+      "description": "Military convoys, Livonia Dambog bunker, helicopter crash routes & NBC loot zones.",
+      "descriptionAr": "القوافل العسكرية وملجأ ليفونيا ومواقع تحطم المروحيات ومناطق الغاز.",
+      "accentColor": "#84cc16",
+      "themePreset": "survival_tactical",
+      "genre": "survival_classic",
+      "releaseYear": 2018,
+      "sortOrder": 12,
+      "isBuiltIn": true,
+      "mode": "community_explore",
+      "storageNamespace": "game_dayz",
+      "secrets": [
+        {
+          "id": "dayz_sec_bunker",
+          "title": "Livonia Dambog Underground Bunker",
+          "titleAr": "الملجأ العسكري السري في ليفونيا",
+          "description": "High-tier Tier 4 military loot vault requiring a Punched Card and careful water drainage.",
+          "descriptionAr": "مخزن عتاد عسكري نادر يتطلب بطاقة مثقوبة وتعاون للتحكم بمنسوب المياه.",
+          "unlockSteps": "Find a Punched Card at static gas zones or convoys, swipe at the Dambog entrance terminal.",
+          "unlockStepsAr": "ابحث عن البطاقة المثقوبة في القوافل العسكرية أو مناطق الغاز ثم مررها عند البوابة.",
+          "imageUrl": "./assets/items/item_secret_bunker.jpg",
+          "difficulty": "hard",
+          "category": "secret",
+          "mapId": "chernarus",
+          "x": 2450,
+          "z": 2150,
+          "verified": true
+        },
+        {
+          "id": "dayz_sec_humvee",
+          "title": "M1025 Humvee Military Convoy Spawn",
+          "titleAr": "نقطة ظهور الهامفي العسكرية M1025",
+          "description": "Armored high-torque tactical vehicle spawn along northern military convoy routes.",
+          "descriptionAr": "مركبة عسكرية مصفحة ذات دفع رباعي عالي التحمل على طرق القوافل الشمالية.",
+          "unlockSteps": "Bring a Glow Plug and fresh Battery before searching the northern NWAF–Tisy convoy loop.",
+          "unlockStepsAr": "احمل معك Glow Plug وبطارية صالحة قبل تمشيط طريق القوافل شمال المطار.",
+          "imageUrl": "./assets/items/item_rare_vehicle.jpg",
+          "difficulty": "medium",
+          "category": "rare_vehicle",
+          "mapId": "chernarus",
+          "x": 4280,
+          "z": 1680,
+          "verified": true
+        },
+        {
+          "id": "dayz_sec_pavlovo",
+          "title": "Pavlovo Static Toxic Gas Vault",
+          "titleAr": "مخزن أسلحة الغاز السام في Pavlovo",
+          "description": "Suppressed M4A1, VSD, and top-tier NBC loot inside the permanently gassed hospital base.",
+          "descriptionAr": "أسلحة كاتمة نادرة وعتاد قنص داخل المستشفى العسكري المحاط بالغاز الدائم.",
+          "unlockSteps": "Wear full sealed NBC suit + 3 gas mask filters before entering the toxic fog perimeter.",
+          "unlockStepsAr": "ارتدِ بدلة NBC كاملة مع 3 فلاتر على الأقل قبل الدخول لمنطقة الغاز.",
+          "imageUrl": "./assets/items/item_treasure_vault.jpg",
+          "difficulty": "hard",
+          "category": "container_poi",
+          "mapId": "chernarus",
+          "x": 1620,
+          "z": 4520,
+          "verified": true
+        }
+      ],
+      "maps": [
+        {
+          "gameId": "dayz",
+          "mapId": "chernarus",
+          "name": "Chernarus & Livonia",
+          "nameAr": "تشيرناروس وليفونيا",
+          "dataFile": "./data/maps/dayz_chernarus.json",
+          "dataFiles": [
+            "./data/maps/dayz_chernarus.json"
+          ],
+          "sourceType": "image_url",
+          "imageUrl": "./assets/maps/dayz_chernarus.svg",
+          "sourceUrl": "./assets/maps/dayz_chernarus.svg",
+          "backupSources": [
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/dayz_chernarus_topo.svg",
+              "label": "Layer Mirror B"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/dayz_chernarus_night.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/dayz_chernarus_grid.svg",
+              "label": "Layer Mirror D"
+            }
+          ],
+          "coordWidth": 8000,
+          "coordHeight": 6000,
+          "description": "Survival loot map for bunkers, medical tents, and vehicle spawns.",
+          "descriptionAr": "خريطة البقاء للملاجئ العسكرية والمستشفيات ونقاط المركبات."
         }
       ]
     },
@@ -1152,6 +1344,8 @@
       "descriptionAr": "ألغاز البطاقات في المنشآت ومنصات النفط والمختبرات البحرية ومسارات السكراب.",
       "accentColor": "#ea580c",
       "themePreset": "survival_tactical",
+      "genre": "survival_classic",
+      "releaseYear": 2018,
       "sortOrder": 13,
       "isBuiltIn": true,
       "mode": "community_explore",
@@ -1217,8 +1411,25 @@
             "./data/maps/rust_island.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "/assets/maps/rdr2_world.jpg",
-          "sourceUrl": "/assets/maps/rdr2_world.jpg",
+          "imageUrl": "./assets/maps/rust_island.svg",
+          "sourceUrl": "./assets/maps/rust_island.svg",
+          "backupSources": [
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/rust_island_topo.svg",
+              "label": "Layer Mirror B"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/rust_island_night.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/rust_island_grid.svg",
+              "label": "Layer Mirror D"
+            }
+          ],
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Monument keycard reference & Oil Rig tactical coordinates.",
@@ -1236,6 +1447,8 @@
       "descriptionAr": "المدن القديمة وغرف التحدي والحصون وبوابات النهاية في عالم ماينكرافت.",
       "accentColor": "#22c55e",
       "themePreset": "zelda_zonai",
+      "genre": "survival_classic",
+      "releaseYear": 2011,
       "sortOrder": 14,
       "isBuiltIn": true,
       "mode": "community_explore",
@@ -1301,8 +1514,25 @@
             "./data/maps/minecraft_overworld.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "/assets/maps/medieval_continent.jpg",
-          "sourceUrl": "/assets/maps/medieval_continent.jpg",
+          "imageUrl": "./assets/maps/minecraft_overworld.svg",
+          "sourceUrl": "./assets/maps/minecraft_overworld.svg",
+          "backupSources": [
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/minecraft_overworld_topo.svg",
+              "label": "Layer Mirror B"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/minecraft_overworld_night.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/minecraft_overworld_grid.svg",
+              "label": "Layer Mirror D"
+            }
+          ],
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Coordinate notebook for Deep Dark cities, Strongholds, and biome secrets.",
@@ -1320,6 +1550,8 @@
       "descriptionAr": "معابد الإيسو السرية ونقاط المراقبة والمقابر القديمة وصفحات الكوديكس.",
       "accentColor": "#d97706",
       "themePreset": "elden_gold",
+      "genre": "action_rpg",
+      "releaseYear": 2023,
       "sortOrder": 15,
       "isBuiltIn": true,
       "mode": "community_explore",
@@ -1385,8 +1617,25 @@
             "./data/maps/assassins_creed_world.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "/assets/maps/medieval_continent.jpg",
-          "sourceUrl": "/assets/maps/medieval_continent.jpg",
+          "imageUrl": "./assets/maps/ac_world.svg",
+          "sourceUrl": "./assets/maps/ac_world.svg",
+          "backupSources": [
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/ac_world_topo.svg",
+              "label": "Layer Mirror B"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/ac_world_night.svg",
+              "label": "Layer Mirror C"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "./assets/maps/ac_world_grid.svg",
+              "label": "Layer Mirror D"
+            }
+          ],
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Interactive map for Isu chambers, viewpoints, and secret armor sets.",
@@ -1395,16 +1644,5 @@
       ]
     }
   ],
-  "adsConfig": {
-    "enabled": false,
-    "mode": "banner",
-    "placement": "bottom_strip",
-    "title": "",
-    "imageUrl": "",
-    "linkUrl": "",
-    "adClient": "",
-    "adSlot": "",
-    "ads": []
-  },
   "ads": []
 }

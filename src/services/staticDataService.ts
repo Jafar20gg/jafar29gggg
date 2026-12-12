@@ -41,7 +41,9 @@ import {
 } from './multiSourceService';
 import {
   isBlockedExternalEmbedSite,
+  isCrossGameLeakageUrl,
   isGoogleRedirectUrl,
+  normalizePortableAssetPath,
   sanitizeBackupSources,
   sanitizeInternalOrDirectUrl,
   validateExternalMapUrl,
@@ -1393,6 +1395,9 @@ export function isBrokenOrBlockedExploreMap(mapConfig: ExploreMapConfig | null |
   if (!primaryUrl || isGoogleRedirectUrl(primaryUrl) || isBlockedExternalEmbedSite(primaryUrl)) {
     return true;
   }
+  if (isCrossGameLeakageUrl(canonicalizeGameId(mapConfig.gameId), primaryUrl)) {
+    return true;
+  }
 
   if (mapConfig.sourceType === 'iframe_embed') {
     if (!validateIframeEmbedUrl(primaryUrl).valid) return true;
@@ -1404,10 +1409,26 @@ export function isBrokenOrBlockedExploreMap(mapConfig: ExploreMapConfig | null |
 
 export function sanitizeExploreMapConfig(mapConfig: ExploreMapConfig | null | undefined): ExploreMapConfig | null {
   if (!mapConfig || isBrokenOrBlockedExploreMap(mapConfig)) return null;
-  const cleanBackups = sanitizeBackupSources(mapConfig.backupSources || []);
+  const cleanBackups = sanitizeBackupSources(mapConfig.backupSources || [], mapConfig.gameId);
   const { backupSources: _prevBackups, ...rest } = mapConfig;
+  const normalizedSourceUrl = normalizePortableAssetPath(rest.sourceUrl || rest.imageUrl);
+  const normalizedImageUrl = normalizePortableAssetPath(rest.imageUrl || normalizedSourceUrl);
+  const normalizedFallback = rest.fallbackMapUrl
+    ? normalizePortableAssetPath(rest.fallbackMapUrl)
+    : undefined;
+  const normalizedDataFile = rest.dataFile
+    ? normalizePortableAssetPath(rest.dataFile)
+    : undefined;
+  const normalizedDataFiles = Array.isArray(rest.dataFiles)
+    ? rest.dataFiles.map((d) => normalizePortableAssetPath(d)).filter(Boolean)
+    : undefined;
   return {
     ...rest,
+    ...(normalizedSourceUrl ? { sourceUrl: normalizedSourceUrl } : {}),
+    ...(normalizedImageUrl ? { imageUrl: normalizedImageUrl } : {}),
+    ...(normalizedFallback ? { fallbackMapUrl: normalizedFallback } : {}),
+    ...(normalizedDataFile ? { dataFile: normalizedDataFile } : {}),
+    ...(normalizedDataFiles && normalizedDataFiles.length > 0 ? { dataFiles: normalizedDataFiles } : {}),
     ...(cleanBackups.length > 0 ? { backupSources: cleanBackups } : {}),
   };
 }
@@ -1713,6 +1734,7 @@ export function buildStaticNewsJson(items: GameNewsItem[]): string {
       id: item.id,
       gameId: item.gameId,
       category: item.category,
+      ...(item.feedCategory ? { feedCategory: normalizeFeedNewsCategory(item.feedCategory) } : {}),
       title: item.title,
       summary: item.summary,
       ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),

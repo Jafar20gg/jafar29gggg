@@ -17,15 +17,15 @@
       "bounds": [[0, 0], [7900, 5775]]
     },
     {
-      "id": "backup-urban-grid",
+      "id": "backup-leonida-vector",
       "type": "image_overlay",
-      "url": "./assets/maps/urban_grid.jpg",
+      "url": "./assets/maps/gta6_leonida.svg",
       "bounds": [[0, 0], [7900, 5775]]
     },
     {
-      "id": "backup-hero-aerial",
+      "id": "backup-leonida-topo",
       "type": "image_overlay",
-      "url": "./assets/previews/hero_maps.jpg",
+      "url": "./assets/maps/gta6_leonida_topo.svg",
       "bounds": [[0, 0], [7900, 5775]]
     }
   ],

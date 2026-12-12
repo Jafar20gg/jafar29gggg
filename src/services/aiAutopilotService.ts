@@ -30,6 +30,7 @@ import { updateMarkerModerationCloud } from './communityMarkersService';
 import { addCloudGameAnswer, saveCatalogGameOrder, saveLocalGameOrder } from './platformCatalogService';
 import {
   addAnswerToLocalQuestion,
+  fetchAllStaticAndLocalMapSnapshot,
   isValidCommunityMarker,
   isValidGameSecretGuide,
   loadLocalCustomMaps,
@@ -1077,32 +1078,56 @@ export async function runFullSiteAutopilotCycle(
         return cleaned;
       });
       const effectiveChangedMap =
-        params.activeGameId !== 'arma_reforger' && params.activeExploreMap
+        params.activeGameId !== 'arma_reforger' &&
+        params.activeExploreMap &&
+        (repairedActiveMapConfig !== null || auditedMarkersCount > 0 || healedIssuesCount > 0)
           ? sanitizeExploreMapConfig(repairedActiveMapConfig || params.activeExploreMap)
           : null;
-      const latestMapMarkers =
-        params.activeGameId !== 'arma_reforger' &&
-        effectiveChangedMap &&
-        (auditedMarkersCount > 0 || healedIssuesCount > 0)
-          ? (() => {
-              const localLatest = loadVisitorMarkers(
-                params.activeGameId,
-                effectiveChangedMap.mapId,
-              );
-              const byId = new Map(localLatest.map((m) => [m.id, m]));
-              const merged = params.activeMapMarkers.map((m) => byId.get(m.id) || m);
-              for (const m of localLatest) {
-                if (!merged.some((x) => x.id === m.id)) merged.push(m);
-              }
-              return merged.filter((m) =>
-                isValidCommunityMarker(
-                  m,
-                  effectiveChangedMap.coordWidth || 10000,
-                  effectiveChangedMap.coordHeight || 10000,
-                ),
-              );
-            })()
-          : params.activeMapMarkers;
+
+      let changedMapPayload: {
+        mapConfig: ExploreMapConfig;
+        markers: CommunityMarkerRecord[];
+        routes?: import('../types').ExplorationRoute[];
+      } | null = null;
+
+      if (effectiveChangedMap) {
+        const snapshot = await fetchAllStaticAndLocalMapSnapshot(effectiveChangedMap);
+        const localLatest = loadVisitorMarkers(
+          params.activeGameId,
+          effectiveChangedMap.mapId,
+        );
+        const localById = new Map(localLatest.map((m) => [m.id, m]));
+        const activeById = new Map(params.activeMapMarkers.map((m) => [m.id, m]));
+        const mergedById = new Map<string, CommunityMarkerRecord>();
+
+        for (const m of snapshot.markers) {
+          mergedById.set(m.id, localById.get(m.id) || activeById.get(m.id) || m);
+        }
+        for (const m of params.activeMapMarkers) {
+          mergedById.set(m.id, localById.get(m.id) || m);
+        }
+        for (const m of localLatest) {
+          if (!mergedById.has(m.id)) mergedById.set(m.id, m);
+        }
+
+        const validMergedMarkers = Array.from(mergedById.values()).filter((m) =>
+          isValidCommunityMarker(
+            m,
+            effectiveChangedMap.coordWidth || 10000,
+            effectiveChangedMap.coordHeight || 10000,
+          ),
+        );
+
+        // Guardrail: never overwrite a static map file with an empty marker array
+        if (validMergedMarkers.length > 0) {
+          changedMapPayload = {
+            mapConfig: effectiveChangedMap,
+            markers: validMergedMarkers,
+            ...(snapshot.routes.length > 0 ? { routes: snapshot.routes } : {}),
+          };
+        }
+      }
+
       const pushRes = await syncPlatformBundleToGitHub({
         settings: githubCfg,
         token: tokenCheck.normalized,
@@ -1111,12 +1136,7 @@ export async function runFullSiteAutopilotCycle(
         adSlots: params.adSlots,
         adsConfig: params.adsConfig,
         newsItems: nextNewsList,
-        changedMap: effectiveChangedMap
-          ? {
-              mapConfig: effectiveChangedMap,
-              markers: latestMapMarkers,
-            }
-          : null,
+        changedMap: changedMapPayload,
         commitMessage: `AI Autopilot: ${repliedCount} Q&A, ${auditedMarkersCount} verified, ${healedIssuesCount} healed, ${addedNewsCount} news`,
       });
       if (pushRes.ok) {

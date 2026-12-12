@@ -1,11 +1,6 @@
 import { CommunityMarkerCategory, GameDefinition } from '../types';
 import { CURATED_GAME_PORTALS } from './gameCatalogGuides';
 
-const BASE_URL =
-  typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL
-    ? import.meta.env.BASE_URL
-    : './';
-
 function portalExtras(gameId: string) {
   const bundle = CURATED_GAME_PORTALS[gameId];
   return bundle
@@ -64,22 +59,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/gta6_leonida.json',
         dataFiles: ['./data/maps/gta6_leonida.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/leonida_map_web.jpg`,
-        sourceUrl: `${BASE_URL}assets/leonida_map_web.jpg`,
+        imageUrl: `./assets/leonida_map_web.jpg`,
+        sourceUrl: `./assets/leonida_map_web.jpg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/gta6_leonida.svg`,
+                    'sourceUrl': `./assets/maps/gta6_leonida.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/gta6_leonida_topo.svg`,
+                    'sourceUrl': `./assets/maps/gta6_leonida_topo.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/gta6_leonida_night.svg`,
+                    'sourceUrl': `./assets/maps/gta6_leonida_night.svg`,
                     'label': 'Layer Mirror D'
           }
         ],
@@ -123,22 +118,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/rdr2_world.json',
         dataFiles: ['./data/maps/rdr2_world.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/rdr2_world.jpg`,
-        sourceUrl: `${BASE_URL}assets/maps/rdr2_world.jpg`,
+        imageUrl: `./assets/maps/rdr2_world.jpg`,
+        sourceUrl: `./assets/maps/rdr2_world.jpg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/rdr2_world_atlas.svg`,
+                    'sourceUrl': `./assets/maps/rdr2_world_atlas.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/rdr2_world_topo.svg`,
+                    'sourceUrl': `./assets/maps/rdr2_world_topo.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/rdr2_world_night.svg`,
+                    'sourceUrl': `./assets/maps/rdr2_world_night.svg`,
                     'label': 'Layer Mirror D'
           }
         ],
@@ -182,22 +177,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/elden_ring_lands_between.json',
         dataFiles: ['./data/maps/elden_ring_lands_between.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/elden_lands_between.jpg`,
-        sourceUrl: `${BASE_URL}assets/maps/elden_lands_between.jpg`,
+        imageUrl: `./assets/maps/elden_lands_between.jpg`,
+        sourceUrl: `./assets/maps/elden_lands_between.jpg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/elden_lands_between_atlas.svg`,
+                    'sourceUrl': `./assets/maps/elden_lands_between_atlas.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/elden_lands_between_topo.svg`,
+                    'sourceUrl': `./assets/maps/elden_lands_between_topo.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/elden_lands_between_night.svg`,
+                    'sourceUrl': `./assets/maps/elden_lands_between_night.svg`,
                     'label': 'Layer Mirror D'
           }
         ],
@@ -219,22 +214,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/elden_ring_shadow_realm.json',
         dataFiles: ['./data/maps/elden_ring_shadow_realm.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/elden_shadow_realm.jpg`,
-        sourceUrl: `${BASE_URL}assets/maps/elden_shadow_realm.jpg`,
+        imageUrl: `./assets/maps/elden_shadow_realm.jpg`,
+        sourceUrl: `./assets/maps/elden_shadow_realm.jpg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/elden_shadow_realm_atlas.svg`,
+                    'sourceUrl': `./assets/maps/elden_shadow_realm_atlas.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/elden_shadow_realm_topo.svg`,
+                    'sourceUrl': `./assets/maps/elden_shadow_realm_topo.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/elden_shadow_realm_night.svg`,
+                    'sourceUrl': `./assets/maps/elden_shadow_realm_night.svg`,
                     'label': 'Layer Mirror D'
           }
         ],
@@ -278,22 +273,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/gtav_los_santos.json',
         dataFiles: ['./data/maps/gtav_los_santos.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/gtav_los_santos.svg`,
-        sourceUrl: `${BASE_URL}assets/maps/gtav_los_santos.svg`,
+        imageUrl: `./assets/maps/gtav_los_santos.svg`,
+        sourceUrl: `./assets/maps/gtav_los_santos.svg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/gtav_los_santos_topo.svg`,
+                    'sourceUrl': `./assets/maps/gtav_los_santos_topo.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/gtav_los_santos_night.svg`,
+                    'sourceUrl': `./assets/maps/gtav_los_santos_night.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/gtav_los_santos_grid.svg`,
+                    'sourceUrl': `./assets/maps/gtav_los_santos_grid.svg`,
                     'label': 'Layer Mirror D'
           }
         ],
@@ -332,22 +327,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/witcher3_continent.json',
         dataFiles: ['./data/maps/witcher3_continent.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/witcher3_continent.svg`,
-        sourceUrl: `${BASE_URL}assets/maps/witcher3_continent.svg`,
+        imageUrl: `./assets/maps/witcher3_continent.svg`,
+        sourceUrl: `./assets/maps/witcher3_continent.svg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/witcher3_continent_topo.svg`,
+                    'sourceUrl': `./assets/maps/witcher3_continent_topo.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/witcher3_continent_night.svg`,
+                    'sourceUrl': `./assets/maps/witcher3_continent_night.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/witcher3_continent_grid.svg`,
+                    'sourceUrl': `./assets/maps/witcher3_continent_grid.svg`,
                     'label': 'Layer Mirror D'
           }
         ],
@@ -386,22 +381,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/cyberpunk2077_night_city.json',
         dataFiles: ['./data/maps/cyberpunk2077_night_city.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/cyberpunk_night_city.svg`,
-        sourceUrl: `${BASE_URL}assets/maps/cyberpunk_night_city.svg`,
+        imageUrl: `./assets/maps/cyberpunk_night_city.svg`,
+        sourceUrl: `./assets/maps/cyberpunk_night_city.svg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/cyberpunk_night_city_topo.svg`,
+                    'sourceUrl': `./assets/maps/cyberpunk_night_city_topo.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/cyberpunk_night_city_night.svg`,
+                    'sourceUrl': `./assets/maps/cyberpunk_night_city_night.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/cyberpunk_night_city_grid.svg`,
+                    'sourceUrl': `./assets/maps/cyberpunk_night_city_grid.svg`,
                     'label': 'Layer Mirror D'
           }
         ],
@@ -440,22 +435,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/skyrim_tamriel_north.json',
         dataFiles: ['./data/maps/skyrim_tamriel_north.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/skyrim_tamriel.svg`,
-        sourceUrl: `${BASE_URL}assets/maps/skyrim_tamriel.svg`,
+        imageUrl: `./assets/maps/skyrim_tamriel.svg`,
+        sourceUrl: `./assets/maps/skyrim_tamriel.svg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/skyrim_tamriel_topo.svg`,
+                    'sourceUrl': `./assets/maps/skyrim_tamriel_topo.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/skyrim_tamriel_night.svg`,
+                    'sourceUrl': `./assets/maps/skyrim_tamriel_night.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/skyrim_tamriel_grid.svg`,
+                    'sourceUrl': `./assets/maps/skyrim_tamriel_grid.svg`,
                     'label': 'Layer Mirror D'
           }
         ],
@@ -494,22 +489,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/zelda_totk_hyrule.json',
         dataFiles: ['./data/maps/zelda_totk_hyrule.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/zelda_hyrule.svg`,
-        sourceUrl: `${BASE_URL}assets/maps/zelda_hyrule.svg`,
+        imageUrl: `./assets/maps/zelda_hyrule.svg`,
+        sourceUrl: `./assets/maps/zelda_hyrule.svg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/zelda_hyrule_topo.svg`,
+                    'sourceUrl': `./assets/maps/zelda_hyrule_topo.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/zelda_hyrule_night.svg`,
+                    'sourceUrl': `./assets/maps/zelda_hyrule_night.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/zelda_hyrule_grid.svg`,
+                    'sourceUrl': `./assets/maps/zelda_hyrule_grid.svg`,
                     'label': 'Layer Mirror D'
           }
         ],
@@ -548,22 +543,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/starfield_settled_systems.json',
         dataFiles: ['./data/maps/starfield_settled_systems.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/starfield_systems.svg`,
-        sourceUrl: `${BASE_URL}assets/maps/starfield_systems.svg`,
+        imageUrl: `./assets/maps/starfield_systems.svg`,
+        sourceUrl: `./assets/maps/starfield_systems.svg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/starfield_systems_topo.svg`,
+                    'sourceUrl': `./assets/maps/starfield_systems_topo.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/starfield_systems_night.svg`,
+                    'sourceUrl': `./assets/maps/starfield_systems_night.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/starfield_systems_grid.svg`,
+                    'sourceUrl': `./assets/maps/starfield_systems_grid.svg`,
                     'label': 'Layer Mirror D'
           }
         ],
@@ -602,22 +597,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/ghost_of_tsushima_tsushima.json',
         dataFiles: ['./data/maps/ghost_of_tsushima_tsushima.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/tsushima_island.svg`,
-        sourceUrl: `${BASE_URL}assets/maps/tsushima_island.svg`,
+        imageUrl: `./assets/maps/tsushima_island.svg`,
+        sourceUrl: `./assets/maps/tsushima_island.svg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/tsushima_island_topo.svg`,
+                    'sourceUrl': `./assets/maps/tsushima_island_topo.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/tsushima_island_night.svg`,
+                    'sourceUrl': `./assets/maps/tsushima_island_night.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/tsushima_island_grid.svg`,
+                    'sourceUrl': `./assets/maps/tsushima_island_grid.svg`,
                     'label': 'Layer Mirror D'
           }
         ],
@@ -656,22 +651,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/gta_sa_san_andreas.json',
         dataFiles: ['./data/maps/gta_sa_san_andreas.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/gta_sa_san_andreas.svg`,
-        sourceUrl: `${BASE_URL}assets/maps/gta_sa_san_andreas.svg`,
+        imageUrl: `./assets/maps/gta_sa_san_andreas.svg`,
+        sourceUrl: `./assets/maps/gta_sa_san_andreas.svg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/gta_sa_san_andreas_topo.svg`,
+                    'sourceUrl': `./assets/maps/gta_sa_san_andreas_topo.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/gta_sa_san_andreas_night.svg`,
+                    'sourceUrl': `./assets/maps/gta_sa_san_andreas_night.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/gta_sa_san_andreas_grid.svg`,
+                    'sourceUrl': `./assets/maps/gta_sa_san_andreas_grid.svg`,
                     'label': 'Layer Mirror D'
           }
         ],
@@ -710,22 +705,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/dayz_chernarus.json',
         dataFiles: ['./data/maps/dayz_chernarus.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/dayz_chernarus.svg`,
-        sourceUrl: `${BASE_URL}assets/maps/dayz_chernarus.svg`,
+        imageUrl: `./assets/maps/dayz_chernarus.svg`,
+        sourceUrl: `./assets/maps/dayz_chernarus.svg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/dayz_chernarus_topo.svg`,
+                    'sourceUrl': `./assets/maps/dayz_chernarus_topo.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/dayz_chernarus_night.svg`,
+                    'sourceUrl': `./assets/maps/dayz_chernarus_night.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/dayz_chernarus_grid.svg`,
+                    'sourceUrl': `./assets/maps/dayz_chernarus_grid.svg`,
                     'label': 'Layer Mirror D'
           }
         ],
@@ -764,22 +759,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/rust_island.json',
         dataFiles: ['./data/maps/rust_island.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/rust_island.svg`,
-        sourceUrl: `${BASE_URL}assets/maps/rust_island.svg`,
+        imageUrl: `./assets/maps/rust_island.svg`,
+        sourceUrl: `./assets/maps/rust_island.svg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/rust_island_topo.svg`,
+                    'sourceUrl': `./assets/maps/rust_island_topo.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/rust_island_night.svg`,
+                    'sourceUrl': `./assets/maps/rust_island_night.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/rust_island_grid.svg`,
+                    'sourceUrl': `./assets/maps/rust_island_grid.svg`,
                     'label': 'Layer Mirror D'
           }
         ],
@@ -818,22 +813,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/minecraft_overworld.json',
         dataFiles: ['./data/maps/minecraft_overworld.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/minecraft_overworld.svg`,
-        sourceUrl: `${BASE_URL}assets/maps/minecraft_overworld.svg`,
+        imageUrl: `./assets/maps/minecraft_overworld.svg`,
+        sourceUrl: `./assets/maps/minecraft_overworld.svg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/minecraft_overworld_topo.svg`,
+                    'sourceUrl': `./assets/maps/minecraft_overworld_topo.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/minecraft_overworld_night.svg`,
+                    'sourceUrl': `./assets/maps/minecraft_overworld_night.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/minecraft_overworld_grid.svg`,
+                    'sourceUrl': `./assets/maps/minecraft_overworld_grid.svg`,
                     'label': 'Layer Mirror D'
           }
         ],
@@ -872,22 +867,22 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         dataFile: './data/maps/assassins_creed_world.json',
         dataFiles: ['./data/maps/assassins_creed_world.json'],
         sourceType: 'image_url',
-        imageUrl: `${BASE_URL}assets/maps/ac_world.svg`,
-        sourceUrl: `${BASE_URL}assets/maps/ac_world.svg`,
+        imageUrl: `./assets/maps/ac_world.svg`,
+        sourceUrl: `./assets/maps/ac_world.svg`,
         backupSources: [
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/ac_world_topo.svg`,
+                    'sourceUrl': `./assets/maps/ac_world_topo.svg`,
                     'label': 'Layer Mirror B'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/ac_world_night.svg`,
+                    'sourceUrl': `./assets/maps/ac_world_night.svg`,
                     'label': 'Layer Mirror C'
           },
           {
                     'sourceType': 'image_url',
-                    'sourceUrl': `${BASE_URL}assets/maps/ac_world_grid.svg`,
+                    'sourceUrl': `./assets/maps/ac_world_grid.svg`,
                     'label': 'Layer Mirror D'
           }
         ],

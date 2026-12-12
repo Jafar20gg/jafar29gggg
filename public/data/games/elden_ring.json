@@ -17,6 +17,18 @@
       "bounds": [[0, 0], [8000, 8000]]
     },
     {
+      "id": "backup-lands-between-atlas",
+      "type": "image_overlay",
+      "url": "./assets/maps/elden_lands_between_atlas.svg",
+      "bounds": [[0, 0], [8000, 8000]]
+    },
+    {
+      "id": "backup-lands-between-topo",
+      "type": "image_overlay",
+      "url": "./assets/maps/elden_lands_between_topo.svg",
+      "bounds": [[0, 0], [8000, 8000]]
+    },
+    {
       "id": "backup-shadow-realm",
       "type": "image_overlay",
       "url": "./assets/maps/elden_shadow_realm.jpg",
