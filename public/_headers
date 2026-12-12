@@ -1,0 +1,21 @@
+/
+  Cache-Control: no-store, must-revalidate
+
+/index.html
+  Cache-Control: no-store, must-revalidate
+
+/sw.js
+  Cache-Control: no-store, must-revalidate
+
+/registerSW.js
+  Cache-Control: no-store, must-revalidate
+
+/workbox-*.js
+  Cache-Control: no-store, must-revalidate
+
+/manifest.webmanifest
+  Cache-Control: no-store, must-revalidate
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

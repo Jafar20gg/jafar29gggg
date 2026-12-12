@@ -36,13 +36,13 @@ import {
   pushCatalogBundleAndPackagesToGitHub,
 } from '../services/autonomousSiteController';
 import {
+  approveAndCloseSupervisorIssue,
   clearResolvedSupervisorIssues,
   loadSupervisorIssues,
   SUPERVISOR_ISSUES_EVENT,
   supervisorInspectAndDispatch,
   SupervisorIssueReport,
   triggerTargetChannelFix,
-  updateSupervisorIssueStatus,
 } from '../services/supervisorAgent';
 import {
   getLastHealthyGeminiModel,
@@ -747,7 +747,7 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
   };
 
   const handleMarkIssueResolved = (id: string) => {
-    setIssues(updateSupervisorIssueStatus(id, 'resolved'));
+    setIssues(approveAndCloseSupervisorIssue(id));
   };
 
   const handleRunDiagnosticCheck = async () => {
@@ -1682,6 +1682,7 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
               [
                 ['all', isAr ? 'الكل' : 'All'],
                 ['dispatched', isAr ? 'مُبلَّغ للمختص' : 'Dispatched'],
+                ['awaiting_approval', isAr ? 'بانتظار الاعتماد' : 'Awaiting Approval'],
                 ['resolved', isAr ? 'تم الحل' : 'Resolved'],
                 ['needs_admin', isAr ? 'يحتاج مراجعة' : 'Needs Review'],
               ] as const
@@ -1748,6 +1749,12 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
                           cls: 'text-emerald-400',
                           Icon: Check,
                         }
+                      : issue.status === 'awaiting_approval'
+                      ? {
+                          text: isAr ? 'بانتظار الاعتماد' : 'Awaiting Approval',
+                          cls: 'text-sky-300',
+                          Icon: Check,
+                        }
                       : issue.status === 'dispatched'
                       ? {
                           text: isAr ? 'مُبلَّغ للمختص' : 'Dispatched',
@@ -1764,7 +1771,24 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
                   return (
                     <tr key={issue.id} className="align-top hover:bg-slate-900/40">
                       <td className="px-3 py-2.5">
-                        <div className="font-medium text-slate-200">{issue.sourceChannelOrKey}</div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-medium text-slate-200">{issue.sourceChannelOrKey}</span>
+                          {issue.severity && (
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                                issue.severity === 'critical'
+                                  ? 'bg-rose-500/20 text-rose-300'
+                                  : issue.severity === 'high'
+                                    ? 'bg-amber-500/20 text-amber-300'
+                                    : issue.severity === 'medium'
+                                      ? 'bg-sky-500/20 text-sky-300'
+                                      : 'bg-slate-700/40 text-slate-300'
+                              }`}
+                            >
+                              {issue.severity}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-slate-400 mt-0.5">{issue.errorMessage}</div>
                         {issue.supervisorAccount && (
                           <div className="text-slate-500 mt-0.5">
@@ -1821,7 +1845,7 @@ export const AdminApiKeysPanel: React.FC<AdminApiKeysPanelProps> = ({
                               onClick={() => handleMarkIssueResolved(issue.id)}
                               className="rounded border border-emerald-800/70 px-2 py-1 text-emerald-300 hover:bg-emerald-950/40 cursor-pointer"
                             >
-                              {isAr ? 'تم الحل' : 'Resolved'}
+                              {isAr ? 'اعتماد الحل وإغلاق البلاغ' : 'Approve & Close'}
                             </button>
                           )}
                         </div>

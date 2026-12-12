@@ -60,6 +60,7 @@ export interface UnifiedGameMapPayload {
 }
 
 const MAP_PAYLOAD_PREFIX = 'unified_game_map_v1_';
+const GAME_IMPORTANCE_BOOSTS_KEY = 'atlas_game_importance_boosts_v1';
 
 function getSafeStorage(): Storage | null {
   try {
@@ -71,6 +72,36 @@ function getSafeStorage(): Storage | null {
   return null;
 }
 
+export function loadLocalGameImportanceBoosts(): Record<string, number> {
+  try {
+    const raw = getSafeStorage()?.getItem(GAME_IMPORTANCE_BOOSTS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const clean: Record<string, number> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (k && k !== 'arma_reforger' && typeof v === 'number' && Number.isFinite(v)) {
+        clean[k] = Math.max(0, Math.min(200, v));
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+export function bumpGameImportanceScore(gameId: string, delta = 4): number {
+  if (!gameId || gameId === 'arma_reforger') return 0;
+  const boosts = loadLocalGameImportanceBoosts();
+  const nextVal = Math.max(0, Math.min(200, (boosts[gameId] || 0) + Math.max(1, delta)));
+  boosts[gameId] = nextVal;
+  try {
+    getSafeStorage()?.setItem(GAME_IMPORTANCE_BOOSTS_KEY, JSON.stringify(boosts));
+  } catch {
+    // ignore storage errors
+  }
+  return nextVal;
+}
+
 function isCleanSecretTitle(raw: string): boolean {
   const clean = raw.trim();
   if (clean.length < 2) return false;
@@ -78,28 +109,94 @@ function isCleanSecretTitle(raw: string): boolean {
   return true;
 }
 
-function dedupeAutoSecretItems(items: AutoSecretItem[]): AutoSecretItem[] {
-  const mergedByKey = new Map<string, AutoSecretItem>();
+function normalizeTitleMatch(raw?: string): string {
+  return (raw || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function mergeMultiLangFields(
+  base: MultiLangText,
+  incoming?: MultiLangText,
+): MultiLangText {
+  if (!incoming) return base;
+  const pick = (a?: string, b?: string) => {
+    const ca = (a || '').trim();
+    const cb = (b || '').trim();
+    return cb.length > ca.length ? cb : ca || cb || undefined;
+  };
+  const ar = pick(base.ar, incoming.ar) || base.en || incoming.en || '';
+  const en = pick(base.en, incoming.en) || ar;
+  const es = pick(base.es, incoming.es);
+  const fr = pick(base.fr, incoming.fr);
+  const ru = pick(base.ru, incoming.ru);
+  const tr = pick(base.tr, incoming.tr);
+  return {
+    ar,
+    en,
+    ...(es ? { es } : {}),
+    ...(fr ? { fr } : {}),
+    ...(ru ? { ru } : {}),
+    ...(tr ? { tr } : {}),
+  };
+}
+
+export function dedupeAutoSecretItems(items: AutoSecretItem[]): AutoSecretItem[] {
+  const merged: AutoSecretItem[] = [];
   const seenIds = new Set<string>();
   let seq = 1;
+
   for (const item of items) {
     if (!item || typeof item !== 'object') continue;
     if (!Number.isFinite(Number(item.x)) || !Number.isFinite(Number(item.y))) continue;
     const rawTitle = (item.title?.en || item.title?.ar || '').trim();
     if (!isCleanSecretTitle(rawTitle)) continue;
-    const titleKey = rawTitle.toLowerCase();
-    const coordKey = `${titleKey}_${Math.round(item.x)}_${Math.round(item.y)}`;
-    if (mergedByKey.has(coordKey)) continue;
-    let uniqueId = typeof item.id === 'string' && item.id.trim()
-      ? item.id.trim()
-      : `sec-${seq++}`;
+
+    const itemTitleEn = normalizeTitleMatch(item.title?.en);
+    const itemTitleAr = normalizeTitleMatch(item.title?.ar);
+
+    const existingIdx = merged.findIndex((existing) => {
+      const dist = Math.hypot(existing.x - item.x, existing.y - item.y);
+      const exEn = normalizeTitleMatch(existing.title?.en);
+      const exAr = normalizeTitleMatch(existing.title?.ar);
+      const titleMatched =
+        (itemTitleEn && exEn && itemTitleEn === exEn) ||
+        (itemTitleAr && exAr && itemTitleAr === exAr) ||
+        normalizeTitleMatch(rawTitle) === normalizeTitleMatch(existing.title?.en || existing.title?.ar);
+
+      if (titleMatched && dist < 1.5) return true;
+      if (titleMatched && Math.round(existing.x) === Math.round(item.x) && Math.round(existing.y) === Math.round(item.y)) {
+        return true;
+      }
+      return dist < 0.75 && (!itemTitleEn || !exEn || itemTitleEn === exEn);
+    });
+
+    if (existingIdx >= 0) {
+      const existing = merged[existingIdx];
+      merged[existingIdx] = {
+        ...existing,
+        title: mergeMultiLangFields(existing.title, item.title),
+        description: mergeMultiLangFields(existing.description, item.description),
+        ...(existing.accessGuide || item.accessGuide
+          ? {
+              accessGuide: mergeMultiLangFields(
+                existing.accessGuide || { ar: '', en: '' },
+                item.accessGuide,
+              ),
+            }
+          : {}),
+      };
+      continue;
+    }
+
+    let uniqueId =
+      typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `sec-${seq++}`;
     while (seenIds.has(uniqueId)) {
       uniqueId = `${item.id || 'sec'}-${seq++}`;
     }
     seenIds.add(uniqueId);
-    mergedByKey.set(coordKey, uniqueId === item.id ? item : { ...item, id: uniqueId });
+    merged.push(uniqueId === item.id ? item : { ...item, id: uniqueId });
   }
-  return Array.from(mergedByKey.values());
+
+  return merged;
 }
 
 export function loadUnifiedGameMap(gameId: string): UnifiedGameMapPayload | null {
@@ -312,12 +409,14 @@ export function persistDiscoveredSecretsToGameStores(
         ar: titleAr,
         ...(item.title.es ? { es: item.title.es } : {}),
         ...(item.title.fr ? { fr: item.title.fr } : {}),
+        ...(item.title.ru ? { ru: item.title.ru } : {}),
       },
       localizedDescription: {
         en: descEn,
         ar: descAr,
         ...(item.description.es ? { es: item.description.es } : {}),
         ...(item.description.fr ? { fr: item.description.fr } : {}),
+        ...(item.description.ru ? { ru: item.description.ru } : {}),
       },
     };
   });
@@ -374,6 +473,7 @@ export function persistDiscoveredSecretsToGameStores(
     .filter((g) => isValidGameSecretGuide(g));
 
   importLocalGameSecretsBatch(gameId, guideItems, 'merge');
+  bumpGameImportanceScore(gameId, validMarkers.length * 3);
   if (opts?.emitEvent !== false) {
     emitCatalogUpdated();
   }
@@ -566,13 +666,13 @@ export async function discoverAndInjectNewSecrets(
     : '';
 
   const prompt = `أنت كشاف أماكن سرية وكنوز ومركبات مخفية للعبة "${currentMap.gameTitle}" (${currentMap.gameId}).
-النقاط الموجودة حالياً على الخريطة (لا تكررها): ${JSON.stringify(existingTitles)}${focusHint}${extractedSourceContext}
+النقاط الموجودة حالياً على الخريطة (لا تكررها، وتحاشَ أي موقع يبعد أقل من 1.5 وحدة عن نقطة موجودة بنفس العنوان): ${JSON.stringify(existingTitles)}${focusHint}${extractedSourceContext}
 
 ابحث عن أحدث الأماكن السرية أو الكنوز أو المركبات المخفية الجديدة الخاصة بهذه اللعبة (3 إلى 5 نقاط جديدة)، وأضفها فوراً إلى الخريطة مع معلومات الوصول لها.
 الشروط:
 - أعد نقاطاً جديدة فقط غير موجودة في القائمة السابقة.
-- أعطِ كل نقطة ${coordHint}، ونوعها (secret / treasure / vehicle / weapon / easter_egg).
-- اكتب العنوان والوصف وشرح طريقة الوصول (accessGuide) بـ ar و en (ويمكن إضافة es و fr و ru).
+- أعطِ كل نقطة ${coordHint}، ونوعها من التصنيفات الخمسة: (secret / treasure / vehicle / weapon / easter_egg).
+- اكتب العنوان والوصف وشرح طريقة الوصول (accessGuide) باللغة العربية الفصحى الواضحة (مثل: "ماذا يوجد هنا؟") وبجميع اللغات الخمس: ar و en و es و fr و ru.
 
 أعد JSON فقط:
 {
@@ -582,9 +682,9 @@ export async function discoverAndInjectNewSecrets(
       "category": "secret",
       "x": ${hasCustomBounds ? 2400 : 240},
       "y": ${hasCustomBounds ? 1800 : -160},
-      "title": { "ar": "...", "en": "..." },
-      "description": { "ar": "...", "en": "..." },
-      "accessGuide": { "ar": "...", "en": "..." }
+      "title": { "ar": "...", "en": "...", "es": "...", "fr": "...", "ru": "..." },
+      "description": { "ar": "...", "en": "...", "es": "...", "fr": "...", "ru": "..." },
+      "accessGuide": { "ar": "...", "en": "...", "es": "...", "fr": "...", "ru": "..." }
     }
   ]
 }`;
@@ -646,8 +746,15 @@ export async function discoverAndInjectNewSecrets(
         ? normalizeMultiLangField(rawItem.accessGuide, '')
         : undefined;
 
+      const nearDuplicate = [...currentMap.markers, ...uniqueNew].some((m) => {
+        const dist = Math.hypot(m.x - numX, m.y - numY);
+        const sameTitle =
+          normalizeTitleMatch(m.title.en) === normalizeTitleMatch(safeTitle.en) ||
+          normalizeTitleMatch(m.title.ar) === normalizeTitleMatch(safeTitle.ar);
+        return sameTitle && dist < 1.5;
+      });
       const key = `${(safeTitle.en || safeTitle.ar).toLowerCase().trim()}_${Math.round(numX)}_${Math.round(numY)}`;
-      if (!seenKeys.has(key)) {
+      if (!nearDuplicate && !seenKeys.has(key)) {
         seenKeys.add(key);
         const rawCat = typeof rawItem.category === 'string' ? rawItem.category : 'secret';
         const category = (

@@ -20,8 +20,8 @@ import {
   stripJsonCodeFence,
 } from '../services/strictIsolatedAgentHub';
 import {
+  approveAndCloseSupervisorIssue,
   SupervisorIssueReport,
-  updateSupervisorIssueStatus,
 } from '../services/supervisorAgent';
 import type { PlatformLocale } from '../types';
 
@@ -327,7 +327,7 @@ export const AiMeetingRoomPanel: React.FC<AiMeetingRoomPanelProps> = ({
 
   const handleApproveAndCloseReport = () => {
     const note = `[غرفة الذكاء الاصطناعي] ${data.zebda.slice(0, 220)}`;
-    const updated = updateSupervisorIssueStatus(issue.id, 'resolved', note);
+    const updated = approveAndCloseSupervisorIssue(issue.id, note);
     recordExternalAiActivity({
       agentChannel: 'supervisor',
       summary: isAr

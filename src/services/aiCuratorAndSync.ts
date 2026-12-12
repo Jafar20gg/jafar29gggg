@@ -28,6 +28,12 @@ export interface ShortNewsHeadline {
   headlineEs?: string;
   headlineTr?: string;
   headlineRu?: string;
+  summaryAr?: string;
+  summaryEn?: string;
+  summaryFr?: string;
+  summaryEs?: string;
+  summaryTr?: string;
+  summaryRu?: string;
   publishedAt: string;
   category:
     | 'updates'
@@ -38,6 +44,17 @@ export interface ShortNewsHeadline {
     | 'secret_found'
     | 'vehicle_drop'
     | 'patch';
+}
+
+function clampNewsHeadlineWords(raw: string, maxWords = 11): string {
+  const clean = sanitizeNewsHeadline(raw);
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length <= maxWords) return clean.slice(0, 96);
+  return words.slice(0, maxWords).join(' ').slice(0, 96);
+}
+
+function clampNewsSummaryLines(raw: string): string {
+  return sanitizeNewsHeadline(raw).slice(0, 220);
 }
 
 export interface GitHubPatCheckResult {
@@ -200,7 +217,8 @@ export async function autoVerifyPlayerMarker(
 }
 
 /**
- * Generates compact, multi-game, multi-category headline-only news items (no external redirect URLs).
+ * Generates compact, multi-game, multi-category news items (6-11 word 1-line headline + 2-line in-site summary,
+ * zero external redirect URLs).
  */
 export async function fetchShortNewsHeadlines(
   geminiKey: string,
@@ -211,15 +229,18 @@ export async function fetchShortNewsHeadlines(
   const today = new Date().toISOString().slice(0, 10);
 
   const promptText = [
-    `Generate 6 crisp, 1-line multi-game gaming news headlines covering diverse topics (NOT restricted to map secrets):`,
+    `Generate 6 crisp multi-game gaming news items covering diverse topics (NOT restricted to map secrets):`,
     `- updates: new patches, features, or content updates (e.g. GTA 6, open-world & action titles)`,
     `- fixes: bug fixes, crash/glitch solutions, frame-rate & stability improvements`,
     `- events: seasonal events, limited-time missions, rewards & community challenges`,
     `- general: general PC/console gaming, GPU driver & platform news (use gameId "general" when platform-wide)`,
     `Target games: ${targetIds.join(', ') || 'gta6, rdr2, elden_ring, cyberpunk2077, general'}. Never include arma_reforger.`,
-    `Rules: headline-only (max 88 characters per language), ZERO URLs, zero google.com/url or outbound links.`,
-    `Provide concise 1-line translations in headlineAr (Arabic), headlineEn (English), headlineEs (Spanish), headlineFr (French), headlineRu (Russian).`,
-    `Return valid JSON: {"headlines": [{"gameId":"...","gameName":"...","headlineAr":"...","headlineEn":"...","headlineEs":"...","headlineFr":"...","headlineRu":"...","category":"updates|fixes|events|general"}]}.`,
+    `STRICT RULES:`,
+    `1. Headlines MUST be 1 crisp mobile-safe line strictly between 6 and 11 words.`,
+    `2. Each item MUST include a 2-line in-site summary (20-35 words) for the internal modal preview.`,
+    `3. ZERO external links, ZERO URLs, ZERO google.com/url redirects.`,
+    `4. Provide all 5 languages in Modern Standard phrasing: ar, en, es, fr, ru (headlineAr..headlineRu and summaryAr..summaryRu).`,
+    `Return valid JSON matching {"headlines": [...]}.`,
   ].join('\n');
 
   const { result, accountUsed } = await runChannelWithServerFallback('news_publish', promptText, {
@@ -243,12 +264,17 @@ export async function fetchShortNewsHeadlines(
               headlineEs: { type: Type.STRING },
               headlineFr: { type: Type.STRING },
               headlineRu: { type: Type.STRING },
+              summaryAr: { type: Type.STRING },
+              summaryEn: { type: Type.STRING },
+              summaryEs: { type: Type.STRING },
+              summaryFr: { type: Type.STRING },
+              summaryRu: { type: Type.STRING },
               category: {
                 type: Type.STRING,
                 enum: ['updates', 'fixes', 'events', 'general', 'update', 'secret_found', 'vehicle_drop', 'patch'],
               },
             },
-            required: ['gameId', 'headlineAr', 'headlineEn', 'category'],
+            required: ['gameId', 'headlineAr', 'headlineEn', 'summaryAr', 'summaryEn', 'category'],
           },
         },
       },
@@ -266,6 +292,12 @@ export async function fetchShortNewsHeadlines(
       headlineFr?: string;
       headlineTr?: string;
       headlineRu?: string;
+      summaryAr?: string;
+      summaryEn?: string;
+      summaryEs?: string;
+      summaryFr?: string;
+      summaryTr?: string;
+      summaryRu?: string;
       category?: ShortNewsHeadline['category'];
     }>;
   };
@@ -275,12 +307,20 @@ export async function fetchShortNewsHeadlines(
     .slice(0, 8)
     .filter((r) => Boolean(r && r.gameId !== 'arma_reforger' && (r.headlineEn?.trim() || r.headlineAr?.trim())))
     .map((r, idx) => {
-      const cleanAr = sanitizeNewsHeadline(r.headlineAr || r.headlineEn || '').slice(0, 100);
-      const cleanEn = sanitizeNewsHeadline(r.headlineEn || r.headlineAr || '').slice(0, 100);
-      const cleanEs = sanitizeNewsHeadline(r.headlineEs || '').slice(0, 100);
-      const cleanFr = sanitizeNewsHeadline(r.headlineFr || '').slice(0, 100);
-      const cleanTr = sanitizeNewsHeadline(r.headlineTr || '').slice(0, 100);
-      const cleanRu = sanitizeNewsHeadline(r.headlineRu || '').slice(0, 100);
+      const cleanAr = clampNewsHeadlineWords(r.headlineAr || r.headlineEn || '');
+      const cleanEn = clampNewsHeadlineWords(r.headlineEn || r.headlineAr || '');
+      const cleanEs = r.headlineEs ? clampNewsHeadlineWords(r.headlineEs) : '';
+      const cleanFr = r.headlineFr ? clampNewsHeadlineWords(r.headlineFr) : '';
+      const cleanTr = r.headlineTr ? clampNewsHeadlineWords(r.headlineTr) : '';
+      const cleanRu = r.headlineRu ? clampNewsHeadlineWords(r.headlineRu) : '';
+
+      const sumAr = r.summaryAr ? clampNewsSummaryLines(r.summaryAr) : '';
+      const sumEn = r.summaryEn ? clampNewsSummaryLines(r.summaryEn) : '';
+      const sumEs = r.summaryEs ? clampNewsSummaryLines(r.summaryEs) : '';
+      const sumFr = r.summaryFr ? clampNewsSummaryLines(r.summaryFr) : '';
+      const sumTr = r.summaryTr ? clampNewsSummaryLines(r.summaryTr) : '';
+      const sumRu = r.summaryRu ? clampNewsSummaryLines(r.summaryRu) : '';
+
       const validCategories: ShortNewsHeadline['category'][] = [
         'updates',
         'fixes',
@@ -301,6 +341,12 @@ export async function fetchShortNewsHeadlines(
         ...(cleanFr ? { headlineFr: cleanFr } : {}),
         ...(cleanTr ? { headlineTr: cleanTr } : {}),
         ...(cleanRu ? { headlineRu: cleanRu } : {}),
+        ...(sumAr ? { summaryAr: sumAr } : {}),
+        ...(sumEn ? { summaryEn: sumEn } : {}),
+        ...(sumEs ? { summaryEs: sumEs } : {}),
+        ...(sumFr ? { summaryFr: sumFr } : {}),
+        ...(sumTr ? { summaryTr: sumTr } : {}),
+        ...(sumRu ? { summaryRu: sumRu } : {}),
         publishedAt: today,
         category: validCategories.includes(r.category as ShortNewsHeadline['category'])
           ? (r.category as ShortNewsHeadline['category'])
@@ -334,12 +380,20 @@ function mapHeadlineCategoryToNewsCategory(
 export function shortHeadlinesToGameNewsItems(headlines: ShortNewsHeadline[]): GameNewsItem[] {
   const validHeadlines = headlines.filter((h) => h && h.gameId !== 'arma_reforger');
   const feedItems = validHeadlines.map((h, idx) => {
-    const cleanAr = sanitizeNewsHeadline(h.headlineAr || h.headlineEn || '');
-    const cleanEn = sanitizeNewsHeadline(h.headlineEn || h.headlineAr || '');
-    const cleanFr = sanitizeNewsHeadline(h.headlineFr || '') || cleanEn;
-    const cleanEs = sanitizeNewsHeadline(h.headlineEs || '') || cleanEn;
-    const cleanTr = sanitizeNewsHeadline(h.headlineTr || '') || cleanEn;
-    const cleanRu = sanitizeNewsHeadline(h.headlineRu || '') || cleanEn;
+    const cleanAr = clampNewsHeadlineWords(h.headlineAr || h.headlineEn || '');
+    const cleanEn = clampNewsHeadlineWords(h.headlineEn || h.headlineAr || '');
+    const cleanFr = clampNewsHeadlineWords(h.headlineFr || '') || cleanEn;
+    const cleanEs = clampNewsHeadlineWords(h.headlineEs || '') || cleanEn;
+    const cleanTr = clampNewsHeadlineWords(h.headlineTr || '') || cleanEn;
+    const cleanRu = clampNewsHeadlineWords(h.headlineRu || '') || cleanEn;
+
+    const sumAr = clampNewsSummaryLines(h.summaryAr || '') || cleanAr;
+    const sumEn = clampNewsSummaryLines(h.summaryEn || '') || cleanEn;
+    const sumFr = clampNewsSummaryLines(h.summaryFr || '') || sumEn;
+    const sumEs = clampNewsSummaryLines(h.summaryEs || '') || sumEn;
+    const sumTr = clampNewsSummaryLines(h.summaryTr || '') || sumEn;
+    const sumRu = clampNewsSummaryLines(h.summaryRu || '') || sumEn;
+
     const feedCat = normalizeFeedNewsCategory(h.category);
 
     return {
@@ -374,12 +428,12 @@ export function shortHeadlinesToGameNewsItems(headlines: ShortNewsHeadline[]): G
             ru: cleanRu,
           },
           summary: {
-            ar: cleanAr,
-            en: cleanEn,
-            fr: cleanFr,
-            es: cleanEs,
-            tr: cleanTr,
-            ru: cleanRu,
+            ar: sumAr,
+            en: sumEn,
+            fr: sumFr,
+            es: sumEs,
+            tr: sumTr,
+            ru: sumRu,
           },
           publishedAt: h.publishedAt,
           aiGenerated: true,

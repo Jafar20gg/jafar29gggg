@@ -464,6 +464,7 @@ export interface GameDefinition {
   genre?: GameGenreCategory;
   releaseYear?: number;
   sortOrder?: number;
+  importanceScore?: number;
   isBuiltIn?: boolean;
   authorUid?: string;
   mode: GameWorkspaceMode;
@@ -492,8 +493,8 @@ export interface CommunityMarkerRecord {
   rejectCount: number;
   moderationStatus?: ModerationStatus;
   moderationReason?: string;
-  localizedTitle?: Partial<Record<PlatformLocale, string>>;
-  localizedDescription?: Partial<Record<PlatformLocale, string>>;
+  localizedTitle?: Partial<Record<PlatformLocale | 'ru', string>>;
+  localizedDescription?: Partial<Record<PlatformLocale | 'ru', string>>;
   createdAtMs: number;
   updatedAtMs: number;
   sourceScope?: 'static' | 'local' | 'cloud' | 'supabase';

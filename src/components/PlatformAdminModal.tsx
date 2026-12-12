@@ -227,6 +227,7 @@ import {
   discoverAndInjectNewSecrets,
 } from '../services/autoMapSecretsInjector';
 import {
+  approveAndCloseSupervisorIssue,
   loadSupervisorIssues,
   supervisorInspectAndDispatch,
 } from '../services/supervisorAgent';
@@ -4009,7 +4010,10 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                   <AgentMeetingRoomPanel
                     seedInput={meetingSeedInput}
                     onApproveAndClose={(result, seedId) => {
-                      if (seedId) markErrorResolved(seedId);
+                      if (seedId) {
+                        markErrorResolved(seedId);
+                        approveAndCloseSupervisorIssue(seedId, result.bottomLine.summary);
+                      }
                       recordExternalAiActivity({
                         agentChannel: 'supervisor',
                         summary: isAr

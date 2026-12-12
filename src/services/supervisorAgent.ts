@@ -15,9 +15,12 @@ export type IssueDomain =
   | 'github_sync'
   | 'key_failure';
 
+export type IssueSeverity = 'low' | 'medium' | 'high' | 'critical';
+
 export interface SupervisorIssueReport {
   id: string;
   domain: IssueDomain;
+  severity?: IssueSeverity;
   sourceChannelOrKey: string;
   errorMessage: string;
   verifiedBySupervisor: boolean;
@@ -25,7 +28,8 @@ export interface SupervisorIssueReport {
   assignedTargetChannel: StrictAgentChannel;
   dispatchInstruction: string;
   resolutionNote?: string;
-  status: 'dispatched' | 'resolved' | 'needs_admin';
+  status: 'dispatched' | 'awaiting_approval' | 'resolved' | 'needs_admin';
+  resolvedBy?: 'owner' | 'health_guard';
   createdAt: string;
   updatedAt?: string;
 }
@@ -131,6 +135,80 @@ export function updateSupervisorIssueStatus(
   return saveSupervisorIssues(updated);
 }
 
+export function approveAndCloseSupervisorIssue(
+  id: string,
+  approvalNote?: string,
+): SupervisorIssueReport[] {
+  const updated = loadSupervisorIssues().map((r) =>
+    r.id === id
+      ? {
+          ...r,
+          status: 'resolved' as const,
+          resolvedBy: 'owner' as const,
+          ...(approvalNote
+            ? { resolutionNote: approvalNote.slice(0, 220) }
+            : r.resolutionNote
+              ? { resolutionNote: r.resolutionNote }
+              : { resolutionNote: 'تم اعتماد الحل وإغلاق البلاغ من قِبل المالك.' }),
+          updatedAt: new Date().toISOString(),
+        }
+      : r,
+  );
+  return saveSupervisorIssues(updated);
+}
+
+/**
+ * Called by health_guard after a fresh genuine probe completes:
+ * closes open/awaiting_approval incidents ONLY if no active matching probe issue remains.
+ */
+export function verifyAndCloseIssuesFromProbe(params: {
+  openIssueAreas: Set<string>;
+  probeId: string;
+}): SupervisorIssueReport[] {
+  const current = loadSupervisorIssues();
+  let changed = false;
+  const next = current.map((r) => {
+    if (r.status !== 'awaiting_approval' && r.status !== 'dispatched') return r;
+    const mappedArea =
+      r.domain === 'news'
+        ? 'news'
+        : r.domain === 'secrets_maps'
+          ? 'map'
+          : r.domain === 'coding_bug' || r.domain === 'github_sync'
+            ? 'runtime'
+            : '';
+    if (!mappedArea || params.openIssueAreas.has(mappedArea)) {
+      return r;
+    }
+    changed = true;
+    return {
+      ...r,
+      status: 'resolved' as const,
+      resolvedBy: 'health_guard' as const,
+      resolutionNote: `تم التحقق التلقائي عبر health_guard (#${params.probeId}): اختفى العطل فعلياً.`,
+      updatedAt: new Date().toISOString(),
+    };
+  });
+  return changed ? saveSupervisorIssues(next) : current;
+}
+
+export function inferIssueSeverity(domain: IssueDomain, errorMessage: string): IssueSeverity {
+  const lower = `${domain} ${errorMessage}`.toLowerCase();
+  if (
+    /500|502|503|eresolve|crash|fatal|build fail|google\.com\/url|401|403|arma/i.test(lower) ||
+    domain === 'github_sync'
+  ) {
+    return 'critical';
+  }
+  if (domain === 'coding_bug' || domain === 'secrets_maps' || /404|429|timeout|broken|cors/i.test(lower)) {
+    return 'high';
+  }
+  if (domain === 'news' || domain === 'approvals') {
+    return 'medium';
+  }
+  return 'low';
+}
+
 export function resolveTargetChannel(domain: IssueDomain): StrictAgentChannel {
   switch (domain) {
     case 'coding_bug':
@@ -161,6 +239,7 @@ export async function supervisorInspectAndDispatch(params: {
 }): Promise<SupervisorIssueReport> {
   const targetChannel = resolveTargetChannel(params.domain);
   const hubSettings = loadChannelHubSettings();
+  let severity: IssueSeverity = inferIssueSeverity(params.domain, params.errorMessage);
 
   const inspectionPrompt = [
     `أنت المشرف العام على الموقع وتراقب كل الأقسام والمفاتيح والموافقات.`,
@@ -168,7 +247,7 @@ export async function supervisorInspectAndDispatch(params: {
     `المجال: "${params.domain}"`,
     `المشكلة / الخطأ: "${params.errorMessage}"`,
     `تفاصيل إضافية: "${params.contextDetails || 'لا توجد تفاصيل إضافية'}"`,
-    `تحقق من المشكلة وأعد JSON يحدد verified و dispatchInstruction واضحة للقسم المختص (${targetChannel}) و canAutoFix.`,
+    `تحقق من المشكلة وأعد JSON يحدد verified و severity (low/medium/high/critical) و dispatchInstruction واضحة للقسم المختص (${targetChannel}) و canAutoFix.`,
   ].join('\n');
 
   let dispatchInstruction = `معالجة المشكلة في (${params.sourceChannelOrKey}): ${params.errorMessage}`;
@@ -181,6 +260,7 @@ export async function supervisorInspectAndDispatch(params: {
     type: Type.OBJECT,
     properties: {
       verified: { type: Type.BOOLEAN },
+      severity: { type: Type.STRING, enum: ['low', 'medium', 'high', 'critical'] },
       dispatchInstruction: { type: Type.STRING },
       canAutoFix: { type: Type.BOOLEAN },
     },
@@ -198,11 +278,20 @@ export async function supervisorInspectAndDispatch(params: {
     supervisorAccount = res.accountUsed;
     const parsed = JSON.parse(stripJsonCodeFence(res.result)) as {
       verified?: boolean;
+      severity?: IssueSeverity;
       dispatchInstruction?: string;
       canAutoFix?: boolean;
     };
     verifiedBySupervisor = parsed.verified !== false;
     canAutoFix = parsed.canAutoFix !== false;
+    if (
+      parsed.severity === 'low' ||
+      parsed.severity === 'medium' ||
+      parsed.severity === 'high' ||
+      parsed.severity === 'critical'
+    ) {
+      severity = parsed.severity;
+    }
     if (typeof parsed.dispatchInstruction === 'string' && parsed.dispatchInstruction.trim()) {
       dispatchInstruction = parsed.dispatchInstruction.trim().slice(0, 400);
     }
@@ -221,11 +310,20 @@ export async function supervisorInspectAndDispatch(params: {
         inspectionFailureReason = undefined;
         const parsed = JSON.parse(stripJsonCodeFence(fallbackRes.result)) as {
           verified?: boolean;
+          severity?: IssueSeverity;
           dispatchInstruction?: string;
           canAutoFix?: boolean;
         };
         verifiedBySupervisor = parsed.verified !== false;
         canAutoFix = parsed.canAutoFix !== false;
+        if (
+          parsed.severity === 'low' ||
+          parsed.severity === 'medium' ||
+          parsed.severity === 'high' ||
+          parsed.severity === 'critical'
+        ) {
+          severity = parsed.severity;
+        }
         if (typeof parsed.dispatchInstruction === 'string' && parsed.dispatchInstruction.trim()) {
           dispatchInstruction = parsed.dispatchInstruction.trim().slice(0, 400);
         }
@@ -247,6 +345,7 @@ export async function supervisorInspectAndDispatch(params: {
   const report: SupervisorIssueReport = {
     id: `issue_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     domain: params.domain,
+    severity,
     sourceChannelOrKey: params.sourceChannelOrKey.slice(0, 120),
     errorMessage: params.errorMessage.slice(0, 300),
     verifiedBySupervisor,
@@ -265,7 +364,7 @@ export async function supervisorInspectAndDispatch(params: {
   dispatchFiveRoomsPulse(
     params.domain === 'key_failure' ? 'health_guard' : targetChannel,
     'supervisor',
-    `بلاغ: ${report.sourceChannelOrKey}`,
+    `بلاغ (${severity}): ${report.sourceChannelOrKey}`,
   );
   dispatchFiveRoomsPulse(
     'supervisor',
@@ -274,7 +373,7 @@ export async function supervisorInspectAndDispatch(params: {
   );
   recordExternalAiActivity({
     agentChannel: 'supervisor',
-    summary: `فحص المشرف: ${report.sourceChannelOrKey} -> ${report.assignedTargetChannel}`,
+    summary: `فحص المشرف [${severity}]: ${report.sourceChannelOrKey} -> ${report.assignedTargetChannel}`,
     content: report.dispatchInstruction,
     status: canAutoFix ? 'completed' : 'error',
   });
@@ -289,13 +388,16 @@ export async function supervisorInspectAndDispatch(params: {
 export async function triggerTargetChannelFix(
   report: SupervisorIssueReport,
 ): Promise<SupervisorIssueReport[]> {
+  const isCoding = report.assignedTargetChannel === 'auto_coding';
   const fixPrompt = [
-    `بلاغ من المشرف العام على الموقع:`,
+    `بلاغ من المشرف العام على الموقع (الخطورة: ${report.severity || 'medium'}):`,
     `القسم/المفتاح المتأثر: ${report.sourceChannelOrKey}`,
     `المجال: ${report.domain}`,
     `الخطأ: ${report.errorMessage}`,
     `التعليمات: ${report.dispatchInstruction}`,
-    `قدّم الحل المباشر أو خطوات الإصلاح العملية باختصار ووضوح بالعربية.`,
+    isCoding
+      ? `التزم بصيغة auto_coding الدستورية: حدّد المسار الدقيق للملف، اشرح السبب الجذري في سطرين، ثم قدّم الكود الكامل المعدّل جاهزاً للنسخ بدون TODO أو اختصارات.`
+      : `قدّم الحل المباشر أو خطوات الإصلاح العملية باختصار ووضوح بالعربية.`,
   ].join('\n');
 
   try {
@@ -304,12 +406,14 @@ export async function triggerTargetChannelFix(
       fixPrompt,
       { jsonOutput: false, allowLegacyFallback: true, allowServerFallback: true },
     );
+    // Per Constitution Rule #5: keep incident in 'awaiting_approval' until Owner clicks Approve & Close
+    // or health_guard confirms disappearance on the next real probe.
     const updated = loadSupervisorIssues().map((item) =>
       item.id === report.id
         ? {
             ...item,
-            status: 'resolved' as const,
-            resolutionNote: `[${accountUsed}] ${result.trim().slice(0, 220)}`,
+            status: 'awaiting_approval' as const,
+            resolutionNote: `[${accountUsed}] بانتظار الاعتماد/التحقق: ${result.trim().slice(0, 200)}`,
             updatedAt: new Date().toISOString(),
           }
         : item,
@@ -318,11 +422,11 @@ export async function triggerTargetChannelFix(
     dispatchFiveRoomsPulse(
       report.assignedTargetChannel,
       'supervisor',
-      `تمت المعالجة: ${report.sourceChannelOrKey}`,
+      `مقترح حل جاهز للاعتماد: ${report.sourceChannelOrKey}`,
     );
     recordExternalAiActivity({
       agentChannel: report.assignedTargetChannel,
-      summary: `معالجة تلقائية: ${report.sourceChannelOrKey}`,
+      summary: `مقترح إصلاح (بانتظار الاعتماد): ${report.sourceChannelOrKey}`,
       content: result.trim().slice(0, 500),
       status: 'completed',
     });

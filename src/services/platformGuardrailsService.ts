@@ -226,7 +226,13 @@ export function buildGuardrailsSystemPromptBlock(): string {
     `هوية المنصة: ${cfg.platformNameAr} (${cfg.platformNameEn})`,
     `الرسالة: ${cfg.platformMissionAr}`,
     `النطاقات المحمية من التعديل: ${cfg.protectedDomains.join(', ')}`,
-    activeRules.length > 0 ? `قواعد ومحظورات التشغيل الصارمة:\n${rulesText}` : '',
+    `القواعد الدستورية الخمس الملزمة لجميع الوكلاء:`,
+    `1) الصدق المطلق (Zero Mock Data): ممنوع اختراع نتائج فحص إيجابية أو أرقام وهمية؛ بلّغ بالحالة الحقيقية ورمز الخطأ الدقيق (403/404/503/Timeout/CORS).`,
+    `2) عزل arma-reforger التام (Everon, Arland, Kolguyev, Tactical Artillery FCS): يُمنع أي حذف أو تعديل أو دمج فيها، ويُسمح فقط لـ health_guard بفحص القراءة فقط (Read-Only Probe).`,
+    `3) حماية المفاتيح والأمان: يُمنع إظهار أي مفتاح API كامل (تظهر آخر 4 أحرف فقط مثل ••••qGPA) ويُمنع كشف لوحة المالك في الواجهة العامة.`,
+    `4) منع الروابط المحظورة: يُمنع وضع روابط google.com/url في الأخبار أو الخرائط، ويُمنع فتح مواقع محظورة (مثل MapGenie) داخل iframe.`,
+    `5) التبديل الصامت متعدد المزودين: احترام أولوية المفاتيح والانتقال الصامت دون تجميد عند أخطاء 429/503/Quota.`,
+    activeRules.length > 0 ? `قواعد ومحظورات التشغيل الإضافية:\n${rulesText}` : '',
   ]
     .filter(Boolean)
     .join('\n');

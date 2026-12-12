@@ -76,6 +76,7 @@ export function communityMarkerToAutoSecret(marker: CommunityMarkerRecord): Auto
       en: titleEn,
       ...(marker.localizedTitle?.es ? { es: marker.localizedTitle.es } : {}),
       ...(marker.localizedTitle?.fr ? { fr: marker.localizedTitle.fr } : {}),
+      ...(marker.localizedTitle?.ru ? { ru: marker.localizedTitle.ru } : {}),
       ...(marker.localizedTitle?.tr ? { tr: marker.localizedTitle.tr } : {}),
     },
     description: {
@@ -83,6 +84,7 @@ export function communityMarkerToAutoSecret(marker: CommunityMarkerRecord): Auto
       en: descEn,
       ...(marker.localizedDescription?.es ? { es: marker.localizedDescription.es } : {}),
       ...(marker.localizedDescription?.fr ? { fr: marker.localizedDescription.fr } : {}),
+      ...(marker.localizedDescription?.ru ? { ru: marker.localizedDescription.ru } : {}),
       ...(marker.localizedDescription?.tr ? { tr: marker.localizedDescription.tr } : {}),
     },
     ...(marker.accessGuide
@@ -128,6 +130,67 @@ export function normalizeSecretCoord(
   if (value >= 0 && value <= 500 && axisMax >= 2000 && Math.abs(value) <= 500) {
     // Keep small positive coordinates intact unless clearly [-500,500] centered
     return Math.round(Math.max(0, Math.min(axisMax, value)));
+  }
+  return Math.round(Math.max(0, Math.min(axisMax, value)));
+}
+
+export type ExternalCoordFormat =
+  | 'auto'
+  | 'percentage'
+  | 'latlng'
+  | 'centered_4000'
+  | 'centered_500'
+  | 'world';
+
+/**
+ * Normalizes external community map coordinates across [-4000..4000], Lat/Lng ([-90..90] / [-180..180]),
+ * percentage [0..100], [-500..500], and native [0..axisMax] world spaces into [0..axisMax].
+ */
+export function normalizeExternalSourceCoord(
+  value: number,
+  axisMax: number,
+  formatHint: ExternalCoordFormat = 'auto',
+  axis: 'x' | 'y' = 'x',
+): number {
+  if (!Number.isFinite(value) || !Number.isFinite(axisMax) || axisMax <= 0) {
+    return Math.round((axisMax || 1000) / 2);
+  }
+
+  if (formatHint === 'percentage') {
+    const pct = Math.max(0, Math.min(100, value));
+    return Math.round((pct / 100) * axisMax);
+  }
+
+  if (formatHint === 'latlng') {
+    if (axis === 'y') {
+      const clampedLat = Math.max(-90, Math.min(90, value));
+      // North (+90) -> top (0), South (-90) -> bottom (axisMax)
+      return Math.round(((90 - clampedLat) / 180) * axisMax);
+    }
+    const clampedLng = Math.max(-180, Math.min(180, value));
+    return Math.round(((clampedLng + 180) / 360) * axisMax);
+  }
+
+  if (formatHint === 'centered_4000') {
+    const clamped = Math.max(-4000, Math.min(4000, value));
+    return Math.round(((clamped + 4000) / 8000) * axisMax);
+  }
+
+  if (formatHint === 'centered_500') {
+    const clamped = Math.max(-500, Math.min(500, value));
+    return Math.round(((clamped + 500) / 1000) * axisMax);
+  }
+
+  if (formatHint === 'world') {
+    return Math.round(Math.max(0, Math.min(axisMax, value)));
+  }
+
+  // Auto-detect centered [-4000, 4000] negative space
+  if (value < -500 && value >= -4000) {
+    return Math.round(((value + 4000) / 8000) * axisMax);
+  }
+  if (value < 0 && value >= -500) {
+    return Math.round(((value + 500) / 1000) * axisMax);
   }
   return Math.round(Math.max(0, Math.min(axisMax, value)));
 }

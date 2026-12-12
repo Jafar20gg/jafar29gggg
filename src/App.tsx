@@ -104,6 +104,7 @@ import {
 } from './services/autonomousSiteController';
 import { syncDocumentSeoTags } from './services/seoService';
 import { validateAndNormalizeGitHubPat } from './services/aiCuratorAndSync';
+import { loadLocalGameImportanceBoosts } from './services/autoMapSecretsInjector';
 import { TerrainId } from './types';
 import {
   AdsConfig,
@@ -710,7 +711,15 @@ export default function App() {
     });
 
     if (catalogOrder.length === 0) {
-      return combined.sort((a, b) => (a.sortOrder ?? 50) - (b.sortOrder ?? 50));
+      const localBoosts = loadLocalGameImportanceBoosts();
+      return combined.sort((a, b) => {
+        if (a.mode === 'tactical_fcs' || a.id === 'arma_reforger') return -1;
+        if (b.mode === 'tactical_fcs' || b.id === 'arma_reforger') return 1;
+        const aScore = (a.importanceScore ?? 0) + (localBoosts[a.id] ?? 0);
+        const bScore = (b.importanceScore ?? 0) + (localBoosts[b.id] ?? 0);
+        if (bScore !== aScore) return bScore - aScore;
+        return (a.sortOrder ?? 50) - (b.sortOrder ?? 50);
+      });
     }
 
     const rankMap = new Map<string, number>(catalogOrder.map((id, idx) => [id, idx]));

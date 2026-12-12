@@ -49,6 +49,7 @@ export const SmartProbePanel: React.FC<SmartProbePanelProps> = ({
         games,
         customMaps,
         newsItems,
+        forceRefresh: true,
         onProgress: (msg) => setProgressText(msg),
       });
       setReport(res);
@@ -192,8 +193,53 @@ export const SmartProbePanel: React.FC<SmartProbePanelProps> = ({
               <div className="text-lg font-extrabold text-sky-300 font-mono tabular-nums mt-0.5">
                 {report.durationMs} ms
               </div>
+              <div className="text-[10px] text-slate-400 mt-0.5">
+                {report.fromCache
+                  ? isAr
+                    ? 'TTL Cache ✓'
+                    : 'TTL Cached ✓'
+                  : isAr
+                    ? 'قياس مباشر حي'
+                    : 'Live Probe'}
+              </div>
             </div>
           </div>
+
+          {report.homepageAudit && (
+            <div className="rounded-xl border border-white/10 bg-slate-900/55 px-4 py-3 flex flex-wrap items-center gap-3 text-[11px]">
+              <span className="font-bold text-slate-200">
+                {isAr ? 'فحص الصفحة الرئيسية وSEO:' : 'Homepage & SEO:'}
+              </span>
+              <span className={report.homepageAudit.online && !report.homepageAudit.offlineBannerLeak ? 'text-emerald-300' : 'text-amber-300'}>
+                {report.homepageAudit.online
+                  ? report.homepageAudit.offlineBannerLeak
+                    ? isAr
+                      ? 'تحذير: شريط عدم الاتصال ظاهر'
+                      : 'Offline banner leak'
+                    : isAr
+                      ? 'الاتصال سليم ✓'
+                      : 'Online OK ✓'
+                  : isAr
+                    ? 'غير متصل'
+                    : 'Offline'}
+              </span>
+              <span className={report.homepageAudit.robotsTxtOk ? 'text-emerald-300' : 'text-amber-300'}>
+                robots.txt {report.homepageAudit.robotsTxtOk ? '✓' : `(${report.homepageAudit.robotsTxtStatus || 'ERR'})`}
+              </span>
+              <span className={report.homepageAudit.sitemapXmlOk ? 'text-emerald-300' : 'text-amber-300'}>
+                sitemap.xml {report.homepageAudit.sitemapXmlOk ? '✓' : `(${report.homepageAudit.sitemapXmlStatus || 'ERR'})`}
+              </span>
+              <span className={report.homepageAudit.publicAdminGateHidden ? 'text-emerald-300' : 'text-rose-300'}>
+                {isAr
+                  ? report.homepageAudit.publicAdminGateHidden
+                    ? 'بوابة المالك مخفية ✓'
+                    : 'تحذير بوابة المالك'
+                  : report.homepageAudit.publicAdminGateHidden
+                    ? 'Owner Gate Hidden ✓'
+                    : 'Owner Gate Exposed'}
+              </span>
+            </div>
+          )}
 
           {/* Strict Read-Only Arma Reforger Guard Card */}
           <section className="rounded-2xl border border-emerald-500/30 bg-emerald-950/15 p-4 space-y-3">

@@ -10,11 +10,12 @@ import {
 } from './staticDataService';
 import { getErrorLogs, type AppErrorLogItem } from './multiKeyPoolManager';
 import type { StrictAgentChannel } from './strictIsolatedAgentHub';
+import { verifyAndCloseIssuesFromProbe } from './supervisorAgent';
 
 export interface ProbeIssue {
   id: string;
   severity: 'critical' | 'warning' | 'info';
-  area: 'map' | 'secrets' | 'news' | 'arma_readonly' | 'runtime';
+  area: 'map' | 'secrets' | 'news' | 'arma_readonly' | 'runtime' | 'homepage_seo';
   gameId?: string;
   titleAr: string;
   titleEn: string;
@@ -53,7 +54,18 @@ export interface ArmaTerrainReadOnlyCheck {
   ok: boolean;
   latencyMs: number;
   statusLabel: string;
+  statusCode?: number;
   tileUrlTested: string;
+}
+
+export interface HomepageSeoAudit {
+  online: boolean;
+  offlineBannerLeak: boolean;
+  robotsTxtOk: boolean;
+  robotsTxtStatus?: number;
+  sitemapXmlOk: boolean;
+  sitemapXmlStatus?: number;
+  publicAdminGateHidden: boolean;
 }
 
 export interface AutonomousSiteProbeReport {
@@ -61,10 +73,13 @@ export interface AutonomousSiteProbeReport {
   startedAt: string;
   finishedAt: string;
   durationMs: number;
+  fromCache?: boolean;
+  cacheExpiresAt?: string;
   totalChecks: number;
   passedChecks: number;
   warningCount: number;
   criticalCount: number;
+  homepageAudit?: HomepageSeoAudit;
   armaReadOnlyStatus: {
     protected: true;
     terrainsChecked: ArmaTerrainReadOnlyCheck[];
@@ -83,6 +98,20 @@ export interface AutonomousSiteProbeReport {
   issues: ProbeIssue[];
 }
 
+export const PROBE_TTL_CACHE_MS = 120_000;
+
+interface CachedProbeEntry {
+  key: string;
+  expiresAtMs: number;
+  report: AutonomousSiteProbeReport;
+}
+
+let cachedProbeEntry: CachedProbeEntry | null = null;
+
+export function clearProbeCache(): void {
+  cachedProbeEntry = null;
+}
+
 function nowPerf(): number {
   if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
     return performance.now();
@@ -90,31 +119,27 @@ function nowPerf(): number {
   return Date.now();
 }
 
-async function probeTileSampleReadOnly(tileTemplate: string): Promise<{
+async function probeHeadUrlReadOnly(rawPath: string, timeoutMs = 4500): Promise<{
   ok: boolean;
   latencyMs: number;
+  statusCode?: number;
   statusLabel: string;
   resolvedUrl: string;
 }> {
-  const sampleUrl = resolveRelativeAssetUrl(
-    tileTemplate
-      .replace('{z}', '2')
-      .replace('{x}', '1')
-      .replace('{y}', '1'),
-  );
+  const resolvedUrl = resolveRelativeAssetUrl(rawPath);
   const start = nowPerf();
   if (typeof fetch !== 'function') {
     return {
-      ok: true,
+      ok: false,
       latencyMs: 0,
-      statusLabel: 'Offline / Static Check',
-      resolvedUrl: sampleUrl,
+      statusLabel: 'Fetch Unavailable',
+      resolvedUrl,
     };
   }
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
-    const res = await fetch(sampleUrl, {
+    const res = await fetch(resolvedUrl, {
       method: 'HEAD',
       ...(ctrl ? { signal: ctrl.signal } : {}),
     });
@@ -122,8 +147,9 @@ async function probeTileSampleReadOnly(tileTemplate: string): Promise<{
     return {
       ok: res.ok,
       latencyMs,
+      statusCode: res.status,
       statusLabel: res.ok ? `OK (${res.status})` : `HTTP ${res.status}`,
-      resolvedUrl: sampleUrl,
+      resolvedUrl,
     };
   } catch (err) {
     const latencyMs = Math.max(1, Math.round(nowPerf() - start));
@@ -131,19 +157,39 @@ async function probeTileSampleReadOnly(tileTemplate: string): Promise<{
     return {
       ok: false,
       latencyMs,
-      statusLabel: isAbort ? 'Timeout' : 'Network Error',
-      resolvedUrl: sampleUrl,
+      statusLabel: isAbort ? 'Timeout' : 'CORS / Network Error',
+      resolvedUrl,
     };
   } finally {
     if (timer) clearTimeout(timer);
   }
 }
 
-async function probeImageAssetReadOnly(rawUrl: string): Promise<boolean> {
+async function probeTileSampleReadOnly(tileTemplate: string): Promise<{
+  ok: boolean;
+  latencyMs: number;
+  statusCode?: number;
+  statusLabel: string;
+  resolvedUrl: string;
+}> {
+  const samplePath = tileTemplate
+    .replace('{z}', '2')
+    .replace('{x}', '1')
+    .replace('{y}', '1');
+  return probeHeadUrlReadOnly(samplePath, 5000);
+}
+
+async function probeImageAssetReadOnly(rawUrl: string): Promise<{
+  ok: boolean;
+  statusCode?: number;
+  statusLabel: string;
+}> {
   const clean = (rawUrl || '').trim();
-  if (!clean) return false;
+  if (!clean) return { ok: false, statusLabel: 'Empty URL' };
   const resolved = clean.startsWith('./') ? resolveRelativeAssetUrl(clean) : clean;
-  if (typeof fetch !== 'function') return true;
+  if (typeof fetch !== 'function') {
+    return { ok: false, statusLabel: 'Fetch Unavailable' };
+  }
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
   try {
@@ -151,9 +197,17 @@ async function probeImageAssetReadOnly(rawUrl: string): Promise<boolean> {
       method: 'HEAD',
       ...(ctrl ? { signal: ctrl.signal } : {}),
     });
-    return res.ok;
-  } catch {
-    return false;
+    return {
+      ok: res.ok,
+      statusCode: res.status,
+      statusLabel: res.ok ? `OK (${res.status})` : `HTTP ${res.status}`,
+    };
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    return {
+      ok: false,
+      statusLabel: isAbort ? 'Timeout' : 'CORS / Network Error',
+    };
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -190,13 +244,110 @@ export async function runAutonomousSiteProbe(params: {
   games: GameDefinition[];
   customMaps?: ExploreMapConfig[];
   newsItems?: GameNewsItem[];
+  forceRefresh?: boolean;
   onProgress?: (statusAr: string) => void;
 }): Promise<AutonomousSiteProbeReport> {
-  const startedAtMs = Date.now();
+  const cacheKey = params.games.map((g) => g.id).join(',') + `|${(params.customMaps || []).length}|${(params.newsItems || []).length}`;
+  const nowMs = Date.now();
+  if (!params.forceRefresh && cachedProbeEntry && cachedProbeEntry.key === cacheKey && cachedProbeEntry.expiresAtMs > nowMs) {
+    return {
+      ...cachedProbeEntry.report,
+      fromCache: true,
+      cacheExpiresAt: new Date(cachedProbeEntry.expiresAtMs).toISOString(),
+    };
+  }
+
+  const startedAtMs = nowMs;
   const startedPerf = nowPerf();
   const issues: ProbeIssue[] = [];
   let totalChecks = 0;
   let passedChecks = 0;
+
+  // 0. Homepage, Online State, Admin Gate Isolation & SEO Files (robots.txt / sitemap.xml)
+  params.onProgress?.('فحص الصفحة الرئيسية وحالة الاتصال وملفات SEO...');
+  const online = typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean' ? navigator.onLine : true;
+  let offlineBannerLeak = false;
+  let publicAdminGateHidden = true;
+  if (typeof document !== 'undefined') {
+    try {
+      const offlineBanner = document.querySelector('[data-testid="offline-indicator"], [role="status"][data-offline="true"]');
+      if (online && offlineBanner) {
+        offlineBannerLeak = true;
+      }
+      const leakedAdminBtn = document.querySelector('[data-public-admin-leak="true"]');
+      if (leakedAdminBtn) {
+        publicAdminGateHidden = false;
+      }
+    } catch {
+      // ignore non-DOM errors
+    }
+  }
+
+  const [robotsProbe, sitemapProbe] = await Promise.all([
+    probeHeadUrlReadOnly('./robots.txt', 3500),
+    probeHeadUrlReadOnly('./sitemap.xml', 3500),
+  ]);
+
+  totalChecks += 1;
+  if (!offlineBannerLeak) {
+    passedChecks += 1;
+  } else {
+    issues.push({
+      id: 'offline_banner_false_positive',
+      severity: 'warning',
+      area: 'homepage_seo',
+      titleAr: 'ظهور شريط وضع عدم الاتصال رغم وجود اتصال إنترنت نشط',
+      titleEn: 'Offline indicator shown while navigator.onLine is true',
+      detailAr: 'يجب فحص مكون PWAStatusBar والتأكد من إخفائه عند navigator.onLine === true.',
+      suggestedAgent: 'auto_coding',
+      suggestedFile: 'src/components/PWAStatusBar.tsx',
+    });
+  }
+
+  totalChecks += 2;
+  if (robotsProbe.ok) {
+    passedChecks += 1;
+  } else {
+    issues.push({
+      id: 'seo_robots_missing',
+      severity: 'warning',
+      area: 'homepage_seo',
+      titleAr: `ملف robots.txt غير متاح (${robotsProbe.statusLabel})`,
+      titleEn: `robots.txt unreachable (${robotsProbe.statusLabel})`,
+      detailAr: `فشل فحص ${robotsProbe.resolvedUrl} بالحالة ${robotsProbe.statusLabel}`,
+      latencyMs: robotsProbe.latencyMs,
+      statusCode: robotsProbe.statusCode,
+      suggestedAgent: 'auto_coding',
+      suggestedFile: 'tools/generate-seo.mjs',
+    });
+  }
+
+  if (sitemapProbe.ok) {
+    passedChecks += 1;
+  } else {
+    issues.push({
+      id: 'seo_sitemap_missing',
+      severity: 'warning',
+      area: 'homepage_seo',
+      titleAr: `ملف sitemap.xml غير متاح (${sitemapProbe.statusLabel})`,
+      titleEn: `sitemap.xml unreachable (${sitemapProbe.statusLabel})`,
+      detailAr: `فشل فحص ${sitemapProbe.resolvedUrl} بالحالة ${sitemapProbe.statusLabel}`,
+      latencyMs: sitemapProbe.latencyMs,
+      statusCode: sitemapProbe.statusCode,
+      suggestedAgent: 'auto_coding',
+      suggestedFile: 'tools/generate-seo.mjs',
+    });
+  }
+
+  const homepageAudit: HomepageSeoAudit = {
+    online,
+    offlineBannerLeak,
+    robotsTxtOk: robotsProbe.ok,
+    robotsTxtStatus: robotsProbe.statusCode,
+    sitemapXmlOk: sitemapProbe.ok,
+    sitemapXmlStatus: sitemapProbe.statusCode,
+    publicAdminGateHidden,
+  };
 
   // 1. Strict Read-Only Arma Reforger Probe (Everon / Arland / Kolguyev + Artillery FCS + Arabic Font)
   params.onProgress?.('فحص قراءة فقط (Read-Only) لبلاطات وحاسبة Arma Reforger...');
@@ -216,6 +367,7 @@ export async function runAutonomousSiteProbe(params: {
         titleEn: `Arma Reforger ${terrain.name} tile check warning (Read-Only)`,
         detailAr: `الرابط ${tileRes.resolvedUrl} أعاد الحالة: ${tileRes.statusLabel} (${tileRes.latencyMs}ms). لم يتم تعديل أي ملف أو إعداد لـ Arma Reforger.`,
         latencyMs: tileRes.latencyMs,
+        statusCode: tileRes.statusCode,
         suggestedAgent: 'health_guard',
         suggestedFile: 'src/data/maps.ts',
       });
@@ -226,6 +378,7 @@ export async function runAutonomousSiteProbe(params: {
       ok: tileRes.ok,
       latencyMs: tileRes.latencyMs,
       statusLabel: tileRes.statusLabel,
+      statusCode: tileRes.statusCode,
       tileUrlTested: tileRes.resolvedUrl,
     });
   }
@@ -308,6 +461,8 @@ export async function runAutonomousSiteProbe(params: {
         timeoutMs: 4500,
       });
       const latencyMs = Math.max(1, Math.round(nowPerf() - probeStart));
+      const statusMatch = `${verifyRes.reasonEn} ${verifyRes.reasonAr}`.match(/\b(400|401|403|404|408|415|429|500|502|503|504)\b/);
+      const parsedStatus = statusMatch ? Number(statusMatch[1]) : undefined;
       if (verifyRes.ok) {
         passedChecks += 1;
       } else {
@@ -321,6 +476,7 @@ export async function runAutonomousSiteProbe(params: {
           titleEn: `Map source "${m.name}" failed verification`,
           detailAr: `${rawUrl || '(فارغ)'} — ${verifyRes.reasonAr} (${latencyMs}ms)`,
           latencyMs,
+          ...(parsedStatus ? { statusCode: parsedStatus } : {}),
           suggestedAgent: 'health_guard',
           suggestedFile: 'src/services/mapImageService.ts',
         };
@@ -332,6 +488,7 @@ export async function runAutonomousSiteProbe(params: {
         sourceUrl: rawUrl,
         ok: verifyRes.ok,
         latencyMs,
+        ...(parsedStatus ? { statusCode: parsedStatus } : {}),
         reasonAr: verifyRes.reasonAr,
       });
     }
@@ -399,7 +556,8 @@ export async function runAutonomousSiteProbe(params: {
       '';
     if (cardPreviewUrl) {
       totalChecks += 1;
-      cardImageOk = await probeImageAssetReadOnly(cardPreviewUrl);
+      const cardProbe = await probeImageAssetReadOnly(cardPreviewUrl);
+      cardImageOk = cardProbe.ok;
       if (cardImageOk) {
         passedChecks += 1;
       } else {
@@ -410,7 +568,8 @@ export async function runAutonomousSiteProbe(params: {
           gameId: game.id,
           titleAr: `تعذر تحميل صورة معاينة اللعبة ${game.nameAr || game.name}`,
           titleEn: `Failed to load preview image for ${game.name}`,
-          detailAr: `الرابط ${cardPreviewUrl} غير متاح أو يعيد خطأ HTTP.`,
+          detailAr: `الرابط ${cardPreviewUrl} أعاد الحالة: ${cardProbe.statusLabel}.`,
+          ...(cardProbe.statusCode ? { statusCode: cardProbe.statusCode } : {}),
           suggestedAgent: 'health_guard',
           suggestedFile: 'src/components/GamePortalTabs.tsx',
         };
@@ -501,16 +660,24 @@ export async function runAutonomousSiteProbe(params: {
   const criticalCount = issues.filter((i) => i.severity === 'critical').length;
   const warningCount = issues.filter((i) => i.severity === 'warning').length;
   const finishedAtMs = Date.now();
+  const reportId = `probe_${finishedAtMs.toString(36)}`;
 
-  return {
-    id: `probe_${finishedAtMs.toString(36)}`,
+  // Let health_guard auto-verify and close awaiting/dispatched incidents ONLY if matching area now has zero open issues
+  const openIssueAreas = new Set<string>(issues.map((i) => i.area));
+  verifyAndCloseIssuesFromProbe({ openIssueAreas, probeId: reportId });
+
+  const report: AutonomousSiteProbeReport = {
+    id: reportId,
     startedAt: new Date(startedAtMs).toISOString(),
     finishedAt: new Date(finishedAtMs).toISOString(),
     durationMs: Math.max(1, Math.round(nowPerf() - startedPerf)),
+    fromCache: false,
+    cacheExpiresAt: new Date(finishedAtMs + PROBE_TTL_CACHE_MS).toISOString(),
     totalChecks,
     passedChecks,
     warningCount,
     criticalCount,
+    homepageAudit,
     armaReadOnlyStatus: {
       protected: true,
       terrainsChecked: armaTerrains,
@@ -528,4 +695,12 @@ export async function runAutonomousSiteProbe(params: {
     unresolvedErrors,
     issues,
   };
+
+  cachedProbeEntry = {
+    key: cacheKey,
+    expiresAtMs: finishedAtMs + PROBE_TTL_CACHE_MS,
+    report,
+  };
+
+  return report;
 }

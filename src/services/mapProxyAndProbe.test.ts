@@ -208,4 +208,177 @@ describe('Map Proxy Extraction Mode, SSRF Protection, Real Probe & Live Agent Ch
     expect(history).toHaveLength(1);
     expect(history[0].sender).toBe('auto_coding');
   });
+
+  it('uses probe TTL cache, audits homepage/SEO endpoints, and preserves real HTTP errors', async () => {
+    const { clearProbeCache } = await import('./siteProbeService');
+    clearProbeCache();
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url =
+        typeof input === 'string'
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url;
+      if (url.includes('robots.txt') || url.includes('sitemap.xml')) {
+        return new Response('User-agent: *', { status: 200 });
+      }
+      if (url.includes('gta6') || url.includes('leonida') || url.includes('tiles/')) {
+        return new Response('Forbidden', { status: 403 });
+      }
+      return new Response('', { status: 200, headers: { 'content-type': 'image/jpeg' } });
+    });
+
+    const subsetGames = GAMES_REGISTRY.filter(
+      (g) => g.id === 'arma_reforger' || g.id === 'gta6',
+    );
+
+    const first = await runAutonomousSiteProbe({
+      games: subsetGames,
+      newsItems: [],
+      forceRefresh: true,
+    });
+    expect(first.fromCache).toBe(false);
+    expect(first.homepageAudit?.robotsTxtOk).toBe(true);
+    expect(first.homepageAudit?.sitemapXmlOk).toBe(true);
+    expect(first.homepageAudit?.publicAdminGateHidden).toBe(true);
+
+    const gtaReport = first.gameReports.find((g) => g.gameId === 'gta6');
+    expect(gtaReport).toBeDefined();
+    expect(
+      gtaReport?.issues.some(
+        (iss) => iss.statusCode === 403 || iss.detailAr.includes('403'),
+      ),
+    ).toBe(true);
+
+    const callsAfterFirst = fetchSpy.mock.calls.length;
+    const second = await runAutonomousSiteProbe({
+      games: subsetGames,
+      newsItems: [],
+    });
+    expect(second.fromCache).toBe(true);
+    expect(fetchSpy.mock.calls.length).toBe(callsAfterFirst);
+  });
+
+  it('enforces supervisor awaiting_approval lock until owner approval or health_guard verification', async () => {
+    const {
+      saveSupervisorIssues,
+      loadSupervisorIssues,
+      approveAndCloseSupervisorIssue,
+      verifyAndCloseIssuesFromProbe,
+    } = await import('./supervisorAgent');
+
+    saveSupervisorIssues([
+      {
+        id: 'iss_lock_1',
+        createdAt: new Date().toISOString(),
+        domain: 'secrets_maps',
+        severity: 'high',
+        sourceChannelOrKey: 'gta6:leonida',
+        errorMessage: 'Primary source returned HTTP 403',
+        assignedTargetChannel: 'data_secrets',
+        dispatchInstruction: 'Verify fallback source for Leonida map',
+        status: 'awaiting_approval',
+        verifiedBySupervisor: true,
+      },
+      {
+        id: 'iss_lock_2',
+        createdAt: new Date().toISOString(),
+        domain: 'coding_bug',
+        severity: 'medium',
+        sourceChannelOrKey: 'platform:sw_shell',
+        errorMessage: 'Stale SW cache detected',
+        assignedTargetChannel: 'auto_coding',
+        dispatchInstruction: 'Enforce NetworkFirst and no-store cache headers',
+        status: 'awaiting_approval',
+        verifiedBySupervisor: true,
+      },
+    ]);
+
+    const afterApprove = approveAndCloseSupervisorIssue('iss_lock_1', 'Owner verified Leonida map fix');
+    const approvedItem = afterApprove.find((i) => i.id === 'iss_lock_1');
+    expect(approvedItem?.status).toBe('resolved');
+    expect(approvedItem?.resolvedBy).toBe('owner');
+
+    const afterProbe = verifyAndCloseIssuesFromProbe({
+      openIssueAreas: new Set<string>(),
+      probeId: 'probe_verify_1',
+    });
+    expect(afterProbe.find((i) => i.id === 'iss_lock_2')?.status).toBe('resolved');
+
+    const allIssues = loadSupervisorIssues();
+    expect(allIssues.find((i) => i.id === 'iss_lock_2')?.resolvedBy).toBe('health_guard');
+  });
+
+  it('deduplicates proximity < 1.5 with multi-lang enrichment, normalizes -4000/LatLng/%, and clamps 6-11 word news', async () => {
+    const { dedupeAutoSecretItems, bumpGameImportanceScore } = await import('./autoMapSecretsInjector');
+    const { normalizeExternalSourceCoord } = await import('./universalGameAutoSync');
+    const { autoRankExploreGames } = await import('./aiAutopilotService');
+    const { shortHeadlinesToGameNewsItems } = await import('./aiCuratorAndSync');
+
+    expect(normalizeExternalSourceCoord(-4000, 8000, 'centered_4000')).toBe(0);
+    expect(normalizeExternalSourceCoord(4000, 8000, 'centered_4000')).toBe(8000);
+    expect(normalizeExternalSourceCoord(50, 1000, 'percentage')).toBe(500);
+    expect(normalizeExternalSourceCoord(0, 1000, 'latlng', 'x')).toBe(500);
+
+    const deduped = dedupeAutoSecretItems([
+      {
+        id: 's1',
+        category: 'secret',
+        x: 100,
+        y: 200,
+        title: { ar: 'قبو سري', en: 'Secret Vault' },
+        description: { ar: 'مخبأ تحت الجسر', en: 'Under bridge' },
+      },
+      {
+        id: 's2',
+        category: 'secret',
+        x: 100.8,
+        y: 200.5,
+        title: {
+          ar: 'قبو سري',
+          en: 'Secret Vault',
+          es: 'Bóveda Secreta',
+          fr: 'Coffre Secret',
+          ru: 'Секретный бункер',
+        },
+        description: {
+          ar: 'مخبأ تحت الجسر الشرقي يحتوي على خزنة نقود نادرة',
+          en: 'Under the east bridge holding a rare cash vault',
+          ru: 'Под восточным мостом',
+        },
+      },
+    ]);
+    expect(deduped).toHaveLength(1);
+    expect(deduped[0].title.ru).toBe('Секретный бункер');
+    expect(deduped[0].description.es).toBeUndefined();
+    expect(deduped[0].description.ru).toBe('Под восточным мостом');
+
+    bumpGameImportanceScore('rdr2', 120);
+    const ranked = autoRankExploreGames(
+      GAMES_REGISTRY,
+      [],
+      GAMES_REGISTRY.map((g) => g.id),
+    );
+    expect(ranked.orderedIds[0]).toBe('arma_reforger');
+    expect(ranked.orderedIds[1]).toBe('rdr2');
+
+    const news = shortHeadlinesToGameNewsItems([
+      {
+        id: 'n1',
+        gameId: 'gta6',
+        headlineAr: 'تحديث جديد يضيف تفاصيل بصرية ومهام إضافية رائعة في ليونيدا لجميع اللاعبين اليوم',
+        headlineEn: 'Major new visual patch adds fresh Leonida missions across console and PC today now',
+        summaryAr: 'ملخص داخلي من سطرين يوضح تفاصيل التحديث الجديد داخل الخريطة بدون روابط خارجية.',
+        summaryEn: 'Two-line in-site summary explaining new visual upgrades and missions without external links.',
+        publishedAt: '2026-12-12',
+        category: 'updates',
+      },
+    ]);
+    expect(news).toHaveLength(1);
+    expect(news[0].title.en.split(/\s+/).length).toBeLessThanOrEqual(11);
+    expect(news[0].summary.en).toContain('Two-line in-site summary');
+    expect(news[0].summary.en).not.toBe(news[0].title.en);
+  });
 });
+

@@ -63,6 +63,7 @@ import {
   triggerTargetChannelFix,
 } from './supervisorAgent';
 import { recordExternalAiActivity } from './aiWorkspaceService';
+import { loadLocalGameImportanceBoosts } from './autoMapSecretsInjector';
 
 const AUTOPILOT_SETTINGS_KEY = 'owner_ai_autopilot_settings_v1';
 const AUTOPILOT_LOG_KEY = 'owner_ai_autopilot_log_v1';
@@ -307,14 +308,22 @@ export function autoRankExploreGames(
 
   const armaGames = games.filter((g) => g.mode === 'tactical_fcs' || g.id === 'arma_reforger');
   const exploreGames = games.filter((g) => g.mode !== 'tactical_fcs' && g.id !== 'arma_reforger');
+  const localImportanceBoosts = loadLocalGameImportanceBoosts();
 
   const scored = exploreGames.map((g, idx) => {
     const localSecrets = loadLocalGameSecrets(g.id).length;
     const baseSecrets = g.secrets?.length || 0;
     const mapsCount = g.maps?.length || 0;
     const newsScore = (newsCountByGame.get(g.id) || 0) * 3;
+    const importanceBoost = (g.importanceScore || 0) + (localImportanceBoosts[g.id] || 0);
     const yearBoost = g.releaseYear && g.releaseYear >= 2024 ? 6 : g.releaseYear && g.releaseYear >= 2018 ? 3 : 0;
-    const score = localSecrets * 2 + baseSecrets * 2 + mapsCount * 4 + newsScore + yearBoost;
+    const score =
+      localSecrets * 2 +
+      baseSecrets * 2 +
+      mapsCount * 4 +
+      newsScore +
+      importanceBoost +
+      yearBoost;
     return { id: g.id, score, origIdx: idx };
   });
 
