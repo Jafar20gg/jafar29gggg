@@ -50,6 +50,7 @@ import {
   Bug,
   Menu,
   ChevronDown,
+  Activity,
 } from 'lucide-react';
 import {
   AdBannerMode,
@@ -257,6 +258,9 @@ import { AutoCodingStudioPanel } from './AutoCodingStudioPanel';
 import { KeyPoolAndErrorLogsPanel } from './KeyPoolAndErrorLogsPanel';
 import { AgentMeetingRoomPanel, MeetingSeedInput } from './AgentMeetingRoomPanel';
 import { AdminControlCenterPanel } from './AdminControlCenterPanel';
+import { LiveAgentChatPanel } from './LiveAgentChatPanel';
+import { SmartProbePanel } from './SmartProbePanel';
+import type { AutonomousSiteProbeReport, ProbeIssue } from '../services/siteProbeService';
 import { markErrorResolved } from '../services/multiKeyPoolManager';
 import { recordExternalAiActivity } from '../services/aiWorkspaceService';
 import {
@@ -268,6 +272,8 @@ import { AccountRole, isEffectiveAdminSession } from '../services/userRoleServic
 
 export type AdminModalTab =
   | 'controls'
+  | 'live_agent_chat'
+  | 'smart_probe'
   | 'analytics'
   | 'live_blueprint'
   | 'auto_coding_studio'
@@ -456,6 +462,9 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   const [navSearchQuery, setNavSearchQuery] = useState('');
   const [focusedAgentChannel, setFocusedAgentChannel] = useState<StrictAgentChannel | null>(null);
   const [meetingSeedInput, setMeetingSeedInput] = useState<MeetingSeedInput | null>(null);
+  const [liveAgentChatProbe, setLiveAgentChatProbe] = useState<AutonomousSiteProbeReport | null>(
+    null,
+  );
   const [guardrailsCfg, setGuardrailsCfg] = useState<OwnerPlatformGuardrails>(() =>
     loadPlatformGuardrails(),
   );
@@ -3674,6 +3683,8 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                 Icon: React.ComponentType<{ className?: string }>;
               }> = [
                 { id: 'controls', label: isAr ? 'غرفة التحكم والمفاتيح' : 'Control Switchboard', Icon: Sliders },
+                { id: 'live_agent_chat', label: isAr ? 'غرفة دردشة الوكلاء 24/7' : '24/7 Live Agent Chat', Icon: MessageSquare },
+                { id: 'smart_probe', label: isAr ? 'الفاحص الذكي الفعلي' : 'Real Smart Probe', Icon: Activity },
                 { id: 'maps', label: isAr ? 'إدارة الخرائط والمصادر' : 'Maps & Sources', Icon: Layers },
                 { id: 'games', label: isAr ? 'الألعاب والترتيب' : 'Games & Order', Icon: FolderOpen },
                 { id: 'analytics', label: isAr ? 'الإحصائيات والعلامات' : 'Analytics & Markers', Icon: BarChart3 },
@@ -3717,7 +3728,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                       aria-expanded={navMenuOpen}
                       aria-controls="admin-sections-drawer"
                       onClick={() => setNavMenuOpen((prev) => !prev)}
-                      className={`min-h-[44px] flex-1 lg:flex-none px-3.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                      className={`min-h-[44px] flex-1 px-3.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
                         navMenuOpen
                           ? 'bg-amber-400 text-slate-950 border-amber-300'
                           : 'bg-slate-900 hover:bg-slate-800 text-white border-white/15'
@@ -3730,7 +3741,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                           <Menu className="w-4 h-4 text-amber-300 shrink-0" />
                         )}
                         <span className="whitespace-nowrap shrink-0">
-                          {isAr ? 'الأقسام' : 'Sections'}
+                          {isAr ? 'أقسام لوحة المالك' : 'Owner Sections'}
                         </span>
                         <span aria-hidden="true" className="opacity-45 shrink-0">
                           ·
@@ -3747,31 +3758,12 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                       />
                     </button>
 
-                    {/* Desktop single-line horizontal tab strip (never stacks over content) */}
-                    <div className="hidden lg:flex items-center gap-1.5 overflow-x-auto flex-1 min-w-0 pb-0.5">
-                      {adminNavItems.map((t) => (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => selectAdminTab(t.id)}
-                          className={`min-h-[38px] px-3 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
-                            tab === t.id
-                              ? 'bg-white text-slate-950'
-                              : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                          }`}
-                        >
-                          <t.Icon className="w-3.5 h-3.5 shrink-0" />
-                          <span>{t.label}</span>
-                        </button>
-                      ))}
-                    </div>
-
                     {navMenuOpen && (
                       <button
                         type="button"
                         data-testid="admin-nav-drawer-close"
                         onClick={() => setNavMenuOpen(false)}
-                        className="lg:hidden min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         {isAr ? 'إخفاء' : 'Hide'}
                       </button>
@@ -3892,6 +3884,61 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                     )
                   }
                   scanSecretsBusy={aiBusy}
+                />
+              )}
+
+              {/* TAB: 24/7 LIVE MULTI-AGENT CHAT ROOM */}
+              {tab === 'live_agent_chat' && (
+                <LiveAgentChatPanel
+                  lang={lang}
+                  user={user}
+                  games={games}
+                  customMaps={customMaps}
+                  newsItems={newsItems}
+                  initialProbeReport={liveAgentChatProbe}
+                  onHandoffToMeeting={(seed) => {
+                    setMeetingSeedInput(seed);
+                    setTab('key_pool_errors');
+                    setNavMenuOpen(false);
+                    setNotice(null);
+                  }}
+                />
+              )}
+
+              {/* TAB: REAL AUTONOMOUS SMART PROBE */}
+              {tab === 'smart_probe' && (
+                <SmartProbePanel
+                  lang={lang}
+                  games={games}
+                  customMaps={customMaps}
+                  newsItems={newsItems}
+                  onSendReportToChat={(report) => {
+                    setLiveAgentChatProbe(report);
+                    setTab('live_agent_chat');
+                    setNavMenuOpen(false);
+                    setNotice(null);
+                  }}
+                  onEscalateIssueToMeeting={(issue: ProbeIssue) => {
+                    setMeetingSeedInput({
+                      id: issue.id,
+                      topic: `[${issue.gameId || 'platform'}] ${isAr ? issue.titleAr : issue.titleEn}: ${issue.detailAr}`,
+                      mode: 'problem',
+                      codeContext: issue.detailAr,
+                      affectedFilePath:
+                        issue.suggestedFile ||
+                        (issue.gameId ? `src/data/games.ts (${issue.gameId})` : undefined),
+                      participants: [
+                        'supervisor',
+                        'health_guard',
+                        'data_secrets',
+                        'news_publish',
+                        'auto_coding',
+                      ],
+                    });
+                    setTab('key_pool_errors');
+                    setNavMenuOpen(false);
+                    setNotice(null);
+                  }}
                 />
               )}
 

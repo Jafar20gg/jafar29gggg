@@ -655,6 +655,55 @@
         "updatedBy",
         "updatedAt"
       ]
+    },
+    "AgentChatMessage": {
+      "title": "AgentChatMessage",
+      "description": "Owner-only 24/7 live specialist agent collaboration transcript and auto-coding patch record.",
+      "type": "object",
+      "properties": {
+        "roundId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sender": {
+          "type": "string",
+          "enum": ["supervisor", "health_guard", "data_secrets", "news_publish", "auto_coding", "owner"]
+        },
+        "roleTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "messageType": {
+          "type": "string",
+          "enum": ["probe_report", "fix_patch", "secrets_sync", "news_brief", "summary", "owner_directive"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "codePatch": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 6000
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAtMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roundId", "sender", "roleTitle", "messageType", "content", "authorUid", "createdAtMs", "createdAt"]
     }
   },
   "firestore": {
@@ -729,6 +778,12 @@
         "$ref": "#/entities/GlobalAppConfig"
       },
       "description": "Global Admin Room switchboard document (`app_config`) synced live across all user sessions."
+    },
+    "/agent_chat_messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/AgentChatMessage"
+      },
+      "description": "Admin-only persistent 24/7 specialist agent discussion and auto-coding patch log."
     }
   }
 }

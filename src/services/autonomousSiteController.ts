@@ -70,6 +70,10 @@ import {
   stripJsonCodeFence,
 } from './strictIsolatedAgentHub';
 import { supervisorInspectAndDispatch } from './supervisorAgent';
+import {
+  fetchExtractedContentViaProxy,
+  type ProxyExtractResult,
+} from './autoMapSecretsInjector';
 
 export interface AutoImportGameResult {
   game: GameDefinition;
@@ -304,6 +308,7 @@ export async function autoImportCompleteGame(params: {
   user?: User | null;
   skipGitHubPush?: boolean;
   apiKeyOverride?: string;
+  extractedSource?: ProxyExtractResult | null;
 }): Promise<AutoImportGameResult> {
   const title = params.gameTitle.trim();
   if (title.length < 2) {
@@ -313,6 +318,22 @@ export async function autoImportCompleteGame(params: {
     throw new Error('Arma Reforger معزولة بالكامل ومحمية من الاستيراد أو التعديل الآلي.');
   }
 
+  const ext = params.extractedSource;
+  const extractedBlock =
+    ext && ext.ok
+      ? [
+          `\nمحتوى حقيقي مستخرج عبر خادم الموقع من الرابط (${ext.finalUrl}):`,
+          ext.title ? `عنوان الصفحة: ${ext.title}` : '',
+          ext.description ? `وصف الصفحة: ${ext.description}` : '',
+          ext.extractedCoords.length > 0
+            ? `إحداثيات مستخرجة: ${JSON.stringify(ext.extractedCoords.slice(0, 20))}`
+            : '',
+          ext.textExcerpt ? `مقتطف المحتوى النظيف:\n${ext.textExcerpt.slice(0, 4500)}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : '';
+
   const prompt = [
     `أنت وكيل إدارة واستيراد بيانات خرائط ألعاب بصلاحية كاملة.`,
     `المطلوب: إنشاء حزمة خريطة متكاملة للعبة "${title}" تتضمن:`,
@@ -321,7 +342,10 @@ export async function autoImportCompleteGame(params: {
     `3. لون الثيم (accent hex) وتصنيف genre (open_world أو action_rpg أو survival_classic).`,
     `4. مصفوفة mapSources من 2 إلى 3 مصادر صور مباشرة (png/jpg/webp) أو بلاطات XYZ مخصصة للعبة نفسها — يُمنع تماماً إرجاع روابط مواقع تضمين مثل mapgenie.io أو ign.com أو map.gtadb.org أو صفحات HTML أو مسارات مصغرات المعاينة.`,
     `5. مصفوفة markers تضم 12 إلى 16 نقطة دقيقة تغطي الأماكن السرية (secret_location)، الكنوز (treasure)، والمركبات/العتاد النادر (rare_vehicle) بإحداثيات x و y بين 250 و 7800 مع عنوان وشرح واضح بالعربية والإنجليزية وتصنيف specialty (بدون روابط في العناوين).`,
-  ].join('\n');
+    extractedBlock,
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   let rawResult: { result: string; accountUsed: string };
   try {
@@ -764,17 +788,36 @@ export async function autoImportGameFromUrl(params: {
     };
   }
 
+  let extractedSource: ProxyExtractResult | null = null;
+  if (!isXyzCandidate && !isImageCandidate) {
+    const ext = await fetchExtractedContentViaProxy(resolvedUrl);
+    if (ext.ok) {
+      extractedSource = ext;
+    }
+  }
+
   let inferredTitle = '';
-  try {
-    const u = new URL(resolvedUrl);
-    const segments = u.pathname
-      .split('/')
-      .map((s) => decodeURIComponent(s).replace(/\.[a-z0-9]{2,5}$/i, '').trim())
-      .filter((s) => s.length >= 2 && !/^(map|maps|guide|wiki|games|en|ar|world|index)$/i.test(s));
-    const rawCandidate = segments[0] || u.hostname.replace(/^www\./, '').split('.')[0] || 'Imported Game';
-    inferredTitle = rawCandidate.replace(/[-_]+/g, ' ').trim();
-  } catch {
-    inferredTitle = 'Imported Game';
+  if (extractedSource?.title) {
+    const cleanPageTitle = extractedSource.title
+      .split(/[|\-–—:]+/)[0]
+      .replace(/\b(interactive map|map|wiki|guide|secrets?)\b/gi, '')
+      .trim();
+    if (cleanPageTitle.length >= 2) {
+      inferredTitle = cleanPageTitle.slice(0, 60);
+    }
+  }
+  if (!inferredTitle) {
+    try {
+      const u = new URL(resolvedUrl);
+      const segments = u.pathname
+        .split('/')
+        .map((s) => decodeURIComponent(s).replace(/\.[a-z0-9]{2,5}$/i, '').trim())
+        .filter((s) => s.length >= 2 && !/^(map|maps|guide|wiki|games|en|ar|world|index)$/i.test(s));
+      const rawCandidate = segments[0] || u.hostname.replace(/^www\./, '').split('.')[0] || 'Imported Game';
+      inferredTitle = rawCandidate.replace(/[-_]+/g, ' ').trim();
+    } catch {
+      inferredTitle = 'Imported Game';
+    }
   }
 
   if (canonicalizeGameId(inferredTitle) === 'gta6' || /gta[-_\s]*(6|vi)|leonida/i.test(resolvedUrl)) {
@@ -791,6 +834,7 @@ export async function autoImportGameFromUrl(params: {
     user: params.user,
     skipGitHubPush: params.skipGitHubPush,
     apiKeyOverride: params.apiKeyOverride,
+    extractedSource,
   });
 
   // Only attach a live-verified direct image or XYZ source (never unverified HTML iframe links)

@@ -197,6 +197,7 @@
 /* Arabic: readable font + RTL-safe map (Leaflet must always lay out left-to-right) */
 html[lang="ar"] body,
 html[lang="ar"] .font-sans { font-family: 'Cairo', 'Noto Sans Arabic', 'Chakra Petch', system-ui, sans-serif; }
+html[lang="ar"] .font-mono { font-family: 'JetBrains Mono', 'Cairo', 'Noto Sans Arabic', monospace, sans-serif; }
 html[lang="ar"] button, html[lang="ar"] input, html[lang="ar"] select, html[lang="ar"] textarea { font-family: inherit; }
 .leaflet-container { direction: ltr; }
 .leaflet-control-scale-line {

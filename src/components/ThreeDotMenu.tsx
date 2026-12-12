@@ -887,147 +887,145 @@ export const ThreeDotMenu: React.FC<ThreeDotMenuProps> = ({
                         </button>
                       </div>
 
-                      {isOwner && (onOwnerFetchSecrets || onOwnerOpenUrlImport) && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs">
-                          {onOwnerFetchSecrets && (
-                            <button
-                              type="button"
-                              disabled={isOwnerFetchBusy}
-                              onClick={() => {
-                                onOwnerFetchSecrets();
-                                onClose();
-                              }}
-                              style={{ borderRadius: resolvedTheme.radiusControl }}
-                              className="min-h-[38px] px-2.5 border border-emerald-400/35 bg-emerald-950/35 hover:bg-emerald-950/55 text-emerald-200 font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-55"
-                            >
-                              <Sparkles className={`w-3.5 h-3.5 shrink-0 ${isOwnerFetchBusy ? 'animate-spin' : ''}`} />
-                              <span className="truncate">
-                                {isAr ? '+ جلب وإضافة أماكن سرية جديدة' : '+ Fetch New Secrets'}
-                              </span>
-                            </button>
-                          )}
-                          {onOwnerOpenUrlImport && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onOwnerOpenUrlImport();
-                                onClose();
-                              }}
-                              style={{ borderRadius: resolvedTheme.radiusControl }}
-                              className="min-h-[38px] px-2.5 border border-amber-400/35 bg-amber-950/25 hover:bg-amber-950/45 text-amber-200 font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                            >
-                              <Link2 className="w-3.5 h-3.5 shrink-0" />
-                              <span className="truncate">
-                                {isAr ? 'الاستيراد التلقائي من رابط' : 'Auto-Import URL'}
-                              </span>
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
+                      {isOwner &&
+                        !isArma &&
+                        (onOwnerFetchSecrets ||
+                          onAiUpdateNow ||
+                          onAutoImportUrl ||
+                          onOwnerOpenUrlImport) && (
+                          <div className="space-y-2 pt-2 border-t border-white/10">
+                            <div className="grid grid-cols-1 gap-2 text-xs">
+                              {onOwnerFetchSecrets && (
+                                <button
+                                  type="button"
+                                  disabled={isOwnerFetchBusy}
+                                  onClick={() => {
+                                    onOwnerFetchSecrets();
+                                    onClose();
+                                  }}
+                                  style={{ borderRadius: resolvedTheme.radiusControl }}
+                                  className="min-h-[38px] px-3 border border-emerald-400/35 bg-emerald-950/35 hover:bg-emerald-950/55 text-emerald-200 font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-55"
+                                >
+                                  <Sparkles
+                                    className={`w-3.5 h-3.5 shrink-0 ${
+                                      isOwnerFetchBusy ? 'animate-spin' : ''
+                                    }`}
+                                  />
+                                  <span className="truncate">
+                                    {isOwnerFetchBusy
+                                      ? pt.secretsScanningBtn
+                                      : pt.secretsScanNewBtn}
+                                  </span>
+                                </button>
+                              )}
 
-                    {(onAiUpdateNow || onAutoImportUrl) && (
-                      <div className="space-y-2 pt-1">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                          {onAiUpdateNow && (
-                            <button
-                              type="button"
-                              disabled={aiUpdateBusy}
-                              onClick={() => {
-                                void onAiUpdateNow();
-                                onClose();
-                              }}
-                              style={{ borderRadius: resolvedTheme.radiusControl }}
-                              className="min-h-[40px] px-3 border border-amber-400/40 bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                            >
-                              <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                              <span className="truncate">
-                                {aiUpdateBusy
-                                  ? isAr
-                                    ? 'جاري التحديث...'
-                                    : 'Updating...'
-                                  : isAr
-                                    ? 'تحديث الآن بالذكاء الاصطناعي'
-                                    : 'AI Update Now'}
-                              </span>
-                            </button>
-                          )}
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                {onAiUpdateNow && (
+                                  <button
+                                    type="button"
+                                    disabled={aiUpdateBusy}
+                                    onClick={() => {
+                                      void onAiUpdateNow();
+                                      onClose();
+                                    }}
+                                    style={{ borderRadius: resolvedTheme.radiusControl }}
+                                    className="min-h-[38px] px-3 border border-amber-400/40 bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                  >
+                                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="truncate">
+                                      {aiUpdateBusy
+                                        ? isAr
+                                          ? 'جاري التحديث...'
+                                          : 'Updating...'
+                                        : isAr
+                                          ? 'تحديث الآن بالذكاء الاصطناعي'
+                                          : 'AI Update Now'}
+                                    </span>
+                                  </button>
+                                )}
 
-                          {onAutoImportUrl && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setUrlImportOpen((v) => !v);
-                                setUrlImportError(null);
-                              }}
-                              style={{ borderRadius: resolvedTheme.radiusControl }}
-                              className={`min-h-[40px] px-3 border font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                                urlImportOpen
-                                  ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-                                  : 'border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-slate-100'
-                              }`}
-                            >
-                              <Link2 className="w-3.5 h-3.5 shrink-0 text-sky-400" />
-                              <span className="truncate">
-                                {isAr ? 'الاستيراد التلقائي من رابط' : 'Auto-Import URL'}
-                              </span>
-                            </button>
-                          )}
-                        </div>
+                                {(onAutoImportUrl || onOwnerOpenUrlImport) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (onAutoImportUrl) {
+                                        setUrlImportOpen((v) => !v);
+                                        setUrlImportError(null);
+                                      } else if (onOwnerOpenUrlImport) {
+                                        onOwnerOpenUrlImport();
+                                        onClose();
+                                      }
+                                    }}
+                                    style={{ borderRadius: resolvedTheme.radiusControl }}
+                                    className={`min-h-[38px] px-3 border font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                                      urlImportOpen
+                                        ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                                        : 'border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-slate-100'
+                                    }`}
+                                  >
+                                    <Link2 className="w-3.5 h-3.5 shrink-0 text-sky-400" />
+                                    <span className="truncate">
+                                      {isAr ? 'الاستيراد التلقائي من رابط' : 'Auto-Import URL'}
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
 
-                        {urlImportOpen && onAutoImportUrl && (
-                          <form
-                            onSubmit={async (e) => {
-                              e.preventDefault();
-                              const clean = urlImportInput.trim();
-                              if (!clean || urlImportBusy) return;
-                              setUrlImportError(null);
-                              try {
-                                await onAutoImportUrl(clean);
-                                setUrlImportInput('');
-                                setUrlImportOpen(false);
-                                onClose();
-                              } catch (err) {
-                                setUrlImportError(
-                                  err instanceof Error
-                                    ? err.message
+                            {urlImportOpen && onAutoImportUrl && (
+                              <form
+                                onSubmit={async (e) => {
+                                  e.preventDefault();
+                                  const clean = urlImportInput.trim();
+                                  if (!clean || urlImportBusy) return;
+                                  setUrlImportError(null);
+                                  try {
+                                    await onAutoImportUrl(clean);
+                                    setUrlImportInput('');
+                                    setUrlImportOpen(false);
+                                    onClose();
+                                  } catch (err) {
+                                    setUrlImportError(
+                                      err instanceof Error
+                                        ? err.message
+                                        : isAr
+                                          ? 'تعذر الاستيراد التلقائي من الرابط.'
+                                          : 'Failed to auto-import URL.',
+                                    );
+                                  }
+                                }}
+                                className="space-y-2 rounded-xl border border-white/10 bg-slate-950/75 p-2.5"
+                              >
+                                <input
+                                  type="url"
+                                  required
+                                  dir="ltr"
+                                  value={urlImportInput}
+                                  onChange={(e) => setUrlImportInput(e.target.value)}
+                                  placeholder="https://www.google.com/url?q=https://..."
+                                  className="w-full min-h-[36px] px-2.5 rounded-lg bg-slate-900 border border-white/15 text-xs text-white focus:outline-none focus:border-sky-400"
+                                />
+                                {urlImportError && (
+                                  <p className="text-[11px] text-rose-300">{urlImportError}</p>
+                                )}
+                                <button
+                                  type="submit"
+                                  disabled={urlImportBusy || !urlImportInput.trim()}
+                                  className="w-full min-h-[34px] rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold cursor-pointer disabled:opacity-50"
+                                >
+                                  {urlImportBusy
+                                    ? isAr
+                                      ? 'جاري الاستيراد...'
+                                      : 'Importing...'
                                     : isAr
-                                      ? 'تعذر الاستيراد التلقائي من الرابط.'
-                                      : 'Failed to auto-import URL.',
-                                );
-                              }
-                            }}
-                            className="space-y-2 rounded-xl border border-white/10 bg-slate-950/75 p-2.5"
-                          >
-                            <input
-                              type="url"
-                              required
-                              dir="ltr"
-                              value={urlImportInput}
-                              onChange={(e) => setUrlImportInput(e.target.value)}
-                              placeholder="https://www.google.com/url?q=https://..."
-                              className="w-full min-h-[36px] px-2.5 rounded-lg bg-slate-900 border border-white/15 text-xs text-white focus:outline-none focus:border-sky-400"
-                            />
-                            {urlImportError && (
-                              <p className="text-[11px] text-rose-300">{urlImportError}</p>
+                                      ? 'فك الرابط واستيراد'
+                                      : 'Unwrap & Import'}
+                                </button>
+                              </form>
                             )}
-                            <button
-                              type="submit"
-                              disabled={urlImportBusy || !urlImportInput.trim()}
-                              className="w-full min-h-[34px] rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold cursor-pointer disabled:opacity-50"
-                            >
-                              {urlImportBusy
-                                ? isAr
-                                  ? 'جاري الاستيراد...'
-                                  : 'Importing...'
-                                : isAr
-                                  ? 'فك الرابط واستيراد'
-                                  : 'Unwrap & Import'}
-                            </button>
-                          </form>
+                          </div>
                         )}
-                      </div>
-                    )}
+                    </div>
                   </>
                 )}
               </section>

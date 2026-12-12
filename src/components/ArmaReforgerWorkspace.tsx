@@ -511,7 +511,9 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
           <div className="flex bg-slate-950 p-0.5 rounded-lg border border-slate-800">
             <button
               onClick={() => setMobileTab('map')}
-              className={`px-3 py-1 text-xs font-mono font-bold rounded transition-all ${
+              className={`px-3 py-1 text-xs font-bold rounded transition-all ${
+                isAr ? 'font-sans' : 'font-mono'
+              } ${
                 mobileTab === 'map'
                   ? 'bg-sky-500 text-slate-950 shadow'
                   : 'text-slate-400 hover:text-white'
@@ -521,7 +523,9 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
             </button>
             <button
               onClick={() => setMobileTab('calc')}
-              className={`px-3 py-1 text-xs font-mono font-bold rounded transition-all ${
+              className={`px-3 py-1 text-xs font-bold rounded transition-all ${
+                isAr ? 'font-sans' : 'font-mono'
+              } ${
                 mobileTab === 'calc'
                   ? 'bg-sky-500 text-slate-950 shadow'
                   : 'text-slate-400 hover:text-white'
@@ -712,7 +716,11 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               <div className="h-12 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                  <h3 className="text-xs font-bold font-mono text-white tracking-wider uppercase">
+                  <h3
+                    className={`text-xs font-bold text-white ${
+                      isAr ? 'font-sans' : 'font-mono tracking-wider uppercase'
+                    }`}
+                  >
                     {isAr ? 'حاسبة الرماية الشاملة' : 'Fire Control Center'}
                   </h3>
                 </div>

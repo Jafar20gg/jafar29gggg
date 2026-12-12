@@ -87,7 +87,7 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </span>
           <span className="text-slate-600">|</span>
-          <span className="text-slate-300 font-semibold">
+          <span className={`text-slate-300 font-semibold ${lang === 'ar' ? 'font-sans' : 'font-mono'}`}>
             {lang === 'ar' ? `حلقة ${solution.charge}` : `Ring ${solution.charge}`}
           </span>
         </div>

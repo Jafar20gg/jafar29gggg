@@ -1,14 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   Check,
+  ChevronDown,
   Copy,
   HelpCircle,
+  Menu,
   Search,
   Send,
   ShieldCheck,
   Sparkles,
   ThumbsUp,
+  X,
 } from 'lucide-react';
 import {
   IconCommsNode2039,
@@ -71,6 +74,8 @@ export const GamePortalTabBar: React.FC<GamePortalTabBarProps> = ({
 }) => {
   const t = getPlatformText(lang);
   const rtl = isRtlLocale(lang);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   const allTabs: Array<{
     id: GamePortalTabId;
@@ -94,60 +99,163 @@ export const GamePortalTabBar: React.FC<GamePortalTabBarProps> = ({
     return true;
   });
 
+  const activeTabItem = tabs.find((item) => item.id === activeTab) || tabs[0];
+  const ActiveIcon = activeTabItem.icon;
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [menuOpen]);
+
+  const handleSelect = (nextTab: GamePortalTabId) => {
+    onSelectTab(nextTab);
+    setMenuOpen(false);
+  };
+
   return (
     <nav
+      ref={containerRef}
       dir={rtl ? 'rtl' : 'ltr'}
       aria-label="Game Portal Sections"
       style={{
         backgroundColor: themeTokens.surface,
         borderColor: themeTokens.borderSubtle,
       }}
-      className={`${
+      className={`relative ${
         showTopBar ? 'pt-[62px] sm:pt-[64px]' : 'pt-2'
       } pb-2 px-2.5 sm:px-4 border-b shrink-0 z-[1040] spatial-glass-2039`}
     >
-      <div className="max-w-6xl mx-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => onSelectTab(tab.id)}
-              style={
-                active
-                  ? {
-                      backgroundColor: themeTokens.accent,
-                      color: themeTokens.accentContrast,
-                      borderColor: themeTokens.accent,
-                      borderRadius: themeTokens.radiusControl,
-                    }
-                  : {
-                      borderRadius: themeTokens.radiusControl,
-                    }
-              }
-              className={`min-h-[38px] px-3.5 py-1.5 border text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                active
-                  ? 'shadow-sm'
-                  : 'bg-white/[0.04] hover:bg-white/[0.09] text-slate-300 border-white/10'
+      <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
+        <button
+          type="button"
+          data-testid="portal-drawer-toggle"
+          aria-expanded={menuOpen}
+          aria-controls="portal-sections-drawer"
+          onClick={() => setMenuOpen((prev) => !prev)}
+          style={
+            menuOpen
+              ? {
+                  backgroundColor: themeTokens.accent,
+                  color: themeTokens.accentContrast,
+                  borderColor: themeTokens.accent,
+                  borderRadius: themeTokens.radiusControl,
+                }
+              : {
+                  borderRadius: themeTokens.radiusControl,
+                }
+          }
+          className={`min-h-[40px] px-3.5 py-1.5 border text-xs font-bold flex items-center gap-2.5 transition-colors cursor-pointer ${
+            menuOpen
+              ? 'shadow-md'
+              : 'bg-white/[0.05] hover:bg-white/[0.09] text-slate-100 border-white/15'
+          }`}
+        >
+          {menuOpen ? (
+            <X className="w-4 h-4 shrink-0" />
+          ) : (
+            <Menu className="w-4 h-4 shrink-0" style={{ color: themeTokens.accent }} />
+          )}
+          <span className="whitespace-nowrap">{t.portalMenuBtn}</span>
+          <span aria-hidden="true" className="opacity-45">
+            ·
+          </span>
+          <span className="inline-flex items-center gap-1.5 min-w-0">
+            <ActiveIcon className="w-4 h-4 shrink-0" />
+            <span className="truncate">{activeTabItem.label}</span>
+          </span>
+          {typeof activeTabItem.count === 'number' && activeTabItem.count > 0 && (
+            <span
+              className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded ${
+                menuOpen ? 'bg-black/20' : 'bg-white/10 text-slate-300'
               }`}
             >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span>{tab.label}</span>
-              {typeof tab.count === 'number' && tab.count > 0 && (
-                <span
-                  className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded ${
-                    active ? 'bg-black/20' : 'bg-white/10 text-slate-300'
+              {activeTabItem.count}
+            </span>
+          )}
+          <ChevronDown
+            className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+              menuOpen ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+
+        {menuOpen && (
+          <button
+            type="button"
+            onClick={() => setMenuOpen(false)}
+            className="min-h-[38px] px-3 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-300 cursor-pointer shrink-0"
+          >
+            {t.portalCloseMenu}
+          </button>
+        )}
+      </div>
+
+      {menuOpen && (
+        <div
+          id="portal-sections-drawer"
+          data-testid="portal-drawer-menu"
+          style={{
+            backgroundColor: '#0b1019',
+            borderColor: themeTokens.borderSubtle,
+          }}
+          className="absolute inset-x-0 top-full z-[1055] border-b shadow-2xl px-3 sm:px-6 py-3 backdrop-blur-xl"
+        >
+          <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  data-testid={`portal-tab-${tab.id}`}
+                  onClick={() => handleSelect(tab.id)}
+                  style={
+                    active
+                      ? {
+                          backgroundColor: themeTokens.accent,
+                          color: themeTokens.accentContrast,
+                          borderColor: themeTokens.accent,
+                          borderRadius: themeTokens.radiusControl,
+                        }
+                      : {
+                          borderRadius: themeTokens.radiusControl,
+                        }
+                  }
+                  className={`min-h-[44px] px-3.5 py-2 border text-xs font-bold flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                    active
+                      ? 'shadow-md'
+                      : 'bg-white/[0.04] hover:bg-white/[0.09] text-slate-200 border-white/10'
                   }`}
                 >
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{tab.label}</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    {typeof tab.count === 'number' && tab.count > 0 && (
+                      <span
+                        className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded ${
+                          active ? 'bg-black/20' : 'bg-white/10 text-slate-300'
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    )}
+                    {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </nav>
   );
 };
@@ -197,6 +305,7 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<'all' | CommunityMarkerCategory>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<'all' | 'easy' | 'medium' | 'hard'>('all');
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [failedFallbacks, setFailedFallbacks] = useState<Record<string, boolean>>({});
   const [scanningSecrets, setScanningSecrets] = useState(false);
   const [scanStatusNote, setScanStatusNote] = useState('');
   const [scanStatusIsError, setScanStatusIsError] = useState(false);
@@ -362,13 +471,7 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
               >
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 <span>
-                  {scanningSecrets
-                    ? lang === 'ar'
-                      ? 'جاري البحث...'
-                      : 'Scanning...'
-                    : lang === 'ar'
-                      ? '+ جلب وإضافة أماكن سرية جديدة'
-                      : '+ Scan New Secrets'}
+                  {scanningSecrets ? t.secretsScanningBtn : t.secretsScanNewBtn}
                 </span>
               </button>
             )}
@@ -457,19 +560,38 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
                   className="border overflow-hidden flex flex-col justify-between"
                 >
                   <div className="aspect-video w-full bg-slate-950 border-b border-white/10 overflow-hidden relative">
-                    <img
-                      src={resolvedImage}
-                      alt={title}
-                      loading="lazy"
-                      decoding="async"
-                      referrerPolicy="no-referrer"
-                      onError={() => {
-                        if (!failedImages[item.id]) {
-                          setFailedImages((prev) => ({ ...prev, [item.id]: true }));
-                        }
-                      }}
-                      className="w-full h-full object-cover"
-                    />
+                    {failedFallbacks[item.id] ? (
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 px-4 text-center">
+                        <div
+                          className="w-11 h-11 rounded-2xl border border-white/15 flex items-center justify-center"
+                          style={{ backgroundColor: `${themeTokens.accent}18`, color: themeTokens.accent }}
+                        >
+                          <IconOrbitalCompass2039 className="w-6 h-6" />
+                        </div>
+                        <span className="text-xs font-bold text-slate-200">
+                          {getCategoryLabel(item.category, lang)}
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          {t.fallbackVisualBadge}
+                        </span>
+                      </div>
+                    ) : (
+                      <img
+                        src={resolvedImage}
+                        alt={title}
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        onError={() => {
+                          if (!failedImages[item.id]) {
+                            setFailedImages((prev) => ({ ...prev, [item.id]: true }));
+                          } else {
+                            setFailedFallbacks((prev) => ({ ...prev, [item.id]: true }));
+                          }
+                        }}
+                        className="w-full h-full object-cover"
+                      />
+                    )}
                   </div>
 
                   <div className="p-4 flex-1 flex flex-col justify-between gap-3.5">
@@ -698,9 +820,7 @@ export const GameNewsTabView: React.FC<{
         {isOwner && onAiRefreshNews && activeGame.id !== 'arma_reforger' && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-3.5 py-2.5">
             <span className="text-xs font-semibold text-emerald-200">
-              {lang === 'ar'
-                ? 'وكيل قسم الأخبار جاهز لتوليد تحديثات مختصرة لهذه اللعبة'
-                : 'News Publisher AI is ready to curate updates for this game'}
+              {t.newsAiAgentReady}
             </span>
             <button
               type="button"
@@ -710,13 +830,7 @@ export const GameNewsTabView: React.FC<{
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span>
-                {aiRefreshing
-                  ? lang === 'ar'
-                    ? 'جارٍ التحديث...'
-                    : 'Updating...'
-                  : lang === 'ar'
-                    ? 'تحديث أخبار اللعبة بالذكاء الاصطناعي'
-                    : 'AI Refresh Game News'}
+                {aiRefreshing ? t.newsAiUpdatingBtn : t.newsAiRefreshBtn}
               </span>
             </button>
           </div>
@@ -937,13 +1051,7 @@ export const GameQaTabView: React.FC<GameQaTabViewProps> = ({
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           <span>
-                            {aiDraftingId === item.id
-                              ? lang === 'ar'
-                                ? 'جارٍ الرد...'
-                                : 'Drafting...'
-                              : lang === 'ar'
-                                ? 'رد AI'
-                                : 'AI Answer'}
+                            {aiDraftingId === item.id ? t.qaAiDraftingBtn : t.qaAiAnswerBtn}
                           </span>
                         </button>
                       )}

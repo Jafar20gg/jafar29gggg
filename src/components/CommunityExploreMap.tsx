@@ -358,7 +358,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     loadScopedJson<ExploreFilters>(mapConfig.gameId, mapConfig.mapId, 'filters', DEFAULT_FILTERS),
   );
   const [filtersOpen, setFiltersOpen] = useState<boolean>(() =>
-    loadScopedJson<boolean>(mapConfig.gameId, mapConfig.mapId, 'filters_open', true),
+    loadScopedJson<boolean>(mapConfig.gameId, mapConfig.mapId, 'filters_open', false),
   );
   const [foundIds, setFoundIds] = useState<string[]>(() =>
     readFoundMarkerIds(mapConfig.gameId),
@@ -369,7 +369,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
       loadScopedJson<ExploreFilters>(mapConfig.gameId, mapConfig.mapId, 'filters', DEFAULT_FILTERS),
     );
     setFiltersOpen(
-      loadScopedJson<boolean>(mapConfig.gameId, mapConfig.mapId, 'filters_open', true),
+      loadScopedJson<boolean>(mapConfig.gameId, mapConfig.mapId, 'filters_open', false),
     );
     setFoundIds(readFoundMarkerIds(mapConfig.gameId));
   }, [mapConfig.gameId, mapConfig.mapId]);
@@ -2069,6 +2069,13 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
             setExplorersOpen((v) => !v);
             setRoutesOpen(false);
           }}
+          isOwner={effectiveCanUseMapAi}
+          onOwnerFetchSecrets={
+            effectiveCanUseMapAi && mapConfig.gameId !== 'arma_reforger'
+              ? () => void handleDiscoverNewSecrets()
+              : undefined
+          }
+          isOwnerFetchBusy={scanningSecrets}
           onAiUpdateNow={
             effectiveCanUseMapAi && mapConfig.gameId !== 'arma_reforger'
               ? handleTriggerAiUpdateNow
@@ -2206,12 +2213,13 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
               </button>
             )}
 
-            {effectiveShowRoutesBar && (
+            {effectiveShowRoutesBar && (filtersOpen || routesOpen || Boolean(activeRouteId)) && (
               <button
                 type="button"
                 onClick={() => {
                   setRoutesOpen((v) => !v);
                   setExplorersOpen(false);
+                  setFiltersOpen(false);
                 }}
                 style={
                   routesOpen || activeRouteId
@@ -2232,12 +2240,13 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
               </button>
             )}
 
-            {effectiveShowFilterBar && (
+            {effectiveShowFilterBar && (filtersOpen || explorersOpen) && (
               <button
                 type="button"
                 onClick={() => {
                   setExplorersOpen((v) => !v);
                   setRoutesOpen(false);
+                  setFiltersOpen(false);
                 }}
                 className={`min-h-[38px] px-3 rounded-xl backdrop-blur-xl border text-xs font-bold shadow-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
                   explorersOpen

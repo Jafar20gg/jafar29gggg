@@ -403,6 +403,17 @@ export interface PlatformStrings {
   circuitSwitchNotice: string;
   moderationPendingNotice: string;
   moderationVerifiedNotice: string;
+  // Single-focus drawer & localized portal controls
+  portalMenuBtn: string;
+  portalCloseMenu: string;
+  secretsScanNewBtn: string;
+  secretsScanningBtn: string;
+  newsAiAgentReady: string;
+  newsAiRefreshBtn: string;
+  newsAiUpdatingBtn: string;
+  qaAiAnswerBtn: string;
+  qaAiDraftingBtn: string;
+  fallbackVisualBadge: string;
 }
 
 const TRANSLATIONS: Record<PlatformLocale, PlatformStrings> = {
@@ -609,6 +620,16 @@ const TRANSLATIONS: Record<PlatformLocale, PlatformStrings> = {
     circuitSwitchNotice: 'تم التبديل تلقائياً إلى مصدر بديل موثوق.',
     moderationPendingNotice: 'تم إرسال الموقع بنجاح ووُضع في قائمة المراجعة الذكية لكونه على الحافة أو مختصر الوصف.',
     moderationVerifiedNotice: 'اجتاز الموقع فحص الجودة الآلي وهو ظاهر الآن على الخريطة.',
+    portalMenuBtn: 'الأقسام',
+    portalCloseMenu: 'إغلاق القائمة',
+    secretsScanNewBtn: '+ جلب وإضافة أماكن سرية جديدة',
+    secretsScanningBtn: 'جاري البحث...',
+    newsAiAgentReady: 'وكيل قسم الأخبار جاهز لتوليد تحديثات مختصرة لهذه اللعبة',
+    newsAiRefreshBtn: 'تحديث أخبار اللعبة بالذكاء الاصطناعي',
+    newsAiUpdatingBtn: 'جارٍ التحديث...',
+    qaAiAnswerBtn: 'رد AI',
+    qaAiDraftingBtn: 'جارٍ الرد...',
+    fallbackVisualBadge: 'بطاقة الموقع السري',
   },
   en: {
     brandTitle: 'Atlas Game Maps Platform',
@@ -813,6 +834,16 @@ const TRANSLATIONS: Record<PlatformLocale, PlatformStrings> = {
     circuitSwitchNotice: 'Switched silently to verified backup source.',
     moderationPendingNotice: 'Location submitted and queued for smart review (map edge or brief description).',
     moderationVerifiedNotice: 'Location passed automated quality checks and is now live on the map.',
+    portalMenuBtn: 'Sections',
+    portalCloseMenu: 'Close Menu',
+    secretsScanNewBtn: '+ Scan New Secrets',
+    secretsScanningBtn: 'Scanning...',
+    newsAiAgentReady: 'News Publisher AI is ready to curate updates for this game',
+    newsAiRefreshBtn: 'AI Refresh Game News',
+    newsAiUpdatingBtn: 'Updating...',
+    qaAiAnswerBtn: 'AI Answer',
+    qaAiDraftingBtn: 'Drafting...',
+    fallbackVisualBadge: 'Discovery Card',
   },
   fr: {
     brandTitle: 'Atlas des Cartes Tactiques & Exploration',
@@ -1017,6 +1048,16 @@ const TRANSLATIONS: Record<PlatformLocale, PlatformStrings> = {
     circuitSwitchNotice: 'Bascule silencieuse vers une source de secours fiable.',
     moderationPendingNotice: 'Lieu envoyé en file de révision intelligente (bord de carte ou description courte).',
     moderationVerifiedNotice: 'Lieu validé par le contrôle automatique et affiché sur la carte.',
+    portalMenuBtn: 'Sections',
+    portalCloseMenu: 'Fermer le menu',
+    secretsScanNewBtn: '+ Détecter de nouveaux secrets',
+    secretsScanningBtn: 'Analyse en cours...',
+    newsAiAgentReady: 'L’agent Actualités IA est prêt à publier les nouveautés de ce jeu',
+    newsAiRefreshBtn: 'Actualiser les actus (IA)',
+    newsAiUpdatingBtn: 'Mise à jour...',
+    qaAiAnswerBtn: 'Réponse IA',
+    qaAiDraftingBtn: 'Rédaction...',
+    fallbackVisualBadge: 'Fiche découverte',
   },
   es: {
     brandTitle: 'Atlas de Mapas Tácticos y Exploración',
@@ -1221,6 +1262,16 @@ const TRANSLATIONS: Record<PlatformLocale, PlatformStrings> = {
     circuitSwitchNotice: 'Cambio silencioso a una fuente de respaldo fiable.',
     moderationPendingNotice: 'Ubicación enviada a revisión inteligente (borde del mapa o descripción breve).',
     moderationVerifiedNotice: 'La ubicación pasó el control automático y ya es visible en el mapa.',
+    portalMenuBtn: 'Secciones',
+    portalCloseMenu: 'Cerrar menú',
+    secretsScanNewBtn: '+ Buscar nuevos secretos',
+    secretsScanningBtn: 'Buscando...',
+    newsAiAgentReady: 'El agente de noticias IA está listo para publicar novedades de este juego',
+    newsAiRefreshBtn: 'Actualizar noticias (IA)',
+    newsAiUpdatingBtn: 'Actualizando...',
+    qaAiAnswerBtn: 'Respuesta IA',
+    qaAiDraftingBtn: 'Redactando...',
+    fallbackVisualBadge: 'Ficha de hallazgo',
   },
   tr: {
     brandTitle: 'Atlas Taktik ve Keşif Haritaları',
@@ -1425,6 +1476,16 @@ const TRANSLATIONS: Record<PlatformLocale, PlatformStrings> = {
     circuitSwitchNotice: 'Yedek kaynağa sessizce geçildi.',
     moderationPendingNotice: 'Nokta akıllı inceleme kuyruğuna alındı (harita kenarı veya kısa açıklama).',
     moderationVerifiedNotice: 'Nokta otomatik kalite kontrolünden geçti ve haritada yayında.',
+    portalMenuBtn: 'Bölümler',
+    portalCloseMenu: 'Menüyü Kapat',
+    secretsScanNewBtn: '+ Yeni Sırları Tara',
+    secretsScanningBtn: 'Taranıyor...',
+    newsAiAgentReady: 'Haber Yayıncısı YZ bu oyun için güncellemeleri derlemeye hazır',
+    newsAiRefreshBtn: 'Oyun Haberlerini Yenile (YZ)',
+    newsAiUpdatingBtn: 'Güncelleniyor...',
+    qaAiAnswerBtn: 'YZ Yanıtı',
+    qaAiDraftingBtn: 'Hazırlanıyor...',
+    fallbackVisualBadge: 'Keşif Kartı',
   },
 };
 

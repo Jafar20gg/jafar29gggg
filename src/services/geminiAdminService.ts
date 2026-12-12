@@ -73,6 +73,20 @@ export function isStaticHostingEnvironment(): boolean {
   );
 }
 
+/**
+ * Returns true when `/api/map-proxy` is expected to be served by Express or Cloudflare Pages Functions.
+ */
+export function hasMapProxyEndpoint(): boolean {
+  if (typeof window === 'undefined' || !window.location) return false;
+  const host = (window.location.hostname || '').toLowerCase();
+  if (!host) return false;
+  return !(
+    host.endsWith('.github.io') ||
+    host.endsWith('.netlify.app') ||
+    host.endsWith('.surge.sh')
+  );
+}
+
 export const GEMINI_SELECTABLE_MODELS = [
   { id: 'auto', labelAr: 'تلقائي ذكي (يتفادى الضغط 503 تلقائياً)', labelEn: 'Smart Auto (503-resilient failover)' },
   { id: 'gemini-2.5-flash', labelAr: 'Gemini 2.5 Flash (الأساسي المستقر)', labelEn: 'Gemini 2.5 Flash (Primary Stable)' },

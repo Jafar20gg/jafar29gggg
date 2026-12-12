@@ -5,9 +5,13 @@ import type {
   GameSecretGuide,
 } from '../types';
 import {
+  hasMapProxyEndpoint,
+} from './geminiAdminService';
+import {
   getDefaultSameGameMapAsset,
   isBlockedExternalEmbedSite,
   isGoogleRedirectUrl,
+  unwrapGoogleRedirectUrl,
   validateExternalMapUrl,
 } from './mapImageService';
 import {
@@ -397,14 +401,148 @@ function normalizeMultiLangField(
   return { ar: fallbackText, en: fallbackText };
 }
 
+export interface ProxyExtractCoord {
+  title: string;
+  x: number;
+  y: number;
+  category?: string;
+}
+
+export interface ProxyExtractResult {
+  ok: boolean;
+  finalUrl: string;
+  kind?: 'json' | 'html' | 'text';
+  title: string;
+  description: string;
+  textExcerpt: string;
+  extractedCoords: ProxyExtractCoord[];
+  links: string[];
+  error?: string;
+}
+
+/**
+ * Safely extracts clean JSON or sanitized text/coordinates from an external URL
+ * via `/api/map-proxy?mode=extract&url=...` (supported on Express & Cloudflare Pages).
+ */
+export async function fetchExtractedContentViaProxy(
+  rawUrl: string,
+  opts?: { timeoutMs?: number },
+): Promise<ProxyExtractResult> {
+  const unwrapped = unwrapGoogleRedirectUrl(rawUrl || '');
+  const cleanUrl = (unwrapped.url || rawUrl || '').trim();
+  if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) {
+    return {
+      ok: false,
+      finalUrl: cleanUrl,
+      title: '',
+      description: '',
+      textExcerpt: '',
+      extractedCoords: [],
+      links: [],
+      error: 'Invalid source URL.',
+    };
+  }
+
+  if (typeof fetch !== 'function' || !hasMapProxyEndpoint()) {
+    return {
+      ok: false,
+      finalUrl: cleanUrl,
+      title: '',
+      description: '',
+      textExcerpt: '',
+      extractedCoords: [],
+      links: [],
+      error: 'Map proxy extract endpoint unavailable on current static host.',
+    };
+  }
+
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), opts?.timeoutMs || 8_500) : null;
+
+  try {
+    const endpoint = `/api/map-proxy?mode=extract&url=${encodeURIComponent(cleanUrl)}`;
+    const res = await fetch(endpoint, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      ...(ctrl ? { signal: ctrl.signal } : {}),
+    });
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (!contentType.includes('application/json')) {
+      return {
+        ok: false,
+        finalUrl: cleanUrl,
+        title: '',
+        description: '',
+        textExcerpt: '',
+        extractedCoords: [],
+        links: [],
+        error: `Non-JSON proxy response (${res.status})`,
+      };
+    }
+    const payload = (await res.json()) as Partial<ProxyExtractResult> & { error?: string };
+    if (!res.ok || !payload.ok) {
+      return {
+        ok: false,
+        finalUrl: cleanUrl,
+        title: '',
+        description: '',
+        textExcerpt: '',
+        extractedCoords: [],
+        links: [],
+        error: payload.error || `Proxy extract HTTP ${res.status}`,
+      };
+    }
+    return {
+      ok: true,
+      finalUrl: payload.finalUrl || cleanUrl,
+      kind: payload.kind,
+      title: (payload.title || '').slice(0, 160),
+      description: (payload.description || '').slice(0, 320),
+      textExcerpt: (payload.textExcerpt || '').slice(0, 12_000),
+      extractedCoords: Array.isArray(payload.extractedCoords) ? payload.extractedCoords.slice(0, 40) : [],
+      links: Array.isArray(payload.links) ? payload.links.slice(0, 20) : [],
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      finalUrl: cleanUrl,
+      title: '',
+      description: '',
+      textExcerpt: '',
+      extractedCoords: [],
+      links: [],
+      error: err instanceof Error ? err.message : 'Proxy extract failed',
+    };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 // يبحث عن الأماكن السرية الجديدة للعبة ويضيفها مباشرة إلى قائمة النقاط على الخريطة
 export async function discoverAndInjectNewSecrets(
   currentMap: UnifiedGameMapPayload,
   language: keyof MultiLangText = 'ar',
-  opts?: { customInstruction?: string },
+  opts?: { customInstruction?: string; sourceUrl?: string },
 ): Promise<{ updatedMap: UnifiedGameMapPayload; addedCount: number; newMarkers: AutoSecretItem[] }> {
   if (!currentMap.gameId || currentMap.gameId === 'arma_reforger') {
     return { updatedMap: currentMap, addedCount: 0, newMarkers: [] };
+  }
+
+  let extractedSourceContext = '';
+  if (opts?.sourceUrl?.trim()) {
+    const extracted = await fetchExtractedContentViaProxy(opts.sourceUrl.trim());
+    if (extracted.ok && (extracted.textExcerpt || extracted.extractedCoords.length > 0)) {
+      extractedSourceContext = [
+        `\nبيانات مستخرجة حقيقية من المصدر (${extracted.finalUrl}):`,
+        extracted.title ? `العنوان: ${extracted.title}` : '',
+        extracted.extractedCoords.length > 0
+          ? `إحداثيات مستخرجة: ${JSON.stringify(extracted.extractedCoords.slice(0, 15))}`
+          : '',
+        extracted.textExcerpt ? `مقتطف المحتوى:\n${extracted.textExcerpt.slice(0, 4000)}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
   }
 
   const existingTitles = currentMap.markers
@@ -428,7 +566,7 @@ export async function discoverAndInjectNewSecrets(
     : '';
 
   const prompt = `أنت كشاف أماكن سرية وكنوز ومركبات مخفية للعبة "${currentMap.gameTitle}" (${currentMap.gameId}).
-النقاط الموجودة حالياً على الخريطة (لا تكررها): ${JSON.stringify(existingTitles)}${focusHint}
+النقاط الموجودة حالياً على الخريطة (لا تكررها): ${JSON.stringify(existingTitles)}${focusHint}${extractedSourceContext}
 
 ابحث عن أحدث الأماكن السرية أو الكنوز أو المركبات المخفية الجديدة الخاصة بهذه اللعبة (3 إلى 5 نقاط جديدة)، وأضفها فوراً إلى الخريطة مع معلومات الوصول لها.
 الشروط:

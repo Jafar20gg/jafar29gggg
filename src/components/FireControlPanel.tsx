@@ -180,7 +180,11 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></div>
-            <h2 className="text-sm font-bold tracking-wider text-sky-400 uppercase font-mono truncate">
+            <h2
+              className={`text-sm font-bold text-sky-400 truncate ${
+                isAr ? 'font-sans' : 'font-mono tracking-wider uppercase'
+              }`}
+            >
               {t.panelTitle}
             </h2>
           </div>
@@ -341,10 +345,10 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
 
           {activeCharges.length <= 1 ? (
             <div className="flex items-center justify-between rounded-lg border border-sky-500/60 bg-sky-950/30 px-3 py-2">
-              <span className="text-xs font-bold text-sky-300 font-mono">
+              <span className={`text-xs font-bold text-sky-300 ${isAr ? 'font-sans' : 'font-mono'}`}>
                 {isAr ? `الحلقة ${activeRingObj?.charge ?? 4} (ثابتة)` : `Ring ${activeRingObj?.charge ?? 4} (fixed)`}
               </span>
-              <span className="text-[10px] text-slate-400 font-mono">
+              <span className={`text-[10px] text-slate-400 ${isAr ? 'font-sans' : 'font-mono'}`}>
                 {isAr ? 'الحلقة الوحيدة المعتمدة' : 'the only verified ring'}
               </span>
             </div>
@@ -419,7 +423,11 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
           )}
 
           {wind && wind.active && (
-            <div className="mt-2 rounded-lg border border-cyan-700/50 bg-cyan-950/20 p-2.5 text-[11px] font-mono space-y-1">
+            <div
+              className={`mt-2 rounded-lg border border-cyan-700/50 bg-cyan-950/20 p-2.5 text-[11px] space-y-1 ${
+                isAr ? 'font-sans' : 'font-mono'
+              }`}
+            >
               <div className="font-bold text-cyan-300">{lang === 'ar' ? '🌬 تصحيح الرياح' : '🌬 Wind correction'}<InfoTip id="fcsWind" isAr={lang === 'ar'} /></div>
               <div className="text-slate-300">
                 {lang === 'ar' ? 'انحراف' : 'Drift'}: {Math.abs(wind.driftM).toFixed(1)} {lang === 'ar' ? 'م' : 'm'} {wind.driftM >= 0 ? (lang === 'ar' ? 'يمين' : 'right') : (lang === 'ar' ? 'يسار' : 'left')}
