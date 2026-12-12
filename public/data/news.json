@@ -1,106 +1,137 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T09:00:00.000Z",
+  "updatedAt": "2026-12-12T11:18:39.564Z",
   "items": [
     {
-      "id": "news_gta6_perf_update_2026",
+      "id": "hl_mxkbkt8z_0",
       "gameId": "gta6",
-      "category": "update",
-      "feedCategory": "updates",
+      "category": "secret",
       "title": {
-        "en": "GTA 6 Update: Performance Optimization & Dynamic Lighting Improvements",
-        "ar": "تحديث GTA 6 الجديد: تحسين الأداء وثبات الإطارات والإضاءة في ليونيدا",
-        "fr": "Mise à jour GTA 6 : optimisation des performances et éclairage dynamique",
-        "es": "Actualización de GTA 6: mejoras de rendimiento e iluminación dinámica",
-        "tr": "GTA 6 Güncellemesi: Performans ve Dinamik Işık İyileştirmeleri",
-        "ru": "Обновление GTA 6: оптимизация производительности и динамическое освещение"
+        "en": "New secret bunker pins unlocked across Leonida coastal islands",
+        "ar": "الكشف عن مواقع ملاجئ سرية جديدة في جزر ليونيدا الساحلية",
+        "fr": "New secret bunker pins unlocked across Leonida coastal islands",
+        "es": "New secret bunker pins unlocked across Leonida coastal islands",
+        "tr": "New secret bunker pins unlocked across Leonida coastal islands"
       },
       "summary": {
-        "en": "Latest update boosts frame pacing in dense Vice City districts and cuts loading times.",
-        "ar": "التحديث يرفع ثبات الإطارات في المناطق المزدحمة ويقلل أوقات الانتقال داخل ليونيدا.",
-        "fr": "La mise à jour stabilise les FPS à Vice City et accélère les temps de chargement.",
-        "es": "El parche estabiliza los FPS en Vice City y reduce los tiempos de carga.",
-        "tr": "Yama Vice City bölgelerinde kare hızını dengeler ve yükleme süresini kısaltır.",
-        "ru": "Патч стабилизирует FPS в плотных районах Вайс-Сити и ускоряет загрузки."
+        "en": "New secret bunker pins unlocked across Leonida coastal islands",
+        "ar": "الكشف عن مواقع ملاجئ سرية جديدة في جزر ليونيدا الساحلية",
+        "fr": "New secret bunker pins unlocked across Leonida coastal islands",
+        "es": "New secret bunker pins unlocked across Leonida coastal islands",
+        "tr": "New secret bunker pins unlocked across Leonida coastal islands"
       },
-      "publishedAt": "2026-12-11",
-      "pinned": true
+      "publishedAt": "2026-12-12",
+      "aiGenerated": true
     },
     {
-      "id": "news_general_gpu_drivers_fix",
-      "gameId": "general",
-      "category": "guide",
-      "feedCategory": "general",
-      "title": {
-        "en": "PC & Console Hardware: New GPU Driver Boosts Open-World Ray-Tracing FPS",
-        "ar": "أخبار المنصات والعتاد: تعريف جديد يرفع أداء الألعاب المفتوحة وتقليل التقطيع",
-        "fr": "Matériel PC & Console : nouveau pilote GPU pour plus de FPS en monde ouvert",
-        "es": "Hardware PC y Consola: nuevo driver GPU mejora FPS en mundos abiertos",
-        "tr": "PC ve Konsol Haberleri: Yeni GPU Sürücüsü Açık Dünya FPS Değerlerini Artırdı",
-        "ru": "ПК и консоли: новый драйвер GPU повышает FPS в играх с открытым миром"
-      },
-      "summary": {
-        "en": "Reduces shader stutter and improves latency across major open-world releases.",
-        "ar": "يقلل تقطيع الشيدر ويحسن سرعة الاستجابة في أحدث ألعاب العالم المفتوح.",
-        "fr": "Réduit les saccades de shaders et améliore la réactivité dans les jeux récents.",
-        "es": "Reduce tirones de shaders y mejora la latencia en lanzamientos recientes.",
-        "tr": "Gölgelendirici takılmalarını azaltır ve güncel oyunlarda tepki süresini iyileştirir.",
-        "ru": "Снижает статтеры шейдеров и улучшает отклик в современных играх."
-      },
-      "publishedAt": "2026-12-11",
-      "pinned": true
-    },
-    {
-      "id": "news_rdr2_winter_event",
-      "gameId": "rdr2",
-      "category": "event",
-      "feedCategory": "events",
-      "title": {
-        "en": "Red Dead Redemption 2: Seasonal Winter Event & Double Bounty Rewards Live",
-        "ar": "RDR2: انطلاق الفعالية الشتوية ومضاعفة مكافآت المهام الأسبوعية",
-        "fr": "RDR2 : événement hivernal et récompenses doublées en ligne",
-        "es": "RDR2: evento invernal de temporada y recompensas dobles disponibles",
-        "tr": "RDR2: Kış Sezonu Etkinliği ve Çift Ödül Görevleri Başladı",
-        "ru": "RDR2: стартовало зимнее событие с двойными наградами за задания"
-      },
-      "summary": {
-        "en": "Limited-time winter bounties, festive camp upgrades, and weekly posse bonuses.",
-        "ar": "مهام صيد محدودة الوقت ومكافآت جماعية أسبوعية وتحديات موسمية للاعبين.",
-        "fr": "Primes limitées d'hiver, bonus de camp et défis coopératifs hebdomadaires.",
-        "es": "Recompensas invernales por tiempo limitado y bonificaciones semanales.",
-        "tr": "Sınırlı süreli kış görevleri ve haftalık ekip bonusları aktif.",
-        "ru": "Временные зимние заказы и еженедельные бонусы для отрядов."
-      },
-      "publishedAt": "2026-12-10"
-    },
-    {
-      "id": "news_elden_ring_crash_fix",
+      "id": "hl_mxkbkt8z_1",
       "gameId": "elden_ring",
       "category": "update",
-      "feedCategory": "fixes",
       "title": {
-        "en": "Elden Ring Hotfix: Resolves Co-op Disconnects & Save-Sync Crashes",
-        "ar": "إصلاح مشاكل Elden Ring: معالجة فصل الاتصال الجماعي وأعطال الحفظ",
-        "fr": "Correctif Elden Ring : résolution des déconnexions coop et crashs de sauvegarde",
-        "es": "Parche Elden Ring: corrige desconexiones cooperativas y cierres al guardar",
-        "tr": "Elden Ring Düzeltmesi: Eşli Bağlantı Kopmaları ve Kayıt Çökmeleri Giderildi",
-        "ru": "Хотфикс Elden Ring: исправлены разрывы кооператива и вылеты сохранений"
+        "en": "Hidden Shadow Keep treasure chest pins added to interactive map",
+        "ar": "إضافة دبابيس صناديق الكنوز المخفية في قلعة الظل للخريطة",
+        "fr": "Hidden Shadow Keep treasure chest pins added to interactive map",
+        "es": "Hidden Shadow Keep treasure chest pins added to interactive map",
+        "tr": "Hidden Shadow Keep treasure chest pins added to interactive map"
       },
       "summary": {
-        "en": "Stabilizes multiplayer summoning and prevents rare frame drops during boss transitions.",
-        "ar": "يعالج مشاكل استقرار الاتصال في اللعب الجماعي ويمنع هبوط الإطارات المفاجئ.",
-        "fr": "Stabilise l'invocation multijoueur et évite les chutes de FPS en combat.",
-        "es": "Estabiliza la invocación cooperativa y evita caídas de FPS en jefes.",
-        "tr": "Çok oyunculu bağlantıyı dengeler ve boss savaşlarındaki ani FPS düşüşlerini önler.",
-        "ru": "Стабилизирует призыв в кооперативе и убирает просадки FPS на боссах."
+        "en": "Hidden Shadow Keep treasure chest pins added to interactive map",
+        "ar": "إضافة دبابيس صناديق الكنوز المخفية في قلعة الظل للخريطة",
+        "fr": "Hidden Shadow Keep treasure chest pins added to interactive map",
+        "es": "Hidden Shadow Keep treasure chest pins added to interactive map",
+        "tr": "Hidden Shadow Keep treasure chest pins added to interactive map"
       },
-      "publishedAt": "2026-12-10"
+      "publishedAt": "2026-12-12",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxkbkt8z_2",
+      "gameId": "cyberpunk2077",
+      "category": "promo",
+      "title": {
+        "en": "Rare Quadra Type-66 spawn point marked in Dogtown wasteland",
+        "ar": "تحديد موقع ظهور مركبة Quadra Type-66 النادرة في دوغتاون",
+        "fr": "Rare Quadra Type-66 spawn point marked in Dogtown wasteland",
+        "es": "Rare Quadra Type-66 spawn point marked in Dogtown wasteland",
+        "tr": "Rare Quadra Type-66 spawn point marked in Dogtown wasteland"
+      },
+      "summary": {
+        "en": "Rare Quadra Type-66 spawn point marked in Dogtown wasteland",
+        "ar": "تحديد موقع ظهور مركبة Quadra Type-66 النادرة في دوغتاون",
+        "fr": "Rare Quadra Type-66 spawn point marked in Dogtown wasteland",
+        "es": "Rare Quadra Type-66 spawn point marked in Dogtown wasteland",
+        "tr": "Rare Quadra Type-66 spawn point marked in Dogtown wasteland"
+      },
+      "publishedAt": "2026-12-12",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxkbkt8z_3",
+      "gameId": "rdr2",
+      "category": "secret",
+      "title": {
+        "en": "Three new gold bar stash coordinates verified near Roanoke Ridge",
+        "ar": "توثيق إحداثيات ثلاث سبائك ذهب مخبأة قرب تلال روانوك",
+        "fr": "Three new gold bar stash coordinates verified near Roanoke Ridge",
+        "es": "Three new gold bar stash coordinates verified near Roanoke Ridge",
+        "tr": "Three new gold bar stash coordinates verified near Roanoke Ridge"
+      },
+      "summary": {
+        "en": "Three new gold bar stash coordinates verified near Roanoke Ridge",
+        "ar": "توثيق إحداثيات ثلاث سبائك ذهب مخبأة قرب تلال روانوك",
+        "fr": "Three new gold bar stash coordinates verified near Roanoke Ridge",
+        "es": "Three new gold bar stash coordinates verified near Roanoke Ridge",
+        "tr": "Three new gold bar stash coordinates verified near Roanoke Ridge"
+      },
+      "publishedAt": "2026-12-12",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxkbkt8z_4",
+      "gameId": "gtav",
+      "category": "guide",
+      "title": {
+        "en": "Map patch fixes Cayo Perico drainage tunnel marker alignment",
+        "ar": "تحديث الخريطة يصحح محاذاة علامات نفق كايو بيريكو السري",
+        "fr": "Map patch fixes Cayo Perico drainage tunnel marker alignment",
+        "es": "Map patch fixes Cayo Perico drainage tunnel marker alignment",
+        "tr": "Map patch fixes Cayo Perico drainage tunnel marker alignment"
+      },
+      "summary": {
+        "en": "Map patch fixes Cayo Perico drainage tunnel marker alignment",
+        "ar": "تحديث الخريطة يصحح محاذاة علامات نفق كايو بيريكو السري",
+        "fr": "Map patch fixes Cayo Perico drainage tunnel marker alignment",
+        "es": "Map patch fixes Cayo Perico drainage tunnel marker alignment",
+        "tr": "Map patch fixes Cayo Perico drainage tunnel marker alignment"
+      },
+      "publishedAt": "2026-12-12",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxkbkt8z_5",
+      "gameId": "witcher3",
+      "category": "update",
+      "title": {
+        "en": "Mastercrafted Wolven gear diagram locations updated in Kaer Morhen",
+        "ar": "تحديث مواقع مخطوطات دروع الذئب المتقنة في كير مورين",
+        "fr": "Mastercrafted Wolven gear diagram locations updated in Kaer Morhen",
+        "es": "Mastercrafted Wolven gear diagram locations updated in Kaer Morhen",
+        "tr": "Mastercrafted Wolven gear diagram locations updated in Kaer Morhen"
+      },
+      "summary": {
+        "en": "Mastercrafted Wolven gear diagram locations updated in Kaer Morhen",
+        "ar": "تحديث مواقع مخطوطات دروع الذئب المتقنة في كير مورين",
+        "fr": "Mastercrafted Wolven gear diagram locations updated in Kaer Morhen",
+        "es": "Mastercrafted Wolven gear diagram locations updated in Kaer Morhen",
+        "tr": "Mastercrafted Wolven gear diagram locations updated in Kaer Morhen"
+      },
+      "publishedAt": "2026-12-12",
+      "aiGenerated": true
     },
     {
       "id": "news_gta6_leonida_6regions",
       "gameId": "gta6",
       "category": "secret",
-      "feedCategory": "general",
       "title": {
         "en": "GTA 6: Neon Hypercar Spawns & All 6 Leonida Region Vaults Live",
         "ar": "GTA 6: أماكن السيارات الخارقة ومخابئ ليونيدا الست الآن على الخريطة",
@@ -665,96 +696,6 @@
         "fr": "Repérez chaque coffre immergé et récif caché à travers les Keys.",
         "es": "Ubica cada cofre sumergido y ruta de arrecife secreta en los Cayos.",
         "tr": "Keys bölgesindeki tüm batık sandıkları ve gizli resif rotalarını bulun."
-      },
-      "publishedAt": "2026-12-07",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxdrvyp8_0",
-      "gameId": "gta6",
-      "category": "secret",
-      "title": {
-        "en": "Secret weapon cache discovered in the city center",
-        "ar": "اكتشاف مخبأ أسلحة سري جديد في وسط المدينة"
-      },
-      "summary": {
-        "en": "Secret weapon cache discovered in the city center",
-        "ar": "اكتشاف مخبأ أسلحة سري جديد في وسط المدينة"
-      },
-      "publishedAt": "2026-12-07",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxdrvyp8_1",
-      "gameId": "rdr2",
-      "category": "promo",
-      "title": {
-        "en": "Rare armored stagecoach added to the western map region",
-        "ar": "إضافة عربة مدرعة نادرة إلى منطقة الخريطة الغربية"
-      },
-      "summary": {
-        "en": "Rare armored stagecoach added to the western map region",
-        "ar": "إضافة عربة مدرعة نادرة إلى منطقة الخريطة الغربية"
-      },
-      "publishedAt": "2026-12-07",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxdrvyp8_2",
-      "gameId": "elden_ring",
-      "category": "guide",
-      "title": {
-        "en": "Map update to fix boss arena terrain glitches",
-        "ar": "تحديث الخريطة لإصلاح ثغرات مناطق الزعماء"
-      },
-      "summary": {
-        "en": "Map update to fix boss arena terrain glitches",
-        "ar": "تحديث الخريطة لإصلاح ثغرات مناطق الزعماء"
-      },
-      "publishedAt": "2026-12-07",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxdrvyp8_3",
-      "gameId": "cyberpunk2077",
-      "category": "promo",
-      "title": {
-        "en": "New combat vehicle spotted in the Night City district",
-        "ar": "ظهور مركبة قتالية جديدة في حي نايت سيتي"
-      },
-      "summary": {
-        "en": "New combat vehicle spotted in the Night City district",
-        "ar": "ظهور مركبة قتالية جديدة في حي نايت سيتي"
-      },
-      "publishedAt": "2026-12-07",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxdrvyp8_4",
-      "gameId": "zelda_totk",
-      "category": "secret",
-      "title": {
-        "en": "Hidden cave discovered containing legendary treasures",
-        "ar": "اكتشاف كهف مخفي يحتوي على كنوز أسطورية"
-      },
-      "summary": {
-        "en": "Hidden cave discovered containing legendary treasures",
-        "ar": "اكتشاف كهف مخفي يحتوي على كنوز أسطورية"
-      },
-      "publishedAt": "2026-12-07",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxdrvyp8_5",
-      "gameId": "dayz",
-      "category": "guide",
-      "title": {
-        "en": "Patching camping zones and resource distribution balance",
-        "ar": "إصلاح مناطق التخييم وتوازن توزيع الموارد"
-      },
-      "summary": {
-        "en": "Patching camping zones and resource distribution balance",
-        "ar": "إصلاح مناطق التخييم وتوازن توزيع الموارد"
       },
       "publishedAt": "2026-12-07",
       "aiGenerated": true

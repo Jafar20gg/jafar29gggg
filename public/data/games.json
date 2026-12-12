@@ -110,23 +110,16 @@
             "./data/maps/gta6_leonida.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/leonida_map_web.jpg",
-          "sourceUrl": "./assets/leonida_map_web.jpg",
+          "imageUrl": "/assets/leonida_map_web.jpg",
+          "sourceUrl": "/assets/leonida_map_web.jpg",
           "backupSources": [
             {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/gta6_leonida.svg",
-              "label": "Layer Mirror B"
+              "sourceType": "iframe_embed",
+              "sourceUrl": "https://jeanropke.github.io/GTAVIMap/"
             },
             {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/gta6_leonida_topo.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/gta6_leonida_night.svg",
-              "label": "Layer Mirror D"
+              "sourceType": "iframe_embed",
+              "sourceUrl": "https://www.ign.com/maps/gta-6/leonida"
             }
           ],
           "coordWidth": 5775,
@@ -136,6 +129,51 @@
           "maxZoom": 3,
           "description": "Interactive exploration map covering Vice City, Leonida Keys, Grassrivers, Port Gellhorn, Ambrosia & Mount Kalaga.",
           "descriptionAr": "خريطة استكشاف تفاعلية تشمل فايس سيتي، جزر ليونيدا كيز، جراس ريفرز، بورت جيلهورن، أمبروزيا، وجبل كالاغا."
+        },
+        {
+          "gameId": "gta6",
+          "mapId": "https_map_gtadb_org_eldsk",
+          "name": "https://map.gtadb.org/",
+          "nameAr": "https://map.gtadb.org/",
+          "dataFile": "./data/maps/gta6_https_map_gtadb_org_eldsk.json",
+          "sourceType": "iframe_embed",
+          "imageUrl": "https://map.gtadb.org/#VI,-4000.000,2000.000,1.000",
+          "sourceUrl": "https://map.gtadb.org/#VI,-4000.000,2000.000,1.000",
+          "coordWidth": 8000,
+          "coordHeight": 8000,
+          "minZoom": -3,
+          "maxNativeZoom": 5,
+          "maxZoom": 7,
+          "tileSize": 256,
+          "description": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي",
+          "descriptionAr": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي"
+        },
+        {
+          "gameId": "gta6",
+          "mapId": "https_map_gtadb_org_yf2nk",
+          "name": "https://map.gtadb.org/",
+          "nameAr": "https://map.gtadb.org/",
+          "dataFile": "./data/maps/gta6_https_map_gtadb_org_yf2nk.json",
+          "dataFiles": [
+            "https://map.gtadb.org/"
+          ],
+          "sourceType": "iframe_embed",
+          "imageUrl": "https://map.gtadb.org/",
+          "sourceUrl": "https://map.gtadb.org/",
+          "backupSources": [
+            {
+              "sourceType": "iframe_embed",
+              "sourceUrl": "https://map.gtadb.org/"
+            }
+          ],
+          "coordWidth": 8000,
+          "coordHeight": 8000,
+          "minZoom": -3,
+          "maxNativeZoom": 5,
+          "maxZoom": 7,
+          "tileSize": 256,
+          "description": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي",
+          "descriptionAr": "خريطة من صنع المعجبين. ما لها علاقة بـ Rockstar Games أو Take-Two Interactive وما هي معتمدة منهم. المواقع تقريبية. GTA VI Landmarks Data (CC BY 4.0) — map.gtadb.org · GTA VI Map Tiles (CC BY 4.0) — map.gtadb.org · الترخيص · التعديلات: فلترة البيانات، دمجها في صورة وحدة، وإضافة أماكن الكليبات والتحدي"
         }
       ]
     },
@@ -229,32 +267,15 @@
             "./data/maps/elden_ring_lands_between.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/elden_lands_between.jpg",
-          "sourceUrl": "./assets/maps/elden_lands_between.jpg",
+          "imageUrl": "/assets/maps/elden_lands_between.jpg",
+          "sourceUrl": "/assets/maps/elden_lands_between.jpg",
           "coordWidth": 8000,
           "coordHeight": 8000,
           "minZoom": -4,
           "maxNativeZoom": 2,
           "maxZoom": 3,
           "description": "Complete interactive map for The Lands Between — bosses, dungeons, talismans & secrets.",
-          "descriptionAr": "خريطة الأراضي الوسطى التفاعلية الكاملة — الزعماء والسراديب والتعاويذ والأسرار.",
-          "backupSources": [
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/elden_lands_between_atlas.svg",
-              "label": "Layer Mirror B"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/elden_lands_between_topo.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/elden_lands_between_night.svg",
-              "label": "Layer Mirror D"
-            }
-          ]
+          "descriptionAr": "خريطة الأراضي الوسطى التفاعلية الكاملة — الزعماء والسراديب والتعاويذ والأسرار."
         },
         {
           "gameId": "elden_ring",
@@ -266,32 +287,15 @@
             "./data/maps/elden_ring_shadow_realm.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/elden_shadow_realm.jpg",
-          "sourceUrl": "./assets/maps/elden_shadow_realm.jpg",
+          "imageUrl": "/assets/maps/elden_shadow_realm.jpg",
+          "sourceUrl": "/assets/maps/elden_shadow_realm.jpg",
           "coordWidth": 8000,
           "coordHeight": 8000,
           "minZoom": -4,
           "maxNativeZoom": 2,
           "maxZoom": 3,
           "description": "Shadow of the Erdtree Realm of Shadow interactive map with Scadutree Fragments and boss notes.",
-          "descriptionAr": "خريطة توسعة Shadow of the Erdtree لشظايا السكادوتري والزعماء والأسرار.",
-          "backupSources": [
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/elden_shadow_realm_atlas.svg",
-              "label": "Layer Mirror B"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/elden_shadow_realm_topo.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/elden_shadow_realm_night.svg",
-              "label": "Layer Mirror D"
-            }
-          ]
+          "descriptionAr": "خريطة توسعة Shadow of the Erdtree لشظايا السكادوتري والزعماء والأسرار."
         }
       ]
     },
@@ -370,29 +374,12 @@
             "./data/maps/cyberpunk2077_night_city.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/cyberpunk_night_city.svg",
-          "sourceUrl": "./assets/maps/cyberpunk_night_city.svg",
+          "imageUrl": "/assets/maps/urban_grid.jpg",
+          "sourceUrl": "/assets/maps/urban_grid.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "High-contrast metro grid map of Night City districts and Badlands tunnels.",
-          "descriptionAr": "خريطة مناطق نايت سيتي والضواحي ودوغتاون.",
-          "backupSources": [
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/cyberpunk_night_city_topo.svg",
-              "label": "Layer Mirror B"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/cyberpunk_night_city_night.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/cyberpunk_night_city_grid.svg",
-              "label": "Layer Mirror D"
-            }
-          ]
+          "descriptionAr": "خريطة مناطق نايت سيتي والضواحي ودوغتاون."
         }
       ]
     },
@@ -471,32 +458,15 @@
             "./data/maps/rdr2_world.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/rdr2_world.jpg",
-          "sourceUrl": "./assets/maps/rdr2_world.jpg",
+          "imageUrl": "/assets/maps/rdr2_world.jpg",
+          "sourceUrl": "/assets/maps/rdr2_world.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "minZoom": -3,
           "maxNativeZoom": 2,
           "maxZoom": 3,
           "description": "High-resolution interactive RDR2 frontier map with zero-error local assets and community pins.",
-          "descriptionAr": "خريطة RDR2 الكاملة التفاعلية عالية الدقة مع حماية تلقائية ضد الأعطال ونقاط المجتمع.",
-          "backupSources": [
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/rdr2_world_atlas.svg",
-              "label": "Layer Mirror B"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/rdr2_world_topo.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/rdr2_world_night.svg",
-              "label": "Layer Mirror D"
-            }
-          ]
+          "descriptionAr": "خريطة RDR2 الكاملة التفاعلية عالية الدقة مع حماية تلقائية ضد الأعطال ونقاط المجتمع."
         }
       ]
     },
@@ -575,29 +545,12 @@
             "./data/maps/gtav_los_santos.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/gtav_los_santos.svg",
-          "sourceUrl": "./assets/maps/gtav_los_santos.svg",
+          "imageUrl": "/assets/maps/urban_grid.jpg",
+          "sourceUrl": "/assets/maps/urban_grid.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Interactive map for Los Santos mysteries, Slasher clues, and rare vehicles.",
-          "descriptionAr": "خريطة تفاعلية لأسرار لوس سانتوس ومركباتها النادرة.",
-          "backupSources": [
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/gtav_los_santos_topo.svg",
-              "label": "Layer Mirror B"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/gtav_los_santos_night.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/gtav_los_santos_grid.svg",
-              "label": "Layer Mirror D"
-            }
-          ]
+          "descriptionAr": "خريطة تفاعلية لأسرار لوس سانتوس ومركباتها النادرة."
         }
       ]
     },
@@ -676,29 +629,12 @@
             "./data/maps/witcher3_continent.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/witcher3_continent.svg",
-          "sourceUrl": "./assets/maps/witcher3_continent.svg",
+          "imageUrl": "/assets/maps/medieval_continent.jpg",
+          "sourceUrl": "/assets/maps/medieval_continent.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Northern Realms & Toussaint map for Witcher school gear and hidden contracts.",
-          "descriptionAr": "خريطة الممالك الشمالية وتوسان لمعدات المدارس والكنوز.",
-          "backupSources": [
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/witcher3_continent_topo.svg",
-              "label": "Layer Mirror B"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/witcher3_continent_night.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/witcher3_continent_grid.svg",
-              "label": "Layer Mirror D"
-            }
-          ]
+          "descriptionAr": "خريطة الممالك الشمالية وتوسان لمعدات المدارس والكنوز."
         }
       ]
     },
@@ -777,29 +713,12 @@
             "./data/maps/zelda_totk_hyrule.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/zelda_hyrule.svg",
-          "sourceUrl": "./assets/maps/zelda_hyrule.svg",
+          "imageUrl": "/assets/maps/elden_lands_between.jpg",
+          "sourceUrl": "/assets/maps/elden_lands_between.jpg",
           "coordWidth": 8000,
           "coordHeight": 8000,
           "description": "Multi-layer Hyrule map covering shrines, Korok seeds, and Depths secrets.",
-          "descriptionAr": "خريطة هايرول للمعابد ومخططات الأعماق والأسرار.",
-          "backupSources": [
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/zelda_hyrule_topo.svg",
-              "label": "Layer Mirror B"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/zelda_hyrule_night.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/zelda_hyrule_grid.svg",
-              "label": "Layer Mirror D"
-            }
-          ]
+          "descriptionAr": "خريطة هايرول للمعابد ومخططات الأعماق والأسرار."
         }
       ]
     },
@@ -878,29 +797,12 @@
             "./data/maps/dayz_chernarus.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/dayz_chernarus.svg",
-          "sourceUrl": "./assets/maps/dayz_chernarus.svg",
+          "imageUrl": "/assets/maps/rdr2_world.jpg",
+          "sourceUrl": "/assets/maps/rdr2_world.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Survival loot map for bunkers, medical tents, and vehicle spawns.",
-          "descriptionAr": "خريطة البقاء للملاجئ العسكرية والمستشفيات ونقاط المركبات.",
-          "backupSources": [
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/dayz_chernarus_topo.svg",
-              "label": "Layer Mirror B"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/dayz_chernarus_night.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/dayz_chernarus_grid.svg",
-              "label": "Layer Mirror D"
-            }
-          ]
+          "descriptionAr": "خريطة البقاء للملاجئ العسكرية والمستشفيات ونقاط المركبات."
         }
       ]
     },
@@ -979,29 +881,12 @@
             "./data/maps/starfield_settled_systems.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/starfield_systems.svg",
-          "sourceUrl": "./assets/maps/starfield_systems.svg",
+          "imageUrl": "/assets/maps/urban_grid.jpg",
+          "sourceUrl": "/assets/maps/urban_grid.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Sector navigation map for secret ship lairs, temples, and city vendors.",
-          "descriptionAr": "خريطة ملاحة قطاع الأنظمة المأهولة ومواقع السفن السرية.",
-          "backupSources": [
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/starfield_systems_topo.svg",
-              "label": "Layer Mirror B"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/starfield_systems_night.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/starfield_systems_grid.svg",
-              "label": "Layer Mirror D"
-            }
-          ]
+          "descriptionAr": "خريطة ملاحة قطاع الأنظمة المأهولة ومواقع السفن السرية."
         }
       ]
     },
@@ -1080,29 +965,12 @@
             "./data/maps/skyrim_tamriel_north.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/skyrim_tamriel.svg",
-          "sourceUrl": "./assets/maps/skyrim_tamriel.svg",
+          "imageUrl": "/assets/maps/medieval_continent.jpg",
+          "sourceUrl": "/assets/maps/medieval_continent.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Classic Nordic holds map with dungeon secrets and hidden chests.",
-          "descriptionAr": "خريطة مقاطعات سكايرم والكهوف والكنوز المخفية.",
-          "backupSources": [
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/skyrim_tamriel_topo.svg",
-              "label": "Layer Mirror B"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/skyrim_tamriel_night.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/skyrim_tamriel_grid.svg",
-              "label": "Layer Mirror D"
-            }
-          ]
+          "descriptionAr": "خريطة مقاطعات سكايرم والكهوف والكنوز المخفية."
         }
       ]
     },
@@ -1181,29 +1049,12 @@
             "./data/maps/ghost_of_tsushima_tsushima.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/tsushima_island.svg",
-          "sourceUrl": "./assets/maps/tsushima_island.svg",
+          "imageUrl": "/assets/maps/medieval_continent.jpg",
+          "sourceUrl": "/assets/maps/medieval_continent.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Island exploration map for shrines, duels, hot springs, and secret armors.",
-          "descriptionAr": "خريطة جزيرة تسوشيما وإيكي للأضرحة والمبارزات والدروع السرية.",
-          "backupSources": [
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/tsushima_island_topo.svg",
-              "label": "Layer Mirror B"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/tsushima_island_night.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/tsushima_island_grid.svg",
-              "label": "Layer Mirror D"
-            }
-          ]
+          "descriptionAr": "خريطة جزيرة تسوشيما وإيكي للأضرحة والمبارزات والدروع السرية."
         }
       ]
     },
@@ -1282,29 +1133,12 @@
             "./data/maps/gta_sa_san_andreas.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/gta_sa_san_andreas.svg",
-          "sourceUrl": "./assets/maps/gta_sa_san_andreas.svg",
+          "imageUrl": "/assets/maps/urban_grid.jpg",
+          "sourceUrl": "/assets/maps/urban_grid.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Classic map covering Los Santos, San Fierro, Las Venturas & Area 69.",
-          "descriptionAr": "خريطة لوس سانتوس وسان فييرو ولاس فينتوراس والمنطقة 69.",
-          "backupSources": [
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/gta_sa_san_andreas_topo.svg",
-              "label": "Layer Mirror B"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/gta_sa_san_andreas_night.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/gta_sa_san_andreas_grid.svg",
-              "label": "Layer Mirror D"
-            }
-          ]
+          "descriptionAr": "خريطة لوس سانتوس وسان فييرو ولاس فينتوراس والمنطقة 69."
         }
       ]
     },
@@ -1383,29 +1217,12 @@
             "./data/maps/rust_island.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/rust_island.svg",
-          "sourceUrl": "./assets/maps/rust_island.svg",
+          "imageUrl": "/assets/maps/rdr2_world.jpg",
+          "sourceUrl": "/assets/maps/rdr2_world.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Monument keycard reference & Oil Rig tactical coordinates.",
-          "descriptionAr": "خريطة المنشآت العسكرية والبطاقات الملونة ومنصات النفط.",
-          "backupSources": [
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/rust_island_topo.svg",
-              "label": "Layer Mirror B"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/rust_island_night.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/rust_island_grid.svg",
-              "label": "Layer Mirror D"
-            }
-          ]
+          "descriptionAr": "خريطة المنشآت العسكرية والبطاقات الملونة ومنصات النفط."
         }
       ]
     },
@@ -1484,29 +1301,12 @@
             "./data/maps/minecraft_overworld.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/minecraft_overworld.svg",
-          "sourceUrl": "./assets/maps/minecraft_overworld.svg",
+          "imageUrl": "/assets/maps/medieval_continent.jpg",
+          "sourceUrl": "/assets/maps/medieval_continent.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Coordinate notebook for Deep Dark cities, Strongholds, and biome secrets.",
-          "descriptionAr": "دفتر الإحداثيات للمدن القديمة والحصون والمعالم النادرة.",
-          "backupSources": [
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/minecraft_overworld_topo.svg",
-              "label": "Layer Mirror B"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/minecraft_overworld_night.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/minecraft_overworld_grid.svg",
-              "label": "Layer Mirror D"
-            }
-          ]
+          "descriptionAr": "دفتر الإحداثيات للمدن القديمة والحصون والمعالم النادرة."
         }
       ]
     },
@@ -1585,32 +1385,26 @@
             "./data/maps/assassins_creed_world.json"
           ],
           "sourceType": "image_url",
-          "imageUrl": "./assets/maps/ac_world.svg",
-          "sourceUrl": "./assets/maps/ac_world.svg",
+          "imageUrl": "/assets/maps/medieval_continent.jpg",
+          "sourceUrl": "/assets/maps/medieval_continent.jpg",
           "coordWidth": 8000,
           "coordHeight": 6000,
           "description": "Interactive map for Isu chambers, viewpoints, and secret armor sets.",
-          "descriptionAr": "خريطة غرف الإيسو السرية والدروع والمقابر.",
-          "backupSources": [
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/ac_world_topo.svg",
-              "label": "Layer Mirror B"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/ac_world_night.svg",
-              "label": "Layer Mirror C"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "./assets/maps/ac_world_grid.svg",
-              "label": "Layer Mirror D"
-            }
-          ]
+          "descriptionAr": "خريطة غرف الإيسو السرية والدروع والمقابر."
         }
       ]
     }
   ],
+  "adsConfig": {
+    "enabled": false,
+    "mode": "banner",
+    "placement": "bottom_strip",
+    "title": "",
+    "imageUrl": "",
+    "linkUrl": "",
+    "adClient": "",
+    "adSlot": "",
+    "ads": []
+  },
   "ads": []
 }
