@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T11:30:10.068Z",
+  "updatedAt": "2026-12-12T13:12:01.822Z",
   "items": [
     {
       "id": "news_gta6_perf_update_2026",
@@ -54,7 +54,6 @@
       "id": "news_gta6_leonida_6regions",
       "gameId": "gta6",
       "category": "secret",
-      "feedCategory": "general",
       "title": {
         "en": "GTA 6: Neon Hypercar Spawns & All 6 Leonida Region Vaults Live",
         "ar": "GTA 6: أماكن السيارات الخارقة ومخابئ ليونيدا الست الآن على الخريطة",
