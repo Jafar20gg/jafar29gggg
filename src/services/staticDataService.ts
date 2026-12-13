@@ -38,8 +38,10 @@ import {
   isSourceAllowedByCircuit,
   recordProviderFailure,
   recordProviderSuccess,
+  resetAllCircuitBreakers,
 } from './multiSourceService';
 import {
+  clearResolvedMapBlobCache,
   isBlockedExternalEmbedSite,
   isCrossGameLeakageUrl,
   isGoogleRedirectUrl,
@@ -1568,14 +1570,223 @@ export function saveLocalCustomMap(mapConfig: ExploreMapConfig): ExploreMapConfi
   return next;
 }
 
-export function deleteLocalCustomMap(mapId: string): ExploreMapConfig[] {
-  const next = loadLocalCustomMaps().filter((m) => m.mapId !== mapId);
+const ONE_TIME_UPLOADED_MAP_PURGE_KEY = 'atlas_purged_uploaded_maps_v2026_12_13_v1';
+
+export function isUploadedCustomMap(mapConfig: Partial<ExploreMapConfig> | null | undefined): boolean {
+  if (!mapConfig || typeof mapConfig !== 'object') return false;
+  if (canonicalizeGameId(String(mapConfig.gameId || '')) === 'arma_reforger') return false;
+  if (mapConfig.sourceType === 'uploaded_image') return true;
+  const src = String(mapConfig.sourceUrl || '').trim();
+  const img = String(mapConfig.imageUrl || '').trim();
+  return /^data:image\//i.test(src) || /^data:image\//i.test(img);
+}
+
+export function clearScopedMapMemoryKeys(mapIds: string[], targetGameId?: string): void {
+  const uniqueIds = Array.from(new Set(mapIds.map((id) => id.trim()).filter(Boolean)));
+  if (uniqueIds.length === 0) return;
+
+  const storage = getStorage();
+  const session = getSessionStorage();
+  const idSet = new Set(uniqueIds);
+  const canonTargetGame = targetGameId ? canonicalizeGameId(targetGameId) : null;
+
+  if (storage) {
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < storage.length; i += 1) {
+        const k = storage.key(i);
+        if (!k || !k.startsWith('game_') || k.startsWith('game_arma_reforger_')) continue;
+
+        if (k.endsWith('_map_shell_active_map_v1')) {
+          if (canonTargetGame && !k.startsWith(`game_${canonTargetGame}_map_`)) continue;
+          try {
+            const rawVal = storage.getItem(k);
+            const activeVal = rawVal ? (JSON.parse(rawVal) as unknown) : '';
+            if (typeof activeVal === 'string' && idSet.has(activeVal)) {
+              keysToRemove.push(k);
+            }
+          } catch {
+            // ignore parse error
+          }
+          continue;
+        }
+
+        for (const mapId of uniqueIds) {
+          const safeMap = mapId.toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 40);
+          if (!safeMap) continue;
+          const prefix = canonTargetGame
+            ? `game_${canonTargetGame}_map_${safeMap}_`
+            : `_map_${safeMap}_`;
+          if (canonTargetGame ? k.startsWith(prefix) : k.includes(prefix)) {
+            keysToRemove.push(k);
+            break;
+          }
+        }
+      }
+      keysToRemove.forEach((k) => storage.removeItem(k));
+    } catch {
+      // ignore storage errors
+    }
+
+    // Clear stale active map pointer in last-session snapshot if it matches deleted maps
+    try {
+      const lastRaw = storage.getItem('multigame_last_session_v1');
+      if (lastRaw) {
+        const parsed = JSON.parse(lastRaw) as { gameId?: string; mapId?: string };
+        if (
+          parsed &&
+          parsed.gameId !== 'arma_reforger' &&
+          typeof parsed.mapId === 'string' &&
+          idSet.has(parsed.mapId) &&
+          (!canonTargetGame || canonicalizeGameId(String(parsed.gameId || '')) === canonTargetGame)
+        ) {
+          const updated = JSON.stringify({ ...parsed, mapId: '', updatedAtMs: Date.now() });
+          storage.setItem('multigame_last_session_v1', updated);
+          session?.setItem('multigame_last_session_v1', updated);
+        }
+      }
+    } catch {
+      // ignore session cleanup errors
+    }
+  }
+}
+
+export async function clearBrowserMapCacheStorage(): Promise<void> {
+  try {
+    if (typeof caches !== 'undefined' && typeof caches.delete === 'function') {
+      await caches.delete('atlas-map-assets');
+    }
+  } catch {
+    // ignore CacheStorage errors
+  }
+}
+
+export function deleteLocalCustomMap(mapId: string, gameId?: string): ExploreMapConfig[] {
+  const canonTargetGame = gameId ? canonicalizeGameId(gameId) : null;
+  const next = loadLocalCustomMaps().filter((m) =>
+    canonTargetGame ? !(m.mapId === mapId && m.gameId === canonTargetGame) : m.mapId !== mapId,
+  );
   const storage = getStorage();
   if (storage) {
     storage.setItem(LOCAL_CUSTOM_MAPS_KEY, JSON.stringify(next));
   }
+  clearScopedMapMemoryKeys([mapId], gameId);
+  clearResolvedMapBlobCache([mapId]);
+  resetAllCircuitBreakers();
   markLocalCatalogMutation();
   return next;
+}
+
+export function purgeLocalUploadedMaps(): { removedCount: number; removedMapIds: string[] } {
+  const storage = getStorage();
+  const removedIds = new Set<string>();
+
+  if (storage) {
+    // 1. Clean multigame_local_custom_maps_v1 directly from raw JSON so even malformed uploaded_image items are removed
+    try {
+      const rawMaps = storage.getItem(LOCAL_CUSTOM_MAPS_KEY);
+      if (rawMaps) {
+        const parsed = JSON.parse(rawMaps);
+        if (Array.isArray(parsed)) {
+          const keptMaps: ExploreMapConfig[] = [];
+          for (const item of parsed as ExploreMapConfig[]) {
+            if (isUploadedCustomMap(item)) {
+              if (item?.mapId) removedIds.add(String(item.mapId));
+              continue;
+            }
+            if (item && Array.isArray(item.backupSources)) {
+              const cleanBackups = item.backupSources.filter(
+                (b) => b && !/^data:image\//i.test(String(b.sourceUrl || '').trim()),
+              );
+              keptMaps.push({
+                ...item,
+                backupSources: cleanBackups,
+              });
+            } else if (item) {
+              keptMaps.push(item);
+            }
+          }
+          if (keptMaps.length !== parsed.length || removedIds.size > 0) {
+            storage.setItem(LOCAL_CUSTOM_MAPS_KEY, JSON.stringify(keptMaps));
+          }
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    // 2. Strip any uploaded_image maps nested inside multigame_local_custom_games_v1 (non-Arma only)
+    try {
+      const rawGames = storage.getItem(LOCAL_CUSTOM_GAMES_KEY);
+      if (rawGames) {
+        const parsedGames = JSON.parse(rawGames);
+        if (Array.isArray(parsedGames)) {
+          let gamesChanged = false;
+          const cleanedGames = (parsedGames as GameDefinition[]).map((g) => {
+            if (!g || g.mode === 'tactical_fcs' || canonicalizeGameId(g.id) === 'arma_reforger') {
+              return g;
+            }
+            if (!Array.isArray(g.maps) || g.maps.length === 0) return g;
+            const kept = g.maps.filter((m) => {
+              if (isUploadedCustomMap(m)) {
+                if (m?.mapId) removedIds.add(String(m.mapId));
+                gamesChanged = true;
+                return false;
+              }
+              return true;
+            });
+            return kept.length === g.maps.length ? g : { ...g, maps: kept };
+          });
+          if (gamesChanged) {
+            storage.setItem(LOCAL_CUSTOM_GAMES_KEY, JSON.stringify(cleanedGames));
+          }
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const removedMapIds = Array.from(removedIds);
+  if (removedMapIds.length > 0) {
+    clearScopedMapMemoryKeys(removedMapIds);
+    markLocalCatalogMutation();
+  }
+  clearResolvedMapBlobCache(removedMapIds.length > 0 ? removedMapIds : undefined);
+  resetAllCircuitBreakers();
+
+  return {
+    removedCount: removedMapIds.length,
+    removedMapIds,
+  };
+}
+
+export function runOneTimeUploadedMapPurgeIfNeeded(): {
+  ran: boolean;
+  removedCount: number;
+  removedMapIds: string[];
+} {
+  const storage = getStorage();
+  if (!storage) return { ran: false, removedCount: 0, removedMapIds: [] };
+  try {
+    if (storage.getItem(ONE_TIME_UPLOADED_MAP_PURGE_KEY) === '1') {
+      return { ran: false, removedCount: 0, removedMapIds: [] };
+    }
+  } catch {
+    return { ran: false, removedCount: 0, removedMapIds: [] };
+  }
+
+  const res = purgeLocalUploadedMaps();
+  void clearBrowserMapCacheStorage();
+  try {
+    storage.setItem(ONE_TIME_UPLOADED_MAP_PURGE_KEY, '1');
+  } catch {
+    // ignore storage errors
+  }
+  return {
+    ran: true,
+    ...res,
+  };
 }
 
 // --- Game News & Events Feed (Static JSON + Local + Cloud merge) ---

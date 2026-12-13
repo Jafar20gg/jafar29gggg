@@ -437,6 +437,74 @@ export function toggleBookmarkSpot(
   return { bookmarked: !exists, list: next };
 }
 
+export function purgeDeletedMapsFromSessionAndSpots(
+  removedMapIds: string[],
+  gameId?: string,
+): void {
+  const uniqueIds = Array.from(new Set(removedMapIds.map((id) => id.trim()).filter(Boolean)));
+  if (uniqueIds.length === 0) return;
+  const idSet = new Set(uniqueIds);
+  const canonTarget = gameId ? canonicalizeGameId(gameId) : null;
+  const storage = getSafeStorage();
+  const session = getSafeSessionStorage();
+  let updatedSpots = false;
+
+  if (storage) {
+    try {
+      const nextRecent = loadRecentSpots().filter(
+        (s) =>
+          s.gameId === 'arma_reforger' ||
+          !(idSet.has(s.mapId) && (!canonTarget || canonicalizeGameId(s.gameId) === canonTarget)),
+      );
+      if (nextRecent.length !== loadRecentSpots().length) {
+        storage.setItem(RECENT_SPOTS_STORAGE_KEY, JSON.stringify(nextRecent));
+        updatedSpots = true;
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    try {
+      const prevBookmarks = loadBookmarkedSpots();
+      const nextBookmarks = prevBookmarks.filter(
+        (s) =>
+          s.gameId === 'arma_reforger' ||
+          !(idSet.has(s.mapId) && (!canonTarget || canonicalizeGameId(s.gameId) === canonTarget)),
+      );
+      if (nextBookmarks.length !== prevBookmarks.length) {
+        storage.setItem(BOOKMARKED_SPOTS_STORAGE_KEY, JSON.stringify(nextBookmarks));
+        updatedSpots = true;
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    try {
+      const lastRaw = storage.getItem(LAST_SESSION_STORAGE_KEY);
+      if (lastRaw) {
+        const parsed = JSON.parse(lastRaw) as Partial<LastSessionSnapshot>;
+        if (
+          parsed &&
+          parsed.gameId !== 'arma_reforger' &&
+          typeof parsed.mapId === 'string' &&
+          idSet.has(parsed.mapId) &&
+          (!canonTarget || canonicalizeGameId(String(parsed.gameId || '')) === canonTarget)
+        ) {
+          const updated = JSON.stringify({ ...parsed, mapId: '', updatedAtMs: Date.now() });
+          storage.setItem(LAST_SESSION_STORAGE_KEY, updated);
+          session?.setItem(LAST_SESSION_STORAGE_KEY, updated);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  if (updatedSpots) {
+    emitSpotsUpdated();
+  }
+}
+
 export function buildGlobalSearchCatalog(params: {
   games: GameDefinition[];
   activeGameId: string;

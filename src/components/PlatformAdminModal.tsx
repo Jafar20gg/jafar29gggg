@@ -146,6 +146,7 @@ import {
   adSlotsToAdsConfig,
   buildSampleSecretsTreasuresJson,
   buildStaticNewsJson,
+  clearBrowserMapCacheStorage,
   clearOwnerSecrets,
   computeGitHubSyncHealth,
   deleteLocalCustomGame,
@@ -157,6 +158,7 @@ import {
   importLocalGameSecretsBatch,
   importVisitorMarkersBatch,
   importVisitorRoutesBatch,
+  isUploadedCustomMap,
   loadLastLocalMutationAtMs,
   loadLocalAutoDeletedCount,
   loadLocalGameSecrets,
@@ -171,6 +173,7 @@ import {
   mergeNewsItems,
   normalizeNewsItem,
   parseImportedMarkersCsv,
+  purgeLocalUploadedMaps,
   resolveRelativeAssetUrl,
   sanitizeExploreMapConfig,
   saveLocalAdSlots,
@@ -185,6 +188,8 @@ import {
   setStaticMarkerPinnedOverride,
   updateVisitorMarker,
 } from '../services/staticDataService';
+import { clearProbeCache } from '../services/siteProbeService';
+import { purgeDeletedMapsFromSessionAndSpots } from '../services/sessionResumeService';
 import { saveScopedJson } from '../services/gameIsolation';
 import {
   generateGameNewsWithGemini,
@@ -2014,12 +2019,18 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
     setBusy(true);
     setNotice(null);
     try {
-      if (m.authorUid === 'local' || !user) {
-        deleteLocalCustomMap(m.mapId);
-        onLocalCatalogChange?.();
-      } else {
+      deleteLocalCustomMap(m.mapId, m.gameId);
+      purgeDeletedMapsFromSessionAndSpots([m.mapId], m.gameId);
+      clearProbeCache();
+      await clearBrowserMapCacheStorage();
+      if (isUploadedCustomMap(m)) {
+        setPreparedUpload(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      }
+      if (user && m.authorUid !== 'local') {
         await deleteCustomMap(m.mapId);
       }
+      onLocalCatalogChange?.();
       const nextGames = games.map((g) =>
         g.id === m.gameId
           ? { ...g, maps: (g.maps || []).filter((item) => item.mapId !== m.mapId) }
@@ -2034,11 +2045,96 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
       setNotice({
         type: 'ok',
         text:
-          (isAr ? 'تم حذف الخريطة.' : 'Map deleted.') +
+          (isAr ? 'تم حذف الخريطة وتنظيفها من الذاكرة والموقع.' : 'Map deleted from site & memory.') +
           (ghRes?.ok ? (isAr ? ' · تم التحديث في GitHub' : ' · Synced to GitHub') : ''),
       });
     } catch (err) {
+      onLocalCatalogChange?.();
       setNotice({ type: 'err', text: err instanceof Error ? err.message : 'Delete failed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePurgeUploadedMapsAndMemory = async () => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const uploadedTargets = customMaps.filter((m) => isUploadedCustomMap(m));
+      const localRes = purgeLocalUploadedMaps();
+      const allRemovedIds = Array.from(
+        new Set([
+          ...localRes.removedMapIds,
+          ...uploadedTargets.map((m) => m.mapId).filter(Boolean),
+        ]),
+      );
+
+      if (allRemovedIds.length > 0) {
+        purgeDeletedMapsFromSessionAndSpots(allRemovedIds);
+      }
+      clearProbeCache();
+      await clearBrowserMapCacheStorage();
+      setPreparedUpload(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+
+      let cloudDeleted = 0;
+      let cloudError: string | null = null;
+      if (user) {
+        for (const m of uploadedTargets) {
+          if (m.authorUid === 'local') continue;
+          try {
+            await deleteCustomMap(m.mapId);
+            cloudDeleted += 1;
+          } catch (err) {
+            cloudError = err instanceof Error ? err.message : 'Cloud delete failed.';
+          }
+        }
+      }
+
+      onLocalCatalogChange?.();
+      refreshLocalSyncClock(true);
+
+      const removedIdSet = new Set(allRemovedIds);
+      const nextGames = games.map((g) =>
+        g.mode === 'tactical_fcs' || g.id === 'arma_reforger'
+          ? g
+          : {
+              ...g,
+              maps: (g.maps || []).filter(
+                (item) => !isUploadedCustomMap(item) && !removedIdSet.has(item.mapId),
+              ),
+            },
+      );
+      if (allRemovedIds.length > 0) {
+        await triggerGitHubPublish({
+          manual: false,
+          commitMessage: 'Purge uploaded custom maps from catalog',
+          overrides: { games: nextGames, changedMap: null },
+        });
+      }
+
+      if (cloudError) {
+        setNotice({
+          type: 'err',
+          text: isAr
+            ? `تم مسح الذاكرة المحلية (${localRes.removedCount}) لكن تعذّر حذف السحابة: ${cloudError}`
+            : `Local memory cleared (${localRes.removedCount}), cloud delete failed: ${cloudError}`,
+        });
+      } else {
+        const totalRemoved = Math.max(allRemovedIds.length, localRes.removedCount + cloudDeleted);
+        setNotice({
+          type: 'ok',
+          text: isAr
+            ? totalRemoved > 0
+              ? `تم مسح ${totalRemoved} خريطة مرفوعة وتنظيف الذاكرة والملفات المؤقتة بالكامل.`
+              : 'تم تنظيف ذاكرة الخرائط والملفات المؤقتة (لا توجد خرائط مرفوعة متبقية).'
+            : totalRemoved > 0
+              ? `Purged ${totalRemoved} uploaded map(s) and cleared browser/map memory.`
+              : 'Cleared map memory and temporary caches (no uploaded maps remaining).',
+        });
+      }
+    } catch (err) {
+      setNotice({ type: 'err', text: err instanceof Error ? err.message : 'Purge failed.' });
     } finally {
       setBusy(false);
     }
@@ -5001,9 +5097,22 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                   </form>
 
                   <div className="lg:col-span-5 space-y-3">
-                    <h3 className="text-sm font-bold text-white">
-                      {isAr ? `الخرائط المضافة (${customMaps.length})` : `Custom Maps (${customMaps.length})`}
-                    </h3>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-white">
+                        {isAr ? `الخرائط المضافة (${customMaps.length})` : `Custom Maps (${customMaps.length})`}
+                      </h3>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handlePurgeUploadedMapsAndMemory()}
+                        className="min-h-[34px] px-3 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/25 text-rose-300 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>
+                          {isAr ? 'مسح الخرائط المرفوعة والذاكرة' : 'Purge Uploaded & Memory'}
+                        </span>
+                      </button>
+                    </div>
                     {customMaps.length === 0 ? (
                       <div className="rounded-2xl border border-white/10 bg-slate-900/40 p-5 text-xs text-slate-400 text-center">
                         {isAr ? 'لم تُضف خرائط مخصصة بعد.' : 'No custom maps yet.'}

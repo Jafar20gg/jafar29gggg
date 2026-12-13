@@ -409,6 +409,30 @@ export function getCachedMapBlobUrl(cacheKey: string): string | null {
   return resolvedBlobCache.get(cacheKey) || null;
 }
 
+export function clearResolvedMapBlobCache(mapIds?: string[]): void {
+  const filterSet =
+    Array.isArray(mapIds) && mapIds.length > 0
+      ? new Set(mapIds.map((id) => id.trim()).filter(Boolean))
+      : null;
+
+  for (const [key, blobUrl] of Array.from(resolvedBlobCache.entries())) {
+    if (filterSet) {
+      const matched = Array.from(filterSet).some(
+        (id) => key === id || key.startsWith(`${id}_`),
+      );
+      if (!matched) continue;
+    }
+    try {
+      if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(blobUrl);
+      }
+    } catch {
+      // ignore object URL cleanup errors
+    }
+    resolvedBlobCache.delete(key);
+  }
+}
+
 export function getExternalImageNaturalSize(
   imageUrl: string,
 ): Promise<{ width: number; height: number } | null> {

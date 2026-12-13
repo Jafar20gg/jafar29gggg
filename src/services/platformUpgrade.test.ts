@@ -12,6 +12,19 @@ import {
   saveSupervisorIssues,
 } from './supervisorAgent';
 import { getPlatformText } from '../i18n/platformI18n';
+import {
+  deleteLocalCustomMap,
+  loadLocalCustomMaps,
+  purgeLocalUploadedMaps,
+  runOneTimeUploadedMapPurgeIfNeeded,
+  saveLocalCustomMap,
+} from './staticDataService';
+import {
+  loadLastSessionSnapshot,
+  purgeDeletedMapsFromSessionAndSpots,
+  saveLastSessionSnapshot,
+} from './sessionResumeService';
+import { saveScopedJson } from './gameIsolation';
 
 describe('Platform Upgrade: AI Gateway, Proxies, Supervisor Auto-Approval & UI Grammar', () => {
   beforeEach(() => {
@@ -310,5 +323,102 @@ describe('Platform Upgrade: AI Gateway, Proxies, Supervisor Auto-Approval & UI G
     const json = (await res.json()) as { serverKeyConfigured: boolean; providers: { gemini: boolean } };
     expect(json.serverKeyConfigured).toBe(false);
     expect(json.providers.gemini).toBe(false);
+  });
+
+  it('purges uploaded maps from local memory & session while preserving external URL maps and arma_reforger isolation', () => {
+    saveLocalCustomMap({
+      mapId: 'uploaded_leonida_poster',
+      gameId: 'gta6',
+      name: 'Uploaded Poster',
+      nameAr: 'ملصق مرفوع',
+      description: '',
+      descriptionAr: '',
+      sourceType: 'uploaded_image',
+      sourceUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/',
+      imageUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/',
+      coordWidth: 4000,
+      coordHeight: 4000,
+      minZoom: -3,
+      maxNativeZoom: 3,
+      maxZoom: 4,
+      tileSize: 256,
+      isCustom: true,
+      authorUid: 'local',
+      updatedAtMs: Date.now(),
+    });
+    saveLocalCustomMap({
+      mapId: 'external_vice_hd',
+      gameId: 'gta6',
+      name: 'External HD',
+      nameAr: 'خريطة خارجية',
+      description: '',
+      descriptionAr: '',
+      sourceType: 'image_url',
+      sourceUrl: 'https://cdn.example.com/gta6/vice_hd.jpg',
+      imageUrl: 'https://cdn.example.com/gta6/vice_hd.jpg',
+      coordWidth: 4000,
+      coordHeight: 4000,
+      minZoom: -3,
+      maxNativeZoom: 3,
+      maxZoom: 4,
+      tileSize: 256,
+      isCustom: true,
+      authorUid: 'local',
+      updatedAtMs: Date.now(),
+    });
+    saveScopedJson('gta6', 'shell', 'active_map', 'uploaded_leonida_poster');
+    saveScopedJson('arma_reforger', 'shell', 'active_map', 'everon');
+    saveLastSessionSnapshot({
+      mode: 'workspace',
+      gameId: 'gta6',
+      mapId: 'uploaded_leonida_poster',
+      portalTab: 'maps',
+    });
+
+    const firstBoot = runOneTimeUploadedMapPurgeIfNeeded();
+    expect(firstBoot.ran).toBe(true);
+    expect(firstBoot.removedCount).toBe(1);
+    expect(firstBoot.removedMapIds).toContain('uploaded_leonida_poster');
+    purgeDeletedMapsFromSessionAndSpots(firstBoot.removedMapIds);
+
+    expect(loadLocalCustomMaps().map((m) => m.mapId)).toEqual(['external_vice_hd']);
+    expect(loadLastSessionSnapshot()?.mapId).toBe('');
+    expect(localStorage.getItem('game_gta6_map_shell_active_map_v1')).toBeNull();
+    expect(localStorage.getItem('game_arma_reforger_map_shell_active_map_v1')).toBe(
+      JSON.stringify('everon'),
+    );
+
+    // One-time boot purge does not delete intentional future uploads on subsequent loads
+    saveLocalCustomMap({
+      mapId: 'future_uploaded_map',
+      gameId: 'gta6',
+      name: 'Future Map',
+      nameAr: 'خريطة مستقبلية',
+      description: '',
+      descriptionAr: '',
+      sourceType: 'uploaded_image',
+      sourceUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/',
+      imageUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/',
+      coordWidth: 4000,
+      coordHeight: 4000,
+      minZoom: -3,
+      maxNativeZoom: 3,
+      maxZoom: 4,
+      tileSize: 256,
+      isCustom: true,
+      authorUid: 'local',
+      updatedAtMs: Date.now(),
+    });
+    const secondBoot = runOneTimeUploadedMapPurgeIfNeeded();
+    expect(secondBoot.ran).toBe(false);
+    expect(loadLocalCustomMaps().some((m) => m.mapId === 'future_uploaded_map')).toBe(true);
+
+    // Manual purge removes even newly uploaded maps cleanly, and deleteLocalCustomMap deletes single maps
+    const manualPurge = purgeLocalUploadedMaps();
+    expect(manualPurge.removedMapIds).toContain('future_uploaded_map');
+    expect(loadLocalCustomMaps().map((m) => m.mapId)).toEqual(['external_vice_hd']);
+
+    deleteLocalCustomMap('external_vice_hd', 'gta6');
+    expect(loadLocalCustomMaps()).toEqual([]);
   });
 });

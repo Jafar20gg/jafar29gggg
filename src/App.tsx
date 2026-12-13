@@ -83,11 +83,13 @@ import {
   pruneBrokenExploreMapsAndSecrets,
   recordLocalVisitIfNewSession,
   resetPlatformMultiGameData,
+  runOneTimeUploadedMapPurgeIfNeeded,
   sanitizeExploreMapConfig,
   saveLocalAdSlots,
   saveLocalAdsConfig,
   saveLocalNewsItems,
 } from './services/staticDataService';
+import { clearProbeCache } from './services/siteProbeService';
 import { subscribeCircuitFailover } from './services/multiSourceService';
 import { generateGameNewsWithGemini } from './services/geminiAdminService';
 import { draftQuestionAnswerWithGemini } from './services/aiModeratorService';
@@ -146,6 +148,7 @@ import {
   GlobalSearchEntry,
   loadLastSessionSnapshot,
   loadMapViewportSnapshot,
+  purgeDeletedMapsFromSessionAndSpots,
   readUrlSessionParams,
   saveLastSessionSnapshot,
   syncSessionToUrl,
@@ -258,6 +261,16 @@ function stripOwnerAdminEntryFromUrl(): void {
 
 export default function App() {
   const initialBuiltinIds = useMemo(() => GAMES_REGISTRY.map((g) => g.id), []);
+  useMemo(() => {
+    const res = runOneTimeUploadedMapPurgeIfNeeded();
+    if (res.ran) {
+      clearProbeCache();
+      if (res.removedMapIds.length > 0) {
+        purgeDeletedMapsFromSessionAndSpots(res.removedMapIds);
+      }
+    }
+    return res;
+  }, []);
   const initialDeepLink = useMemo(() => readUrlSessionParams(), []);
   const initialSession = useMemo(() => loadLastSessionSnapshot(), []);
 
