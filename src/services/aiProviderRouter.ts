@@ -117,6 +117,39 @@ export interface CallSingleKeyProviderResult {
   model: string;
 }
 
+async function discoverFreeOpenRouterBackupModel(apiKey: string): Promise<string | null> {
+  if (typeof fetch !== 'function') return null;
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(new Error('OpenRouter models lookup timed out after 10000ms')), 10_000) : null;
+  try {
+    const res = await fetch('https://openrouter.ai/api/v1/models', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${apiKey.trim()}` },
+      ...(ctrl ? { signal: ctrl.signal } : {}),
+    });
+    if (!res.ok) return null;
+    const payload = (await res.json()) as {
+      data?: Array<{
+        id?: string;
+        pricing?: { prompt?: string | number; completion?: string | number };
+      }>;
+    };
+    const match = (payload?.data || []).find(
+      (item) =>
+        typeof item?.id === 'string' &&
+        item.id !== 'openrouter/free' &&
+        (item.id.endsWith(':free') ||
+          (String(item.pricing?.prompt ?? '') === '0' &&
+            String(item.pricing?.completion ?? '') === '0')),
+    );
+    return match?.id || null;
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function callOpenAiCompatibleEndpoint(params: {
   provider: AiProviderId;
   providerLabel: string;
@@ -147,12 +180,21 @@ async function callOpenAiCompatibleEndpoint(params: {
 
   let lastErr: Error = new Error(`${params.providerLabel}: تعذر الحصول على استجابة.`);
   const diagnostics: string[] = [];
+  const timeoutMs = params.provider === 'openrouter' ? 30_000 : 25_000;
+  const modelQueue = [...params.models];
+  let triedDynamicOpenRouterBackup = false;
 
-  for (const model of params.models) {
+  for (let idx = 0; idx < modelQueue.length; idx += 1) {
+    const model = modelQueue[idx];
     let useJsonFormat = Boolean(params.jsonOutput);
     for (let fmtAttempt = 0; fmtAttempt < 2; fmtAttempt += 1) {
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), 14_000) : null;
+      const timer = ctrl
+        ? setTimeout(
+            () => ctrl.abort(new Error(`Request timed out after ${timeoutMs}ms`)),
+            timeoutMs,
+          )
+        : null;
 
       try {
         const res = await fetch(params.endpoint, {
@@ -225,6 +267,18 @@ async function callOpenAiCompatibleEndpoint(params: {
         if (timer) clearTimeout(timer);
       }
     }
+
+    if (
+      params.provider === 'openrouter' &&
+      idx === modelQueue.length - 1 &&
+      !triedDynamicOpenRouterBackup
+    ) {
+      triedDynamicOpenRouterBackup = true;
+      const backupModel = await discoverFreeOpenRouterBackupModel(params.apiKey);
+      if (backupModel && !modelQueue.includes(backupModel)) {
+        modelQueue.push(backupModel);
+      }
+    }
   }
 
   throw lastErr;
@@ -251,7 +305,9 @@ async function callAnthropicEndpoint(params: {
     .join('\n\n');
 
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), 14_000) : null;
+  const timer = ctrl
+    ? setTimeout(() => ctrl.abort(new Error('Anthropic request timed out after 30000ms')), 30_000)
+    : null;
 
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -354,21 +410,20 @@ export async function callSingleKeyByProvider(
   }
 
   if (provider === 'openrouter') {
-    const extraHeaders: Record<string, string> = {};
-    if (typeof window !== 'undefined' && window.location) {
-      extraHeaders['HTTP-Referer'] = window.location.origin;
-      extraHeaders['X-Title'] = 'Atlas GameMaps AI';
-    }
+    const referer =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://atlas-gamenews.pages.dev';
+    const extraHeaders: Record<string, string> = {
+      'HTTP-Referer': referer,
+      'X-Title': 'Atlas GameNews',
+    };
     return callOpenAiCompatibleEndpoint({
       provider: 'openrouter',
       providerLabel: 'OpenRouter',
       endpoint: 'https://openrouter.ai/api/v1/chat/completions',
       apiKey: cleanKey,
-      models: [
-        'openrouter/free',
-        'meta-llama/llama-3.3-70b-instruct:free',
-        'google/gemma-3-27b-it:free',
-      ],
+      models: ['openrouter/free'],
       prompt: params.prompt,
       systemInstruction: params.systemInstruction,
       jsonOutput: params.jsonOutput,

@@ -24,6 +24,11 @@ import {
 } from './strictIsolatedAgentHub';
 import { emitRoomTransferPulse } from './fiveRooms3DBridge';
 import { recordExternalAiActivity } from './aiWorkspaceService';
+import {
+  evaluateAndApproveProposal,
+  type SupervisorDecisionStatus,
+} from './supervisorAgent';
+import { syncSupabaseStateRecord } from './supabaseAdapter';
 
 export type LiveChatSender = StrictAgentChannel | 'owner';
 export type LiveChatMessageType =
@@ -45,6 +50,8 @@ export interface LiveAgentChatMessage {
   createdAtMs: number;
   syncedToCloud?: boolean;
   keyUsedLabel?: string;
+  decisionStatus?: SupervisorDecisionStatus;
+  decisionReason?: string;
 }
 
 const LOCAL_CHAT_STORAGE_KEY = 'atlas_live_agent_chat_v1';
@@ -139,6 +146,12 @@ export async function fetchLiveAgentChatHistory(
           messageType: (d.messageType || 'summary') as LiveChatMessageType,
           content: d.content,
           ...(typeof d.codePatch === 'string' && d.codePatch ? { codePatch: d.codePatch } : {}),
+          ...(d.decisionStatus === 'auto_approved' || d.decisionStatus === 'auto_rejected'
+            ? { decisionStatus: d.decisionStatus }
+            : {}),
+          ...(typeof d.decisionReason === 'string' && d.decisionReason
+            ? { decisionReason: d.decisionReason }
+            : {}),
           createdAtMs: Number(d.createdAtMs) || Date.now(),
           syncedToCloud: true,
         });
@@ -163,6 +176,8 @@ export async function appendLiveAgentChatMessage(params: {
   codePatch?: string;
   user?: User | null;
   keyUsedLabel?: string;
+  decisionStatus?: SupervisorDecisionStatus;
+  decisionReason?: string;
 }): Promise<LiveAgentChatMessage> {
   const createdAtMs = Date.now();
   const id = sanitizeMessageId(
@@ -184,6 +199,8 @@ export async function appendLiveAgentChatMessage(params: {
     createdAtMs,
     syncedToCloud: false,
     ...(params.keyUsedLabel ? { keyUsedLabel: params.keyUsedLabel } : {}),
+    ...(params.decisionStatus ? { decisionStatus: params.decisionStatus } : {}),
+    ...(params.decisionReason ? { decisionReason: params.decisionReason } : {}),
   };
 
   const existing = loadLocalLiveAgentChat();
@@ -200,6 +217,8 @@ export async function appendLiveAgentChatMessage(params: {
         messageType: params.messageType,
         content,
         ...(codePatch ? { codePatch } : {}),
+        ...(params.decisionStatus ? { decisionStatus: params.decisionStatus } : {}),
+        ...(params.decisionReason ? { decisionReason: params.decisionReason } : {}),
         authorUid: u.uid,
         createdAtMs,
         createdAt: serverTimestamp(),
@@ -338,6 +357,8 @@ export async function runLiveAgentRound(params: {
     content: string;
     codePatch?: string;
     keyUsedLabel?: string;
+    decisionStatus?: SupervisorDecisionStatus;
+    decisionReason?: string;
   }) => {
     const roleTitle =
       msgParams.sender === 'owner'
@@ -352,6 +373,8 @@ export async function runLiveAgentRound(params: {
       codePatch: msgParams.codePatch,
       user: params.user,
       keyUsedLabel: msgParams.keyUsedLabel,
+      decisionStatus: msgParams.decisionStatus,
+      decisionReason: msgParams.decisionReason,
     });
     createdMessages.push(saved);
     params.onMessage?.(saved);
@@ -480,26 +503,48 @@ export async function runLiveAgentRound(params: {
     keyUsedLabel: codeTurn.keyUsedLabel,
   });
 
-  // Turn 6: Supervisor closes round with crisp Arabic summary
-  params.onProgress?.('المشرف العام يعتمد الخلاصة النهائية للجولة...');
+  // Turn 6: Supervisor evaluates proposal & auto-approves or blocks without waiting for manual action
+  params.onProgress?.('المشرف العام يقيّم المقترح ويصدر قرار الموافقة التلقائية...');
+  const openAreas = Array.from(new Set(probe.issues.map((i) => i.area)));
+  const supDecision = evaluateAndApproveProposal({
+    proposalId: roundId,
+    domain: 'approvals',
+    summaryAr: codeTurn.text.slice(0, 140),
+    codePatch: fallbackPatch,
+    openAreas,
+    criticalCount: probe.criticalCount,
+  });
+
   const supClose = await runAgentChatTurnWithFallback({
     channel: 'supervisor',
-    prompt: `${digest}${directiveBlock}\n\nاختم جولة الحوار بجملة تنفيذية مختصرة (الزبدة) تلخّص ما تم فحصه والنتيجة النهائية للمالك بالعربية.`,
-    deterministicFallback: `الخلاصة: اكتمل الفحص الفعلي (${probe.passedChecks}/${probe.totalChecks} سليم) بسلامة كاملة لـ Arma Reforger، وأوصى الفريق بمتابعة أي مصدر معطل أو نقص أسرار عبر أدوات الجلب الفوري أو اعتماد المقترح في غرفة الاجتماعات.`,
+    prompt: `${digest}${directiveBlock}\n\nاختم جولة الحوار بجملة تنفيذية مختصرة (الزبدة) تلخّص ما تم فحصه والنتيجة النهائية للمالك بالعربية مع ذكر قرار المشرف: (${supDecision.badgeAr}).`,
+    deterministicFallback: `${supDecision.badgeAr}: اكتمل الفحص الفعلي (${probe.passedChecks}/${probe.totalChecks} سليم) بسلامة كاملة لـ Arma Reforger. ${supDecision.reasonAr}`,
     apiKeyOverride: params.apiKeyOverride,
   });
+
   await pushMsg({
     sender: 'supervisor',
     messageType: 'summary',
     content: supClose.text,
     keyUsedLabel: supClose.keyUsedLabel,
+    decisionStatus: supDecision.decisionStatus,
+    decisionReason: supDecision.reasonAr,
   });
 
   recordExternalAiActivity({
     agentChannel: 'supervisor',
-    summary: `جولة حوار حية #${roundId} (${probe.passedChecks}/${probe.totalChecks} سليم)`,
+    summary: `جولة حوار حية #${roundId} (${supDecision.badgeAr})`,
     content: supClose.text,
-    status: probe.criticalCount > 0 ? 'error' : 'completed',
+    status: probe.criticalCount > 0 && !supDecision.approved ? 'error' : 'completed',
+  });
+
+  void syncSupabaseStateRecord('agent_chat', roundId, {
+    roundId,
+    passedChecks: probe.passedChecks,
+    totalChecks: probe.totalChecks,
+    decisionStatus: supDecision.decisionStatus,
+    decisionReason: supDecision.reasonAr,
+    summary: supClose.text,
   });
 
   return {

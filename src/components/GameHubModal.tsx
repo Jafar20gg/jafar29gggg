@@ -234,7 +234,7 @@ export const GameHubModal: React.FC<GameHubModalProps> = ({
         </div>
 
         {/* Game Cards Grid + Latest News */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-5">
+        <div className="p-4 sm:p-6 overflow-y-auto overflow-x-hidden flex-1 space-y-5">
           {authError && (
             <div
               role="alert"
@@ -334,7 +334,7 @@ export const GameHubModal: React.FC<GameHubModalProps> = ({
                           )}
                         </div>
                         <div className="min-w-0">
-                          <h3 className="text-sm sm:text-base font-bold text-white truncate">
+                          <h3 className="text-sm sm:text-base font-bold text-white break-words leading-snug">
                             {isRtl ? game.nameAr : game.name}
                           </h3>
                           <p className="text-[11px] text-slate-400 tabular-nums truncate">
@@ -397,6 +397,7 @@ export const GameHubModal: React.FC<GameHubModalProps> = ({
                             >
                               <span className="truncate w-full text-start">{terrain.name}</span>
                               <span
+                                dir="ltr"
                                 className={`text-[10px] font-mono tabular-nums ${
                                   isCurrentMap ? 'text-slate-900/80' : 'text-slate-400'
                                 }`}

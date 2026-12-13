@@ -2787,7 +2787,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
                         ? '✓ تم الاكتشاف'
                         : '✓ Discovered'
                       : isAr
-                        ? 'تحديد كـ مكتشف'
+                        ? 'تحديد كمكتشف'
                         : 'Mark as Discovered'}
                   </span>
                 </button>

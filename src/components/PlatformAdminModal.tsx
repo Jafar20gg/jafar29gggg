@@ -3381,26 +3381,40 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                     </p>
                   )}
 
-                  <input
-                    id="server-admin-passcode"
-                    type={showServerPasscode ? 'text' : 'password'}
-                    dir="ltr"
-                    autoComplete={
-                      serverAuthStatus.mode === 'needs_claim' ? 'new-password' : 'current-password'
-                    }
-                    value={serverPasscodeInput}
-                    onChange={(e) => setServerPasscodeInput(e.target.value)}
-                    placeholder={
-                      serverAuthStatus.mode === 'needs_claim'
-                        ? isAr
-                          ? 'كلمة المرور الجديدة (6 أحرف على الأقل)'
-                          : 'New owner password (6+ chars)'
-                        : isAr
-                          ? 'أدخل كلمة مرور المالك'
-                          : 'Enter owner password'
-                    }
-                    className="w-full min-h-[42px] px-3.5 rounded-xl bg-slate-900 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
-                  />
+                  <div dir="ltr" className="relative">
+                    <input
+                      id="server-admin-passcode"
+                      type={showServerPasscode ? 'text' : 'password'}
+                      dir="ltr"
+                      autoComplete={
+                        serverAuthStatus.mode === 'needs_claim' ? 'new-password' : 'current-password'
+                      }
+                      value={serverPasscodeInput}
+                      onChange={(e) => setServerPasscodeInput(e.target.value)}
+                      placeholder={
+                        serverAuthStatus.mode === 'needs_claim'
+                          ? isAr
+                            ? 'كلمة المرور الجديدة (6 أحرف على الأقل)'
+                            : 'New owner password (6+ chars)'
+                          : isAr
+                            ? 'أدخل كلمة مرور المالك'
+                            : 'Enter owner password'
+                      }
+                      className="w-full min-h-[42px] pl-3.5 pr-11 rounded-xl bg-slate-900 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowServerPasscode((p) => !p)}
+                      aria-label={isAr ? 'إظهار أو إخفاء كلمة المرور' : 'Toggle passcode visibility'}
+                      className="absolute inset-y-0 right-0 px-3 text-slate-400 hover:text-white flex items-center cursor-pointer"
+                    >
+                      {showServerPasscode ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
 
                   {serverAuthStatus.mode === 'needs_claim' && (
                     <input
@@ -3495,7 +3509,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                         {isAr ? 'إرسال رابط إعادة التعيين' : 'Send Reset Link'}
                       </button>
                     </div>
-                    <div className="relative">
+                    <div dir="ltr" className="relative">
                       <input
                         id="owner-admin-password"
                         type={showAdminPassword ? 'text' : 'password'}
@@ -3504,13 +3518,13 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                         value={adminPasswordInput}
                         onChange={(e) => setAdminPasswordInput(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full min-h-[42px] ps-3.5 pe-10 rounded-xl bg-slate-950 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
+                        className="w-full min-h-[42px] pl-3.5 pr-11 rounded-xl bg-slate-950 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
                       />
                       <button
                         type="button"
                         onClick={() => setShowAdminPassword((p) => !p)}
                         aria-label={isAr ? 'إظهار أو إخفاء كلمة المرور' : 'Toggle password visibility'}
-                        className="absolute inset-y-0 end-0 px-3 text-slate-400 hover:text-white flex items-center cursor-pointer"
+                        className="absolute inset-y-0 right-0 px-3 text-slate-400 hover:text-white flex items-center cursor-pointer"
                       >
                         {showAdminPassword ? (
                           <EyeOff className="w-4 h-4" />

@@ -146,7 +146,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   return (
     <div
-      className="min-h-dvh w-full bg-[#060911] spatial-grid-2039 text-slate-100 overflow-y-auto flex flex-col"
+      className="min-h-dvh w-full bg-[#060911] spatial-grid-2039 text-slate-100 overflow-y-auto overflow-x-hidden flex flex-col"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
       {/* Top 2039 Spatial Obsidian Glass Header */}
@@ -209,8 +209,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         )}
 
         {/* Hero Split */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
-          <div className="lg:col-span-6 space-y-5">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          <div className="lg:col-span-6 space-y-5 min-w-0">
             <p className="text-xs font-mono uppercase tracking-[0.22em] text-amber-300 flex items-center gap-2">
               <IconQuickDock2039 className="w-3.5 h-3.5 shrink-0" />
               <span>{t.heroEyebrow}</span>
@@ -225,7 +225,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </p>
 
             {/* Primary & Resume CTAs */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={onResumeLastMap}
@@ -376,14 +376,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       featuredFirst ? 'sm:col-span-2' : ''
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
                       <span
-                        className="text-sm sm:text-base font-bold text-white truncate"
+                        className="text-sm sm:text-base font-bold text-white break-words leading-snug"
                         style={{ color: gTheme.accent }}
                       >
                         {isRtl ? g.nameAr : g.name}
                       </span>
-                      <EnterArrow className="w-4 h-4 shrink-0 text-slate-400" />
+                      <EnterArrow className="w-4 h-4 shrink-0 text-slate-400 mt-0.5" />
                     </div>
                     <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
                       {isRtl ? g.descriptionAr || g.description : g.description}

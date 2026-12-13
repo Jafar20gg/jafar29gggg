@@ -241,6 +241,55 @@ export const SmartProbePanel: React.FC<SmartProbePanelProps> = ({
             </div>
           )}
 
+          {report.summaryItems && report.summaryItems.length > 0 && (
+            <section className="rounded-2xl border border-sky-500/25 bg-slate-900/70 p-4 space-y-3">
+              <div className="text-sm font-bold text-sky-300">
+                {isAr
+                  ? 'الخلاصة التنفيذية المنظمة (المشكلة · المكان · السبب · خطوات الحل)'
+                  : 'Structured Diagnostic Summary (Issue · Location · Root Cause · Fix Steps)'}
+              </div>
+              <div className="space-y-2">
+                {report.summaryItems.map((row) => (
+                  <div
+                    key={row.id}
+                    className={`rounded-xl border p-3 text-xs grid grid-cols-1 md:grid-cols-2 gap-2 ${
+                      row.severity === 'critical'
+                        ? 'border-rose-500/35 bg-rose-950/20'
+                        : row.severity === 'warning'
+                          ? 'border-amber-500/30 bg-amber-950/15'
+                          : 'border-emerald-500/25 bg-emerald-950/15'
+                    }`}
+                  >
+                    <div>
+                      <span className="font-bold text-slate-400">
+                        {isAr ? 'اسم المشكلة: ' : 'Issue: '}
+                      </span>
+                      <span className="font-semibold text-white">{row.issueName}</span>
+                    </div>
+                    <div>
+                      <span className="font-bold text-slate-400">
+                        {isAr ? 'المكان: ' : 'Location: '}
+                      </span>
+                      <span className="font-mono text-sky-200">{row.location}</span>
+                    </div>
+                    <div>
+                      <span className="font-bold text-slate-400">
+                        {isAr ? 'السبب: ' : 'Root Cause: '}
+                      </span>
+                      <span className="text-slate-200">{row.rootCause}</span>
+                    </div>
+                    <div>
+                      <span className="font-bold text-slate-400">
+                        {isAr ? 'خطوات الحل: ' : 'Fix Steps: '}
+                      </span>
+                      <span className="text-emerald-200">{row.fixSteps}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Strict Read-Only Arma Reforger Guard Card */}
           <section className="rounded-2xl border border-emerald-500/30 bg-emerald-950/15 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

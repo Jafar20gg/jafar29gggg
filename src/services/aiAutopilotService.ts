@@ -221,9 +221,23 @@ export async function probeServerAiConfigured(): Promise<boolean> {
   try {
     const res = await fetch('/api/ai-agents/status');
     const ct = res.headers.get('content-type') || '';
-    if (!res.ok || !ct.includes('application/json')) return false;
-    const data = (await res.json()) as { serverKeyConfigured?: boolean };
-    const ready = Boolean(data.serverKeyConfigured);
+    if (res.ok && ct.includes('application/json')) {
+      const data = (await res.json()) as { serverKeyConfigured?: boolean };
+      if (data.serverKeyConfigured) {
+        cachedServerAiConfigured = true;
+        return true;
+      }
+    }
+  } catch {
+    // try Cloudflare Pages /api/ai status fallback below
+  }
+
+  try {
+    const gwRes = await fetch('/api/ai', { method: 'GET' });
+    const gwCt = gwRes.headers.get('content-type') || '';
+    if (!gwRes.ok || !gwCt.includes('application/json')) return false;
+    const gwData = (await gwRes.json()) as { serverKeyConfigured?: boolean };
+    const ready = Boolean(gwData.serverKeyConfigured);
     cachedServerAiConfigured = ready;
     return ready;
   } catch {

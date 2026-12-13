@@ -130,3 +130,84 @@ export async function updateSupabaseMarkerVoteCounts(
     throw new Error(`Supabase vote update failed (${res.status})`);
   }
 }
+
+export type SupabaseStateNamespace =
+  | 'agent_chat'
+  | 'probe_reports'
+  | 'user_discovery'
+  | 'dynamic_catalog';
+
+/**
+ * Non-blocking key/value state sync to optional `atlas_platform_state` table in Supabase.
+ * Automatically falls back cleanly (no uncaught errors) when Supabase env is unset or unreachable.
+ */
+export async function syncSupabaseStateRecord(
+  namespace: SupabaseStateNamespace,
+  recordId: string,
+  payload: Record<string, unknown>,
+): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+  try {
+    const url = `${BACKEND_CONFIG.supabase.url}/rest/v1/atlas_platform_state`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        ...buildHeaders(),
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: JSON.stringify({
+        id: `${namespace}:${recordId}`,
+        namespace,
+        record_id: recordId,
+        payload,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchSupabaseStateRecords<T = Record<string, unknown>>(
+  namespace: SupabaseStateNamespace,
+  limit = 50,
+): Promise<Array<{ recordId: string; payload: T; updatedAt: string }>> {
+  if (!isSupabaseConfigured()) return [];
+  try {
+    const url =
+      `${BACKEND_CONFIG.supabase.url}/rest/v1/atlas_platform_state` +
+      `?namespace=eq.${encodeURIComponent(namespace)}` +
+      `&order=updated_at.desc&limit=${Math.min(200, Math.max(1, limit))}`;
+    const res = await fetch(url, { headers: buildHeaders() });
+    if (!res.ok) return [];
+    const rows = (await res.json()) as Array<{
+      record_id?: unknown;
+      payload?: unknown;
+      updated_at?: unknown;
+    }>;
+    if (!Array.isArray(rows)) return [];
+    return rows
+      .filter((row) => row && typeof row.record_id === 'string' && row.payload)
+      .map((row) => ({
+        recordId: String(row.record_id),
+        payload: row.payload as T,
+        updatedAt: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export async function syncSupabaseUserDiscovery(
+  clientOrUid: string,
+  gameId: string,
+  discoveredIds: string[],
+): Promise<boolean> {
+  if (!clientOrUid.trim() || !gameId.trim() || gameId === 'arma_reforger') return false;
+  return syncSupabaseStateRecord('user_discovery', `${clientOrUid}:${gameId}`, {
+    uid: clientOrUid,
+    gameId,
+    discoveredIds: discoveredIds.slice(0, 500),
+  });
+}

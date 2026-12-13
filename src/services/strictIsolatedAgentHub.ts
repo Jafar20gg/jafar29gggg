@@ -4,6 +4,7 @@ import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { handleFirestoreError, OperationType } from './communityMarkersService';
 import {
+  hasMapProxyEndpoint,
   isStaticHostingEnvironment,
   normalizeGeminiModelId,
 } from './geminiAdminService';
@@ -1013,48 +1014,86 @@ export async function runChannelWithServerFallback(
     }
   }
 
-  if (!isStaticHostingEnvironment() && opts.allowServerFallback !== false && typeof fetch === 'function') {
+  if (opts.allowServerFallback !== false && typeof fetch === 'function') {
     const roleDef = getEffectiveChannelRole(channel);
     const guardrailsBlock = buildGuardrailsSystemPromptBlock();
     const roleInstruction = [roleDef?.systemInstruction, guardrailsBlock, opts.systemInstruction]
       .filter(Boolean)
       .join('\n\n');
 
-    try {
-      const res = await fetch('/api/ai-agents/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          agentName: opts.agentName || roleDef?.titleEn || channel,
-          roleDescription: roleInstruction || roleDef?.jobEn || channel,
-          domainScope: opts.domainScope || channel,
-          message: prompt,
-          platformSummary: opts.platformSummary || '',
-          lang: opts.lang || 'ar',
-          jsonOutput: Boolean(opts.jsonOutput || opts.responseSchema),
-          ...(opts.responseSchema ? { responseSchema: opts.responseSchema } : {}),
-          ...(opts.model ? { model: opts.model } : {}),
-        }),
-      });
-      const contentType = res.headers.get('content-type') || '';
-      const isJsonRes = contentType.includes('application/json');
-      const data = isJsonRes
-        ? ((await res.json().catch(() => ({}))) as { reply?: string; error?: string })
-        : {};
-      if (res.ok && isJsonRes && typeof data.reply === 'string' && data.reply.trim()) {
-        return {
-          result: data.reply.trim(),
-          accountUsed: 'Server Gemini Secret',
-          keyId: 'server_secret',
-          source: 'server_secret',
-        };
+    if (!isStaticHostingEnvironment()) {
+      try {
+        const res = await fetch('/api/ai-agents/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            agentName: opts.agentName || roleDef?.titleEn || channel,
+            roleDescription: roleInstruction || roleDef?.jobEn || channel,
+            domainScope: opts.domainScope || channel,
+            message: prompt,
+            platformSummary: opts.platformSummary || '',
+            lang: opts.lang || 'ar',
+            jsonOutput: Boolean(opts.jsonOutput || opts.responseSchema),
+            ...(opts.responseSchema ? { responseSchema: opts.responseSchema } : {}),
+            ...(opts.model ? { model: opts.model } : {}),
+          }),
+        });
+        const contentType = res.headers.get('content-type') || '';
+        const isJsonRes = contentType.includes('application/json');
+        const data = isJsonRes
+          ? ((await res.json().catch(() => ({}))) as { reply?: string; error?: string })
+          : {};
+        if (res.ok && isJsonRes && typeof data.reply === 'string' && data.reply.trim()) {
+          return {
+            result: data.reply.trim(),
+            accountUsed: 'Server Gemini Secret',
+            keyId: 'server_secret',
+            source: 'server_secret',
+          };
+        }
+        if (!clientError && isJsonRes && data.error) {
+          clientError = new Error(data.error);
+        }
+      } catch (serverErr) {
+        if (!clientError && serverErr instanceof Error) {
+          clientError = serverErr;
+        }
       }
-      if (!clientError && isJsonRes && data.error) {
-        clientError = new Error(data.error);
-      }
-    } catch (serverErr) {
-      if (!clientError && serverErr instanceof Error) {
-        clientError = serverErr;
+    }
+
+    if (hasMapProxyEndpoint()) {
+      try {
+        const res = await fetch('/api/ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: roleInstruction || roleDef?.jobEn || undefined,
+            prompt,
+            jsonOutput: Boolean(opts.jsonOutput || opts.responseSchema),
+            ...(opts.model ? { model: opts.model } : {}),
+          }),
+        });
+        const contentType = res.headers.get('content-type') || '';
+        const isJsonRes = contentType.includes('application/json');
+        const data = isJsonRes
+          ? ((await res.json().catch(() => ({}))) as { ok?: boolean; text?: string; reply?: string; error?: string })
+          : {};
+        const replyText = (data.text || data.reply || '').trim();
+        if (res.ok && isJsonRes && data.ok !== false && replyText) {
+          return {
+            result: replyText,
+            accountUsed: 'Cloudflare AI Gateway',
+            keyId: 'server_secret',
+            source: 'server_secret',
+          };
+        }
+        if (!clientError && isJsonRes && data.error) {
+          clientError = new Error(data.error);
+        }
+      } catch (gwErr) {
+        if (!clientError && gwErr instanceof Error) {
+          clientError = gwErr;
+        }
       }
     }
   }

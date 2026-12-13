@@ -62,7 +62,7 @@ export const LiveAgentChatPanel: React.FC<LiveAgentChatPanelProps> = ({
   const [running, setRunning] = useState(false);
   const [progressText, setProgressText] = useState('');
   const [directive, setDirective] = useState('');
-  const [autoLoop24x7, setAutoLoop24x7] = useState(false);
+  const [autoLoop24x7, setAutoLoop24x7] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -114,11 +114,19 @@ export const LiveAgentChatPanel: React.FC<LiveAgentChatPanelProps> = ({
     }
   };
 
-  // Auto-run once if initialProbeReport was handed off from Smart Probe
+  // Auto-run once on open if empty or initialProbeReport was handed off from Smart Probe
   useEffect(() => {
     if (initialProbeReport && !running) {
       void handleStartRound(undefined, initialProbeReport);
+      return;
     }
+    if (autoLoop24x7 && messages.length === 0 && !running && games.length > 0) {
+      const bootTimer = window.setTimeout(() => {
+        void handleStartRound();
+      }, 600);
+      return () => window.clearTimeout(bootTimer);
+    }
+    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialProbeReport?.id]);
 
@@ -340,6 +348,16 @@ export const LiveAgentChatPanel: React.FC<LiveAgentChatPanelProps> = ({
                       <span>Firestore</span>
                     </span>
                   )}
+                  {msg.decisionStatus === 'auto_approved' && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md border border-emerald-400/40 bg-emerald-500/15 text-[10px] font-bold text-emerald-200">
+                      {isAr ? 'تمت الموافقة التلقائية والتنفيذ ✓' : 'Auto-Approved & Executed ✓'}
+                    </span>
+                  )}
+                  {msg.decisionStatus === 'auto_rejected' && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md border border-rose-400/40 bg-rose-500/15 text-[10px] font-bold text-rose-200">
+                      {isAr ? 'مرفوض من المشرف ✕' : 'Rejected by Supervisor ✕'}
+                    </span>
+                  )}
                 </div>
 
                 {onHandoffToMeeting && msg.sender !== 'owner' && (
@@ -373,6 +391,18 @@ export const LiveAgentChatPanel: React.FC<LiveAgentChatPanelProps> = ({
               <p className="text-xs leading-relaxed text-slate-200 whitespace-pre-wrap break-words">
                 {msg.content}
               </p>
+
+              {msg.decisionReason && (
+                <div
+                  className={`rounded-xl px-3 py-2 text-[11px] border ${
+                    msg.decisionStatus === 'auto_rejected'
+                      ? 'border-rose-500/30 bg-rose-950/30 text-rose-200'
+                      : 'border-emerald-500/30 bg-emerald-950/25 text-emerald-200'
+                  }`}
+                >
+                  {msg.decisionReason}
+                </div>
+              )}
 
               {msg.codePatch && (
                 <div className="space-y-1.5">

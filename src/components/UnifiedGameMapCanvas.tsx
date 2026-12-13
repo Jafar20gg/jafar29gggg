@@ -679,7 +679,7 @@ export const UnifiedGameMapCanvas: React.FC<UnifiedGameMapCanvasProps> = ({
                   ? '✓ تم الاكتشاف'
                   : '✓ Discovered'
                 : isAr
-                  ? 'تحديد كـ مكتشف'
+                  ? 'تحديد كمكتشف'
                   : 'Mark as Discovered'}
             </button>
           </div>

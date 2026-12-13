@@ -86,10 +86,14 @@ export const NewsFeedSection: React.FC<NewsFeedSectionProps> = ({
   return (
     <section
       dir={isRtl ? 'rtl' : 'ltr'}
-      className={variant === 'hub' ? 'space-y-3 pt-2 border-t border-white/10' : 'space-y-4'}
+      className={
+        variant === 'hub'
+          ? 'w-full max-w-full overflow-x-hidden space-y-3 pt-2 border-t border-white/10'
+          : 'w-full max-w-full overflow-x-hidden space-y-4'
+      }
     >
       {/* Header & Game Filter Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
             <Newspaper className="w-4 h-4" />
@@ -105,8 +109,8 @@ export const NewsFeedSection: React.FC<NewsFeedSectionProps> = ({
         </div>
 
         {!fixedGameId && (
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0 max-w-full">
+            <div className="flex items-center flex-wrap sm:flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:pb-0 no-scrollbar min-w-0">
               {(['all', 'updates', 'fixes', 'events', 'general'] as const).map((cat) => (
                 <button
                   key={cat}
@@ -123,7 +127,7 @@ export const NewsFeedSection: React.FC<NewsFeedSectionProps> = ({
               ))}
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            <div className="flex items-center flex-wrap sm:flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:pb-0 no-scrollbar min-w-0">
               <button
                 type="button"
                 onClick={() => setGameFilter('all')}

@@ -29,10 +29,10 @@
   scrollbar-width: none;
 }
 
-/* Leaflet styling fixes for Arma Reforger theme */
+/* Leaflet styling fixes for Arma Reforger theme (supports Arabic POI glyphs without glyph boxes) */
 .leaflet-container {
   background-color: #0a0e14 !important;
-  font-family: 'JetBrains Mono', monospace !important;
+  font-family: 'Cairo', 'Noto Sans Arabic', 'JetBrains Mono', monospace, sans-serif !important;
   outline: none;
 }
 
@@ -97,7 +97,7 @@
   color: #f8fafc !important;
   border-radius: 4px !important;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.7) !important;
-  font-family: 'JetBrains Mono', monospace !important;
+  font-family: 'Cairo', 'Noto Sans Arabic', 'JetBrains Mono', monospace, sans-serif !important;
   font-size: 11px !important;
   padding: 4px 8px !important;
 }
@@ -111,9 +111,10 @@
   border: none !important;
   box-shadow: none !important;
   color: #ffffff !important;
+  font-family: 'Cairo', 'Noto Sans Arabic', 'JetBrains Mono', sans-serif !important;
   font-size: 11px !important;
   font-weight: 600 !important;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
   text-shadow: 0 0 3px #000, 1px 1px 2px #000, -1px -1px 2px #000;
   pointer-events: none;
 }

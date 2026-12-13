@@ -11,6 +11,7 @@ import {
 import { getErrorLogs, type AppErrorLogItem } from './multiKeyPoolManager';
 import type { StrictAgentChannel } from './strictIsolatedAgentHub';
 import { verifyAndCloseIssuesFromProbe } from './supervisorAgent';
+import { syncSupabaseStateRecord } from './supabaseAdapter';
 
 export interface ProbeIssue {
   id: string;
@@ -68,6 +69,15 @@ export interface HomepageSeoAudit {
   publicAdminGateHidden: boolean;
 }
 
+export interface ProbeSummaryTableItem {
+  id: string;
+  issueName: string;
+  location: string;
+  rootCause: string;
+  fixSteps: string;
+  severity: 'critical' | 'warning' | 'info';
+}
+
 export interface AutonomousSiteProbeReport {
   id: string;
   startedAt: string;
@@ -96,6 +106,7 @@ export interface AutonomousSiteProbeReport {
   };
   unresolvedErrors: AppErrorLogItem[];
   issues: ProbeIssue[];
+  summaryItems?: ProbeSummaryTableItem[];
 }
 
 export const PROBE_TTL_CACHE_MS = 120_000;
@@ -666,6 +677,34 @@ export async function runAutonomousSiteProbe(params: {
   const openIssueAreas = new Set<string>(issues.map((i) => i.area));
   verifyAndCloseIssuesFromProbe({ openIssueAreas, probeId: reportId });
 
+  const summaryItems: ProbeSummaryTableItem[] =
+    issues.length > 0
+      ? issues.slice(0, 12).map((iss) => ({
+          id: iss.id,
+          issueName: iss.titleAr,
+          location: iss.suggestedFile || (iss.gameId ? `بوابة ${iss.gameId}` : `قسم ${iss.area}`),
+          rootCause: iss.detailAr,
+          fixSteps:
+            iss.area === 'map'
+              ? 'التبديل التلقائي للمصدر الاحتياطي وتمرير الجلب عبر /api/map-proxy.'
+              : iss.area === 'news'
+                ? 'تنقية الروابط وإكمال الصياغة الثنائية عبر وكيل news_publish.'
+                : iss.area === 'secrets'
+                  ? 'تشغيل وكيل data_secrets لسد نقص العلامات والترجمة بدون تكرار.'
+                  : `معالجة المسار عبر وكيل ${iss.suggestedAgent} والتحقق من السجل الفعلي.`,
+          severity: iss.severity,
+        }))
+      : [
+          {
+            id: 'all_healthy',
+            issueName: 'كافة الأنظمة والخرائط تعمل بكفاءة',
+            location: 'المنصة بالكامل (مع عزل Arma Reforger)',
+            rootCause: `نجح ${passedChecks} من أصل ${totalChecks} فحص حقيقي مباشر.`,
+            fixSteps: 'لا يلزم أي تدخل يدوي؛ مراقبة 24/7 مستمرة.',
+            severity: 'info',
+          },
+        ];
+
   const report: AutonomousSiteProbeReport = {
     id: reportId,
     startedAt: new Date(startedAtMs).toISOString(),
@@ -694,6 +733,7 @@ export async function runAutonomousSiteProbe(params: {
     },
     unresolvedErrors,
     issues,
+    summaryItems,
   };
 
   cachedProbeEntry = {
@@ -701,6 +741,16 @@ export async function runAutonomousSiteProbe(params: {
     expiresAtMs: finishedAtMs + PROBE_TTL_CACHE_MS,
     report,
   };
+
+  void syncSupabaseStateRecord('probe_reports', reportId, {
+    id: reportId,
+    passedChecks,
+    totalChecks,
+    warningCount,
+    criticalCount,
+    durationMs: report.durationMs,
+    summaryItems,
+  });
 
   return report;
 }

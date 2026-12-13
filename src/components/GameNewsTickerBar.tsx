@@ -183,11 +183,11 @@ export const GameNewsTickerBar: React.FC<GameNewsTickerBarProps> = ({
         dir={isRtl ? 'rtl' : 'ltr'}
         aria-label={t.newsHeadlinesTitle}
         data-testid="multi-game-news-ticker"
-        className="rounded-2xl bg-slate-900/85 border border-white/10 p-3 sm:p-3.5 space-y-2.5 overflow-hidden"
+        className="w-full max-w-full rounded-2xl bg-slate-900/85 border border-white/10 p-3 sm:p-3.5 space-y-2.5 overflow-hidden"
       >
         {/* Row 1: Category Filter Tabs + Search Input + Optional Refresh */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 min-w-0">
+          <div className="flex items-center flex-wrap sm:flex-nowrap gap-1.5 overflow-x-auto pb-0.5 no-scrollbar min-w-0 max-w-full">
             <span className="inline-flex items-center gap-1.5 pe-2 border-e border-white/10 text-xs font-bold text-amber-300 shrink-0 whitespace-nowrap">
               <Newspaper className="w-3.5 h-3.5 shrink-0" />
               <span>{t.newsHeadlinesTitle}</span>

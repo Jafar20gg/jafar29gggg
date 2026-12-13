@@ -17,6 +17,8 @@ export type IssueDomain =
 
 export type IssueSeverity = 'low' | 'medium' | 'high' | 'critical';
 
+export type SupervisorDecisionStatus = 'auto_approved' | 'auto_rejected';
+
 export interface SupervisorIssueReport {
   id: string;
   domain: IssueDomain;
@@ -29,9 +31,31 @@ export interface SupervisorIssueReport {
   dispatchInstruction: string;
   resolutionNote?: string;
   status: 'dispatched' | 'awaiting_approval' | 'resolved' | 'needs_admin';
-  resolvedBy?: 'owner' | 'health_guard';
+  resolvedBy?: 'owner' | 'health_guard' | 'supervisor_auto';
+  decisionStatus?: SupervisorDecisionStatus;
   createdAt: string;
   updatedAt?: string;
+}
+
+export interface SupervisorProposalInput {
+  proposalId?: string;
+  domain: IssueDomain | 'map_source' | 'ui_fix' | 'code_patch';
+  gameId?: string;
+  targetFile?: string;
+  summaryAr: string;
+  urlToApply?: string;
+  codePatch?: string;
+  openAreas?: string[];
+  criticalCount?: number;
+}
+
+export interface SupervisorDecisionResult {
+  approved: boolean;
+  decisionStatus: SupervisorDecisionStatus;
+  badgeAr: string;
+  reasonAr: string;
+  appliedActions: string[];
+  closedIssuesCount: number;
 }
 
 const ISSUES_STORAGE_KEY = 'supervisor_issue_reports_v1';
@@ -190,6 +214,188 @@ export function verifyAndCloseIssuesFromProbe(params: {
     };
   });
   return changed ? saveSupervisorIssues(next) : current;
+}
+
+const ARMA_PROTECTED_FILES = [
+  'src/data/maps.ts',
+  'src/data/ballistics.ts',
+  'src/services/ballisticscalculator.ts',
+  'src/components/tacticalmap.tsx',
+  'src/components/armareforgerworkspace.tsx',
+  'public/maps/',
+] as const;
+
+const BLOCKED_IFRAME_DOMAINS = [
+  'mapgenie.io',
+  'gtaweb.eu',
+  'gtamap.xyz',
+  'ign.com',
+  'fandom.com',
+] as const;
+
+/**
+ * Autonomous Supervisor Approval Engine:
+ * Evaluates agent proposals against constitutional guardrails (Arma isolation, zero google/url wrappers,
+ * zero blocked iframe hosts, no secret leaks), then either auto-approves & closes resolved items
+ * or auto-rejects with an explicit diagnostic reason.
+ */
+export function evaluateAndApproveProposal(
+  input: SupervisorProposalInput,
+): SupervisorDecisionResult {
+  const targetFileLower = (input.targetFile || '').toLowerCase();
+  const patchLower = (input.codePatch || '').toLowerCase();
+  const summaryLower = (input.summaryAr || '').toLowerCase();
+  const urlLower = (input.urlToApply || '').toLowerCase();
+
+  // 1. Strict Arma Reforger isolation check (read-only allowed, mutation strictly rejected)
+  const touchesProtectedArmaFile = ARMA_PROTECTED_FILES.some(
+    (pf) => targetFileLower.includes(pf) || patchLower.includes(pf),
+  );
+  const mutatesArmaGameplay =
+    input.gameId === 'arma_reforger' &&
+    input.domain !== 'key_failure' &&
+    (touchesProtectedArmaFile ||
+      /modify|delete|overwrite|mutate|alter\s+arma|ballistic|elevation/i.test(
+        `${summaryLower} ${patchLower}`,
+      ));
+
+  if (touchesProtectedArmaFile || mutatesArmaGameplay) {
+    const reasonAr =
+      'مرفوض تلقائياً: يخالف قاعدة عزل Arma Reforger التام (تعديل ملفات أو حسابات المدفعية ممنوع).';
+    dispatchFiveRoomsPulse('supervisor', 'auto_coding', `مرفوض من المشرف ✕: عزل Arma Reforger`);
+    return {
+      approved: false,
+      decisionStatus: 'auto_rejected',
+      badgeAr: 'مرفوض من المشرف ✕',
+      reasonAr,
+      appliedActions: [],
+      closedIssuesCount: 0,
+    };
+  }
+
+  // 2. Reject google.com/url redirect links
+  if (/google\.com\/url/i.test(urlLower) || /google\.com\/url/i.test(patchLower)) {
+    const reasonAr = 'مرفوض تلقائياً: يحتوي المقترح على رابط تحويل google.com/url غير مسموح.';
+    dispatchFiveRoomsPulse('supervisor', 'news_publish', 'مرفوض من المشرف ✕: رابط تحويل Google');
+    return {
+      approved: false,
+      decisionStatus: 'auto_rejected',
+      badgeAr: 'مرفوض من المشرف ✕',
+      reasonAr,
+      appliedActions: [],
+      closedIssuesCount: 0,
+    };
+  }
+
+  // 3. Reject known X-Frame-Options blocked domains when proposed for direct embed
+  if (urlLower && BLOCKED_IFRAME_DOMAINS.some((host) => urlLower.includes(host))) {
+    const reasonAr =
+      'مرفوض تلقائياً: النطاق المستهدف يحظر التضمين داخل iframe ويجب توجيهه عبر map-proxy أو مصادقة API.';
+    dispatchFiveRoomsPulse('supervisor', 'data_secrets', 'مرفوض من المشرف ✕: نطاق محظور iframe');
+    return {
+      approved: false,
+      decisionStatus: 'auto_rejected',
+      badgeAr: 'مرفوض من المشرف ✕',
+      reasonAr,
+      appliedActions: [],
+      closedIssuesCount: 0,
+    };
+  }
+
+  // 4. Reject exposed secret literals or dangerous eval/drop calls in proposed code patches
+  if (
+    /(sk-or-[a-z0-9_-]{12,}|ghp_[a-z0-9]{16,}|eval\s*\(|drop\s+table)/i.test(
+      input.codePatch || '',
+    )
+  ) {
+    const reasonAr =
+      'مرفوض تلقائياً: الكود المقترح يحتوي على نمط أمني غير آمن أو مفتاح مكشوف.';
+    dispatchFiveRoomsPulse('supervisor', 'auto_coding', 'مرفوض من المشرف ✕: فحص الأمان');
+    return {
+      approved: false,
+      decisionStatus: 'auto_rejected',
+      badgeAr: 'مرفوض من المشرف ✕',
+      reasonAr,
+      appliedActions: [],
+      closedIssuesCount: 0,
+    };
+  }
+
+  // 5. Auto-approve safe non-Arma execution & close matching awaiting issues
+  const nowIso = new Date().toISOString();
+  const openAreaSet = new Set(input.openAreas || []);
+  const current = loadSupervisorIssues();
+  let closedIssuesCount = 0;
+
+  const updated = current.map((item) => {
+    if (item.status !== 'awaiting_approval' && item.status !== 'dispatched') {
+      return item;
+    }
+    const domainMatches =
+      item.domain === input.domain ||
+      (input.domain === 'code_patch' && item.domain === 'coding_bug') ||
+      (input.domain === 'map_source' && item.domain === 'secrets_maps') ||
+      (input.domain === 'approvals' && input.criticalCount === 0);
+
+    const mappedArea =
+      item.domain === 'news'
+        ? 'news'
+        : item.domain === 'secrets_maps'
+          ? 'map'
+          : item.domain === 'coding_bug' || item.domain === 'github_sync'
+            ? 'runtime'
+            : '';
+
+    const areaClear = !mappedArea || !openAreaSet.has(mappedArea);
+    if (!domainMatches || (!areaClear && (input.criticalCount ?? 0) > 0)) {
+      return item;
+    }
+
+    closedIssuesCount += 1;
+    return {
+      ...item,
+      status: 'resolved' as const,
+      resolvedBy: 'supervisor_auto' as const,
+      decisionStatus: 'auto_approved' as const,
+      resolutionNote: `تمت الموافقة التلقائية والتنفيذ ✓ (${input.summaryAr.slice(0, 120)})`,
+      updatedAt: nowIso,
+    };
+  });
+
+  if (closedIssuesCount > 0) {
+    saveSupervisorIssues(updated);
+  }
+
+  const appliedActions: string[] = [
+    `تحقق المشرف الآلي: تطابق قواعد العزل والأمان ✓`,
+    ...(closedIssuesCount > 0
+      ? [`إغلاق واعتماد ${closedIssuesCount} بلاغ مطابق تلقائياً`]
+      : [`اعتماد مقترح الجولة للتنفيذ الفوري بدون انتظار تدخل يدوي`]),
+  ];
+
+  dispatchFiveRoomsPulse(
+    'supervisor',
+    'health_guard',
+    `تمت الموافقة التلقائية والتنفيذ ✓ (${closedIssuesCount} بلاغ)`,
+  );
+  recordExternalAiActivity({
+    agentChannel: 'supervisor',
+    summary: `تمت الموافقة التلقائية والتنفيذ ✓`,
+    content: `${input.summaryAr} | ${appliedActions.join(' · ')}`,
+    status: 'completed',
+  });
+
+  return {
+    approved: true,
+    decisionStatus: 'auto_approved',
+    badgeAr: 'تمت الموافقة التلقائية والتنفيذ ✓',
+    reasonAr:
+      closedIssuesCount > 0
+        ? `اجتاز كافة فحوصات الأمان وعزل Arma Reforger، وتم إغلاق ${closedIssuesCount} بلاغ تلقائياً.`
+        : 'اجتاز كافة فحوصات الأمان وعزل Arma Reforger وتم اعتماده للتنفيذ الفوري.',
+    appliedActions,
+    closedIssuesCount,
+  };
 }
 
 export function inferIssueSeverity(domain: IssueDomain, errorMessage: string): IssueSeverity {

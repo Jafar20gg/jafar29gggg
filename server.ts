@@ -4,6 +4,9 @@ import express, { type Request, type Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleMapProxyRequest, validateMapProxyTargetUrl } from './functions/api/map-proxy.ts';
+import { handleAiGatewayRequest } from './functions/api/ai.ts';
+import { handleRawgProxyRequest } from './functions/api/rawg.ts';
+import { handleMediaWikiProxyRequest } from './functions/api/mediawiki.ts';
 import {
   GEMINI_OFFICIAL_MODEL_CHAIN,
   GEMINI_RESCUE_MODEL_CHAIN,
@@ -210,6 +213,55 @@ async function startServer() {
     }
     const buf = Buffer.from(await webRes.arrayBuffer());
     res.send(buf);
+  });
+
+  async function forwardPagesFunctionHandler(
+    req: Request,
+    res: Response,
+    handler: (webReq: globalThis.Request) => Promise<globalThis.Response>,
+  ): Promise<void> {
+    const webHeaders = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) {
+      if (typeof v === 'string') webHeaders.set(k, v);
+      else if (Array.isArray(v)) webHeaders.set(k, v.join(', '));
+    }
+    const init: globalThis.RequestInit = {
+      method: req.method,
+      headers: webHeaders,
+    };
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
+      init.body = JSON.stringify(req.body ?? {});
+    }
+    const webReq = new globalThis.Request(`http://${HOST}:${PORT}${req.originalUrl}`, init);
+    const webRes = await handler(webReq);
+    res.status(webRes.status);
+    webRes.headers.forEach((value, key) => {
+      res.setHeader(key, value);
+    });
+    if (req.method === 'HEAD' || webRes.status === 204 || !webRes.body) {
+      res.end();
+      return;
+    }
+    const buf = Buffer.from(await webRes.arrayBuffer());
+    res.send(buf);
+  }
+
+  app.all('/api/ai', async (req: Request, res: Response) => {
+    await forwardPagesFunctionHandler(req, res, (webReq) =>
+      handleAiGatewayRequest(webReq, process.env),
+    );
+  });
+
+  app.all('/api/rawg', async (req: Request, res: Response) => {
+    await forwardPagesFunctionHandler(req, res, (webReq) =>
+      handleRawgProxyRequest(webReq, process.env),
+    );
+  });
+
+  app.all('/api/mediawiki', async (req: Request, res: Response) => {
+    await forwardPagesFunctionHandler(req, res, (webReq) =>
+      handleMediaWikiProxyRequest(webReq),
+    );
   });
 
   app.get('/api/map-probe', async (req: Request, res: Response) => {

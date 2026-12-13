@@ -428,7 +428,7 @@ const TRANSLATIONS: Record<PlatformLocale, PlatformStrings> = {
     enterPlatformBtn: 'دخول المنصة واستعراض الخرائط',
     resumeMapPrefix: 'استكمال آخر خريطة:',
     quickJumpLabel: 'انتقال مباشر:',
-    gamesReadySuffix: 'ألعاب جاهزة للاستكشاف',
+    gamesReadySuffix: 'لعبة جاهزة للاستكشاف',
     heroCaption: 'ليونيدا الـ 6 مناطق · الغرب المتوحش · الأراضي الوسطى · إيفرون',
     pillar1Title: 'خرائط الأسرار والكنوز التفاعلية',
     pillar1Desc: 'استكشف ولاية ليونيدا في GTA 6 بمناطقها الست مع تفاصيل الوصول والصور، وخرائط RDR2 و Elden Ring التفاعلية.',

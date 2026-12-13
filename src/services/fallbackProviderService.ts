@@ -20,9 +20,6 @@ export const GROQ_FREE_MODELS = [
 ] as const;
 
 export const OPENROUTER_FREE_MODELS = [
-  'meta-llama/llama-3.3-70b-instruct:free',
-  'google/gemma-3-27b-it:free',
-  'qwen/qwen-2.5-72b-instruct:free',
   'openrouter/free',
 ] as const;
 
@@ -170,15 +167,23 @@ export async function callBackupProviderChat(
     let allowJsonFormat = Boolean(params.jsonOutput);
     for (let fmtRetry = 0; fmtRetry < 2; fmtRetry += 1) {
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), 14_000) : null;
+      const timer = ctrl
+        ? setTimeout(
+            () => ctrl.abort(new Error('Backup provider request timed out after 30000ms')),
+            30_000,
+          )
+        : null;
       try {
         const headers: Record<string, string> = {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${cleanKey}`,
         };
-        if (isOpenRouter && typeof window !== 'undefined' && window.location) {
-          headers['HTTP-Referer'] = window.location.origin;
-          headers['X-Title'] = 'Atlas GameMaps AI';
+        if (isOpenRouter) {
+          headers['HTTP-Referer'] =
+            typeof window !== 'undefined' && window.location?.origin
+              ? window.location.origin
+              : 'https://atlas-gamenews.pages.dev';
+          headers['X-Title'] = 'Atlas GameNews';
         }
 
         const body: Record<string, unknown> = {

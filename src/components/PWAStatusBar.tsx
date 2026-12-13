@@ -139,8 +139,10 @@ export const OfflineIndicator: React.FC<{ lang: PlatformLocale }> = ({ lang }) =
   return (
     <div
       role="status"
+      data-testid="offline-indicator"
+      data-offline="true"
       dir={isRtlLocale(lang) ? 'rtl' : 'ltr'}
-      className="fixed bottom-[72px] sm:bottom-5 left-1/2 -translate-x-1/2 z-[1250] flex items-center gap-2 rounded-xl bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-xl border border-amber-300/60 max-w-[92vw]"
+      className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-[1250] flex items-center gap-2 rounded-xl bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-xl border border-amber-300/60 max-w-[92vw]"
     >
       <WifiOff className="w-3.5 h-3.5 shrink-0" />
       <span className="truncate">{OFFLINE_LABELS[lang] || OFFLINE_LABELS.en}</span>

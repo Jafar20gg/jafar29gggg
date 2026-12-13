@@ -583,7 +583,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         html: `
           <div style="display: flex; flex-direction: column; align-items: center; pointer-events: none; user-select: none;">
             <span style="color: ${color}; font-size: ${fontSize + 2}px; line-height: 1;">${symbol}</span>
-            <span style="color: ${color}; font-size: ${fontSize}px; font-weight: 700; white-space: nowrap; text-shadow: 0 0 3px #000, 1px 1px 2px #000; letter-spacing: ${spacing}; text-align: center;">
+            <span dir="${mode === 'ar' ? 'rtl' : 'auto'}" style="color: ${color}; font-family: 'Cairo', 'Noto Sans Arabic', 'JetBrains Mono', sans-serif; font-size: ${fontSize}px; font-weight: 700; white-space: nowrap; text-shadow: 0 0 3px #000, 1px 1px 2px #000; letter-spacing: ${spacing}; text-align: center;">
               ${labelHtml}
             </span>
           </div>

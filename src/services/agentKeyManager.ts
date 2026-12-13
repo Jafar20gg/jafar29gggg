@@ -1,5 +1,6 @@
 import type { Schema } from './geminiSchemaTypes';
 import {
+  hasMapProxyEndpoint,
   isStaticHostingEnvironment,
   normalizeGeminiModelId,
 } from './geminiAdminService';
@@ -367,47 +368,96 @@ export async function callAiWithMultiProviderFallback(
     }
   }
 
-  // Final silent fallback: backend Express endpoint only when NOT running on static hosting
-  if (!isStaticHostingEnvironment() && params.allowServerFallback !== false && typeof fetch === 'function') {
-    try {
-      const res = await fetch('/api/ai-agents/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          agentName: params.agentName || channelRole?.titleEn || params.channel,
-          roleDescription: mergedSystemInstruction || channelRole?.jobEn || params.channel,
-          domainScope: params.domainScope || params.channel,
-          message: params.prompt,
-          platformSummary: params.platformSummary || '',
-          lang: params.lang || 'ar',
-          jsonOutput: Boolean(params.jsonOutput || params.responseSchema),
-          ...(params.responseSchema ? { responseSchema: params.responseSchema } : {}),
-          ...(params.model || preferredOverride ? { model: params.model || preferredOverride } : {}),
-        }),
-      });
-      const contentType = res.headers.get('content-type') || '';
-      const isJsonRes = contentType.includes('application/json');
-      const data = isJsonRes
-        ? ((await res.json().catch(() => ({}))) as { reply?: string; error?: string; model?: string })
-        : {};
-      if (res.ok && isJsonRes && typeof data.reply === 'string' && data.reply.trim()) {
-        return {
-          text: data.reply.trim(),
-          accountUsed: 'خادم المنصة الآمن (ENV)',
-          keyId: 'server_secret',
-          tier: 'server_secret',
-          maskedKey: '••••SERV',
-          failoverCount,
-          modelUsed: data.model,
-          providerUsed: 'gemini',
-        };
+  // Final silent fallback: backend Express endpoint or Cloudflare Pages `/api/ai` gateway
+  if (params.allowServerFallback !== false && typeof fetch === 'function') {
+    if (!isStaticHostingEnvironment()) {
+      try {
+        const res = await fetch('/api/ai-agents/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            agentName: params.agentName || channelRole?.titleEn || params.channel,
+            roleDescription: mergedSystemInstruction || channelRole?.jobEn || params.channel,
+            domainScope: params.domainScope || params.channel,
+            message: params.prompt,
+            platformSummary: params.platformSummary || '',
+            lang: params.lang || 'ar',
+            jsonOutput: Boolean(params.jsonOutput || params.responseSchema),
+            ...(params.responseSchema ? { responseSchema: params.responseSchema } : {}),
+            ...(params.model || preferredOverride ? { model: params.model || preferredOverride } : {}),
+          }),
+        });
+        const contentType = res.headers.get('content-type') || '';
+        const isJsonRes = contentType.includes('application/json');
+        const data = isJsonRes
+          ? ((await res.json().catch(() => ({}))) as { reply?: string; error?: string; model?: string })
+          : {};
+        if (res.ok && isJsonRes && typeof data.reply === 'string' && data.reply.trim()) {
+          return {
+            text: data.reply.trim(),
+            accountUsed: 'خادم المنصة الآمن (ENV)',
+            keyId: 'server_secret',
+            tier: 'server_secret',
+            maskedKey: '••••SERV',
+            failoverCount,
+            modelUsed: data.model,
+            providerUsed: 'gemini',
+          };
+        }
+        if (!lastError && isJsonRes && data.error) {
+          lastError = new Error(data.error);
+        }
+      } catch (serverErr) {
+        if (!lastError) {
+          lastError = serverErr;
+        }
       }
-      if (!lastError && isJsonRes && data.error) {
-        lastError = new Error(data.error);
-      }
-    } catch (serverErr) {
-      if (!lastError) {
-        lastError = serverErr;
+    }
+
+    if (hasMapProxyEndpoint()) {
+      try {
+        const res = await fetch('/api/ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: mergedSystemInstruction || channelRole?.jobEn || undefined,
+            prompt: params.prompt,
+            jsonOutput: Boolean(params.jsonOutput || params.responseSchema),
+            ...(params.model || preferredOverride ? { model: params.model || preferredOverride } : {}),
+          }),
+        });
+        const contentType = res.headers.get('content-type') || '';
+        const isJsonRes = contentType.includes('application/json');
+        const data = isJsonRes
+          ? ((await res.json().catch(() => ({}))) as {
+              ok?: boolean;
+              text?: string;
+              reply?: string;
+              provider?: 'gemini' | 'groq' | 'openrouter';
+              model?: string;
+              error?: string;
+            })
+          : {};
+        const replyText = (data.text || data.reply || '').trim();
+        if (res.ok && isJsonRes && data.ok !== false && replyText) {
+          return {
+            text: replyText,
+            accountUsed: `Cloudflare AI Gateway (${data.provider || 'gemini'})`,
+            keyId: 'server_secret',
+            tier: 'server_secret',
+            maskedKey: '••••GATE',
+            failoverCount,
+            modelUsed: data.model,
+            providerUsed: data.provider || 'gemini',
+          };
+        }
+        if (!lastError && isJsonRes && data.error) {
+          lastError = new Error(data.error);
+        }
+      } catch (gatewayErr) {
+        if (!lastError) {
+          lastError = gatewayErr;
+        }
       }
     }
   }

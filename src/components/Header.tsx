@@ -111,7 +111,7 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <MapIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 <span className="uppercase">{terrain.name}</span>
-                <span className="text-[9px] opacity-75 hidden lg:inline">
+                <span dir="ltr" className="text-[9px] opacity-75 hidden lg:inline">
                   ({terrain.worldSize === 4096 ? '4.1k' : '12.8k'})
                 </span>
               </button>

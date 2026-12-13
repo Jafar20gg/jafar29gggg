@@ -883,9 +883,9 @@ export default function App() {
   const activeExploreMapRef = useRef(activeExploreMap);
   activeExploreMapRef.current = activeExploreMap;
 
-  // Background 6-hour Autonomous AI Director sweep when signed-in owner is online
+  // Background 24/7 Autonomous AI Director sweep when signed-in owner is online
   useEffect(() => {
-    if (!user || !isOwnerAdminEmail(user.email)) return;
+    if (!isOwner) return;
     if (mergedGames.length === 0) return;
     let cancelled = false;
 
@@ -924,14 +924,14 @@ export default function App() {
       });
     };
 
-    const initialTimer = setTimeout(triggerSweep, 2800);
+    const initialTimer = setTimeout(triggerSweep, 2200);
     const intervalTimer = setInterval(triggerSweep, 6 * 60 * 60 * 1000);
     return () => {
       cancelled = true;
       clearTimeout(initialTimer);
       clearInterval(intervalTimer);
     };
-  }, [user?.uid, user?.email, activeGame.id]);
+  }, [isOwner, user?.uid, user?.email, activeGame.id]);
 
   // Clear explore markers list when leaving or switching explore map
   useEffect(() => {
