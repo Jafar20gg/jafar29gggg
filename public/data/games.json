@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "gameOrder": [
-    "gta6",
     "arma_reforger",
+    "gta6",
     "elden_ring",
     "cyberpunk2077",
     "rdr2",
@@ -11,12 +11,12 @@
     "zelda_totk",
     "dayz",
     "starfield",
-    "skyrim",
     "ghost_of_tsushima",
-    "gta_sa",
     "rust",
-    "minecraft",
-    "assassins_creed"
+    "assassins_creed",
+    "skyrim",
+    "gta_sa",
+    "minecraft"
   ],
   "games": [
     {
@@ -108,9 +108,12 @@
           "name": "Leonida",
           "nameAr": "ليونيدا",
           "dataFile": "./data/maps/gta6_leonida.json",
-          "sourceType": "iframe_embed",
-          "imageUrl": "https://atlas-gamenews.pages.dev/",
-          "sourceUrl": "https://atlas-gamenews.pages.dev/",
+          "dataFiles": [
+            "./data/maps/gta6_leonida.json"
+          ],
+          "sourceType": "image_url",
+          "imageUrl": "./assets/leonida_map_web.jpg",
+          "sourceUrl": "./assets/leonida_map_web.jpg",
           "backupSources": [
             {
               "sourceType": "image_url",
@@ -131,16 +134,20 @@
               "sourceType": "image_url",
               "sourceUrl": "./assets/leonida_map_web.jpg",
               "label": "Leonida"
+            },
+            {
+              "sourceType": "image_url",
+              "sourceUrl": "https://atlas-gamenews.pages.dev/",
+              "label": "Leonida"
             }
           ],
-          "coordWidth": 8000,
-          "coordHeight": 8000,
-          "minZoom": -3,
-          "maxNativeZoom": 5,
-          "maxZoom": 7,
-          "tileSize": 256,
-          "description": "",
-          "descriptionAr": ""
+          "coordWidth": 5775,
+          "coordHeight": 7900,
+          "minZoom": -4,
+          "maxNativeZoom": 2,
+          "maxZoom": 3,
+          "description": "Interactive exploration map covering Vice City, Leonida Keys, Grassrivers, Port Gellhorn, Ambrosia & Mount Kalaga.",
+          "descriptionAr": "خريطة استكشاف تفاعلية تشمل فايس سيتي، جزر ليونيدا كيز، جراس ريفرز، بورت جيلهورن، أمبروزيا، وجبل كالاغا."
         }
       ]
     },
@@ -1647,5 +1654,16 @@
       ]
     }
   ],
+  "adsConfig": {
+    "enabled": false,
+    "mode": "banner",
+    "placement": "bottom_strip",
+    "title": "",
+    "imageUrl": "",
+    "linkUrl": "",
+    "adClient": "",
+    "adSlot": "",
+    "ads": []
+  },
   "ads": []
 }
