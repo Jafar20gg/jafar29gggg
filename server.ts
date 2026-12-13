@@ -10,6 +10,7 @@ import { handleMediaWikiProxyRequest } from './functions/api/mediawiki.ts';
 import {
   GEMINI_OFFICIAL_MODEL_CHAIN,
   GEMINI_RESCUE_MODEL_CHAIN,
+  sanitizeServerSecretKey,
   ServerGeminiError,
   type ServerGeminiContentTurn,
   generateServerGeminiContent,
@@ -471,10 +472,18 @@ async function startServer() {
   });
 
   app.get('/api/ai-agents/status', (_req: Request, res: Response) => {
-    const configured = Boolean(process.env.GEMINI_API_KEY?.trim());
+    const geminiConfigured = Boolean(sanitizeServerSecretKey(process.env.GEMINI_API_KEY));
+    const groqConfigured = Boolean(sanitizeServerSecretKey(process.env.GROQ_API_KEY));
+    const openRouterConfigured = Boolean(sanitizeServerSecretKey(process.env.OPENROUTER_API_KEY));
+    const configured = geminiConfigured || groqConfigured || openRouterConfigured;
     res.json({
       available: true,
       serverKeyConfigured: configured,
+      providers: {
+        gemini: geminiConfigured,
+        groq: groqConfigured,
+        openrouter: openRouterConfigured,
+      },
       primaryModel: PRIMARY_MODEL_ID,
       backupModels: SERVER_BACKUP_MODEL_IDS,
     });
@@ -516,9 +525,6 @@ async function startServer() {
               500,
               'GEMINI_ERROR',
             );
-      if (geminiErr.diagnostics.length > 0) {
-        console.warn('[api/gemini/generate] failed:', geminiErr.diagnostics.join(' | '));
-      }
       res.status(geminiErr.status).json({
         error: geminiErr.message,
         code: geminiErr.code,
@@ -636,6 +642,67 @@ async function startServer() {
       },
     ];
 
+    const hasValidGeminiKey = Boolean(
+      sanitizeServerSecretKey(typeof body.apiKey === 'string' ? body.apiKey : undefined) ||
+        sanitizeServerSecretKey(process.env.GEMINI_API_KEY),
+    );
+    const hasBackupGatewayKey = Boolean(
+      sanitizeServerSecretKey(process.env.GROQ_API_KEY) ||
+        sanitizeServerSecretKey(process.env.OPENROUTER_API_KEY),
+    );
+
+    if (!hasValidGeminiKey && !hasBackupGatewayKey) {
+      res.status(503).json({
+        error:
+          lang === 'ar'
+            ? 'مفتاح GEMINI_API_KEY غير مضبوط في إعدادات الخادم (Secrets).'
+            : 'GEMINI_API_KEY is not configured in server Secrets.',
+        code: 'MISSING_SERVER_KEY',
+      });
+      return;
+    }
+
+    const tryBackupGateway = async (): Promise<{ reply: string; model: string } | null> => {
+      if (!hasBackupGatewayKey) return null;
+      const gwReq = new globalThis.Request(`http://${HOST}:${PORT}/api/ai`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction,
+          messages: contents.map((turn) => ({
+            role: turn.role === 'model' ? 'assistant' : 'user',
+            content: turn.parts.map((p) => p.text).join('\n'),
+          })),
+          jsonOutput: Boolean(body.jsonOutput || body.responseSchema),
+        }),
+      });
+      const gwRes = await handleAiGatewayRequest(gwReq, process.env);
+      if (!gwRes.ok) return null;
+      const gwJson = (await gwRes.json().catch(() => null)) as {
+        ok?: boolean;
+        text?: string;
+        reply?: string;
+        model?: string;
+      } | null;
+      const replyText = (gwJson?.text || gwJson?.reply || '').trim();
+      if (gwJson?.ok && replyText) {
+        return { reply: replyText, model: gwJson.model || 'gateway' };
+      }
+      return null;
+    };
+
+    if (!hasValidGeminiKey && hasBackupGatewayKey) {
+      const gwFallback = await tryBackupGateway();
+      if (gwFallback) {
+        res.json({
+          reply: gwFallback.reply,
+          model: gwFallback.model,
+          durationMs: Date.now() - startedAt,
+        });
+        return;
+      }
+    }
+
     try {
       const result = await generateServerGeminiContent({
         apiKey: typeof body.apiKey === 'string' ? body.apiKey : undefined,
@@ -655,6 +722,17 @@ async function startServer() {
         durationMs: Date.now() - startedAt,
       });
     } catch (error) {
+      if (!body.apiKey && hasBackupGatewayKey) {
+        const gwFallback = await tryBackupGateway();
+        if (gwFallback) {
+          res.json({
+            reply: gwFallback.reply,
+            model: gwFallback.model,
+            durationMs: Date.now() - startedAt,
+          });
+          return;
+        }
+      }
       const geminiErr =
         error instanceof ServerGeminiError
           ? error
@@ -663,9 +741,6 @@ async function startServer() {
               500,
               'GEMINI_ERROR',
             );
-      if (geminiErr.diagnostics.length > 0) {
-        console.warn('[ai-agents/chat] failed attempts:', geminiErr.diagnostics.join(' | '));
-      }
       res.status(geminiErr.status).json({
         error: geminiErr.message,
         code: geminiErr.code,

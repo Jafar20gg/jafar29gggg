@@ -280,4 +280,9 @@ async function testConnection(): Promise<void> {
   }
 }
 
-void testConnection();
+const isVitestUnitTest =
+  typeof process !== 'undefined' && Boolean(process.env?.VITEST);
+
+if (!isVitestUnitTest) {
+  void testConnection();
+}

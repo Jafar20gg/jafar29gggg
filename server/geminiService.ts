@@ -30,6 +30,22 @@ const MODEL_SWITCH_DELAY_MS = 200;
 const modelCooldownUntil = new Map<string, number>();
 let lastHealthyModel: string | null = null;
 
+export function sanitizeServerSecretKey(raw?: string | null): string {
+  const clean = typeof raw === 'string' ? raw.trim() : '';
+  if (clean.length < 10) return '';
+  if (
+    clean.startsWith('__') ||
+    clean.startsWith('MY_') ||
+    clean.startsWith('YOUR_') ||
+    clean.startsWith('PLACEHOLDER') ||
+    clean === 'undefined' ||
+    clean === 'null'
+  ) {
+    return '';
+  }
+  return clean;
+}
+
 export function normalizeServerGeminiModelId(model?: string): string {
   const clean = (model || '').trim();
   if (!clean || clean === 'auto' || DEPRECATED_OR_EXPERIMENTAL_MODELS.has(clean)) {
@@ -66,8 +82,10 @@ function markModelHealthy(model: string): void {
 }
 
 export function createServerGeminiClient(apiKeyOverride?: string): GoogleGenAI | null {
-  const apiKey = (apiKeyOverride || process.env.GEMINI_API_KEY || '').trim();
-  if (apiKey.length < 10) return null;
+  const apiKey =
+    sanitizeServerSecretKey(apiKeyOverride) ||
+    sanitizeServerSecretKey(process.env.GEMINI_API_KEY);
+  if (!apiKey) return null;
   return new GoogleGenAI({
     apiKey,
     httpOptions: {

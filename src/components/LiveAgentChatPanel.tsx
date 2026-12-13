@@ -23,6 +23,10 @@ import {
   type LiveChatSender,
 } from '../services/liveAgentChatService';
 import type { AutonomousSiteProbeReport } from '../services/siteProbeService';
+import {
+  hasAnyConfiguredAiKey,
+  probeServerAiConfigured,
+} from '../services/aiAutopilotService';
 import type { MeetingSeedInput } from './AgentMeetingRoomPanel';
 import type { StrictAgentChannel } from '../services/strictIsolatedAgentHub';
 
@@ -114,19 +118,37 @@ export const LiveAgentChatPanel: React.FC<LiveAgentChatPanelProps> = ({
     }
   };
 
-  // Auto-run once on open if empty or initialProbeReport was handed off from Smart Probe
+  // Auto-run once on open if empty or initialProbeReport was handed off from Smart Probe (only when AI is configured)
   useEffect(() => {
+    let cancelled = false;
+    const maybeStart = async (probeOverride?: AutonomousSiteProbeReport) => {
+      if (!hasAnyConfiguredAiKey()) {
+        const ready = await probeServerAiConfigured();
+        if (cancelled || !ready) return;
+      }
+      if (!cancelled && !running) {
+        void handleStartRound(undefined, probeOverride);
+      }
+    };
+
     if (initialProbeReport && !running) {
-      void handleStartRound(undefined, initialProbeReport);
-      return;
+      void maybeStart(initialProbeReport);
+      return () => {
+        cancelled = true;
+      };
     }
     if (autoLoop24x7 && messages.length === 0 && !running && games.length > 0) {
       const bootTimer = window.setTimeout(() => {
-        void handleStartRound();
+        void maybeStart();
       }, 600);
-      return () => window.clearTimeout(bootTimer);
+      return () => {
+        cancelled = true;
+        window.clearTimeout(bootTimer);
+      };
     }
-    return undefined;
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialProbeReport?.id]);
 
@@ -134,9 +156,14 @@ export const LiveAgentChatPanel: React.FC<LiveAgentChatPanelProps> = ({
   useEffect(() => {
     if (!autoLoop24x7) return;
     const timer = window.setInterval(() => {
-      if (!running) {
+      if (running) return;
+      void (async () => {
+        if (!hasAnyConfiguredAiKey()) {
+          const ready = await probeServerAiConfigured();
+          if (!ready) return;
+        }
         void handleStartRound();
-      }
+      })();
     }, AUTO_CYCLE_INTERVAL_MS);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps

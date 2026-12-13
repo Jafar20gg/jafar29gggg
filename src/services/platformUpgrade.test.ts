@@ -3,6 +3,7 @@ import { handleAiGatewayRequest } from '../../functions/api/ai';
 import { handleRawgProxyRequest } from '../../functions/api/rawg';
 import { handleMediaWikiProxyRequest } from '../../functions/api/mediawiki';
 import { handleEdgeAdminAuthRequest } from '../../functions/api/admin-auth/[[path]]';
+import { sanitizeServerSecretKey } from '../../server/geminiService';
 import { OPENROUTER_FREE_MODELS } from './fallbackProviderService';
 import { callSingleKeyByProvider } from './aiProviderRouter';
 import {
@@ -294,5 +295,20 @@ describe('Platform Upgrade: AI Gateway, Proxies, Supervisor Auto-Approval & UI G
 
   it('Arabic platform grammar uses لعبة جاهزة للاستكشاف', () => {
     expect(getPlatformText('ar').gamesReadySuffix).toBe('لعبة جاهزة للاستكشاف');
+  });
+
+  it('rejects placeholder AI secrets (__AI..., MY_...) in server and gateway checks', async () => {
+    expect(sanitizeServerSecretKey('__AI_STUDIO_PLACEHOLDER_KEY_1234567890')).toBe('');
+    expect(sanitizeServerSecretKey('MY_GEMINI_API_KEY')).toBe('');
+    expect(sanitizeServerSecretKey('AIzaSyValidTestKey1234567890')).toBe('AIzaSyValidTestKey1234567890');
+
+    const res = await handleAiGatewayRequest(
+      new Request('https://atlas-gamenews.pages.dev/api/ai', { method: 'GET' }),
+      { GEMINI_API_KEY: '__AI_STUDIO_PLACEHOLDER_KEY_1234567890' },
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { serverKeyConfigured: boolean; providers: { gemini: boolean } };
+    expect(json.serverKeyConfigured).toBe(false);
+    expect(json.providers.gemini).toBe(false);
   });
 });

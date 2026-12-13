@@ -62,12 +62,24 @@ function corsHeaders(request: Request): Record<string, string> {
   };
 }
 
+function isPlaceholderSecret(val: string): boolean {
+  return (
+    val.length < 10 ||
+    val.startsWith('__') ||
+    val.startsWith('MY_') ||
+    val.startsWith('YOUR_') ||
+    val.startsWith('PLACEHOLDER') ||
+    val === 'undefined' ||
+    val === 'null'
+  );
+}
+
 function readSecret(env: AiGatewayEnv | undefined, key: string): string {
   const fromEnv = env && typeof env[key] === 'string' ? (env[key] as string).trim() : '';
-  if (fromEnv && !fromEnv.startsWith('MY_')) return fromEnv;
+  if (fromEnv && !isPlaceholderSecret(fromEnv)) return fromEnv;
   if (typeof process !== 'undefined' && process.env) {
     const fromProcess = (process.env[key] || '').trim();
-    if (fromProcess && !fromProcess.startsWith('MY_')) return fromProcess;
+    if (fromProcess && !isPlaceholderSecret(fromProcess)) return fromProcess;
   }
   return '';
 }
