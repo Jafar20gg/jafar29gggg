@@ -1,0 +1,309 @@
+{
+  "version": 8,
+  "name": "Open GTA 6 Day Atlas",
+  "metadata": {
+    "theme": "day",
+    "attribution": "Open GTA 6 Map · CC BY 4.0",
+    "initialView": {
+      "zoom": -0.39,
+      "x": 403.8,
+      "y": 496.1
+    }
+  },
+  "center": [-27.2548828125, 22.589668743103914],
+  "zoom": 3.61,
+  "sources": {
+    "land": {
+      "type": "geojson",
+      "data": { "type": "FeatureCollection", "features": [] }
+    },
+    "surface": {
+      "type": "geojson",
+      "data": { "type": "FeatureCollection", "features": [] }
+    },
+    "rails": {
+      "type": "geojson",
+      "data": { "type": "FeatureCollection", "features": [] }
+    },
+    "roads": {
+      "type": "geojson",
+      "data": { "type": "FeatureCollection", "features": [] }
+    },
+    "districts": {
+      "type": "geojson",
+      "promoteId": "name",
+      "data": { "type": "FeatureCollection", "features": [] }
+    },
+    "locations": {
+      "type": "geojson",
+      "cluster": true,
+      "clusterMaxZoom": 8,
+      "clusterRadius": 44,
+      "data": { "type": "FeatureCollection", "features": [] }
+    }
+  },
+  "layers": [
+    {
+      "id": "ocean-bg",
+      "type": "background",
+      "paint": {
+        "background-color": "#6fb3d2"
+      }
+    },
+    {
+      "id": "surface-shallow",
+      "type": "fill",
+      "source": "surface",
+      "filter": ["==", ["get", "layer"], "shallow"],
+      "paint": {
+        "fill-color": "#91cde2",
+        "fill-opacity": 0.94
+      }
+    },
+    {
+      "id": "land-fill",
+      "type": "fill",
+      "source": "land",
+      "paint": {
+        "fill-color": "#ebe4d1",
+        "fill-outline-color": "#cbbda2"
+      }
+    },
+    {
+      "id": "surface-sand",
+      "type": "fill",
+      "source": "surface",
+      "filter": ["==", ["get", "layer"], "sand"],
+      "paint": {
+        "fill-color": "#f3e7c3",
+        "fill-opacity": 0.96
+      }
+    },
+    {
+      "id": "surface-park",
+      "type": "fill",
+      "source": "surface",
+      "filter": ["==", ["get", "layer"], "park"],
+      "paint": {
+        "fill-color": "#b7d9a8",
+        "fill-opacity": 0.92
+      }
+    },
+    {
+      "id": "surface-urban",
+      "type": "fill",
+      "source": "surface",
+      "filter": ["==", ["get", "layer"], "urban"],
+      "paint": {
+        "fill-color": "#ded8cb",
+        "fill-opacity": 0.95
+      }
+    },
+    {
+      "id": "surface-paved",
+      "type": "fill",
+      "source": "surface",
+      "filter": ["==", ["get", "layer"], "paved"],
+      "paint": {
+        "fill-color": "#cfcbc2",
+        "fill-opacity": 0.95
+      }
+    },
+    {
+      "id": "surface-building",
+      "type": "fill",
+      "source": "surface",
+      "minzoom": 4.5,
+      "filter": ["==", ["get", "layer"], "building"],
+      "paint": {
+        "fill-color": "#bfb9ae",
+        "fill-outline-color": "#a8a298",
+        "fill-opacity": 0.92
+      }
+    },
+    {
+      "id": "rails-line",
+      "type": "line",
+      "source": "rails",
+      "minzoom": 4,
+      "paint": {
+        "line-color": "#78716c",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.8, 8, 2.2],
+        "line-dasharray": [3, 2],
+        "line-opacity": 0.85
+      }
+    },
+    {
+      "id": "roads-street",
+      "type": "line",
+      "source": "roads",
+      "minzoom": 5.2,
+      "filter": ["==", ["get", "kind"], "street"],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#ffffff",
+        "line-opacity": 0.8,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 5.2, 0.6, 8, 2.2, 11, 5]
+      }
+    },
+    {
+      "id": "roads-minor",
+      "type": "line",
+      "source": "roads",
+      "minzoom": 4,
+      "filter": ["==", ["get", "kind"], "minor"],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#fafaf9",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.7, 7, 2.2, 11, 5.5]
+      }
+    },
+    {
+      "id": "roads-main",
+      "type": "line",
+      "source": "roads",
+      "filter": ["==", ["get", "kind"], "main"],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#fde68a",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1, 6, 2.8, 10, 6.5]
+      }
+    },
+    {
+      "id": "roads-highway-casing",
+      "type": "line",
+      "source": "roads",
+      "filter": ["==", ["get", "kind"], "highway"],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#b45309",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 3, 2.6, 6, 5, 10, 9.5]
+      }
+    },
+    {
+      "id": "roads-highway",
+      "type": "line",
+      "source": "roads",
+      "filter": ["==", ["get", "kind"], "highway"],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#fbbf24",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1.5, 6, 3.2, 10, 6.5]
+      }
+    },
+    {
+      "id": "district-fill",
+      "type": "fill",
+      "source": "districts",
+      "paint": {
+        "fill-color": "#0f172a",
+        "fill-opacity": 0.04
+      }
+    },
+    {
+      "id": "district-line",
+      "type": "line",
+      "source": "districts",
+      "paint": {
+        "line-color": "#b45309",
+        "line-width": 1.6,
+        "line-dasharray": [4, 3],
+        "line-opacity": 0.65
+      }
+    },
+    {
+      "id": "locations-clusters",
+      "type": "circle",
+      "source": "locations",
+      "filter": ["has", "point_count"],
+      "paint": {
+        "circle-color": [
+          "step",
+          ["get", "point_count"],
+          "#0284c7",
+          30,
+          "#d97706",
+          150,
+          "#7e22ce"
+        ],
+        "circle-radius": [
+          "step",
+          ["get", "point_count"],
+          15,
+          30,
+          19,
+          150,
+          24
+        ],
+        "circle-stroke-width": 2,
+        "circle-stroke-color": "#ffffff",
+        "circle-opacity": 0.92
+      }
+    },
+    {
+      "id": "locations-unclustered-glow",
+      "type": "circle",
+      "source": "locations",
+      "filter": ["all", ["!", ["has", "point_count"]], ["==", ["get", "isSecret"], 1]],
+      "paint": {
+        "circle-color": "#16a34a",
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 7, 7, 11, 10, 14],
+        "circle-opacity": 0.22
+      }
+    },
+    {
+      "id": "locations-unclustered",
+      "type": "circle",
+      "source": "locations",
+      "filter": ["!", ["has", "point_count"]],
+      "paint": {
+        "circle-color": ["coalesce", ["get", "color"], "#d97706"],
+        "circle-radius": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          3,
+          ["case", ["==", ["get", "isSecret"], 1], 4.5, 3.5],
+          7,
+          ["case", ["==", ["get", "isSecret"], 1], 6.5, 5],
+          10,
+          ["case", ["==", ["get", "isSecret"], 1], 8, 6.8]
+        ],
+        "circle-stroke-width": [
+          "case",
+          ["==", ["get", "isSecret"], 1],
+          2,
+          1.25
+        ],
+        "circle-stroke-color": "#ffffff"
+      }
+    },
+    {
+      "id": "locations-selected-ring",
+      "type": "circle",
+      "source": "locations",
+      "filter": ["==", ["get", "id"], "__none__"],
+      "paint": {
+        "circle-color": "transparent",
+        "circle-radius": 13,
+        "circle-stroke-width": 3,
+        "circle-stroke-color": "#0f172a"
+      }
+    }
+  ]
+}

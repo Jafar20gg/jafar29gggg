@@ -801,7 +801,11 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           );
           if (cancelled) return;
 
-          if (bestSource && bestSource.sourceType !== 'iframe_embed') {
+          if (
+            bestSource &&
+            bestSource.sourceType !== 'iframe_embed' &&
+            bestSource.sourceType !== 'maplibre_vector'
+          ) {
             chosenSource = {
               sourceType: bestSource.sourceType,
               sourceUrl: bestSource.sourceUrl,
@@ -811,8 +815,14 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
             );
             candidateStartIndex = matchedIdx >= 0 ? matchedIdx : 0;
           } else {
-            const firstDirect = orderedCandidates.find((c) => c.sourceType !== 'iframe_embed');
-            if (firstDirect && firstDirect.sourceType !== 'iframe_embed') {
+            const firstDirect = orderedCandidates.find(
+              (c) => c.sourceType !== 'iframe_embed' && c.sourceType !== 'maplibre_vector',
+            );
+            if (
+              firstDirect &&
+              firstDirect.sourceType !== 'iframe_embed' &&
+              firstDirect.sourceType !== 'maplibre_vector'
+            ) {
               chosenSource = {
                 sourceType: firstDirect.sourceType,
                 sourceUrl: firstDirect.resolvedUrl,
@@ -876,6 +886,9 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           clearStallWatchdog();
           while (remainingQueue.length > 0) {
             const nextCand = remainingQueue.shift()!;
+            if (nextCand.sourceType === 'maplibre_vector') {
+              continue;
+            }
             if (nextCand.sourceType === 'iframe_embed') {
               if (onEscalateToEmbed) {
                 emitCircuitFailover({

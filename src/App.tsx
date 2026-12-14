@@ -142,6 +142,7 @@ import { AdminModalTab, PlatformAdminModal } from './components/PlatformAdminMod
 import { ArmaReforgerWorkspace } from './components/ArmaReforgerWorkspace';
 import { CommunityExploreMap, ExploreFocusRequest } from './components/CommunityExploreMap';
 import { IframeMapWorkspace } from './components/IframeMapWorkspace';
+import { OpenGta6MapLibreWorkspace } from './components/OpenGta6MapLibreWorkspace';
 import { SpatialQuickDock } from './components/SpatialQuickDock';
 import {
   getDefaultSameGameMapAsset,
@@ -881,6 +882,18 @@ export default function App() {
     );
     const escalatedEmbed = activeExploreMapKey ? escalatedEmbedByMapKey[activeExploreMapKey] : '';
 
+    if (
+      activeExploreMap.sourceType === 'maplibre_vector' ||
+      activeExploreMap.gameId === 'gta6'
+    ) {
+      return {
+        ...activeExploreMap,
+        sourceType: 'maplibre_vector',
+        sourceUrl: activeExploreMap.sourceUrl || './data/gta6/style-night.json',
+        backupSources: nonIframeBackups,
+      };
+    }
+
     if (escalatedEmbed && !bypassed && !isBlockedExternalEmbedSite(escalatedEmbed)) {
       return {
         ...activeExploreMap,
@@ -1147,6 +1160,7 @@ export default function App() {
       if (activeGame.mode === 'tactical_fcs') {
         setArmaFocusRequest({ x: item.x, z: item.z, seq });
       } else {
+        setPortalTab('maps');
         setExploreFocusRequest({
           markerId: item.kind === 'community_marker' ? item.id : undefined,
           x: item.x,
@@ -1790,9 +1804,40 @@ export default function App() {
                   }}
                 />
               ) : activeExploreMap && resolvedExploreMapConfig ? (
-                resolvedExploreMapConfig.sourceType === 'iframe_embed' &&
-                !isBlockedExternalEmbedSite(resolvedExploreMapConfig.sourceUrl || '') &&
-                !iframeBypassedByMapKey[activeExploreMapKey] ? (
+                resolvedExploreMapConfig.sourceType === 'maplibre_vector' ||
+                activeGame.id === 'gta6' ? (
+                  <OpenGta6MapLibreWorkspace
+                    key={`maplibre:${activeExploreMapKey}:${exploreRefreshNonce}`}
+                    mapConfig={resolvedExploreMapConfig}
+                    lang={uiLang}
+                    user={user}
+                    onRequestSignIn={handleSignIn}
+                    focusRequest={exploreFocusRequest}
+                    onMarkersChange={setActiveExploreMarkers}
+                    activeGame={activeGame}
+                    themeTokens={activeTheme}
+                    exploreUi={activeExploreUi}
+                    onUpdateExploreUi={handleUpdateExploreUi}
+                    onQuickShowAll={handleExploreQuickShowAll}
+                    onQuickMapOnly={handleExploreQuickMapOnly}
+                    onQuickRestoreDefault={handleExploreQuickRestoreDefault}
+                    onSelectPlatformLang={handleSelectLang}
+                    hasPortalTabs={!focusMode}
+                    onViewportChange={({ centerX, centerZ, zoom }) => {
+                      syncSessionToUrl({
+                        inWorkspace: !showLanding,
+                        gameId: activeGame.id,
+                        mapId: resolvedExploreMapConfig.mapId,
+                        tab: portalTab,
+                        centerX,
+                        centerZ,
+                        zoom,
+                      });
+                    }}
+                  />
+                ) : resolvedExploreMapConfig.sourceType === 'iframe_embed' &&
+                  !isBlockedExternalEmbedSite(resolvedExploreMapConfig.sourceUrl || '') &&
+                  !iframeBypassedByMapKey[activeExploreMapKey] ? (
                   <IframeMapWorkspace
                     key={`iframe:${activeExploreMapKey}:${exploreRefreshNonce}`}
                     mapConfig={resolvedExploreMapConfig}
@@ -1852,7 +1897,13 @@ export default function App() {
                     globalAppConfig={globalAppConfig}
                     isOwner={isOwner}
                     onEscalateToEmbed={(embedUrl) => {
-                      if (!activeExploreMapKey || isBlockedExternalEmbedSite(embedUrl)) return;
+                      if (
+                        !activeExploreMapKey ||
+                        activeGame.id === 'gta6' ||
+                        isBlockedExternalEmbedSite(embedUrl)
+                      ) {
+                        return;
+                      }
                       setEscalatedEmbedByMapKey((prev) => ({
                         ...prev,
                         [activeExploreMapKey]: embedUrl,

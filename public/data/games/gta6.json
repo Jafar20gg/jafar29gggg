@@ -11,25 +11,27 @@
   },
   "mapSources": [
     {
-      "id": "open-gta6-live",
-      "type": "iframe_embed",
-      "url": "https://fbritoferreira.github.io/gta6/?embed=1&view=-0.39/403.8/496.1",
+      "id": "open-gta6-night",
+      "type": "maplibre_vector",
+      "url": "./data/gta6/style-night.json",
       "attribution": "Open GTA 6 Map · CC BY 4.0",
+      "localFeeds": {
+        "categories": "./data/gta6/categories.json",
+        "districts": "./data/gta6/districts.json",
+        "locations": "./data/gta6/locations.json",
+        "places": "./data/gta6/places.json"
+      },
       "corsFeeds": {
         "categories": "https://fbritoferreira.github.io/gta6/data/categories.json",
         "districts": "https://fbritoferreira.github.io/gta6/data/districts.json",
-        "locations": "https://fbritoferreira.github.io/gta6/data/locations.json"
+        "locations": "https://fbritoferreira.github.io/gta6/data/locations.json",
+        "places": "https://fbritoferreira.github.io/gta6/data/places.json"
       }
     },
     {
-      "id": "open-gta6-full",
-      "type": "iframe_embed",
-      "url": "https://fbritoferreira.github.io/gta6/?embed=1&view=0/500/500"
-    },
-    {
-      "id": "open-gta6-root",
-      "type": "iframe_embed",
-      "url": "https://fbritoferreira.github.io/gta6/"
+      "id": "open-gta6-day",
+      "type": "maplibre_vector",
+      "url": "./data/gta6/style-day.json"
     }
   ],
   "secretDataFeeds": [

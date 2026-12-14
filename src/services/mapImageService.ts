@@ -604,7 +604,9 @@ export function sanitizeBackupSources(rawList: unknown, gameId?: string): MapBac
     if (!item || typeof item !== 'object') continue;
     const candidate = item as Partial<MapBackupSource>;
     const kind: MapBackupSourceType =
-      candidate.sourceType === 'xyz_tiles' || candidate.sourceType === 'iframe_embed'
+      candidate.sourceType === 'xyz_tiles' ||
+      candidate.sourceType === 'iframe_embed' ||
+      candidate.sourceType === 'maplibre_vector'
         ? candidate.sourceType
         : 'image_url';
     const rawUrl = typeof candidate.sourceUrl === 'string' ? candidate.sourceUrl.trim() : '';
@@ -1053,6 +1055,60 @@ export async function probeAndVerifyMapSource(params: {
     };
   }
 
+  if (sourceType === 'maplibre_vector') {
+    const resolvedStyleUrl = resolveUrl(normalized);
+    if (typeof fetch !== 'function') {
+      return {
+        ok: true,
+        normalizedType: sourceType,
+        normalizedUrl: normalized,
+        usedProxy: false,
+        reasonAr: 'مسار خريطة MapLibre المتجهية صالح.',
+        reasonEn: 'MapLibre vector style path is valid.',
+      };
+    }
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch(resolvedStyleUrl, {
+        method: 'GET',
+        cache: 'no-cache',
+        ...(ctrl ? { signal: ctrl.signal } : {}),
+      });
+      if (!res.ok) {
+        return {
+          ok: false,
+          normalizedType: sourceType,
+          normalizedUrl: '',
+          usedProxy: false,
+          reasonAr: `تعذر تحميل نمط MapLibre (${res.status}).`,
+          reasonEn: `MapLibre style fetch failed (HTTP ${res.status}).`,
+        };
+      }
+      const parsed = (await res.json()) as { version?: number; layers?: unknown[] };
+      const validStyle = parsed?.version === 8 && Array.isArray(parsed?.layers) && parsed.layers.length > 0;
+      return {
+        ok: validStyle,
+        normalizedType: sourceType,
+        normalizedUrl: validStyle ? normalized : '',
+        usedProxy: false,
+        reasonAr: validStyle ? 'خريطة MapLibre المتجهية جاهزة.' : 'ملف نمط MapLibre غير مكتمل.',
+        reasonEn: validStyle ? 'MapLibre vector style verified.' : 'Invalid MapLibre style JSON.',
+      };
+    } catch {
+      return {
+        ok: false,
+        normalizedType: sourceType,
+        normalizedUrl: '',
+        usedProxy: false,
+        reasonAr: 'تعذر الوصول إلى نمط خريطة MapLibre.',
+        reasonEn: 'Failed to reach MapLibre style JSON.',
+      };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   if (sourceType === 'iframe_embed') {
     const ok = await probeIframeSource(normalized, timeoutMs);
     if (!ok) {
@@ -1228,6 +1284,14 @@ export async function resolveBestMapSourceWithFallback(
     probeCandidate: async (cand) => {
       if (cand.sourceType === 'uploaded_image') {
         return cand.resolvedUrl.startsWith('blob:') || cand.resolvedUrl.startsWith('data:');
+      }
+      if (cand.sourceType === 'maplibre_vector') {
+        const res = await probeAndVerifyMapSource({
+          sourceType: 'maplibre_vector',
+          sourceUrl: cand.rawUrl,
+          resolveUrl,
+        });
+        return res.ok;
       }
       if (cand.sourceType === 'xyz_tiles') {
         return probeXyzTileSource(cand.resolvedUrl);

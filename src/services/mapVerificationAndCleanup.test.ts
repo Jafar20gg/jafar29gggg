@@ -503,8 +503,8 @@ describe('Map Source Verification, Broken Map Cleanup & AI Self-Healing', () => 
       for (const m of game.maps || []) {
         expect(isBrokenOrBlockedExploreMap(m)).toBe(false);
         if (m.mapId === 'open_gta6') {
-          expect(m.sourceType).toBe('iframe_embed');
-          expect(m.sourceUrl).toMatch(/^https:\/\/fbritoferreira\.github\.io\/gta6\//);
+          expect(m.sourceType).toBe('maplibre_vector');
+          expect(m.sourceUrl).toBe('./data/gta6/style-night.json');
         } else {
           expect(m.sourceType).not.toBe('iframe_embed');
         }

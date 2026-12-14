@@ -348,13 +348,13 @@ describe('Multi-Game Strict Isolation', () => {
     expect(shouldAutoDeleteMarker(0, 5, true)).toBe(false); // pinned markers protected
   });
 
-  it('includes GTA 6 Open GTA 6 external live map only (zero local leonida map) with zero mortar tools', () => {
+  it('includes GTA 6 Open GTA 6 native MapLibre vector map only (zero local leonida map) with zero mortar tools', () => {
     const gta6 = GAMES_REGISTRY.find((g) => g.id === 'gta6');
     expect(gta6).toBeDefined();
     expect(gta6?.mode).toBe('community_explore');
     expect(gta6?.maps).toHaveLength(1);
     expect(gta6?.maps?.[0].mapId).toBe('open_gta6');
-    expect(gta6?.maps?.[0].sourceType).toBe('iframe_embed');
+    expect(gta6?.maps?.[0].sourceType).toBe('maplibre_vector');
     expect(gta6?.maps?.[0].attribution).toBe('Open GTA 6 Map · CC BY 4.0');
     expect(gta6?.maps?.some((m) => m.mapId === 'leonida')).toBe(false);
     expect(gta6?.maps?.[0].coordWidth).toBe(1000);
@@ -747,7 +747,7 @@ describe('Multi-Game Strict Isolation', () => {
     const gta6Reg = exploreBuiltIns.find((g) => g.id === 'gta6');
     expect(gta6Reg?.maps).toHaveLength(1);
     expect(gta6Reg?.maps?.[0].mapId).toBe('open_gta6');
-    expect(gta6Reg?.maps?.[0].sourceType).toBe('iframe_embed');
+    expect(gta6Reg?.maps?.[0].sourceType).toBe('maplibre_vector');
     expect(gta6Reg?.maps?.[0].dataFiles?.length).toBeGreaterThanOrEqual(3);
 
     const rdr2JsonPath = path.resolve(process.cwd(), 'public/data/maps/rdr2_world.json');
@@ -1297,7 +1297,7 @@ describe('Multi-Game Strict Isolation', () => {
       }
       for (const map of game.maps || []) {
         expect((map.backupSources || []).length).toBeGreaterThanOrEqual(3);
-        if (map.sourceType === 'iframe_embed') {
+        if (map.sourceType === 'maplibre_vector' || map.sourceType === 'iframe_embed') {
           expect(map.mapId).toBe('open_gta6');
           continue;
         }

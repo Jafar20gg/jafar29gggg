@@ -239,6 +239,7 @@ export async function fetchMultiSourceMapFeeds(
             p.length > 0 &&
             !p.includes('..') &&
             !p.includes('fbritoferreira.github.io/gta6/data/') &&
+            !p.includes('/data/gta6/') &&
             !p.includes('gta6_leonida.json'),
         ),
     ),
@@ -1408,6 +1409,10 @@ export function isBrokenOrBlockedExploreMap(mapConfig: ExploreMapConfig | null |
   }
   if (isCrossGameLeakageUrl(canonicalizeGameId(mapConfig.gameId), primaryUrl)) {
     return true;
+  }
+
+  if (mapConfig.sourceType === 'maplibre_vector') {
+    return !validateExternalMapUrl(primaryUrl, false).valid;
   }
 
   if (mapConfig.sourceType === 'iframe_embed') {

@@ -16,13 +16,14 @@ import {
   markErrorResolved,
 } from './multiKeyPoolManager';
 import {
-  OPEN_GTA6_CATEGORIES_URL,
-  OPEN_GTA6_DISTRICTS_URL,
-  OPEN_GTA6_EMBED_URL,
-  OPEN_GTA6_LOCATIONS_URL,
+  OPEN_GTA6_LOCAL_CATEGORIES_URL,
+  OPEN_GTA6_LOCAL_DISTRICTS_URL,
+  OPEN_GTA6_LOCAL_LOCATIONS_URL,
+  OPEN_GTA6_LOCAL_PLACES_URL,
   loadCachedOpenGta6Bundle,
 } from './openGta6MapService';
-import { probeIframeSource } from './mapImageService';
+import { OPEN_GTA6_LOCAL_DATA_BASE } from './gta6MapLibreService';
+import { resolveRelativeAssetUrl } from './staticDataService';
 
 export type DiagnosticCategory =
   | 'ui_mobile'
@@ -199,7 +200,7 @@ export async function runAdminDiagnosticsNow(params: {
     });
   }
 
-  // 2b. GTA 6 100% External Open GTA 6 Source Integrity
+  // 2b. GTA 6 Native MapLibre GL & Local Open GTA 6 Data Integrity
   const gta6Game = exploreGames.find((g) => g.id === 'gta6');
   const gta6Maps = gta6Game?.maps || [];
   const hasRemovedLeonidaRef = gta6Maps.some(
@@ -208,71 +209,84 @@ export async function runAdminDiagnosticsNow(params: {
       String(m.imageUrl || '').includes('leonida_map_web') ||
       String(m.dataFile || '').includes('gta6_leonida'),
   );
-  const hasOpenGta6Map = gta6Maps.some(
-    (m) => m.mapId === 'open_gta6' && m.sourceType === 'iframe_embed',
+  const hasLegacyIframeGta6 = gta6Maps.some((m) => m.sourceType === 'iframe_embed');
+  const hasMapLibreGta6 = gta6Maps.some(
+    (m) => m.mapId === 'open_gta6' && m.sourceType === 'maplibre_vector',
   );
-  if (hasRemovedLeonidaRef || !hasOpenGta6Map) {
+  if (hasRemovedLeonidaRef || hasLegacyIframeGta6 || !hasMapLibreGta6) {
     findings.push({
-      id: 'gta6-external-source-check',
+      id: 'gta6-maplibre-source-check',
       category: 'maps_markers',
       severity: 'warn',
-      titleAr: 'إعداد خريطة GTA 6 الخارجية يحتاج تحديثاً',
-      titleEn: 'GTA 6 external Open GTA 6 configuration needs verification',
-      detailAr: 'يجب أن يعتمد قسم GTA 6 حصراً على خريطة Open GTA 6 الخارجية بدون ملفات ليونيدا المحلية.',
-      detailEn: 'GTA 6 should exclusively use external Open GTA 6 Map without local Leonida files.',
+      titleAr: 'إعداد خريطة GTA 6 (MapLibre) يحتاج تحديثاً',
+      titleEn: 'GTA 6 native MapLibre vector configuration needs verification',
+      detailAr:
+        'يجب أن يعتمد قسم GTA 6 على خريطة MapLibre الأصلية (maplibre_vector) بدون ملفات ليونيدا أو تضمين iframe.',
+      detailEn:
+        'GTA 6 should run natively on MapLibre GL (maplibre_vector) without Leonida or iframe embeds.',
     });
   } else {
-    let embedOk = true;
-    let feedsOk = true;
+    let stylesOk = true;
+    let datasetsOk = true;
     if (typeof fetch === 'function') {
       try {
-        embedOk = await probeIframeSource(OPEN_GTA6_EMBED_URL, 3500);
-        const feedResults = await Promise.all(
-          [OPEN_GTA6_LOCATIONS_URL, OPEN_GTA6_CATEGORIES_URL, OPEN_GTA6_DISTRICTS_URL].map(
-            async (url) => {
-              const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-              const timer = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
-              try {
-                const res = await fetch(url, {
-                  method: 'HEAD',
-                  mode: 'cors',
-                  cache: 'no-store',
-                  ...(ctrl ? { signal: ctrl.signal } : {}),
-                });
-                return res.ok;
-              } catch {
-                return false;
-              } finally {
-                if (timer) clearTimeout(timer);
-              }
-            },
-          ),
+        const styleChecks = await Promise.all(
+          [
+            `${OPEN_GTA6_LOCAL_DATA_BASE}/style-night.json`,
+            `${OPEN_GTA6_LOCAL_DATA_BASE}/style-day.json`,
+          ].map(async (pathStr) => {
+            const res = await fetch(resolveRelativeAssetUrl(pathStr), {
+              method: 'GET',
+              cache: 'no-store',
+            });
+            if (!res.ok) return false;
+            const parsed = (await res.json()) as { version?: number; layers?: unknown[] };
+            return parsed?.version === 8 && Array.isArray(parsed?.layers) && parsed.layers.length > 0;
+          }),
         );
-        feedsOk = feedResults.every(Boolean);
+        stylesOk = styleChecks.every(Boolean);
+
+        const dataChecks = await Promise.all(
+          [
+            OPEN_GTA6_LOCAL_LOCATIONS_URL,
+            OPEN_GTA6_LOCAL_PLACES_URL,
+            OPEN_GTA6_LOCAL_CATEGORIES_URL,
+            OPEN_GTA6_LOCAL_DISTRICTS_URL,
+            `${OPEN_GTA6_LOCAL_DATA_BASE}/land.json`,
+            `${OPEN_GTA6_LOCAL_DATA_BASE}/roads.json`,
+          ].map(async (pathStr) => {
+            const url = resolveRelativeAssetUrl(pathStr);
+            const res = await fetch(url, { method: 'HEAD', cache: 'no-store' }).catch(() => null);
+            if (res?.ok) return true;
+            const getRes = await fetch(url, { method: 'GET', cache: 'no-store' }).catch(() => null);
+            return Boolean(getRes?.ok);
+          }),
+        );
+        datasetsOk = dataChecks.every(Boolean);
       } catch {
-        embedOk = false;
-        feedsOk = false;
+        stylesOk = false;
+        datasetsOk = false;
       }
     }
     const cachedBundle = loadCachedOpenGta6Bundle();
     findings.push({
-      id: 'gta6-external-source-check',
+      id: 'gta6-maplibre-source-check',
       category: 'maps_markers',
-      severity: embedOk || feedsOk ? 'ok' : 'warn',
+      severity: stylesOk && datasetsOk ? 'ok' : 'warn',
       titleAr:
-        embedOk && feedsOk
-          ? 'مصادر GTA 6 الخارجية (Open GTA 6 Map) متصلة بالكامل ✓'
-          : 'فحص مصادر GTA 6 الخارجية (Open GTA 6 Map)',
+        stylesOk && datasetsOk
+          ? 'خريطة GTA 6 الأصلية (MapLibre GL + Open GTA 6 Data) جاهزة 100% ✓'
+          : 'تنبيه في ملفات خريطة GTA 6 المحلية (MapLibre GL)',
       titleEn:
-        embedOk && feedsOk
-          ? 'External GTA 6 sources (Open GTA 6 Map) online ✓'
-          : 'External GTA 6 sources check warning',
+        stylesOk && datasetsOk
+          ? 'GTA 6 native MapLibre GL & local Open GTA 6 data ready ✓'
+          : 'GTA 6 MapLibre local dataset warning',
       detailAr: cachedBundle
-        ? `التضمين الخارجي: ${embedOk ? 'متاح' : 'تحذير CORS'} · ملفات JSON: ${feedsOk ? 'متصلة' : 'جزئية'} · المواقع المخزنة: ${cachedBundle.totalLocations.toLocaleString('en-US')}`
-        : `التضمين الخارجي: ${embedOk ? 'متاح' : 'تحذير'} · ملفات JSON: ${feedsOk ? 'متصلة' : 'غير متصلة'}`,
+        ? `أنماط العرض (Night/Day): ${stylesOk ? 'سليمة ✓' : 'تحتاج مراجعة'} · طبقات البيانات: ${datasetsOk ? 'متوفرة ✓' : 'ناقصة'} · المواقع المحملة: ${cachedBundle.totalLocations.toLocaleString('en-US')} (${cachedBundle.secretsCount} سر)`
+        : `أنماط العرض (Night/Day): ${stylesOk ? 'سليمة ✓' : 'تحتاج مراجعة'} · طبقات البيانات: ${datasetsOk ? 'متوفرة ✓' : 'ناقصة'}`,
       detailEn: cachedBundle
-        ? `Embed: ${embedOk ? 'OK' : 'CORS Check'} · CORS JSON feeds: ${feedsOk ? 'OK' : 'Partial'} · Cached spots: ${cachedBundle.totalLocations.toLocaleString('en-US')}`
-        : `Embed: ${embedOk ? 'OK' : 'Check'} · CORS JSON feeds: ${feedsOk ? 'OK' : 'Offline'}`,
+        ? `Styles (Night/Day): ${stylesOk ? 'OK' : 'Check'} · Local Vector Data: ${datasetsOk ? 'OK' : 'Incomplete'} · Indexed spots: ${cachedBundle.totalLocations.toLocaleString('en-US')} (${cachedBundle.secretsCount} secrets)`
+        : `Styles (Night/Day): ${stylesOk ? 'OK' : 'Check'} · Local Vector Data: ${datasetsOk ? 'OK' : 'Incomplete'}`,
     });
   }
 

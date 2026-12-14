@@ -23,14 +23,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import { isFirestoreCloudEnabled } from '../firebase';
-import {
-  fetchOpenGta6LiveBundle,
-  getOpenGta6Attribution,
-  loadCachedOpenGta6Bundle,
-  OPEN_GTA6_DIRECT_URL,
-  subscribeOpenGta6Bundle,
-  type OpenGta6LiveBundle,
-} from '../services/openGta6MapService';
 import { buildLocationShareUrl } from '../services/sessionResumeService';
 import {
   CommunityMarkerCategory,
@@ -287,10 +279,6 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
   const [rulerPinIds, setRulerPinIds] = useState<string[]>([]);
   const [copiedMarkerId, setCopiedMarkerId] = useState<string | null>(null);
 
-  const isOpenGta6Map = mapConfig.gameId === 'gta6' && mapConfig.mapId === 'open_gta6';
-  const [openGta6Bundle, setOpenGta6Bundle] = useState<OpenGta6LiveBundle | null>(() =>
-    isOpenGta6Map ? loadCachedOpenGta6Bundle() : null,
-  );
   const [staticMarkers, setStaticMarkers] = useState<CommunityMarkerRecord[]>([]);
   const [cloudMarkers, setCloudMarkers] = useState<CommunityMarkerRecord[]>([]);
   const [visitorMarkers, setVisitorMarkers] = useState<CommunityMarkerRecord[]>(() =>
@@ -337,22 +325,17 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
   const [routeDesc, setRouteDesc] = useState('');
   const [routeMarkerIds, setRouteMarkerIds] = useState<string[]>([]);
 
-  const effectiveStaticMarkers = useMemo(() => {
-    if (!isOpenGta6Map || !openGta6Bundle?.markers?.length) return staticMarkers;
-    return [...openGta6Bundle.markers, ...staticMarkers];
-  }, [isOpenGta6Map, openGta6Bundle, staticMarkers]);
-
   const markers = useMemo(
     () =>
       mergeMapMarkers(
-        effectiveStaticMarkers,
+        staticMarkers,
         cloudMarkers,
         visitorMarkers,
         visitorVotes,
         hiddenStaticIds,
         pinnedOverrides,
       ),
-    [effectiveStaticMarkers, cloudMarkers, visitorMarkers, visitorVotes, hiddenStaticIds, pinnedOverrides],
+    [staticMarkers, cloudMarkers, visitorMarkers, visitorVotes, hiddenStaticIds, pinnedOverrides],
   );
 
   const routes = useMemo(
@@ -379,43 +362,8 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
 
   const selectedMarker = useMemo<CommunityMarkerRecord | null>(() => {
     if (!selectedMarkerId) return null;
-    const direct = markers.find((m) => m.id === selectedMarkerId);
-    if (direct) return direct;
-    const strippedId = selectedMarkerId.startsWith('ogta6_search:')
-      ? selectedMarkerId.slice('ogta6_search:'.length)
-      : selectedMarkerId;
-    const matchedMarker = markers.find((m) => m.id === strippedId);
-    if (matchedMarker) return matchedMarker;
-
-    if (isOpenGta6Map && openGta6Bundle?.searchIndex?.length) {
-      const compact = openGta6Bundle.searchIndex.find((item) => item.id === strippedId);
-      if (compact) {
-        const locationContext = [compact.a, compact.r].filter(Boolean).join(' · ') || 'Leonida';
-        return {
-          id: compact.id,
-          gameId: 'gta6',
-          mapId: 'open_gta6',
-          title: compact.t,
-          description:
-            compact.d || `${compact.kn} — ${locationContext} (${getOpenGta6Attribution(lang)}).`,
-          accessGuide: `${compact.kn} · ${locationContext} (${Math.round(compact.x)}, ${Math.round(compact.y)})`,
-          imageUrl: compact.img || '',
-          pinned: false,
-          category: compact.c,
-          x: compact.x,
-          z: compact.y,
-          authorUid: 'open_gta6_map',
-          authorName: getOpenGta6Attribution(lang),
-          confirmCount: 1,
-          rejectCount: 0,
-          createdAtMs: openGta6Bundle.fetchedAtMs,
-          updatedAtMs: openGta6Bundle.fetchedAtMs,
-          sourceScope: 'static',
-        };
-      }
-    }
-    return null;
-  }, [markers, selectedMarkerId, isOpenGta6Map, openGta6Bundle, lang]);
+    return markers.find((m) => m.id === selectedMarkerId) || null;
+  }, [markers, selectedMarkerId]);
 
   const handleCopyLocationLink = (marker: CommunityMarkerRecord) => {
     const shareUrl = buildLocationShareUrl({
@@ -435,16 +383,7 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
     }, 2200);
   };
 
-  const standaloneMapUrl = useMemo(() => {
-    if (isOpenGta6Map) {
-      return activeEmbedUrl
-        ? activeEmbedUrl.replace(/([?&])embed=1(&?)/, (_m, sep, tail) =>
-            tail ? sep : '',
-          ) || OPEN_GTA6_DIRECT_URL
-        : OPEN_GTA6_DIRECT_URL;
-    }
-    return activeEmbedUrl;
-  }, [isOpenGta6Map, activeEmbedUrl]);
+  const standaloneMapUrl = activeEmbedUrl;
 
   useEffect(() => {
     onMarkersChange?.(markers);
@@ -504,24 +443,10 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
       });
     }
 
-    let unsubOpenGta6 = () => {};
-    if (mapConfig.gameId === 'gta6' && mapConfig.mapId === 'open_gta6') {
-      setOpenGta6Bundle(loadCachedOpenGta6Bundle());
-      unsubOpenGta6 = subscribeOpenGta6Bundle((bundle) => {
-        if (!cancelled) setOpenGta6Bundle(bundle);
-      });
-      void fetchOpenGta6LiveBundle().then((bundle) => {
-        if (!cancelled && bundle) setOpenGta6Bundle(bundle);
-      });
-    } else {
-      setOpenGta6Bundle(null);
-    }
-
     return () => {
       cancelled = true;
       unsubMarkers();
       unsubRoutes();
-      unsubOpenGta6();
     };
   }, [mapConfig.gameId, mapConfig.mapId, mapConfig.dataFile, mapConfig.dataFiles]);
 
@@ -814,20 +739,6 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
             <span className="text-xs font-semibold truncate" style={{ color: effectiveTheme.accent }}>
               {mapTitle}
             </span>
-            {isOpenGta6Map && (
-              <>
-                {openGta6Bundle && (
-                  <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-[11px] text-slate-300 whitespace-nowrap">
-                    {isAr
-                      ? `${openGta6Bundle.totalLocations.toLocaleString('en-US')} موقع · ${openGta6Bundle.secretsCount} سر`
-                      : `${openGta6Bundle.totalLocations.toLocaleString('en-US')} spots · ${openGta6Bundle.secretsCount} secrets`}
-                  </span>
-                )}
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[10px] text-slate-300 whitespace-nowrap">
-                  {getOpenGta6Attribution(lang)}
-                </span>
-              </>
-            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap">

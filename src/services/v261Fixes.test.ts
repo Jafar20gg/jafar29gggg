@@ -199,9 +199,13 @@ describe('v2.6.1 Audit Fixes & Open GTA 6 Integration', () => {
     expect(adminSrc).not.toContain('#owner-panel-99');
   });
 
-  it('enforces v2.6.2 external-only GTA 6, unblocked iframe attributes, standalone map link, copy-link, and version bump', () => {
-    const iframeSrc = fs.readFileSync(
-      path.resolve(process.cwd(), 'src', 'components', 'IframeMapWorkspace.tsx'),
+  it('enforces v2.6.2 native MapLibre GTA 6 workspace, Night/Day & Districts toggles, CC BY 4.0 attribution, coordinate round-trip, and version bump', () => {
+    const mapLibreSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src', 'components', 'OpenGta6MapLibreWorkspace.tsx'),
+      'utf8',
+    );
+    const appSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src', 'App.tsx'),
       'utf8',
     );
     const landingSrc = fs.readFileSync(
@@ -212,15 +216,92 @@ describe('v2.6.1 Audit Fixes & Open GTA 6 Integration', () => {
       path.resolve(process.cwd(), 'src', 'components', 'GamePortalTabs.tsx'),
       'utf8',
     );
+    const gta6DataDir = path.resolve(process.cwd(), 'public', 'data', 'gta6');
 
-    expect(iframeSrc).toContain('allow="fullscreen; webgl"');
-    expect(iframeSrc).toContain('allow-popups');
-    expect(iframeSrc).toContain('data-standalone-map-link="true"');
-    expect(iframeSrc).toContain('نسخ رابط الموقع');
-    expect(iframeSrc).not.toContain('onSwitchToLeonida');
+    expect(mapLibreSrc).toContain("from 'maplibre-gl'");
+    expect(mapLibreSrc).toContain("import 'maplibre-gl/dist/maplibre-gl.css'");
+    expect(mapLibreSrc).not.toContain('<iframe');
+    expect(mapLibreSrc).toContain('Open GTA 6 Map · CC BY 4.0');
+    expect(mapLibreSrc).toContain('نسخ رابط الموقع بالإحداثيات');
+    expect(mapLibreSrc).toContain('flyTo');
+    expect(appSrc).toContain('<OpenGta6MapLibreWorkspace');
     expect(portalTabsSrc).toContain('نسخ رابط الموقع');
     expect(landingSrc).toContain('v2.6.2');
+
+    // Legacy Leonida assets must stay deleted
     expect(fs.existsSync(path.resolve(process.cwd(), 'public', 'assets', 'leonida_map_web.jpg'))).toBe(false);
     expect(fs.existsSync(path.resolve(process.cwd(), 'public', 'data', 'maps', 'gta6_leonida.json'))).toBe(false);
+
+    // All required local Open GTA 6 datasets & styles exist
+    for (const fileName of [
+      'style-night.json',
+      'style-day.json',
+      'land.json',
+      'surface.json',
+      'roads.json',
+      'rails.json',
+      'routes.json',
+      'districts.json',
+      'locations.json',
+      'places.json',
+      'categories.json',
+    ]) {
+      expect(fs.existsSync(path.join(gta6DataDir, fileName))).toBe(true);
+    }
+
+    const nightStyle = JSON.parse(
+      fs.readFileSync(path.join(gta6DataDir, 'style-night.json'), 'utf8'),
+    ) as {
+      version: number;
+      zoom: number;
+      metadata?: { initialView?: { zoom: number; x: number; y: number } };
+      layers: unknown[];
+    };
+    expect(nightStyle.version).toBe(8);
+    expect(nightStyle.layers.length).toBeGreaterThan(5);
+    expect(nightStyle.metadata?.initialView).toEqual({
+      zoom: -0.39,
+      x: 403.8,
+      y: 496.1,
+    });
+  });
+
+  it('round-trips Open GTA 6 coordinates through MapLibre WGS84 projection and probes SEO online state with GET fallback', async () => {
+    const {
+      gameCoordsToLngLat,
+      lngLatToGameCoords,
+      OPEN_GTA6_INITIAL_VIEW,
+    } = await import('./gta6MapLibreService');
+    const { runAutonomousSiteProbe, clearProbeCache } = await import('./siteProbeService');
+
+    const [lng, lat] = gameCoordsToLngLat(
+      OPEN_GTA6_INITIAL_VIEW.x,
+      OPEN_GTA6_INITIAL_VIEW.y,
+    );
+    const back = lngLatToGameCoords(lng, lat);
+    expect(Math.abs(back.x - OPEN_GTA6_INITIAL_VIEW.x)).toBeLessThan(0.05);
+    expect(Math.abs(back.y - OPEN_GTA6_INITIAL_VIEW.y)).toBeLessThan(0.05);
+
+    clearProbeCache();
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'HEAD') {
+        return new Response(null, { status: 405 });
+      }
+      return new Response('{}', { status: 200 });
+    }) as unknown as typeof fetch;
+
+    try {
+      const report = await runAutonomousSiteProbe({
+        games: GAMES_REGISTRY.filter((g) => g.id === 'arma_reforger'),
+        forceRefresh: true,
+      });
+      expect(report.homepageAudit?.online).toBe(true);
+      expect(report.homepageAudit?.robotsTxtOk).toBe(true);
+      expect(report.homepageAudit?.sitemapXmlOk).toBe(true);
+    } finally {
+      globalThis.fetch = origFetch;
+      clearProbeCache();
+    }
   });
 });

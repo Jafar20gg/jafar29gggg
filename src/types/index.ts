@@ -327,9 +327,14 @@ export type GameWorkspaceMode = 'tactical_fcs' | 'community_explore';
 
 export type GameGenreCategory = 'open_world' | 'action_rpg' | 'survival_classic';
 
-export type MapSourceType = 'image_url' | 'xyz_tiles' | 'uploaded_image' | 'iframe_embed';
+export type MapSourceType =
+  | 'image_url'
+  | 'xyz_tiles'
+  | 'uploaded_image'
+  | 'iframe_embed'
+  | 'maplibre_vector';
 
-export type MapBackupSourceType = 'image_url' | 'xyz_tiles' | 'iframe_embed';
+export type MapBackupSourceType = 'image_url' | 'xyz_tiles' | 'iframe_embed' | 'maplibre_vector';
 
 export interface MapBackupSource {
   sourceType: MapBackupSourceType;

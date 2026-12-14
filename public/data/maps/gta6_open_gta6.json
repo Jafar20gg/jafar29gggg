@@ -5,36 +5,38 @@
   "mapConfig": {
     "gameId": "gta6",
     "mapId": "open_gta6",
-    "name": "Open GTA 6 Map (9,640+ Locations)",
-    "nameAr": "خريطة Open GTA 6 الحية (+9,640 موقع)",
+    "name": "Open GTA 6 Vector Map (9,640+ Locations)",
+    "nameAr": "خريطة Open GTA 6 التفاعلية (+9,640 موقع)",
     "dataFile": "./data/maps/gta6_open_gta6.json",
-    "sourceType": "iframe_embed",
-    "imageUrl": "https://fbritoferreira.github.io/gta6/?embed=1&view=-0.39/403.8/496.1",
-    "sourceUrl": "https://fbritoferreira.github.io/gta6/?embed=1&view=-0.39/403.8/496.1",
+    "sourceType": "maplibre_vector",
+    "imageUrl": "./data/gta6/style-night.json",
+    "sourceUrl": "./data/gta6/style-night.json",
+    "primaryMapUrl": "./data/gta6/style-night.json",
+    "fallbackMapUrl": "./data/gta6/style-day.json",
     "backupSources": [
       {
-        "sourceType": "image_url",
-        "sourceUrl": "./assets/leonida_map_web.jpg",
-        "label": "Leonida Interactive Fallback"
+        "sourceType": "maplibre_vector",
+        "sourceUrl": "./data/gta6/style-day.json",
+        "label": "Open GTA 6 · Day Vector Style"
       },
       {
-        "sourceType": "image_url",
-        "sourceUrl": "./assets/maps/gta6_leonida.svg",
-        "label": "Layer Mirror B"
+        "sourceType": "maplibre_vector",
+        "sourceUrl": "./data/gta6/locations.json",
+        "label": "Open GTA 6 · Local Locations JSON"
       },
       {
-        "sourceType": "image_url",
-        "sourceUrl": "./assets/maps/gta6_leonida_topo.svg",
-        "label": "Layer Mirror C"
+        "sourceType": "maplibre_vector",
+        "sourceUrl": "./data/gta6/districts.json",
+        "label": "Open GTA 6 · Districts JSON"
       }
     ],
     "coordWidth": 1000,
     "coordHeight": 1000,
-    "minZoom": -2,
-    "maxNativeZoom": 5,
-    "maxZoom": 6,
-    "description": "Live interactive Open GTA 6 community atlas with 9,640+ locations, 238+ secrets, districts, and category search synced directly via CORS JSON.",
-    "descriptionAr": "أطلس Open GTA 6 المجتمعي التفاعلي المباشر يضم أكثر من 9,640 موقعاً و238 سراً ومناطق ليونيدا متزامنة عبر JSON مع البحث والأسرار."
+    "minZoom": -1,
+    "maxNativeZoom": 7,
+    "maxZoom": 7,
+    "description": "Native interactive MapLibre vector atlas of Leonida with 9,640+ Open GTA 6 locations, 238 secrets, districts, Night/Day styles, and merged community pins.",
+    "descriptionAr": "أطلس Open GTA 6 التفاعلي الأصلي لولاية ليونيدا يضم أكثر من 9,640 موقعاً و238 سراً ومناطق ليونيدا والوضع الليلي/النهاري مع دمج علامات المجتمع."
   },
   "markers": [
     {

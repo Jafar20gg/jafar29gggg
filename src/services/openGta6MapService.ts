@@ -8,6 +8,7 @@ import { isRtlLocale } from '../i18n/platformI18n';
 import type { GlobalSearchEntry } from './sessionResumeService';
 
 export const OPEN_GTA6_BASE_URL = 'https://fbritoferreira.github.io/gta6';
+export const OPEN_GTA6_LOCAL_BASE_URL = './data/gta6';
 export const OPEN_GTA6_EMBED_URL =
   'https://fbritoferreira.github.io/gta6/?embed=1&view=-0.39/403.8/496.1';
 export const OPEN_GTA6_DIRECT_URL =
@@ -15,6 +16,11 @@ export const OPEN_GTA6_DIRECT_URL =
 export const OPEN_GTA6_CATEGORIES_URL = `${OPEN_GTA6_BASE_URL}/data/categories.json`;
 export const OPEN_GTA6_DISTRICTS_URL = `${OPEN_GTA6_BASE_URL}/data/districts.json`;
 export const OPEN_GTA6_LOCATIONS_URL = `${OPEN_GTA6_BASE_URL}/data/locations.json`;
+export const OPEN_GTA6_PLACES_URL = `${OPEN_GTA6_BASE_URL}/data/places.json`;
+export const OPEN_GTA6_LOCAL_CATEGORIES_URL = `${OPEN_GTA6_LOCAL_BASE_URL}/categories.json`;
+export const OPEN_GTA6_LOCAL_DISTRICTS_URL = `${OPEN_GTA6_LOCAL_BASE_URL}/districts.json`;
+export const OPEN_GTA6_LOCAL_LOCATIONS_URL = `${OPEN_GTA6_LOCAL_BASE_URL}/locations.json`;
+export const OPEN_GTA6_LOCAL_PLACES_URL = `${OPEN_GTA6_LOCAL_BASE_URL}/places.json`;
 
 export const OPEN_GTA6_ATTRIBUTION_EN = 'Open GTA 6 Map · CC BY 4.0';
 export const OPEN_GTA6_ATTRIBUTION_AR = 'Open GTA 6 Map · CC BY 4.0';
@@ -66,13 +72,16 @@ export interface OpenGta6CompactLocation {
   t: string; // display title
   k: string; // kind key
   kn: string; // human kind label
+  g?: string; // category group
+  col?: string; // hex colour
+  ico?: string; // glyph icon
   a: string; // area/district
   r: string; // region
   d: string; // short description
   x: number;
   y: number;
   c: CommunityMarkerCategory;
-  s: 0 | 1; // 1 = collectible/secret highlight
+  s: 0 | 1; // 1 = easteregg / secret highlight
   img?: string;
 }
 
@@ -179,10 +188,22 @@ export function mapOpenGta6KindToCategory(
   return 'container_poi';
 }
 
+function isExplicitEasterEggOrSecret(
+  loc: OpenGta6RawLocation,
+  kindMeta?: OpenGta6KindMeta,
+): boolean {
+  const kind = (loc.kind || '').trim().toLowerCase();
+  if (kind === 'easteregg' || kind === 'secret') return true;
+  const metaName = (kindMeta?.name || '').toLowerCase();
+  if (metaName.includes('easter egg') || metaName.includes('secrets and easter')) return true;
+  return false;
+}
+
 function isCollectibleOrSecretLocation(
   loc: OpenGta6RawLocation,
   kindMeta?: OpenGta6KindMeta,
 ): boolean {
+  if (isExplicitEasterEggOrSecret(loc, kindMeta)) return true;
   const group = (kindMeta?.group || '').toLowerCase();
   if (group === 'collectibles') return true;
   const text = `${loc.kind || ''} ${kindMeta?.name || ''} ${loc.type || ''} ${loc.name || ''}`.toLowerCase();
@@ -230,6 +251,7 @@ export function normalizeOpenGta6Bundle(
     categories?: OpenGta6CategoriesFile | null;
     districts?: OpenGta6DistrictItem[] | null;
     locations?: OpenGta6RawLocation[] | null;
+    places?: OpenGta6RawLocation[] | null;
   },
   opts?: {
     fetchedAtMs?: number;
@@ -263,11 +285,15 @@ export function normalizeOpenGta6Bundle(
     (opts?.existingSecretTitles || []).map(normalizeTitleKey).filter(Boolean),
   );
 
-  const rawLocations = Array.isArray(raw.locations) ? raw.locations : [];
+  const rawLocations = [
+    ...(Array.isArray(raw.locations) ? raw.locations : []),
+    ...(Array.isArray(raw.places) ? raw.places : []),
+  ];
   const seenIds = new Set<string>();
   const seenSpotKeys = new Set<string>();
 
   const searchIndex: OpenGta6CompactLocation[] = [];
+  const explicitSecrets: OpenGta6CompactLocation[] = [];
   const collectibleItems: OpenGta6CompactLocation[] = [];
 
   for (let i = 0; i < rawLocations.length; i++) {
@@ -295,8 +321,12 @@ export function normalizeOpenGta6Bundle(
     seenIds.add(idKey);
     seenSpotKeys.add(spotKey);
 
-    const category = mapOpenGta6KindToCategory(kindKey, meta?.group, loc.type);
-    const isSecret = isCollectibleOrSecretLocation(loc, meta) ? 1 : 0;
+    const explicitSecret = isExplicitEasterEggOrSecret(loc, meta);
+    const category: CommunityMarkerCategory = explicitSecret
+      ? 'secret'
+      : mapOpenGta6KindToCategory(kindKey, meta?.group, loc.type);
+    const isCollectible = isCollectibleOrSecretLocation(loc, meta);
+    const isSecret: 0 | 1 = explicitSecret || (explicitSecrets.length === 0 && isCollectible) ? 1 : 0;
     const shortDesc = (loc.description || '').replace(/\s+/g, ' ').trim().slice(0, 140);
     const imgUrl = resolveOpenGta6ScreenshotUrl(loc.screenshot);
 
@@ -305,24 +335,30 @@ export function normalizeOpenGta6Bundle(
       t: title.slice(0, 100),
       k: kindKey.slice(0, 40),
       kn: kindLabel.slice(0, 48),
+      ...(meta?.group ? { g: meta.group } : {}),
+      ...(meta?.colour ? { col: meta.colour } : {}),
+      ...(meta?.icon ? { ico: meta.icon } : {}),
       a: area.slice(0, 60),
       r: region.slice(0, 60),
       d: shortDesc,
       x,
       y,
       c: category,
-      s: isSecret,
+      s: explicitSecret ? 1 : isSecret,
       ...(imgUrl ? { img: imgUrl } : {}),
     };
 
     searchIndex.push(compact);
-    if (isSecret === 1) {
+    if (explicitSecret) {
+      explicitSecrets.push(compact);
+    } else if (isCollectible) {
       collectibleItems.push(compact);
     }
   }
 
+  const secretPool = explicitSecrets.length > 0 ? explicitSecrets : collectibleItems;
   const highlighted =
-    collectibleItems.length > 0 ? collectibleItems.slice(0, 260) : searchIndex.slice(0, 180);
+    secretPool.length > 0 ? secretPool.slice(0, 260) : searchIndex.slice(0, 180);
 
   const markers: CommunityMarkerRecord[] = highlighted.map((item) => {
     const locationContext = [item.a, item.r].filter(Boolean).join(' · ');
@@ -385,7 +421,7 @@ export function normalizeOpenGta6Bundle(
       z: item.y,
       verified: true,
     });
-    if (secretGuides.length >= 240) break;
+    if (secretGuides.length >= 250) break;
   }
 
   return {
@@ -394,7 +430,7 @@ export function normalizeOpenGta6Bundle(
     sourceName: 'Open GTA 6 Map',
     attribution: OPEN_GTA6_ATTRIBUTION_EN,
     totalLocations: searchIndex.length,
-    secretsCount: collectibleItems.length || secretGuides.length,
+    secretsCount: secretPool.length || secretGuides.length,
     districtsCount: districts.length,
     categoriesCount: kinds.length,
     districts,
@@ -509,34 +545,65 @@ export async function fetchOpenGta6LiveBundle(opts?: {
     const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
     try {
-      const fetchJson = async <T,>(url: string): Promise<T | null> => {
-        const res = await fetch(url, {
-          method: 'GET',
-          mode: 'cors',
-          cache: 'no-cache',
-          ...(controller ? { signal: controller.signal } : {}),
-        });
-        if (!res.ok) return null;
-        return (await res.json()) as T;
+      const fetchJson = async <T,>(url: string, mode: RequestMode = 'same-origin'): Promise<T | null> => {
+        try {
+          const res = await fetch(url, {
+            method: 'GET',
+            mode,
+            cache: 'no-cache',
+            ...(controller ? { signal: controller.signal } : {}),
+          });
+          if (!res.ok) return null;
+          return (await res.json()) as T;
+        } catch {
+          return null;
+        }
       };
 
-      const [categories, districts, locations] = await Promise.all([
-        fetchJson<OpenGta6CategoriesFile>(OPEN_GTA6_CATEGORIES_URL),
-        fetchJson<OpenGta6DistrictItem[]>(OPEN_GTA6_DISTRICTS_URL),
-        fetchJson<OpenGta6RawLocation[]>(OPEN_GTA6_LOCATIONS_URL),
-      ]);
+      const fetchSet = async (
+        urls: { categories: string; districts: string; locations: string; places: string },
+        mode: RequestMode,
+      ) => {
+        const [categories, districts, locations, places] = await Promise.all([
+          fetchJson<OpenGta6CategoriesFile>(urls.categories, mode),
+          fetchJson<OpenGta6DistrictItem[]>(urls.districts, mode),
+          fetchJson<OpenGta6RawLocation[]>(urls.locations, mode),
+          fetchJson<OpenGta6RawLocation[]>(urls.places, mode),
+        ]);
+        return { categories, districts, locations, places };
+      };
 
-      if (!Array.isArray(locations) || locations.length === 0) {
+      // Local-first bundled dataset in public/data/gta6/
+      let rawSet = await fetchSet(
+        {
+          categories: OPEN_GTA6_LOCAL_CATEGORIES_URL,
+          districts: OPEN_GTA6_LOCAL_DISTRICTS_URL,
+          locations: OPEN_GTA6_LOCAL_LOCATIONS_URL,
+          places: OPEN_GTA6_LOCAL_PLACES_URL,
+        },
+        'same-origin',
+      );
+
+      if (!Array.isArray(rawSet.locations) || rawSet.locations.length === 0) {
+        rawSet = await fetchSet(
+          {
+            categories: OPEN_GTA6_CATEGORIES_URL,
+            districts: OPEN_GTA6_DISTRICTS_URL,
+            locations: OPEN_GTA6_LOCATIONS_URL,
+            places: OPEN_GTA6_PLACES_URL,
+          },
+          'cors',
+        );
+      }
+
+      if (!Array.isArray(rawSet.locations) || rawSet.locations.length === 0) {
         return cached;
       }
 
-      const bundle = normalizeOpenGta6Bundle(
-        { categories, districts, locations },
-        {
-          fetchedAtMs: Date.now(),
-          existingSecretTitles: opts?.existingSecretTitles,
-        },
-      );
+      const bundle = normalizeOpenGta6Bundle(rawSet, {
+        fetchedAtMs: Date.now(),
+        existingSecretTitles: opts?.existingSecretTitles,
+      });
       saveCachedOpenGta6Bundle(bundle);
       return bundle;
     } catch {

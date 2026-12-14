@@ -10,11 +10,13 @@ import {
 } from './staticDataService';
 import { getErrorLogs, type AppErrorLogItem } from './multiKeyPoolManager';
 import {
-  OPEN_GTA6_CATEGORIES_URL,
-  OPEN_GTA6_DISTRICTS_URL,
-  OPEN_GTA6_LOCATIONS_URL,
+  OPEN_GTA6_LOCAL_CATEGORIES_URL,
+  OPEN_GTA6_LOCAL_DISTRICTS_URL,
+  OPEN_GTA6_LOCAL_LOCATIONS_URL,
+  OPEN_GTA6_LOCAL_PLACES_URL,
   loadCachedOpenGta6Bundle,
 } from './openGta6MapService';
+import { OPEN_GTA6_LOCAL_DATA_BASE } from './gta6MapLibreService';
 import type { StrictAgentChannel } from './strictIsolatedAgentHub';
 import { verifyAndCloseIssuesFromProbe } from './supervisorAgent';
 import { syncSupabaseStateRecord } from './supabaseAdapter';
@@ -156,11 +158,21 @@ async function probeHeadUrlReadOnly(rawPath: string, timeoutMs = 4500): Promise<
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
-    const res = await fetch(resolvedUrl, {
+    let res = await fetch(resolvedUrl, {
       method: 'HEAD',
       cache: 'no-store',
       ...(ctrl ? { signal: ctrl.signal } : {}),
-    });
+    }).catch(() => null);
+
+    // Some static servers/proxies reject HEAD (405/501) while GET succeeds cleanly
+    if (!res || (!res.ok && (res.status === 405 || res.status === 501 || res.status === 403))) {
+      res = await fetch(resolvedUrl, {
+        method: 'GET',
+        cache: 'no-store',
+        ...(ctrl ? { signal: ctrl.signal } : {}),
+      });
+    }
+
     const latencyMs = Math.max(1, Math.round(nowPerf() - start));
     return {
       ok: res.ok,
@@ -283,13 +295,21 @@ export async function runAutonomousSiteProbe(params: {
 
   // 0. Homepage, Online State, Admin Gate Isolation & SEO Files (robots.txt / sitemap.xml)
   params.onProgress?.('فحص الصفحة الرئيسية وحالة الاتصال وملفات SEO...');
-  const [robotsProbe, sitemapProbe] = await Promise.all([
+  const [robotsProbe, sitemapProbe, gta6StyleProbe, gamesJsonProbe] = await Promise.all([
     probeHeadUrlReadOnly('./robots.txt', 3500),
     probeHeadUrlReadOnly('./sitemap.xml', 3500),
+    probeHeadUrlReadOnly(`${OPEN_GTA6_LOCAL_DATA_BASE}/style-night.json`, 3500),
+    probeHeadUrlReadOnly('./data/games.json', 3500),
   ]);
 
-  const navOnline = typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean' ? navigator.onLine : true;
-  const online = Boolean(robotsProbe.ok || sitemapProbe.ok) || navOnline;
+  const navOnline =
+    typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean'
+      ? navigator.onLine
+      : true;
+  const httpReachable = Boolean(
+    robotsProbe.ok || sitemapProbe.ok || gta6StyleProbe.ok || gamesJsonProbe.ok,
+  );
+  const online = httpReachable || navOnline;
   let offlineBannerLeak = false;
   let publicAdminGateHidden = true;
   if (typeof document !== 'undefined') {
@@ -513,43 +533,70 @@ export async function runAutonomousSiteProbe(params: {
     }
 
     if (game.id === 'gta6') {
-      const feedUrls: Array<{ id: string; label: string; url: string }> = [
-        { id: 'open_gta6:locations', label: 'locations.json', url: OPEN_GTA6_LOCATIONS_URL },
-        { id: 'open_gta6:categories', label: 'categories.json', url: OPEN_GTA6_CATEGORIES_URL },
-        { id: 'open_gta6:districts', label: 'districts.json', url: OPEN_GTA6_DISTRICTS_URL },
+      const localVectorAssets: Array<{ id: string; label: string; url: string }> = [
+        {
+          id: 'open_gta6:style-night',
+          label: 'style-night.json',
+          url: `${OPEN_GTA6_LOCAL_DATA_BASE}/style-night.json`,
+        },
+        {
+          id: 'open_gta6:style-day',
+          label: 'style-day.json',
+          url: `${OPEN_GTA6_LOCAL_DATA_BASE}/style-day.json`,
+        },
+        {
+          id: 'open_gta6:locations',
+          label: 'locations.json',
+          url: OPEN_GTA6_LOCAL_LOCATIONS_URL,
+        },
+        {
+          id: 'open_gta6:places',
+          label: 'places.json',
+          url: OPEN_GTA6_LOCAL_PLACES_URL,
+        },
+        {
+          id: 'open_gta6:categories',
+          label: 'categories.json',
+          url: OPEN_GTA6_LOCAL_CATEGORIES_URL,
+        },
+        {
+          id: 'open_gta6:districts',
+          label: 'districts.json',
+          url: OPEN_GTA6_LOCAL_DISTRICTS_URL,
+        },
       ];
-      for (const feed of feedUrls) {
+      for (const asset of localVectorAssets) {
         totalChecks += 1;
-        const feedProbe = await probeHeadUrlReadOnly(feed.url, 4500);
-        if (feedProbe.ok) {
+        const assetProbe = await probeHeadUrlReadOnly(asset.url, 4500);
+        if (assetProbe.ok) {
           passedChecks += 1;
         } else {
           brokenMapCount += 1;
           const iss: ProbeIssue = {
-            id: `gta6_feed_fail_${feed.label}`,
-            severity: 'warning',
+            id: `gta6_vector_fail_${asset.label}`,
+            severity: 'critical',
             area: 'map',
             gameId: 'gta6',
-            titleAr: `تعذر فحص مصدر Open GTA 6 الخارجي (${feed.label})`,
-            titleEn: `Open GTA 6 external JSON feed check failed (${feed.label})`,
-            detailAr: `${feed.url} — ${feedProbe.statusLabel} (${feedProbe.latencyMs}ms)`,
-            latencyMs: feedProbe.latencyMs,
-            ...(feedProbe.statusCode ? { statusCode: feedProbe.statusCode } : {}),
+            titleAr: `ملف خريطة MapLibre GTA 6 مفقود أو تعذر تحميله (${asset.label})`,
+            titleEn: `GTA 6 MapLibre local asset check failed (${asset.label})`,
+            detailAr: `${asset.url} — ${assetProbe.statusLabel} (${assetProbe.latencyMs}ms)`,
+            latencyMs: assetProbe.latencyMs,
+            ...(assetProbe.statusCode ? { statusCode: assetProbe.statusCode } : {}),
             suggestedAgent: 'health_guard',
-            suggestedFile: 'src/services/openGta6MapService.ts',
+            suggestedFile: 'src/services/gta6MapLibreService.ts',
           };
           gameIssues.push(iss);
           issues.push(iss);
         }
         mapsChecked.push({
-          mapId: feed.id,
-          sourceUrl: feed.url,
-          ok: feedProbe.ok,
-          latencyMs: feedProbe.latencyMs,
-          ...(feedProbe.statusCode ? { statusCode: feedProbe.statusCode } : {}),
-          reasonAr: feedProbe.ok
-            ? `مصدر خارجي متصل (${feedProbe.statusLabel})`
-            : `تعثر المصدر الخارجي (${feedProbe.statusLabel})`,
+          mapId: asset.id,
+          sourceUrl: asset.url,
+          ok: assetProbe.ok,
+          latencyMs: assetProbe.latencyMs,
+          ...(assetProbe.statusCode ? { statusCode: assetProbe.statusCode } : {}),
+          reasonAr: assetProbe.ok
+            ? `ملف MapLibre محلي جاهز (${assetProbe.statusLabel})`
+            : `تعذر الوصول للملف (${assetProbe.statusLabel})`,
         });
       }
     }
@@ -611,10 +658,11 @@ export async function runAutonomousSiteProbe(params: {
       issues.push(iss);
     }
 
-    // Check card/preview image availability from primary map (if not iframe_embed) or secret cover
+    // Check card/preview image availability from primary map (if not iframe_embed or maplibre_vector) or secret cover
     let cardImageOk: boolean | null = null;
     const primaryMapImage =
-      mapsForGame[0]?.sourceType === 'iframe_embed'
+      mapsForGame[0]?.sourceType === 'iframe_embed' ||
+      mapsForGame[0]?.sourceType === 'maplibre_vector'
         ? ''
         : mapsForGame[0]?.imageUrl?.trim() || '';
     const cardPreviewUrl =
