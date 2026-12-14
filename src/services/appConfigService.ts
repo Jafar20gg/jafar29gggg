@@ -6,7 +6,7 @@ import {
   serverTimestamp,
   setDoc,
 } from 'firebase/firestore';
-import { auth, db } from '../firebase';
+import { auth, db, isFirestoreCloudEnabled } from '../firebase';
 import { resolveActiveBackendProvider } from '../config/backendConfig';
 import type { GameDefinition, PlatformLocale } from '../types';
 import {
@@ -341,7 +341,7 @@ export function subscribeGlobalAppConfig(
   }
 
   let unsubSnapshot = () => {};
-  if (resolveActiveBackendProvider() === 'firebase') {
+  if (resolveActiveBackendProvider() === 'firebase' && isFirestoreCloudEnabled()) {
     const path = 'settings/app_config';
     unsubSnapshot = onSnapshot(
       doc(db, 'settings', 'app_config'),
@@ -426,7 +426,12 @@ export async function saveGlobalAppConfig(
     updatedBy: user?.uid || 'local_admin',
   });
 
-  if (resolveActiveBackendProvider() !== 'firebase' || !user || !user.emailVerified) {
+  if (
+    resolveActiveBackendProvider() !== 'firebase' ||
+    !isFirestoreCloudEnabled() ||
+    !user ||
+    !user.emailVerified
+  ) {
     return { config: localSaved, savedCloud: false };
   }
 
@@ -447,6 +452,9 @@ export async function probeGlobalAppConfigCloud(): Promise<{
   exists: boolean;
   error?: string;
 }> {
+  if (!isFirestoreCloudEnabled()) {
+    return { reachable: false, exists: false };
+  }
   const path = 'settings/app_config';
   try {
     const snap = await getDocFromServer(doc(db, 'settings', 'app_config'));

@@ -110,6 +110,7 @@ import {
 } from '../services/aiAutopilotService';
 import { autoImportGameFromUrl } from '../services/autonomousSiteController';
 import { resolveActiveBackendProvider } from '../config/backendConfig';
+import { isFirestoreCloudEnabled } from '../firebase';
 import {
   addVisitorMarker,
   addVisitorRoute,
@@ -595,7 +596,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
         .catch(() => {
           if (!cancelled) setLoadingMarkers(false);
         });
-    } else if (provider === 'firebase') {
+    } else if (provider === 'firebase' && isFirestoreCloudEnabled()) {
       unsubscribeCloud = subscribeToMapMarkers(
         mapConfig.gameId,
         mapConfig.mapId,
@@ -671,7 +672,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     let unsubTips = () => {};
     const provider = resolveActiveBackendProvider();
 
-    if (selectedMarker.sourceScope === 'cloud' && provider === 'firebase') {
+    if (selectedMarker.sourceScope === 'cloud' && provider === 'firebase' && isFirestoreCloudEnabled()) {
       unsubTips = subscribeToMarkerTips(selectedMarker.id, (tips) => {
         if (!cancelled) setCloudTips(tips);
       });
@@ -1422,7 +1423,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     const provider = resolveActiveBackendProvider();
     try {
       let createdId = '';
-      if (provider === 'firebase' && user) {
+      if (provider === 'firebase' && isFirestoreCloudEnabled() && user) {
         createdId = await createCloudExplorationRoute(
           {
             gameId: mapConfig.gameId,
@@ -1751,7 +1752,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           setVisitorMarkers(loadVisitorMarkers(mapConfig.gameId, mapConfig.mapId));
           newId = saved.id;
         }
-      } else if (provider === 'firebase' && user) {
+      } else if (provider === 'firebase' && isFirestoreCloudEnabled() && user) {
         newId = await createCommunityMarker(
           {
             gameId: mapConfig.gameId,
@@ -1809,7 +1810,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
           moderationStatus: moderation.decision,
           createdAtMs: Date.now(),
           updatedAtMs: Date.now(),
-          sourceScope: provider === 'firebase' && user ? 'cloud' : 'local',
+          sourceScope: provider === 'firebase' && isFirestoreCloudEnabled() && user ? 'cloud' : 'local',
         };
         void autoAuditPendingMarkers({
           gameId: mapConfig.gameId,
@@ -1857,7 +1858,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     const provider = resolveActiveBackendProvider();
 
     try {
-      if (provider === 'firebase' && selectedMarker.sourceScope === 'cloud' && user) {
+      if (provider === 'firebase' && isFirestoreCloudEnabled() && selectedMarker.sourceScope === 'cloud' && user) {
         const res = await castSingleVote(selectedMarker, user.uid, choice);
         setUserVotesByMarker((prev) => ({
           ...prev,
@@ -1933,7 +1934,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     setVoteError(null);
     const provider = resolveActiveBackendProvider();
     try {
-      if (provider === 'firebase' && selectedMarker.sourceScope === 'cloud' && user) {
+      if (provider === 'firebase' && isFirestoreCloudEnabled() && selectedMarker.sourceScope === 'cloud' && user) {
         await createCloudMarkerTip(selectedMarker, tipInput.trim(), user);
       } else {
         const added = addVisitorTip({

@@ -901,6 +901,7 @@ export async function runDataSecretsAction(params: {
   for (const game of selectedTargets) {
     const targetMap =
       (params.targetMapId && game.maps?.find((m) => m.mapId === params.targetMapId)) ||
+      game.maps?.find((m) => m.sourceType !== 'iframe_embed') ||
       game.maps?.[0] ||
       null;
     const payload = buildUnifiedMapPayload({

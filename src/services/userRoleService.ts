@@ -11,7 +11,7 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, isFirestoreCloudEnabled } from '../firebase';
 import { isOwnerAdminEmail, resolveActiveBackendProvider } from '../config/backendConfig';
 import type { ServerAdminSession } from './adminServerAuthService';
 import { handleFirestoreError, OperationType } from './communityMarkersService';
@@ -52,7 +52,12 @@ export function isRegularSignedInUser(params: {
 
 export async function syncSignedInUserProfile(user: User): Promise<AccountRole> {
   const fallbackRole = resolveInitialRoleForEmail(user.email);
-  if (resolveActiveBackendProvider() !== 'firebase' || !user.emailVerified || !user.email) {
+  if (
+    resolveActiveBackendProvider() !== 'firebase' ||
+    !isFirestoreCloudEnabled() ||
+    !user.emailVerified ||
+    !user.email
+  ) {
     return fallbackRole;
   }
 
@@ -101,7 +106,7 @@ export function subscribeMyUserRole(
   const initialRole = resolveInitialRoleForEmail(user.email);
   onRole(initialRole);
 
-  if (resolveActiveBackendProvider() !== 'firebase') {
+  if (resolveActiveBackendProvider() !== 'firebase' || !isFirestoreCloudEnabled()) {
     return () => {};
   }
 
@@ -129,7 +134,7 @@ export function subscribeMyUserRole(
 }
 
 export async function listUserProfilesForAdmin(): Promise<UserProfileRecord[]> {
-  if (resolveActiveBackendProvider() !== 'firebase') return [];
+  if (resolveActiveBackendProvider() !== 'firebase' || !isFirestoreCloudEnabled()) return [];
   const path = 'users';
   try {
     const q = query(collection(db, 'users'), limit(50));
@@ -160,6 +165,7 @@ export async function updateUserAccountRole(
   targetUid: string,
   nextRole: AccountRole,
 ): Promise<void> {
+  if (!isFirestoreCloudEnabled()) return;
   const path = `users/${targetUid}`;
   try {
     await updateDoc(doc(db, 'users', targetUid), {

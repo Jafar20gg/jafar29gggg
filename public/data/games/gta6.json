@@ -11,6 +11,17 @@
   },
   "mapSources": [
     {
+      "id": "open-gta6-live",
+      "type": "iframe_embed",
+      "url": "https://fbritoferreira.github.io/gta6/?embed=1&view=-0.39/403.8/496.1",
+      "attribution": "Open GTA 6 Map (fbritoferreira) · CC BY 4.0",
+      "corsFeeds": {
+        "categories": "https://fbritoferreira.github.io/gta6/data/categories.json",
+        "districts": "https://fbritoferreira.github.io/gta6/data/districts.json",
+        "locations": "https://fbritoferreira.github.io/gta6/data/locations.json"
+      }
+    },
+    {
       "id": "primary-leonida-hd",
       "type": "image_overlay",
       "url": "./assets/leonida_map_web.jpg",

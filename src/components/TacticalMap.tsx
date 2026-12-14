@@ -159,6 +159,30 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   const distCircleLayerRef = useRef<L.FeatureGroup | null>(null);
   const [tileErrorCount, setTileErrorCount] = useState(0);
   const [tileSuccessCount, setTileSuccessCount] = useState(0);
+  const [fontsReady, setFontsReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadArabicFonts = async () => {
+      try {
+        if (typeof document !== 'undefined' && document.fonts) {
+          await Promise.allSettled([
+            document.fonts.load("700 12px 'Cairo'"),
+            document.fonts.load("700 12px 'Noto Sans Arabic'"),
+            document.fonts.ready,
+          ]);
+        }
+      } finally {
+        if (!cancelled) {
+          setFontsReady(true);
+        }
+      }
+    };
+    void loadArabicFonts();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Layer-specific zoom limits
   const activeLimits = terrain.layerZoomLimits?.[activeLayer] ?? {
@@ -480,7 +504,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         pos === 'top' ? [14, 0] : pos === 'bottom' ? [14, 14] : pos === 'left' ? [0, 7] : [28, 7];
       const icon = L.divIcon({
         className: 'grid-axis-label',
-        html: `<div style="color:${color};font:700 10px monospace;background:rgba(11,15,20,0.78);padding:1px 3px;border-radius:2px;text-align:center;width:28px;pointer-events:none">${txt}</div>`,
+        html: `<div style="color:${color};font:700 10px 'Cairo', 'Noto Sans Arabic', 'JetBrains Mono', monospace, sans-serif;background:rgba(11,15,20,0.78);padding:1px 3px;border-radius:2px;text-align:center;width:28px;pointer-events:none">${txt}</div>`,
         iconSize: [28, 14],
         iconAnchor: anchor,
       });
@@ -501,7 +525,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       mk(z, 'left', z, west + inset);
       mk(z, 'right', z, east - inset);
     }
-  }, [terrain.id, terrain.worldSize, terrain.tileSize, overlays.showGrid, overlays.labelColor, currentZoom, viewBounds]);
+  }, [terrain.id, terrain.worldSize, terrain.tileSize, overlays.showGrid, overlays.labelColor, currentZoom, viewBounds, fontsReady]);
 
   // 5. Place Labels with Zoom Tiers & Independent Category Filtering (Section 4 Requirements)
   const renderPlaceLabels = useCallback(() => {
@@ -595,7 +619,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       const marker = L.marker([poi.z, poi.x], { icon: poiIcon, interactive: false });
       poiGroup.addLayer(marker);
     });
-  }, [terrain.pois, overlays, isAr]);
+  }, [terrain.pois, overlays, isAr, fontsReady]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -782,7 +806,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         const txt = `${ldist} ${isAr ? 'م' : 'm'} · ${Math.round(brg)}° ${cardinalName(brg, isAr ? 'ar' : 'en')}`;
         const lblIcon = L.divIcon({
           className: 'grid-axis-label',
-          html: `<div style="color:#fff;font:700 11px monospace;background:rgba(11,15,20,0.88);border:1px solid ${lineColor};padding:2px 6px;border-radius:4px;white-space:nowrap;transform:translate(-50%,-50%);direction:ltr">${txt}</div>`,
+          html: `<div style="color:#fff;font:700 11px 'Cairo', 'Noto Sans Arabic', 'JetBrains Mono', monospace, sans-serif;background:rgba(11,15,20,0.88);border:1px solid ${lineColor};padding:2px 6px;border-radius:4px;white-space:nowrap;transform:translate(-50%,-50%);direction:ltr">${txt}</div>`,
           iconSize: [0, 0],
         });
         trajGroup.addLayer(L.marker([(gunPos.z + targetPos.z) / 2, (gunPos.x + targetPos.x) / 2], { icon: lblIcon, interactive: false, keyboard: false }));
@@ -815,7 +839,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         trajGroup.addLayer(minRing);
       }
     }
-  }, [gunPos, targetPos, inRange, overlays.showTrajectoryLine, overlays.showRangeRings, overlays.showGunMarker, overlays.showTargetMarker, chargeMinRange, chargeMaxRange, isAr]);
+  }, [gunPos, targetPos, inRange, overlays.showTrajectoryLine, overlays.showRangeRings, overlays.showGunMarker, overlays.showTargetMarker, chargeMinRange, chargeMaxRange, isAr, fontsReady]);
 
   // 7b. Concentric horizontal-distance circles around the gun (true meters; NOT elevation angles).
   // Built only when zoom/settings change; dragging the gun just moves the existing circles (cheap).
@@ -846,7 +870,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       const txt = r >= 1000 && r % 1000 === 0 ? `${r / 1000} ${isAr ? 'كم' : 'km'}` : `${r} ${isAr ? 'م' : 'm'}`;
       const icon = L.divIcon({
         className: 'grid-axis-label',
-        html: `<div style="color:${st.color};font:700 10px monospace;background:rgba(11,15,20,0.75);padding:0 3px;border-radius:2px;white-space:nowrap;transform:translate(-50%,-100%);direction:ltr">${txt}</div>`,
+        html: `<div style="color:${st.color};font:700 10px 'Cairo', 'Noto Sans Arabic', 'JetBrains Mono', monospace, sans-serif;background:rgba(11,15,20,0.75);padding:0 3px;border-radius:2px;white-space:nowrap;transform:translate(-50%,-100%);direction:ltr">${txt}</div>`,
         iconSize: [0, 0],
       });
       const m = L.marker([gun.z + r, gun.x], { icon, interactive: false, keyboard: false });
@@ -854,7 +878,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       if (overlays.showDistanceLabels) group.addLayer(m);
       distItemsRef.current.push({ c, m, r });
     });
-  }, [overlays.showDistanceCircles, overlays.showGunMarker, overlays.distanceCircleStep, overlays.distanceCircleMax, overlays.showDistanceLabels, currentZoom, terrain.id, terrain.worldSize, terrain.tileSize, chargeMaxRange, isAr]);
+  }, [overlays.showDistanceCircles, overlays.showGunMarker, overlays.distanceCircleStep, overlays.distanceCircleMax, overlays.showDistanceLabels, currentZoom, terrain.id, terrain.worldSize, terrain.tileSize, chargeMaxRange, isAr, fontsReady]);
 
   useEffect(() => {
     distItemsRef.current.forEach(({ c, m, r }) => {
@@ -879,7 +903,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             <div style="width: 22px; height: 22px; background: ${m.color}; border: 2px solid white; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.6);">
               <div style="width: 6px; height: 6px; background: white; border-radius: 50%;"></div>
             </div>
-            <span style="color: white; background: rgba(11,15,20,0.85); border: 1px solid rgba(255,255,255,0.2); padding: 1px 4px; border-radius: 3px; font-size: 9px; font-family: monospace; font-weight: bold; white-space: nowrap; margin-top: 2px; box-shadow: 0 2px 4px rgba(0,0,0,0.5);">
+            <span style="color: white; background: rgba(11,15,20,0.85); border: 1px solid rgba(255,255,255,0.2); padding: 1px 4px; border-radius: 3px; font-size: 9px; font-family: 'Cairo', 'Noto Sans Arabic', 'JetBrains Mono', monospace, sans-serif; font-weight: bold; white-space: nowrap; margin-top: 2px; box-shadow: 0 2px 4px rgba(0,0,0,0.5);">
               ${m.name}
             </span>
           </div>
@@ -891,7 +915,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       const marker = L.marker([m.z, m.x], { icon: markerIcon });
       
       const popupHtml = `
-        <div style="font-family: monospace; padding: 4px; min-width: 140px; color: #e2e8f0;">
+        <div style="font-family: 'Cairo', 'Noto Sans Arabic', 'JetBrains Mono', monospace, sans-serif; padding: 4px; min-width: 140px; color: #e2e8f0;">
           <div style="font-weight: bold; font-size: 12px; color: ${m.color}; margin-bottom: 2px;">${m.name}</div>
           <div style="font-size: 10px; color: #94a3b8; margin-bottom: 4px;">Grid: ${formatGridCoord(m.x, m.z, 6)}</div>
           ${m.notes ? `<div style="font-size: 10px; color: #cbd5e1; font-style: italic; margin-bottom: 6px;">${m.notes}</div>` : ''}
@@ -924,7 +948,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
       group.addLayer(marker);
     });
-  }, [customMarkers, overlays.showCustomMarkers, targetPos.alt, onTargetChange, onDeleteCustomMarker]);
+  }, [customMarkers, overlays.showCustomMarkers, targetPos.alt, onTargetChange, onDeleteCustomMarker, fontsReady]);
 
   // 9. Distance Ruler (Multi-point distance measurement tool)
   useEffect(() => {

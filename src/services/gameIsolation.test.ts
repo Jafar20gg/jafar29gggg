@@ -348,13 +348,15 @@ describe('Multi-Game Strict Isolation', () => {
     expect(shouldAutoDeleteMarker(0, 5, true)).toBe(false); // pinned markers protected
   });
 
-  it('includes GTA 6 Leonida map config with exact aspect ratio and zero mortar tools', () => {
+  it('includes GTA 6 Open GTA 6 live map and Leonida map config with exact aspect ratio and zero mortar tools', () => {
     const gta6 = GAMES_REGISTRY.find((g) => g.id === 'gta6');
     expect(gta6).toBeDefined();
     expect(gta6?.mode).toBe('community_explore');
-    expect(gta6?.maps?.[0].mapId).toBe('leonida');
-    expect(gta6?.maps?.[0].coordWidth).toBe(5775);
-    expect(gta6?.maps?.[0].coordHeight).toBe(7900);
+    expect(gta6?.maps?.[0].mapId).toBe('open_gta6');
+    const leonidaMap = gta6?.maps?.find((m) => m.mapId === 'leonida');
+    expect(leonidaMap).toBeDefined();
+    expect(leonidaMap?.coordWidth).toBe(5775);
+    expect(leonidaMap?.coordHeight).toBe(7900);
   });
 
   it('validates external and relative map URLs safely while enforcing XYZ tile placeholders', () => {
@@ -516,9 +518,11 @@ describe('Multi-Game Strict Isolation', () => {
     expect(catalogJson.adsConfig.enabled).toBe(true);
     expect(catalogJson.adsConfig.adClient).toBe('ca-pub-1234567890123456');
     const exportedGta6 = catalogJson.games.find((g: { id: string }) => g.id === 'gta6');
-    expect(exportedGta6.maps[0].dataFile).toBe('./data/maps/gta6_leonida.json');
+    const exportedLeonida = exportedGta6.maps.find((m: { mapId: string }) => m.mapId === 'leonida');
+    expect(exportedLeonida.dataFile).toBe('./data/maps/gta6_leonida.json');
 
-    const mapJson = JSON.parse(buildStaticMapFileJson(gta6.maps![0], [sampleMarker]));
+    const leonidaRegistryMap = gta6.maps!.find((m) => m.mapId === 'leonida')!;
+    const mapJson = JSON.parse(buildStaticMapFileJson(leonidaRegistryMap, [sampleMarker]));
     expect(mapJson.schemaVersion).toBe(1);
     expect(mapJson.gameId).toBe('gta6');
     expect(mapJson.mapId).toBe('leonida');
@@ -1285,6 +1289,10 @@ describe('Multi-Game Strict Isolation', () => {
       }
       for (const map of game.maps || []) {
         expect((map.backupSources || []).length).toBeGreaterThanOrEqual(3);
+        if (map.sourceType === 'iframe_embed') {
+          expect(map.mapId).toBe('open_gta6');
+          continue;
+        }
         expect(map.dataFile).toBeTruthy();
         const jsonRel = String(map.dataFile).replace(/^\.\//, 'public/');
         const absPath = path.resolve(process.cwd(), jsonRel);
@@ -1300,7 +1308,7 @@ describe('Multi-Game Strict Isolation', () => {
     }
 
     // Verify changedMaps multi-map GitHub publish deduplicates files cleanly
-    const gta6Map = exploreGames.find((g) => g.id === 'gta6')!.maps![0];
+    const gta6Map = exploreGames.find((g) => g.id === 'gta6')!.maps!.find((m) => m.mapId === 'leonida')!;
     const cyberMap = exploreGames.find((g) => g.id === 'cyberpunk2077')!.maps![0];
     const publishFiles = buildPlatformPublishFiles({
       games: GAMES_REGISTRY,

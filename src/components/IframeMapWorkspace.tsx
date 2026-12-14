@@ -17,6 +17,14 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { isFirestoreCloudEnabled } from '../firebase';
+import {
+  fetchOpenGta6LiveBundle,
+  getOpenGta6Attribution,
+  loadCachedOpenGta6Bundle,
+  subscribeOpenGta6Bundle,
+  type OpenGta6LiveBundle,
+} from '../services/openGta6MapService';
 import {
   CommunityMarkerCategory,
   CommunityMarkerRecord,
@@ -116,6 +124,7 @@ interface IframeMapWorkspaceProps {
   onSelectPlatformLang?: (next: PlatformLocale) => void;
   hasPortalTabs?: boolean;
   onFailoverToInteractive?: () => void;
+  onSwitchToLeonida?: () => void;
 }
 
 type CompanionTab = 'markers' | 'routes' | 'explorers';
@@ -136,6 +145,7 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
   onSelectPlatformLang,
   hasPortalTabs = false,
   onFailoverToInteractive,
+  onSwitchToLeonida,
 }) => {
   const isAr = isRtlLocale(lang);
   const t = getPlatformText(lang);
@@ -241,6 +251,10 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
   const [rulerPinIds, setRulerPinIds] = useState<string[]>([]);
   const [iframeReloadNonce, setIframeReloadNonce] = useState<number>(0);
 
+  const isOpenGta6Map = mapConfig.gameId === 'gta6' && mapConfig.mapId === 'open_gta6';
+  const [openGta6Bundle, setOpenGta6Bundle] = useState<OpenGta6LiveBundle | null>(() =>
+    isOpenGta6Map ? loadCachedOpenGta6Bundle() : null,
+  );
   const [staticMarkers, setStaticMarkers] = useState<CommunityMarkerRecord[]>([]);
   const [cloudMarkers, setCloudMarkers] = useState<CommunityMarkerRecord[]>([]);
   const [visitorMarkers, setVisitorMarkers] = useState<CommunityMarkerRecord[]>(() =>
@@ -287,17 +301,22 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
   const [routeDesc, setRouteDesc] = useState('');
   const [routeMarkerIds, setRouteMarkerIds] = useState<string[]>([]);
 
+  const effectiveStaticMarkers = useMemo(() => {
+    if (!isOpenGta6Map || !openGta6Bundle?.markers?.length) return staticMarkers;
+    return [...openGta6Bundle.markers, ...staticMarkers];
+  }, [isOpenGta6Map, openGta6Bundle, staticMarkers]);
+
   const markers = useMemo(
     () =>
       mergeMapMarkers(
-        staticMarkers,
+        effectiveStaticMarkers,
         cloudMarkers,
         visitorMarkers,
         visitorVotes,
         hiddenStaticIds,
         pinnedOverrides,
       ),
-    [staticMarkers, cloudMarkers, visitorMarkers, visitorVotes, hiddenStaticIds, pinnedOverrides],
+    [effectiveStaticMarkers, cloudMarkers, visitorMarkers, visitorVotes, hiddenStaticIds, pinnedOverrides],
   );
 
   const routes = useMemo(
@@ -376,7 +395,7 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
     let unsubMarkers = () => {};
     let unsubRoutes = () => {};
 
-    if (provider === 'firebase') {
+    if (provider === 'firebase' && isFirestoreCloudEnabled()) {
       unsubMarkers = subscribeToMapMarkers(mapConfig.gameId, mapConfig.mapId, (list) => {
         if (!cancelled) setCloudMarkers(list);
       });
@@ -385,10 +404,24 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
       });
     }
 
+    let unsubOpenGta6 = () => {};
+    if (mapConfig.gameId === 'gta6' && mapConfig.mapId === 'open_gta6') {
+      setOpenGta6Bundle(loadCachedOpenGta6Bundle());
+      unsubOpenGta6 = subscribeOpenGta6Bundle((bundle) => {
+        if (!cancelled) setOpenGta6Bundle(bundle);
+      });
+      void fetchOpenGta6LiveBundle().then((bundle) => {
+        if (!cancelled && bundle) setOpenGta6Bundle(bundle);
+      });
+    } else {
+      setOpenGta6Bundle(null);
+    }
+
     return () => {
       cancelled = true;
       unsubMarkers();
       unsubRoutes();
+      unsubOpenGta6();
     };
   }, [mapConfig.gameId, mapConfig.mapId, mapConfig.dataFile, mapConfig.dataFiles]);
 
@@ -445,7 +478,7 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
     const provider = resolveActiveBackendProvider();
     try {
       let createdId = '';
-      if (provider === 'firebase' && user) {
+      if (provider === 'firebase' && isFirestoreCloudEnabled() && user) {
         createdId = await createCommunityMarker(
           {
             gameId: mapConfig.gameId,
@@ -501,7 +534,7 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
     setVotingBusy(true);
     const provider = resolveActiveBackendProvider();
     try {
-      if (provider === 'firebase' && marker.sourceScope === 'cloud' && user) {
+      if (provider === 'firebase' && isFirestoreCloudEnabled() && marker.sourceScope === 'cloud' && user) {
         const res = await castSingleVote(marker, user.uid, choice);
         if (res.autoDeleted) {
           incrementLocalAutoDeletedCount(1);
@@ -537,7 +570,7 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
     setSubmitting(true);
     const provider = resolveActiveBackendProvider();
     try {
-      if (provider === 'firebase' && user) {
+      if (provider === 'firebase' && isFirestoreCloudEnabled() && user) {
         await createCloudExplorationRoute(
           {
             gameId: mapConfig.gameId,
@@ -570,7 +603,7 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
   };
 
   const handleDeleteRoute = async (route: ExplorationRoute) => {
-    if (route.sourceScope === 'cloud') {
+    if (route.sourceScope === 'cloud' && isFirestoreCloudEnabled()) {
       await deleteCloudExplorationRoute(route.id);
     } else if (route.sourceScope === 'local') {
       deleteVisitorRoute(mapConfig.gameId, mapConfig.mapId, route.id);
@@ -677,13 +710,36 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
             hasPortalTabs || !ui.showTopBar ? 'pt-3' : 'pt-[66px]'
           } px-3 sm:px-4 pb-2 bg-slate-950/95 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20`}
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <span className="text-xs font-semibold truncate" style={{ color: effectiveTheme.accent }}>
               {mapTitle}
             </span>
+            {isOpenGta6Map && (
+              <>
+                <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-[11px] text-slate-300 whitespace-nowrap">
+                  {openGta6Bundle
+                    ? isAr
+                      ? `${openGta6Bundle.totalLocations.toLocaleString('en-US')} موقع · ${openGta6Bundle.secretsCount} سر`
+                      : `${openGta6Bundle.totalLocations.toLocaleString('en-US')} spots · ${openGta6Bundle.secretsCount} secrets`
+                    : getOpenGta6Attribution(lang)}
+                </span>
+                <span className="hidden xl:inline text-[10px] text-slate-400 whitespace-nowrap">
+                  {getOpenGta6Attribution(lang)}
+                </span>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {isOpenGta6Map && onSwitchToLeonida && (
+              <button
+                type="button"
+                onClick={onSwitchToLeonida}
+                className="min-h-[38px] px-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-slate-200 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              >
+                {isAr ? 'خريطة ليونيدا المحلية' : 'Local Leonida Map'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setDrawerOpen((v) => !v)}
@@ -956,7 +1012,7 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
                         onSubmit={(e) => {
                           e.preventDefault();
                           if (!tipInput.trim()) return;
-                          if (selectedMarker.sourceScope === 'cloud' && user) {
+                          if (selectedMarker.sourceScope === 'cloud' && isFirestoreCloudEnabled() && user) {
                             void createCloudMarkerTip(selectedMarker, tipInput.trim(), user);
                           } else {
                             addVisitorTip({

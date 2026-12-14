@@ -59,19 +59,75 @@ export function usePWAInstall() {
   };
 }
 
+async function checkRealOnlineReachability(): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.onLine) {
+    return true;
+  }
+  if (typeof fetch !== 'function') {
+    return typeof navigator !== 'undefined' ? navigator.onLine : true;
+  }
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 2000) : null;
+  try {
+    const res = await fetch(`./manifest.json?_ping=${Date.now()}`, {
+      method: 'HEAD',
+      cache: 'no-store',
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    return res.ok || res.status < 500;
+  } catch {
+    return typeof navigator !== 'undefined' ? navigator.onLine : false;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export function useOnlineStatus(): boolean {
   const [isOnline, setIsOnline] = useState<boolean>(
-    typeof navigator !== 'undefined' ? navigator.onLine : true,
+    typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
   );
 
   useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
+    let cancelled = false;
+    let offlineDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const verifyAndApply = async () => {
+      const reachable = await checkRealOnlineReachability();
+      if (!cancelled) {
+        setIsOnline(reachable);
+      }
+    };
+
+    const handleOnline = () => {
+      if (offlineDebounceTimer) {
+        clearTimeout(offlineDebounceTimer);
+        offlineDebounceTimer = null;
+      }
+      setIsOnline(true);
+    };
+
+    const handleOffline = () => {
+      if (offlineDebounceTimer) {
+        clearTimeout(offlineDebounceTimer);
+      }
+      offlineDebounceTimer = setTimeout(() => {
+        offlineDebounceTimer = null;
+        void verifyAndApply();
+      }, 650);
+    };
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      void verifyAndApply();
+    }
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
     return () => {
+      cancelled = true;
+      if (offlineDebounceTimer) {
+        clearTimeout(offlineDebounceTimer);
+      }
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };

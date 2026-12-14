@@ -17,7 +17,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { User } from 'firebase/auth';
-import { auth, db } from '../firebase';
+import { auth, db, isFirestoreCloudEnabled } from '../firebase';
 import {
   CommunityMarkerCategory,
   CommunityMarkerRecord,
@@ -146,6 +146,10 @@ export function subscribeToMapMarkers(
   onUpdate: (markers: CommunityMarkerRecord[]) => void,
   onError?: (err: Error) => void,
 ): () => void {
+  if (!isFirestoreCloudEnabled()) {
+    onUpdate([]);
+    return () => {};
+  }
   const path = 'community_markers';
   const q = query(
     collection(db, path),
@@ -182,6 +186,7 @@ export function subscribeToMapMarkers(
 }
 
 export async function fetchAllCloudMarkersForAnalytics(): Promise<CommunityMarkerRecord[]> {
+  if (!isFirestoreCloudEnabled()) return [];
   const path = 'community_markers';
   try {
     const snap = await getDocs(query(collection(db, path), limit(200)));
@@ -434,6 +439,10 @@ export function subscribeToMarkerTips(
   onUpdate: (tips: MarkerTipRecord[]) => void,
   onError?: (err: Error) => void,
 ): () => void {
+  if (!isFirestoreCloudEnabled()) {
+    onUpdate([]);
+    return () => {};
+  }
   const path = `community_markers/${markerId}/tips`;
   const q = query(collection(db, 'community_markers', markerId, 'tips'), limit(50));
 
@@ -506,6 +515,10 @@ export function subscribeToExplorationRoutes(
   onUpdate: (routes: ExplorationRoute[]) => void,
   onError?: (err: Error) => void,
 ): () => void {
+  if (!isFirestoreCloudEnabled()) {
+    onUpdate([]);
+    return () => {};
+  }
   const path = 'exploration_routes';
   const q = query(
     collection(db, path),

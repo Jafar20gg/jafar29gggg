@@ -15,7 +15,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { User } from 'firebase/auth';
-import { db } from '../firebase';
+import { db, isFirestoreCloudEnabled } from '../firebase';
 import { isOwnerAdminEmail } from '../config/backendConfig';
 import { canonicalizeGameId, canonicalizeMapId } from './gameIsolation';
 import {
@@ -150,6 +150,10 @@ export function subscribeToCustomGames(
   onUpdate: (games: GameDefinition[]) => void,
   onError?: (err: Error) => void,
 ): () => void {
+  if (!isFirestoreCloudEnabled()) {
+    onUpdate([]);
+    return () => {};
+  }
   const path = 'custom_games';
   const q = query(collection(db, path), limit(100));
 
@@ -199,6 +203,10 @@ export function subscribeToCustomMaps(
   onUpdate: (maps: ExploreMapConfig[]) => void,
   onError?: (err: Error) => void,
 ): () => void {
+  if (!isFirestoreCloudEnabled()) {
+    onUpdate([]);
+    return () => {};
+  }
   const path = 'custom_maps';
   const q = query(collection(db, path), limit(200));
 
@@ -261,6 +269,10 @@ export function subscribeToCustomMaps(
 export function subscribeToCatalogOrder(
   onUpdate: (order: string[]) => void,
 ): () => void {
+  if (!isFirestoreCloudEnabled()) {
+    onUpdate(loadLocalGameOrder());
+    return () => {};
+  }
   const ref = doc(db, 'platform_config', 'catalog');
   return onSnapshot(
     ref,
@@ -290,7 +302,7 @@ export async function saveCatalogGameOrder(
   const cleaned = gameOrder.slice(0, 100);
   saveLocalGameOrder(cleaned);
 
-  if (!user || !isOwnerAdminEmail(user.email)) {
+  if (!isFirestoreCloudEnabled() || !user || !isOwnerAdminEmail(user.email)) {
     return { cloudSaved: false };
   }
 
@@ -1507,6 +1519,9 @@ export function parseAdSenseSnippet(rawText: string): { adClient: string; adSlot
 export function subscribeToAdsConfig(
   onUpdate: (config: AdsConfig) => void,
 ): () => void {
+  if (!isFirestoreCloudEnabled()) {
+    return () => {};
+  }
   const ref = doc(db, 'platform_config', 'ads');
   return onSnapshot(
     ref,
@@ -1542,7 +1557,7 @@ export async function saveAdsConfigToCloud(
   config: AdsConfig,
   user: User | null,
 ): Promise<{ cloudSaved: boolean }> {
-  if (!user || !isOwnerAdminEmail(user.email)) {
+  if (!isFirestoreCloudEnabled() || !user || !isOwnerAdminEmail(user.email)) {
     return { cloudSaved: false };
   }
   const path = 'platform_config/ads';
@@ -1594,6 +1609,9 @@ export async function saveAdSlotsToCloud(
 export function subscribeToPlatformStats(
   onUpdate: (stats: PlatformStats) => void,
 ): () => void {
+  if (!isFirestoreCloudEnabled()) {
+    return () => {};
+  }
   const ref = doc(db, 'platform_config', 'stats');
   return onSnapshot(
     ref,
@@ -1613,7 +1631,7 @@ export function subscribeToPlatformStats(
 }
 
 export async function incrementCloudVisitCount(user: User | null): Promise<void> {
-  if (!user || !user.emailVerified) return;
+  if (!isFirestoreCloudEnabled() || !user || !user.emailVerified) return;
   const ref = doc(db, 'platform_config', 'stats');
   try {
     const snap = await getDoc(ref);
@@ -1641,6 +1659,9 @@ export async function incrementCloudVisitCount(user: User | null): Promise<void>
 export function subscribeToNewsFeed(
   onUpdate: (items: GameNewsItem[]) => void,
 ): () => void {
+  if (!isFirestoreCloudEnabled()) {
+    return () => {};
+  }
   const ref = doc(db, 'platform_config', 'news');
   return onSnapshot(
     ref,
@@ -1664,7 +1685,7 @@ export async function saveNewsFeedToCloud(
   items: GameNewsItem[],
   user: User | null,
 ): Promise<{ cloudSaved: boolean }> {
-  if (!user || !isOwnerAdminEmail(user.email)) {
+  if (!isFirestoreCloudEnabled() || !user || !isOwnerAdminEmail(user.email)) {
     return { cloudSaved: false };
   }
   const path = 'platform_config/news';
@@ -1704,6 +1725,10 @@ export function subscribeToGameQuestions(
   onUpdate: (questions: GameQuestionRecord[]) => void,
   onError?: (err: Error) => void,
 ): () => void {
+  if (!isFirestoreCloudEnabled()) {
+    onUpdate([]);
+    return () => {};
+  }
   const path = 'game_questions';
   const q = query(collection(db, path), where('gameId', '==', gameId), limit(60));
 
@@ -1759,6 +1784,9 @@ export async function createCloudGameQuestion(
   user: User,
 ): Promise<string> {
   const qId = `q_${gameId.toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 20)}_${Date.now().toString(36)}`;
+  if (!isFirestoreCloudEnabled()) {
+    return qId;
+  }
   const path = `game_questions/${qId}`;
   try {
     await setDoc(doc(db, 'game_questions', qId), {
@@ -1783,6 +1811,7 @@ export async function addCloudGameAnswer(
   user: User,
   opts?: { isVerified?: boolean; isAiAssisted?: boolean },
 ): Promise<void> {
+  if (!isFirestoreCloudEnabled()) return;
   const path = `game_questions/${questionId}`;
   try {
     const snap = await getDoc(doc(db, 'game_questions', questionId));
@@ -1807,6 +1836,7 @@ export async function addCloudGameAnswer(
 }
 
 export async function upvoteCloudGameQuestion(questionId: string): Promise<void> {
+  if (!isFirestoreCloudEnabled()) return;
   const path = `game_questions/${questionId}`;
   try {
     await updateDoc(doc(db, 'game_questions', questionId), {

@@ -6,10 +6,17 @@ import {
   consumeFirebaseRedirectResult,
   formatFirebaseAuthError,
   getFirebaseAuthErrorCode,
+  isFirestoreCloudEnabled,
   REDIRECT_STARTED_CODE,
   signInWithGoogle,
   signOutUser,
 } from './firebase';
+import {
+  fetchOpenGta6LiveBundle,
+  loadCachedOpenGta6Bundle,
+  subscribeOpenGta6Bundle,
+  type OpenGta6LiveBundle,
+} from './services/openGta6MapService';
 import {
   logoutServerAdmin,
   type ServerAdminSession,
@@ -349,6 +356,9 @@ export default function App() {
   const [dismissedAdIds, setDismissedAdIds] = useState<string[]>([]);
   const [exploreRefreshNonce, setExploreRefreshNonce] = useState<number>(0);
   const [catalogSecretsNonce, setCatalogSecretsNonce] = useState<number>(0);
+  const [openGta6Bundle, setOpenGta6Bundle] = useState<OpenGta6LiveBundle | null>(() =>
+    loadCachedOpenGta6Bundle(),
+  );
 
   // Platform overlays & search focus
   const [isHubOpen, setIsHubOpen] = useState<boolean>(false);
@@ -473,7 +483,7 @@ export default function App() {
     let unsubStats = () => {};
     let unsubNews = () => {};
 
-    if (provider === 'firebase') {
+    if (provider === 'firebase' && isFirestoreCloudEnabled()) {
       unsubGames = subscribeToCustomGames(setCloudGames, () => {});
       unsubMaps = subscribeToCustomMaps(setCloudMaps, () => {});
       unsubOrder = subscribeToCatalogOrder(setCatalogOrder);
@@ -494,6 +504,13 @@ export default function App() {
       });
     }
 
+    const unsubOpenGta6 = subscribeOpenGta6Bundle((bundle) => {
+      if (!cancelled) setOpenGta6Bundle(bundle);
+    });
+    void fetchOpenGta6LiveBundle().then((bundle) => {
+      if (!cancelled && bundle) setOpenGta6Bundle(bundle);
+    });
+
     return () => {
       cancelled = true;
       unsubAuth();
@@ -503,6 +520,7 @@ export default function App() {
       unsubAds();
       unsubStats();
       unsubNews();
+      unsubOpenGta6();
     };
   }, []);
 
@@ -715,10 +733,15 @@ export default function App() {
       const bundle = CURATED_GAME_PORTALS[game.id];
       const baseSecrets = game.secrets?.length ? game.secrets : bundle?.secrets;
       const localSecrets = loadLocalGameSecrets(game.id);
+      const openGta6Secrets =
+        game.id === 'gta6' && openGta6Bundle?.secretGuides?.length
+          ? openGta6Bundle.secretGuides
+          : [];
+      const mergedBase = mergeGameSecretGuides(baseSecrets, localSecrets);
       return pruneBrokenExploreMapsAndSecrets({
         ...game,
         maps: Array.from(mapById.values()),
-        secrets: mergeGameSecretGuides(baseSecrets, localSecrets),
+        secrets: mergeGameSecretGuides(mergedBase, openGta6Secrets),
         settingsGuide: game.settingsGuide?.length ? game.settingsGuide : bundle?.settingsGuide,
       });
     });
@@ -749,6 +772,7 @@ export default function App() {
     catalogOrder,
     exploreRefreshNonce,
     catalogSecretsNonce,
+    openGta6Bundle,
   ]);
 
   // Restore saved custom activeGameId cleanly once static/local/cloud games finish loading (URL ?game= wins if specified)
@@ -963,7 +987,7 @@ export default function App() {
     setLocalQuestions(loadLocalGameQuestions(activeGame.id));
     setHelpfulQuestionIds(loadScopedJson<string[]>(activeGame.id, 'portal', 'qa_helpful', []));
 
-    if (resolveActiveBackendProvider() !== 'firebase') {
+    if (resolveActiveBackendProvider() !== 'firebase' || !isFirestoreCloudEnabled()) {
       setCloudQuestions([]);
       return;
     }
@@ -1602,7 +1626,7 @@ export default function App() {
                       });
                       const saved = saveLocalNewsItems([...items, ...loadLocalNewsItems()]);
                       setLocalNews(saved);
-                      if (user) {
+                      if (user && isFirestoreCloudEnabled()) {
                         await saveNewsFeedToCloud(saved, user).catch(() => {});
                       }
                       setFailoverToast(
@@ -1640,7 +1664,12 @@ export default function App() {
                         question: q.question,
                         locale: uiLang,
                       });
-                      if (q.sourceScope === 'cloud' && resolveActiveBackendProvider() === 'firebase' && user) {
+                      if (
+                        q.sourceScope === 'cloud' &&
+                        resolveActiveBackendProvider() === 'firebase' &&
+                        isFirestoreCloudEnabled() &&
+                        user
+                      ) {
                         await addCloudGameAnswer(q.id, answerText, user, {
                           isVerified: true,
                           isAiAssisted: true,
@@ -1668,7 +1697,7 @@ export default function App() {
                   }}
                   onAskQuestion={async (questionText) => {
                     let targetQuestion: GameQuestionRecord;
-                    if (resolveActiveBackendProvider() === 'firebase' && user) {
+                    if (resolveActiveBackendProvider() === 'firebase' && isFirestoreCloudEnabled() && user) {
                       const createdId = await createCloudGameQuestion(activeGame.id, questionText, user);
                       targetQuestion = {
                         id: createdId,
@@ -1713,7 +1742,12 @@ export default function App() {
                   }}
                   onPostAnswer={async (questionId, answerText) => {
                     const target = activePortalQuestions.find((q) => q.id === questionId);
-                    if (target?.sourceScope === 'cloud' && resolveActiveBackendProvider() === 'firebase' && user) {
+                    if (
+                      target?.sourceScope === 'cloud' &&
+                      resolveActiveBackendProvider() === 'firebase' &&
+                      isFirestoreCloudEnabled() &&
+                      user
+                    ) {
                       await addCloudGameAnswer(questionId, answerText, user);
                     } else {
                       const next = addAnswerToLocalQuestion({
@@ -1733,7 +1767,11 @@ export default function App() {
                     saveScopedJson(activeGame.id, 'portal', 'qa_helpful', nextVotes);
 
                     const target = activePortalQuestions.find((q) => q.id === questionId);
-                    if (target?.sourceScope === 'cloud' && resolveActiveBackendProvider() === 'firebase') {
+                    if (
+                      target?.sourceScope === 'cloud' &&
+                      resolveActiveBackendProvider() === 'firebase' &&
+                      isFirestoreCloudEnabled()
+                    ) {
                       await upvoteCloudGameQuestion(questionId);
                     }
                   }}
@@ -1759,6 +1797,12 @@ export default function App() {
                     onQuickRestoreDefault={handleExploreQuickRestoreDefault}
                     onSelectPlatformLang={handleSelectLang}
                     hasPortalTabs={!focusMode}
+                    onSwitchToLeonida={
+                      resolvedExploreMapConfig.gameId === 'gta6' &&
+                      resolvedExploreMapConfig.mapId === 'open_gta6'
+                        ? () => handleSelectExploreMap('gta6', 'leonida')
+                        : undefined
+                    }
                     onFailoverToInteractive={() => {
                       if (!activeExploreMapKey) return;
                       setIframeBypassedByMapKey((prev) => ({

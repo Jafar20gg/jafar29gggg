@@ -348,11 +348,21 @@ export const NewsFeedSection: React.FC<NewsFeedSectionProps> = ({
                 </button>
               </div>
 
-              {pickLocalizedText(activeBriefItem.summary, locale) && (
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed rounded-xl bg-slate-950/70 border border-white/10 p-3">
-                  {sanitizeNewsHeadline(pickLocalizedText(activeBriefItem.summary, locale))}
-                </p>
-              )}
+              {(() => {
+                const rawTitle = sanitizeNewsHeadline(pickLocalizedText(activeBriefItem.title, locale)).trim();
+                const rawSummary = sanitizeNewsHeadline(pickLocalizedText(activeBriefItem.summary, locale)).trim();
+                const distinctSummary =
+                  rawSummary && rawSummary.toLowerCase() !== rawTitle.toLowerCase()
+                    ? rawSummary
+                    : isRtl
+                      ? `متابعة ميدانية عبر ${activeBriefGame?.nameAr || activeBriefItem.gameId} (${getNewsCategoryLabel(activeBriefItem.category, locale)}) — افتح الخريطة التفاعلية أو قسم الأسرار لاستعراض الإحداثيات والتفاصيل.`
+                      : `Atlas field brief for ${activeBriefGame?.shortName || activeBriefGame?.name || activeBriefItem.gameId} (${getNewsCategoryLabel(activeBriefItem.category, locale)}) — open the interactive map or secrets tab to inspect exact coordinates.`;
+                return (
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed rounded-xl bg-slate-950/70 border border-white/10 p-3">
+                    {distinctSummary}
+                  </p>
+                );
+              })()}
 
               <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                 {activeBriefGame?.mode !== 'tactical_fcs' && (

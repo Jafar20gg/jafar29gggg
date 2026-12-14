@@ -5,6 +5,7 @@ import { getPlatformText, isRtlLocale } from '../i18n/platformI18n';
 import { CATEGORY_META_BY_ID } from '../data/games';
 import { getThemeCssVariables } from '../services/gameThemeService';
 import type { GlobalSearchEntry } from '../services/sessionResumeService';
+import { queryOpenGta6SearchEntries } from '../services/openGta6MapService';
 import { LanguageSelector } from './LanguageSelector';
 import {
   IconCommandSearch2039,
@@ -76,16 +77,26 @@ export const GlassTopBar: React.FC<GlassTopBarProps> = ({
     const sourceList: Array<PlatformSearchResult | GlobalSearchEntry> =
       usingGlobal && q ? globalSearchItems! : searchItems;
     if (!q) return searchItems.slice(0, 6);
-    return sourceList
-      .filter(
-        (item) =>
-          item.title.toLowerCase().includes(q) ||
-          item.subtitle.toLowerCase().includes(q) ||
-          ('gameName' in item &&
-            (item.gameName.toLowerCase().includes(q) || item.gameNameAr.toLowerCase().includes(q))),
-      )
-      .slice(0, 10);
-  }, [queryText, searchItems, globalSearchItems, usingGlobal]);
+    const baseMatches = sourceList.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.subtitle.toLowerCase().includes(q) ||
+        ('searchKeywords' in item && Boolean(item.searchKeywords?.includes(q))) ||
+        ('gameName' in item &&
+          (item.gameName.toLowerCase().includes(q) || item.gameNameAr.toLowerCase().includes(q))),
+    );
+    if (!usingGlobal) return baseMatches.slice(0, 10);
+    const ogta6Matches = queryOpenGta6SearchEntries(q, lang, undefined, 8);
+    const merged: Array<PlatformSearchResult | GlobalSearchEntry> = [...baseMatches];
+    const seen = new Set(merged.map((m) => m.id));
+    for (const entry of ogta6Matches) {
+      if (!seen.has(entry.id)) {
+        seen.add(entry.id);
+        merged.push(entry);
+      }
+    }
+    return merged.slice(0, 12);
+  }, [queryText, searchItems, globalSearchItems, usingGlobal, lang]);
 
   useEffect(() => {
     const handleOutsideClick = (ev: MouseEvent) => {

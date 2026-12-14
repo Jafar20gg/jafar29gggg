@@ -401,6 +401,8 @@ export interface ExploreMapConfig {
   tileSize?: number;
   chunkCount?: number;
   mimeType?: string;
+  attribution?: string;
+  attributionAr?: string;
   description: string;
   descriptionAr: string;
   isCustom?: boolean;

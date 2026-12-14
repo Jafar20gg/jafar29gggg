@@ -1,7 +1,7 @@
 import type { Schema } from './geminiSchemaTypes';
 import type { User } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, isFirestoreCloudEnabled } from '../firebase';
 import { handleFirestoreError, OperationType } from './communityMarkersService';
 import {
   hasMapProxyEndpoint,
@@ -551,6 +551,9 @@ export async function saveEncryptedVaultToFirestore(
   if (!user || !isOwnerAdminEmail(user.email)) {
     throw new Error('Only the verified platform owner can sync the encrypted vault.');
   }
+  if (!isFirestoreCloudEnabled()) {
+    return { synced: false, keysCount: keys.length };
+  }
   const encrypted = await encryptKeysForVault(keys, passphrase);
   if (encrypted.ciphertext.length > 64000) {
     throw new Error('Encrypted vault exceeds document size limit.');
@@ -571,7 +574,7 @@ export async function saveEncryptedVaultToFirestore(
 export async function loadEncryptedVaultEnvelopeFromFirestore(
   user: User | null,
 ): Promise<EncryptedOwnerVaultDoc | null> {
-  if (!user || !isOwnerAdminEmail(user.email)) return null;
+  if (!isFirestoreCloudEnabled() || !user || !isOwnerAdminEmail(user.email)) return null;
   const path = 'owner_vault/ai_keys';
   try {
     const snap = await getDoc(doc(db, 'owner_vault', 'ai_keys'));

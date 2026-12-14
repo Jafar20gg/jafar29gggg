@@ -9,7 +9,7 @@ import {
   serverTimestamp,
   setDoc,
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, isFirestoreCloudEnabled } from '../firebase';
 import { isOwnerAdminEmail } from '../config/backendConfig';
 import { handleFirestoreError, OperationType } from './communityMarkersService';
 import type { ExploreMapConfig, GameDefinition, GameNewsItem } from '../types';
@@ -118,7 +118,7 @@ export async function fetchLiveAgentChatHistory(
   user: User | null,
 ): Promise<LiveAgentChatMessage[]> {
   const local = loadLocalLiveAgentChat();
-  if (!user || !user.emailVerified || !isOwnerAdminEmail(user.email)) {
+  if (!isFirestoreCloudEnabled() || !user || !user.emailVerified || !isOwnerAdminEmail(user.email)) {
     return local;
   }
 
@@ -207,7 +207,7 @@ export async function appendLiveAgentChatMessage(params: {
   saveLocalLiveAgentChat([...existing, entry]);
 
   const u = params.user;
-  if (u && u.emailVerified && isOwnerAdminEmail(u.email)) {
+  if (isFirestoreCloudEnabled() && u && u.emailVerified && isOwnerAdminEmail(u.email)) {
     const path = `${FIRESTORE_COLLECTION}/${id}`;
     try {
       await setDoc(doc(db, FIRESTORE_COLLECTION, id), {

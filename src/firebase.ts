@@ -33,6 +33,22 @@ const optionalDatabaseId = (
   firebaseConfig as { firestoreDatabaseId?: string }
 ).firestoreDatabaseId?.trim();
 
+const explicitFirestoreEnabled = (
+  firebaseConfig as { firestoreEnabled?: boolean }
+).firestoreEnabled;
+
+export function isFirestoreCloudEnabled(): boolean {
+  if (explicitFirestoreEnabled === true) return true;
+  if (
+    optionalDatabaseId &&
+    optionalDatabaseId !== '(default)' &&
+    explicitFirestoreEnabled !== false
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export const firebaseApp = initializeApp(firebaseConfig);
 export const db = optionalDatabaseId
   ? getFirestore(firebaseApp, optionalDatabaseId)
@@ -283,6 +299,6 @@ async function testConnection(): Promise<void> {
 const isVitestUnitTest =
   typeof process !== 'undefined' && Boolean(process.env?.VITEST);
 
-if (!isVitestUnitTest) {
+if (!isVitestUnitTest && isFirestoreCloudEnabled()) {
   void testConnection();
 }

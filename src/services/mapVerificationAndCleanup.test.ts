@@ -500,7 +500,12 @@ describe('Map Source Verification, Broken Map Cleanup & AI Self-Healing', () => 
       if (game.id === 'arma_reforger') continue;
       for (const m of game.maps || []) {
         expect(isBrokenOrBlockedExploreMap(m)).toBe(false);
-        expect(m.sourceType).not.toBe('iframe_embed');
+        if (m.mapId === 'open_gta6') {
+          expect(m.sourceType).toBe('iframe_embed');
+          expect(m.sourceUrl).toMatch(/^https:\/\/fbritoferreira\.github\.io\/gta6\//);
+        } else {
+          expect(m.sourceType).not.toBe('iframe_embed');
+        }
         if (m.sourceUrl?.startsWith('./')) {
           const assetDiskPath = path.join(publicDir, m.sourceUrl.replace(/^\.\//, ''));
           expect(fs.existsSync(assetDiskPath)).toBe(true);

@@ -12,6 +12,7 @@ import {
   SPOTS_UPDATED_EVENT,
   toggleBookmarkSpot,
 } from '../services/sessionResumeService';
+import { queryOpenGta6SearchEntries } from '../services/openGta6MapService';
 import {
   IconBookmarkBeacon2039,
   IconCommandSearch2039,
@@ -106,19 +107,31 @@ export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
 
   const filteredSearchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return globalSearchItems
-      .filter((item) => {
-        if (searchGameFilter !== 'all' && item.gameId !== searchGameFilter) return false;
-        if (!q) return item.kind !== 'game_hub' || searchGameFilter !== 'all';
-        return (
-          item.title.toLowerCase().includes(q) ||
-          item.subtitle.toLowerCase().includes(q) ||
-          item.gameName.toLowerCase().includes(q) ||
-          item.gameNameAr.toLowerCase().includes(q)
-        );
-      })
-      .slice(0, 24);
-  }, [globalSearchItems, searchQuery, searchGameFilter]);
+    const baseMatches = globalSearchItems.filter((item) => {
+      if (searchGameFilter !== 'all' && item.gameId !== searchGameFilter) return false;
+      if (!q) return item.kind !== 'game_hub' || searchGameFilter !== 'all';
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.subtitle.toLowerCase().includes(q) ||
+        Boolean(item.searchKeywords?.includes(q)) ||
+        item.gameName.toLowerCase().includes(q) ||
+        item.gameNameAr.toLowerCase().includes(q)
+      );
+    });
+    if (!q || (searchGameFilter !== 'all' && searchGameFilter !== 'gta6')) {
+      return baseMatches.slice(0, 24);
+    }
+    const ogta6Matches = queryOpenGta6SearchEntries(q, lang, undefined, 16);
+    const seen = new Set(baseMatches.map((m) => m.id));
+    const combined = [...baseMatches];
+    for (const entry of ogta6Matches) {
+      if (!seen.has(entry.id)) {
+        seen.add(entry.id);
+        combined.push(entry);
+      }
+    }
+    return combined.slice(0, 24);
+  }, [globalSearchItems, searchQuery, searchGameFilter, lang]);
 
   const totalSavedCount = bookmarkedSpots.length + recentSpots.length;
 

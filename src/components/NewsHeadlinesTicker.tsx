@@ -362,8 +362,16 @@ export const NewsHeadlinesTicker: React.FC<NewsHeadlinesTickerProps> = ({
               </div>
 
               <div className="rounded-xl bg-slate-950/70 border border-white/10 p-3.5 text-xs sm:text-sm text-slate-200 leading-relaxed">
-                {pickLocalizedText(activeItem.summary, locale) ||
-                  pickLocalizedText(activeItem.title, locale)}
+                {(() => {
+                  const titleStr = pickLocalizedText(activeItem.title, locale).trim();
+                  const summaryStr = pickLocalizedText(activeItem.summary, locale).trim();
+                  if (summaryStr && summaryStr.toLowerCase() !== titleStr.toLowerCase()) {
+                    return summaryStr;
+                  }
+                  return isRtl
+                    ? `تفاصيل ${getNewsCategoryLabel(activeItem.category, locale)} ضمن ${activeGame ? activeGame.nameAr : activeItem.gameId} — يمكنك الانتقال مباشرة إلى الخريطة أو قسم الأسرار لاستعراض الموقع.`
+                    : `${getNewsCategoryLabel(activeItem.category, locale)} dispatch for ${activeGame ? activeGame.shortName || activeGame.name : activeItem.gameId} — jump straight to the interactive map or secrets directory.`;
+                })()}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">

@@ -1,6 +1,6 @@
 import { User } from 'firebase/auth';
 import { doc, getDocFromServer } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, isFirestoreCloudEnabled } from '../firebase';
 import { resolveActiveBackendProvider } from '../config/backendConfig';
 import type { GameDefinition, PlatformLocale } from '../types';
 import {
@@ -221,50 +221,64 @@ export async function runAdminDiagnosticsNow(params: {
 
   // 4. Firebase Connectivity & RBAC Rules Readiness
   if (resolveActiveBackendProvider() === 'firebase') {
-    let connOk = false;
-    try {
-      await getDocFromServer(doc(db, 'test', 'connection'));
-      connOk = true;
-    } catch {
-      connOk = false;
-    }
-
-    const cfgProbe = await probeGlobalAppConfigCloud();
-    if (!connOk && !cfgProbe.reachable) {
+    if (!isFirestoreCloudEnabled()) {
       findings.push({
-        id: 'firebase-offline',
-        category: 'firebase_rbac',
-        severity: 'error',
-        titleAr: 'تعذر الوصول إلى خادم Firebase حالياً',
-        titleEn: 'Could not reach Firebase Firestore server',
-        detailAr: cfgProbe.error || 'التطبيق يعمل الآن بالنسخة المحلية الاحتياطية.',
-        detailEn: cfgProbe.error || 'App is using local fallback configuration.',
-      });
-    } else if (!cfgProbe.exists) {
-      findings.push({
-        id: 'firebase-config-missing',
-        category: 'firebase_rbac',
-        severity: 'warn',
-        titleAr: 'ملف الإعدادات السحابي (settings/app_config) غير منشأ بعد',
-        titleEn: 'Cloud global settings doc (settings/app_config) not initialized yet',
-        detailAr:
-          'اضغط إصلاح تلقائي لحفظ الإعدادات الافتراضية على السحابة لتتزامن عبر جميع الأجهزة.',
-        detailEn:
-          'Click Auto-Fix to save initial global settings to Firestore so changes sync across all devices.',
-        autoFixId: 'init_cloud_config',
-        autoFixLabelAr: 'تفعيل الإعدادات السحابية الآن',
-        autoFixLabelEn: 'Initialize Cloud Config',
-      });
-    } else {
-      findings.push({
-        id: 'firebase-connected',
+        id: 'firebase-auth-local-sync',
         category: 'firebase_rbac',
         severity: 'ok',
-        titleAr: 'الاتصال بقاعدة Firebase وقواعد الصلاحيات يعمل بنجاح',
-        titleEn: 'Firebase Firestore & global settings sync active',
-        detailAr: `الحساب الحالي: ${params.user?.email || 'جلسة خادم'} · الصلاحية: ${params.userRole}`,
-        detailEn: `Session: ${params.user?.email || 'Server Session'} · Role: ${params.userRole}`,
+        titleAr: 'مصادقة Google + كلمة مرور الخادم + الكاش المحلي نشط بنجاح',
+        titleEn: 'Google Sign-In + Server Owner Passcode + Local Cache active',
+        detailAr:
+          'يعمل الموقع بكفاءة عبر مصادقة Google وكلمة مرور الخادم مع الكاش المحلي دون انتظار قاعدة Firestore سحابية.',
+        detailEn:
+          'Running cleanly with Google Auth, Server Owner Passcode, and local browser cache (no unprovisioned Firestore calls).',
       });
+    } else {
+      let connOk = false;
+      try {
+        await getDocFromServer(doc(db, 'test', 'connection'));
+        connOk = true;
+      } catch {
+        connOk = false;
+      }
+
+      const cfgProbe = await probeGlobalAppConfigCloud();
+      if (!connOk && !cfgProbe.reachable) {
+        findings.push({
+          id: 'firebase-offline',
+          category: 'firebase_rbac',
+          severity: 'error',
+          titleAr: 'تعذر الوصول إلى خادم Firebase حالياً',
+          titleEn: 'Could not reach Firebase Firestore server',
+          detailAr: cfgProbe.error || 'التطبيق يعمل الآن بالنسخة المحلية الاحتياطية.',
+          detailEn: cfgProbe.error || 'App is using local fallback configuration.',
+        });
+      } else if (!cfgProbe.exists) {
+        findings.push({
+          id: 'firebase-config-missing',
+          category: 'firebase_rbac',
+          severity: 'warn',
+          titleAr: 'ملف الإعدادات السحابي (settings/app_config) غير منشأ بعد',
+          titleEn: 'Cloud global settings doc (settings/app_config) not initialized yet',
+          detailAr:
+            'اضغط إصلاح تلقائي لحفظ الإعدادات الافتراضية على السحابة لتتزامن عبر جميع الأجهزة.',
+          detailEn:
+            'Click Auto-Fix to save initial global settings to Firestore so changes sync across all devices.',
+          autoFixId: 'init_cloud_config',
+          autoFixLabelAr: 'تفعيل الإعدادات السحابية الآن',
+          autoFixLabelEn: 'Initialize Cloud Config',
+        });
+      } else {
+        findings.push({
+          id: 'firebase-connected',
+          category: 'firebase_rbac',
+          severity: 'ok',
+          titleAr: 'الاتصال بقاعدة Firebase وقواعد الصلاحيات يعمل بنجاح',
+          titleEn: 'Firebase Firestore & global settings sync active',
+          detailAr: `الحساب الحالي: ${params.user?.email || 'جلسة خادم'} · الصلاحية: ${params.userRole}`,
+          detailEn: `Session: ${params.user?.email || 'Server Session'} · Role: ${params.userRole}`,
+        });
+      }
     }
   }
 

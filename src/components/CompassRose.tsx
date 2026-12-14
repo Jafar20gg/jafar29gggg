@@ -23,7 +23,7 @@ export const CompassRose: React.FC<{ lang: 'en' | 'ar' }> = ({ lang }) => {
             fontSize={i % 2 === 0 ? 9 : 6}
             fontWeight={i % 2 === 0 ? 700 : 500}
             fill={i === 0 ? '#ef4444' : '#e2e8f0'}
-            fontFamily="monospace"
+            fontFamily="'Cairo', 'Noto Sans Arabic', 'JetBrains Mono', monospace, sans-serif"
           >
             {l}
           </text>

@@ -81,8 +81,6 @@ import {
   formatFirebaseAuthError,
   getInMemoryDriveAccessToken,
   isEmbeddedIframe,
-  sendAdminPasswordReset,
-  signInAdminWithEmail,
 } from '../firebase';
 import {
   claimServerAdminPassword,
@@ -486,14 +484,10 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   const [authGateBusy, setAuthGateBusy] = useState(false);
   const [authGateError, setAuthGateError] = useState<string | null>(null);
   const [authGateNotice, setAuthGateNotice] = useState<string | null>(null);
-  const [adminEmailInput, setAdminEmailInput] = useState(BACKEND_CONFIG.ownerAdminEmail);
-  const [adminPasswordInput, setAdminPasswordInput] = useState('');
-  const [showAdminPassword, setShowAdminPassword] = useState(false);
   const [serverAuthStatus, setServerAuthStatus] = useState<ServerAdminAuthStatus | null>(null);
   const [serverPasscodeInput, setServerPasscodeInput] = useState('');
   const [serverConfirmPasscodeInput, setServerConfirmPasscodeInput] = useState('');
   const [showServerPasscode, setShowServerPasscode] = useState(false);
-  const [showFirebaseEmailLogin, setShowFirebaseEmailLogin] = useState(false);
 
   // --- Analytics & Moderation State ---
   const [cloudAnalyticsMarkers, setCloudAnalyticsMarkers] = useState<CommunityMarkerRecord[]>([]);
@@ -874,84 +868,6 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
           : isAr
             ? 'تعذر التحقق من كلمة مرور المالك.'
             : 'Could not verify owner password.',
-      );
-    } finally {
-      setAuthGateBusy(false);
-    }
-  };
-
-  // --- Owner Email & Password Sign-In Handler ---
-  const handleOwnerEmailSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanEmail = adminEmailInput.trim();
-    if (!isOwnerAdminEmail(cleanEmail)) {
-      setAuthGateError(
-        isAr
-          ? `الدخول كمسؤول محصور بالبريد المصرح به (${BACKEND_CONFIG.ownerAdminEmail}) فقط.`
-          : `Admin login is restricted to the authorized owner email (${BACKEND_CONFIG.ownerAdminEmail}).`,
-      );
-      return;
-    }
-    if (adminPasswordInput.length < 6) {
-      setAuthGateError(
-        isAr
-          ? 'يرجى إدخال كلمة المرور (6 أحرف على الأقل).'
-          : 'Please enter your password (at least 6 characters).',
-      );
-      return;
-    }
-
-    setAuthGateBusy(true);
-    setAuthGateError(null);
-    onClearAuthError?.();
-    try {
-      const signedIn = await signInAdminWithEmail(cleanEmail, adminPasswordInput);
-      if (signedIn && !isOwnerAdminEmail(signedIn.email)) {
-        setAuthGateError(
-          isAr
-            ? 'هذا الحساب لا يملك صلاحية المالك.'
-            : 'This account does not have owner permissions.',
-        );
-      } else {
-        setAdminPasswordInput('');
-      }
-    } catch (err) {
-      setAuthGateError(formatFirebaseAuthError(err, lang));
-    } finally {
-      setAuthGateBusy(false);
-    }
-  };
-
-  const handleSendGatePasswordReset = async () => {
-    const cleanEmail = adminEmailInput.trim();
-    if (!isOwnerAdminEmail(cleanEmail)) {
-      setAuthGateError(
-        isAr
-          ? `أدخل البريد المصرح به (${BACKEND_CONFIG.ownerAdminEmail}) أولاً.`
-          : `Enter an authorized admin email (${BACKEND_CONFIG.ownerAdminEmail}) first.`,
-      );
-      return;
-    }
-    setAuthGateBusy(true);
-    setAuthGateError(null);
-    setAuthGateNotice(null);
-    try {
-      await sendAdminPasswordReset(cleanEmail);
-      setAuthGateNotice(
-        isAr
-          ? `تم إرسال رابط تعيين / تغيير كلمة المرور إلى ${cleanEmail}. افتحه مباشرة في المتصفح.`
-          : `Password reset/setup link sent to ${cleanEmail}. Open it directly in your browser.`,
-      );
-    } catch (err) {
-      const raw = err instanceof Error ? err.message : String(err);
-      setAuthGateError(
-        raw.includes('auth/operation-not-allowed') || raw.includes('PASSWORD_LOGIN_DISABLED')
-          ? isAr
-            ? 'مزود Email/Password غير مفعّل في Firebase Console — يمكنك الدخول مباشرة عبر زر Google أعلاه.'
-            : 'Email/Password provider is disabled in Firebase Console — sign in directly with Google above.'
-          : isAr
-          ? 'تعذر إرسال رابط التعيين حالياً. تأكد من إعدادات البريد في Firebase أو استخدم Google للدخول.'
-          : 'Could not send reset link right now. Check Firebase Auth settings or sign in with Google.',
       );
     } finally {
       setAuthGateBusy(false);
@@ -3551,110 +3467,10 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                 </form>
               )}
 
-              <div className="flex items-center justify-center">
-                <button
-                  type="button"
-                  onClick={() => setShowFirebaseEmailLogin((v) => !v)}
-                  className="text-[11px] text-slate-400 hover:text-amber-300 underline cursor-pointer"
-                >
-                  {showFirebaseEmailLogin
-                    ? isAr
-                      ? 'إخفاء الدخول ببريد Firebase'
-                      : 'Hide Firebase Email Sign-In'
-                    : isAr
-                      ? 'الدخول عبر بريد وكلمة مرور Firebase'
-                      : 'Sign in with Firebase Email & Password'}
-                </button>
-              </div>
-
-              {showFirebaseEmailLogin && (
-                <form onSubmit={(e) => void handleOwnerEmailSignIn(e)} className="space-y-3 pt-1">
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="owner-admin-email"
-                      className="block text-[11px] font-semibold text-slate-300"
-                    >
-                      {isAr ? 'بريد المسؤول المصرح به' : 'Authorized Admin Email'}
-                    </label>
-                    <input
-                      id="owner-admin-email"
-                      type="email"
-                      dir="ltr"
-                      autoComplete="email"
-                      value={adminEmailInput}
-                      onChange={(e) => setAdminEmailInput(e.target.value)}
-                      placeholder={BACKEND_CONFIG.ownerAdminEmail}
-                      className="w-full min-h-[42px] px-3.5 rounded-xl bg-slate-950 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <label
-                        htmlFor="owner-admin-password"
-                        className="block text-[11px] font-semibold text-slate-300"
-                      >
-                        {isAr ? 'كلمة المرور' : 'Password'}
-                      </label>
-                      <button
-                        type="button"
-                        disabled={authGateBusy}
-                        onClick={() => void handleSendGatePasswordReset()}
-                        className="text-[11px] text-amber-300 hover:text-amber-200 underline cursor-pointer disabled:opacity-50"
-                      >
-                        {isAr ? 'إرسال رابط إعادة التعيين' : 'Send Reset Link'}
-                      </button>
-                    </div>
-                    <div dir="ltr" className="relative">
-                      <input
-                        id="owner-admin-password"
-                        type={showAdminPassword ? 'text' : 'password'}
-                        dir="ltr"
-                        autoComplete="current-password"
-                        value={adminPasswordInput}
-                        onChange={(e) => setAdminPasswordInput(e.target.value)}
-                        placeholder="••••••••"
-                        className="w-full min-h-[42px] pl-3.5 pr-11 rounded-xl bg-slate-950 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowAdminPassword((p) => !p)}
-                        aria-label={isAr ? 'إظهار أو إخفاء كلمة المرور' : 'Toggle password visibility'}
-                        className="absolute inset-y-0 right-0 px-3 text-slate-400 hover:text-white flex items-center cursor-pointer"
-                      >
-                        {showAdminPassword ? (
-                          <EyeOff className="w-4 h-4" />
-                        ) : (
-                          <Eye className="w-4 h-4" />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={authGateBusy}
-                    data-testid="admin-email-signin-btn"
-                    className="w-full min-h-[44px] rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 disabled:opacity-60 text-white font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                  >
-                    <LogIn className="w-4 h-4 shrink-0 text-amber-300" />
-                    <span>
-                      {authGateBusy
-                        ? isAr
-                          ? 'جارٍ تسجيل الدخول...'
-                          : 'Signing In...'
-                        : isAr
-                          ? 'دخول كمسؤول بالبريد الإلكتروني'
-                          : 'Sign In as Admin with Email'}
-                    </span>
-                  </button>
-                </form>
-              )}
-
               <p className="text-[11px] text-center text-slate-500 leading-relaxed">
                 {isAr
-                  ? 'بوابة خاصة بالمالك — تفتح عبر #owner-gate-99 أو #owner-panel-99 أو 7 نقرات على رقم الإصدار أسفل الصفحة.'
-                  : 'Private owner gate — accessible via #owner-gate-99, #owner-panel-99, or 7 rapid taps on the footer version.'}
+                  ? 'الوصول محصور بمالك المنصة عبر حساب Google أو كلمة مرور الخادم.'
+                  : 'Restricted to the platform owner via Google Sign-In or Server Passcode.'}
               </p>
             </div>
           </div>

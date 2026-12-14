@@ -34,7 +34,7 @@ export const GAMES_REGISTRY: GameDefinition[] = [
   {
     id: 'gta6',
     name: 'GTA 6',
-    nameAr: 'GTA 6',
+    nameAr: 'جراند ثفت أوتو 6 · GTA 6',
     shortName: 'GTA 6',
     badgeText: 'Leonida',
     description:
@@ -51,6 +51,45 @@ export const GAMES_REGISTRY: GameDefinition[] = [
     storageNamespace: 'game_gta6',
     ...portalExtras('gta6'),
     maps: [
+      {
+        gameId: 'gta6',
+        mapId: 'open_gta6',
+        name: 'Open GTA 6 Map (9,640+ Locations)',
+        nameAr: 'خريطة Open GTA 6 الحية (+9,640 موقع)',
+        sourceType: 'iframe_embed',
+        imageUrl: `./assets/leonida_map_web.jpg`,
+        sourceUrl: 'https://fbritoferreira.github.io/gta6/?embed=1&view=-0.39/403.8/496.1',
+        primaryMapUrl: 'https://fbritoferreira.github.io/gta6/?embed=1&view=-0.39/403.8/496.1',
+        fallbackMapUrl: `./assets/leonida_map_web.jpg`,
+        backupSources: [
+          {
+            sourceType: 'image_url',
+            sourceUrl: `./assets/leonida_map_web.jpg`,
+            label: 'Leonida Interactive Fallback',
+          },
+          {
+            sourceType: 'image_url',
+            sourceUrl: `./assets/maps/gta6_leonida.svg`,
+            label: 'Layer Mirror B',
+          },
+          {
+            sourceType: 'image_url',
+            sourceUrl: `./assets/maps/gta6_leonida_topo.svg`,
+            label: 'Layer Mirror C',
+          },
+        ],
+        coordWidth: 1000,
+        coordHeight: 1000,
+        minZoom: -2,
+        maxNativeZoom: 5,
+        maxZoom: 6,
+        attribution: 'Open GTA 6 Map (fbritoferreira) · CC BY 4.0',
+        attributionAr: 'خريطة Open GTA 6 المجتمعية · ترخيص CC BY 4.0',
+        description:
+          'Live interactive Open GTA 6 community atlas with 9,640+ locations, 238+ secrets, districts, and category search synced directly via CORS JSON.',
+        descriptionAr:
+          'أطلس Open GTA 6 المجتمعي التفاعلي المباشر يضم أكثر من 9,640 موقعاً و238 سراً ومناطق ليونيدا متزامنة عبر JSON مع البحث والأسرار.',
+      },
       {
         gameId: 'gta6',
         mapId: 'leonida',
@@ -93,7 +132,7 @@ export const GAMES_REGISTRY: GameDefinition[] = [
   {
     id: 'rdr2',
     name: 'Red Dead Redemption 2',
-    nameAr: 'Red Dead Redemption 2',
+    nameAr: 'ريد ديد ريدمبشن 2 · RDR2',
     shortName: 'RDR2',
     badgeText: 'Frontier',
     description:
@@ -152,7 +191,7 @@ export const GAMES_REGISTRY: GameDefinition[] = [
   {
     id: 'elden_ring',
     name: 'Elden Ring',
-    nameAr: 'Elden Ring',
+    nameAr: 'إيلدن رينغ · Elden Ring',
     shortName: 'Elden Ring',
     badgeText: 'Lands Between',
     description:
@@ -302,7 +341,7 @@ export const GAMES_REGISTRY: GameDefinition[] = [
   {
     id: 'witcher3',
     name: 'The Witcher 3: Wild Hunt',
-    nameAr: 'The Witcher 3: Wild Hunt',
+    nameAr: 'ذا ويتشر 3: وايلد هانت',
     shortName: 'Witcher 3',
     badgeText: 'Continent',
     description:
@@ -464,7 +503,7 @@ export const GAMES_REGISTRY: GameDefinition[] = [
   {
     id: 'zelda_totk',
     name: 'Zelda: Tears of the Kingdom',
-    nameAr: 'Zelda: Tears of the Kingdom',
+    nameAr: 'زيلدا: دموع المملكة · TOTK',
     shortName: 'Zelda TOTK',
     badgeText: 'Hyrule',
     description:

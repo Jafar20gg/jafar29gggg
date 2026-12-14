@@ -122,7 +122,7 @@ export const GamePortalTabBar: React.FC<GamePortalTabBarProps> = ({
     <nav
       ref={containerRef}
       dir={rtl ? 'rtl' : 'ltr'}
-      aria-label="Game Portal Sections"
+      aria-label={rtl ? 'أقسام بوابة اللعبة' : 'Game Portal Sections'}
       style={{
         backgroundColor: themeTokens.surface,
         borderColor: themeTokens.borderSubtle,
@@ -309,6 +309,11 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
   const [scanningSecrets, setScanningSecrets] = useState(false);
   const [scanStatusNote, setScanStatusNote] = useState('');
   const [scanStatusIsError, setScanStatusIsError] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(36);
+
+  useEffect(() => {
+    setVisibleCount(36);
+  }, [activeGame.id, searchQuery, categoryFilter, difficultyFilter]);
 
   const handleScanSecrets = async () => {
     if (activeGame.id === 'arma_reforger' || scanningSecrets) return;
@@ -319,7 +324,10 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
       const langKey = lang === 'tr' ? 'en' : lang;
       const payload = buildUnifiedMapPayload({
         game: activeGame,
-        mapConfig: activeGame.maps?.[0] || null,
+        mapConfig:
+          activeGame.maps?.find((m) => m.sourceType !== 'iframe_embed') ||
+          activeGame.maps?.[0] ||
+          null,
         markers,
         lang: langKey,
       });
@@ -362,10 +370,10 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
   );
 
   const liveSecrets: GameSecretGuide[] = useMemo(() => {
+    const existingIds = new Set(curatedSecrets.map((s) => s.id));
     const existingTitles = new Set(curatedSecrets.map((s) => s.title.toLowerCase()));
     return markers
-      .filter((m) => !existingTitles.has(m.title.toLowerCase()))
-      .slice(0, 32)
+      .filter((m) => !existingIds.has(m.id) && !existingTitles.has(m.title.toLowerCase()))
       .map((m) => ({
         id: m.id,
         title: m.title,
@@ -410,6 +418,22 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
       );
     });
   }, [combined, categoryFilter, difficultyFilter, searchQuery]);
+
+  const uniqueFiltered = useMemo(() => {
+    const seen = new Set<string>();
+    const out: GameSecretGuide[] = [];
+    for (const item of filtered) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      out.push(item);
+    }
+    return out;
+  }, [filtered]);
+
+  const visibleFiltered = useMemo(
+    () => uniqueFiltered.slice(0, visibleCount),
+    [uniqueFiltered, visibleCount],
+  );
 
   const difficultyLabel = (d: GameSecretGuide['difficulty']) =>
     d === 'easy'
@@ -533,15 +557,14 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
           })}
         </div>
 
-        {filtered.length === 0 ? (
+        {uniqueFiltered.length === 0 ? (
           <div className="rounded-2xl bg-slate-900/60 border border-white/10 p-8 text-center text-sm text-slate-400">
             {t.secretsEmpty}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filtered
-              .filter((item, idx, arr) => arr.findIndex((x) => x.id === item.id) === idx)
-              .map((item) => {
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {visibleFiltered.map((item) => {
               const title = rtl ? item.titleAr || item.title : item.title;
               const desc = rtl ? item.descriptionAr || item.description : item.description;
               const steps = rtl ? item.unlockStepsAr || item.unlockSteps : item.unlockSteps;
@@ -654,7 +677,25 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
                 </article>
               );
             })}
-          </div>
+            </div>
+            {uniqueFiltered.length > visibleFiltered.length && (
+              <div className="flex justify-center pt-2">
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((prev) => prev + 36)}
+                  style={{
+                    borderColor: themeTokens.borderSubtle,
+                    borderRadius: themeTokens.radiusControl,
+                  }}
+                  className="min-h-[40px] px-5 rounded-xl bg-slate-900 hover:bg-slate-800 border text-xs font-bold text-slate-100 cursor-pointer transition-colors"
+                >
+                  {rtl
+                    ? `عرض المزيد (${uniqueFiltered.length - visibleFiltered.length} متبقي)`
+                    : `Show more (${uniqueFiltered.length - visibleFiltered.length} remaining)`}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

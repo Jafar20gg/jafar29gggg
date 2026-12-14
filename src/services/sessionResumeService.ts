@@ -73,6 +73,7 @@ export interface GlobalSearchEntry extends Omit<PlatformSearchResult, 'kind'> {
   mapId?: string;
   accentColor: string;
   targetTab?: ResumePortalTab;
+  searchKeywords?: string;
 }
 
 export interface UrlSessionParams {
@@ -533,6 +534,7 @@ export function buildGlobalSearchCatalog(params: {
       gameNameAr: armaGame?.nameAr || 'أرما ريفورجر',
       accentColor: armaGame?.accentColor || '#38bdf8',
       targetTab: 'maps',
+      searchKeywords: `${item.title} ${item.subtitle} arma reforger`.toLowerCase(),
     });
   }
 
@@ -541,6 +543,22 @@ export function buildGlobalSearchCatalog(params: {
   if (activeGame && activeGame.mode !== 'tactical_fcs') {
     for (const m of activeExploreMarkers) {
       const catLabel = getCategoryLabel(m.category, lang);
+      const kw = [
+        m.title,
+        m.localizedTitle?.en,
+        m.localizedTitle?.ar,
+        m.description,
+        m.localizedDescription?.en,
+        m.localizedDescription?.ar,
+        m.accessGuide,
+        activeGame.name,
+        activeGame.nameAr,
+        activeGame.shortName,
+        catLabel,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
       pushEntry({
         id: m.id,
         gameId: activeGame.id,
@@ -555,6 +573,7 @@ export function buildGlobalSearchCatalog(params: {
         category: m.category,
         accentColor: activeGame.accentColor || '#fbbf24',
         targetTab: 'maps',
+        searchKeywords: kw,
       });
     }
   }
@@ -576,6 +595,7 @@ export function buildGlobalSearchCatalog(params: {
       kind: 'game_hub',
       accentColor: accent,
       targetTab: 'maps',
+      searchKeywords: `${g.id} ${g.name} ${g.nameAr} ${g.shortName} ${g.badgeText || ''} ${g.description} ${g.descriptionAr}`.toLowerCase(),
     });
 
     if (g.mode === 'tactical_fcs') continue;
@@ -583,6 +603,21 @@ export function buildGlobalSearchCatalog(params: {
     const bundleSecrets = g.secrets?.length ? g.secrets : CURATED_GAME_PORTALS[g.id]?.secrets || [];
     for (const s of bundleSecrets) {
       const catColor = CATEGORY_META_BY_ID[s.category]?.color || accent;
+      const kw = [
+        s.title,
+        s.titleAr,
+        s.description,
+        s.descriptionAr,
+        s.unlockSteps,
+        s.unlockStepsAr,
+        g.name,
+        g.nameAr,
+        g.shortName,
+        s.category,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
       pushEntry({
         id: s.id,
         gameId: g.id,
@@ -597,12 +632,29 @@ export function buildGlobalSearchCatalog(params: {
         category: s.category,
         accentColor: catColor,
         targetTab: 'maps',
+        searchKeywords: kw,
       });
     }
 
     for (const mapCfg of g.maps || []) {
       const localList = loadVisitorMarkers(g.id, mapCfg.mapId);
       for (const vm of localList) {
+        const kw = [
+          vm.title,
+          vm.localizedTitle?.en,
+          vm.localizedTitle?.ar,
+          vm.description,
+          vm.localizedDescription?.en,
+          vm.localizedDescription?.ar,
+          vm.accessGuide,
+          g.name,
+          g.nameAr,
+          mapCfg.name,
+          mapCfg.nameAr,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
         pushEntry({
           id: vm.id,
           gameId: g.id,
@@ -617,6 +669,7 @@ export function buildGlobalSearchCatalog(params: {
           category: vm.category,
           accentColor: accent,
           targetTab: 'maps',
+          searchKeywords: kw,
         });
       }
     }

@@ -67,6 +67,9 @@ export function canonicalizeMapId(gameId: string, mapId: string, mapName?: strin
   }
   if (canonGame === 'gta6') {
     const compact = cleanedMap.replace(/[^a-z0-9]+/g, '');
+    if (cleanedMap === 'open_gta6' || compact === 'opengta6') {
+      return 'open_gta6';
+    }
     const compactName = (mapName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
     if (
       compact === 'leonida' ||

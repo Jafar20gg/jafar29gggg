@@ -1,6 +1,6 @@
 import type { User } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, isFirestoreCloudEnabled } from '../firebase';
 import { isOwnerAdminEmail } from '../config/backendConfig';
 import type { GuardrailRuleItem, OwnerPlatformGuardrails } from '../types';
 import { handleFirestoreError, OperationType } from './communityMarkersService';
@@ -170,7 +170,7 @@ export async function syncGuardrailsWithFirestore(
   guardrails: OwnerPlatformGuardrails,
   user: User | null | undefined,
 ): Promise<boolean> {
-  if (!user || !user.emailVerified || !isOwnerAdminEmail(user.email)) {
+  if (!isFirestoreCloudEnabled() || !user || !user.emailVerified || !isOwnerAdminEmail(user.email)) {
     return false;
   }
   const clean = normalizeGuardrails(guardrails);
@@ -201,6 +201,7 @@ export async function syncGuardrailsWithFirestore(
 
 export async function fetchGuardrailsFromFirestore(): Promise<OwnerPlatformGuardrails> {
   const local = loadPlatformGuardrails();
+  if (!isFirestoreCloudEnabled()) return local;
   const path = `${COLLECTION_NAME}/${DOC_ID}`;
   try {
     const snap = await getDoc(doc(db, COLLECTION_NAME, DOC_ID));
