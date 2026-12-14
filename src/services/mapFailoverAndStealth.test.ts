@@ -65,10 +65,8 @@ describe('Map Same-Game Isolation, Heterogeneous Multi-Source Failover & Visitor
         if (gameId !== 'rdr2') {
           expect(lower, `${sourceLabel} leaked rdr2 map`).not.toContain('rdr2_world');
         }
-        if (gameId !== 'gta6') {
-          expect(lower, `${sourceLabel} leaked gta6 leonida map`).not.toContain('leonida_map_web');
-          expect(lower, `${sourceLabel} leaked gta6 svg map`).not.toContain('gta6_leonida');
-        }
+        expect(lower, `${sourceLabel} leaked deleted gta6 leonida asset`).not.toContain('leonida_map_web');
+        expect(lower, `${sourceLabel} leaked deleted gta6 leonida map`).not.toContain('gta6_leonida');
 
         // Verify local static assets exist on disk
         if (!/^https?:\/\//i.test(ref) && !ref.includes('{z}')) {
@@ -322,25 +320,25 @@ describe('Map Same-Game Isolation, Heterogeneous Multi-Source Failover & Visitor
     });
     saveOwnerGitHubToken('ghp_1234567890abcdefghijklmnop123456');
 
-    const staticLeonidaRaw = fs.readFileSync(
-      path.resolve(process.cwd(), 'public', 'data', 'maps', 'gta6_leonida.json'),
+    const staticCyberRaw = fs.readFileSync(
+      path.resolve(process.cwd(), 'public', 'data', 'maps', 'cyberpunk2077_night_city.json'),
       'utf8',
     );
-    const staticLeonida = JSON.parse(staticLeonidaRaw) as {
+    const staticCyber = JSON.parse(staticCyberRaw) as {
       mapConfig: ExploreMapConfig;
       markers: Array<Record<string, unknown>>;
     };
-    expect(staticLeonida.markers.length).toBeGreaterThanOrEqual(3);
+    expect(staticCyber.markers.length).toBeGreaterThanOrEqual(3);
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.toString();
-      if (url.includes('data/maps/gta6_leonida.json')) {
-        return new Response(staticLeonidaRaw, {
+      if (url.includes('data/maps/cyberpunk2077_night_city.json')) {
+        return new Response(staticCyberRaw, {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         });
       }
-      if (url.includes('data/games/gta6.json')) {
+      if (url.includes('data/games/cyberpunk2077.json')) {
         return new Response(null, { status: 404 });
       }
       if (url.includes('api.github.com')) {
@@ -379,14 +377,14 @@ describe('Map Same-Game Isolation, Heterogeneous Multi-Source Failover & Visitor
       expect(isStaticGitHubPagesHost()).toBe(true);
       await runFullSiteAutopilotCycle({
         games: GAMES_REGISTRY,
-        activeGameId: 'gta6',
-        activeExploreMap: staticLeonida.mapConfig,
+        activeGameId: 'cyberpunk2077',
+        activeExploreMap: staticCyber.mapConfig,
         activeMapMarkers: [], // simulates LandingPage background trigger before map mount
         questions: [],
         newsItems: [
           {
             id: 'n_today',
-            gameId: 'gta6',
+            gameId: 'cyberpunk2077',
             category: 'update',
             title: { en: 'Update', ar: 'تحديث' },
             summary: { en: 'Summary', ar: 'ملخص' },

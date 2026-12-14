@@ -3,13 +3,18 @@ import { User } from 'firebase/auth';
 import {
   AlertCircle,
   Award,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
+  ExternalLink,
   List,
+  Loader2,
   MapPin,
   Navigation,
   Pin,
   Plus,
+  RefreshCw,
   Route as RouteIcon,
   Ruler,
   ShieldAlert,
@@ -22,9 +27,11 @@ import {
   fetchOpenGta6LiveBundle,
   getOpenGta6Attribution,
   loadCachedOpenGta6Bundle,
+  OPEN_GTA6_DIRECT_URL,
   subscribeOpenGta6Bundle,
   type OpenGta6LiveBundle,
 } from '../services/openGta6MapService';
+import { buildLocationShareUrl } from '../services/sessionResumeService';
 import {
   CommunityMarkerCategory,
   CommunityMarkerRecord,
@@ -124,7 +131,6 @@ interface IframeMapWorkspaceProps {
   onSelectPlatformLang?: (next: PlatformLocale) => void;
   hasPortalTabs?: boolean;
   onFailoverToInteractive?: () => void;
-  onSwitchToLeonida?: () => void;
 }
 
 type CompanionTab = 'markers' | 'routes' | 'explorers';
@@ -145,7 +151,6 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
   onSelectPlatformLang,
   hasPortalTabs = false,
   onFailoverToInteractive,
-  onSwitchToLeonida,
 }) => {
   const isAr = isRtlLocale(lang);
   const t = getPlatformText(lang);
@@ -192,13 +197,26 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
   }, [mapConfig.sourceUrl, mapConfig.imageUrl, mapConfig.backupSources]);
 
   const [activeIframeIdx, setActiveIframeIdx] = useState<number>(0);
+  const [iframeLoading, setIframeLoading] = useState<boolean>(true);
+  const [iframeReloadNonce, setIframeReloadNonce] = useState<number>(0);
+
+  const hasInteractiveFallback = useMemo(
+    () =>
+      Boolean(
+        mapConfig.fallbackMapUrl ||
+          (mapConfig.backupSources || []).some((b) => b.sourceType !== 'iframe_embed'),
+      ),
+    [mapConfig.fallbackMapUrl, mapConfig.backupSources],
+  );
 
   useEffect(() => {
     let cancelled = false;
     setActiveIframeIdx(0);
 
     if (iframeCandidates.urls.length === 0) {
-      onFailoverToInteractive?.();
+      if (hasInteractiveFallback) {
+        onFailoverToInteractive?.();
+      }
       return () => {
         cancelled = true;
       };
@@ -231,7 +249,7 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
         }
         recordProviderFailure(candidateUrl);
       }
-      if (!cancelled) {
+      if (!cancelled && hasInteractiveFallback) {
         onFailoverToInteractive?.();
       }
     })();
@@ -239,9 +257,27 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [mapConfig.gameId, mapConfig.mapId, iframeCandidates, onFailoverToInteractive]);
+  }, [
+    mapConfig.gameId,
+    mapConfig.mapId,
+    iframeCandidates,
+    hasInteractiveFallback,
+    onFailoverToInteractive,
+  ]);
 
   const activeEmbedUrl = iframeCandidates.urls[activeIframeIdx] || '';
+
+  useEffect(() => {
+    if (!activeEmbedUrl) {
+      setIframeLoading(false);
+      return;
+    }
+    setIframeLoading(true);
+    const safetyTimer = setTimeout(() => {
+      setIframeLoading(false);
+    }, 9000);
+    return () => clearTimeout(safetyTimer);
+  }, [activeEmbedUrl, iframeReloadNonce]);
 
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [companionTab, setCompanionTab] = useState<CompanionTab>('markers');
@@ -249,7 +285,7 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
   const [isMyMarkersOnly, setIsMyMarkersOnly] = useState<boolean>(false);
   const [isRulerActive, setIsRulerActive] = useState<boolean>(false);
   const [rulerPinIds, setRulerPinIds] = useState<string[]>([]);
-  const [iframeReloadNonce, setIframeReloadNonce] = useState<number>(0);
+  const [copiedMarkerId, setCopiedMarkerId] = useState<string | null>(null);
 
   const isOpenGta6Map = mapConfig.gameId === 'gta6' && mapConfig.mapId === 'open_gta6';
   const [openGta6Bundle, setOpenGta6Bundle] = useState<OpenGta6LiveBundle | null>(() =>
@@ -341,10 +377,74 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
 
   const leaderboard = useMemo(() => computeExplorerLeaderboard(markers), [markers]);
 
-  const selectedMarker = useMemo(
-    () => markers.find((m) => m.id === selectedMarkerId) || null,
-    [markers, selectedMarkerId],
-  );
+  const selectedMarker = useMemo<CommunityMarkerRecord | null>(() => {
+    if (!selectedMarkerId) return null;
+    const direct = markers.find((m) => m.id === selectedMarkerId);
+    if (direct) return direct;
+    const strippedId = selectedMarkerId.startsWith('ogta6_search:')
+      ? selectedMarkerId.slice('ogta6_search:'.length)
+      : selectedMarkerId;
+    const matchedMarker = markers.find((m) => m.id === strippedId);
+    if (matchedMarker) return matchedMarker;
+
+    if (isOpenGta6Map && openGta6Bundle?.searchIndex?.length) {
+      const compact = openGta6Bundle.searchIndex.find((item) => item.id === strippedId);
+      if (compact) {
+        const locationContext = [compact.a, compact.r].filter(Boolean).join(' · ') || 'Leonida';
+        return {
+          id: compact.id,
+          gameId: 'gta6',
+          mapId: 'open_gta6',
+          title: compact.t,
+          description:
+            compact.d || `${compact.kn} — ${locationContext} (${getOpenGta6Attribution(lang)}).`,
+          accessGuide: `${compact.kn} · ${locationContext} (${Math.round(compact.x)}, ${Math.round(compact.y)})`,
+          imageUrl: compact.img || '',
+          pinned: false,
+          category: compact.c,
+          x: compact.x,
+          z: compact.y,
+          authorUid: 'open_gta6_map',
+          authorName: getOpenGta6Attribution(lang),
+          confirmCount: 1,
+          rejectCount: 0,
+          createdAtMs: openGta6Bundle.fetchedAtMs,
+          updatedAtMs: openGta6Bundle.fetchedAtMs,
+          sourceScope: 'static',
+        };
+      }
+    }
+    return null;
+  }, [markers, selectedMarkerId, isOpenGta6Map, openGta6Bundle, lang]);
+
+  const handleCopyLocationLink = (marker: CommunityMarkerRecord) => {
+    const shareUrl = buildLocationShareUrl({
+      gameId: mapConfig.gameId,
+      mapId: mapConfig.mapId,
+      x: marker.x,
+      z: marker.z,
+      markerId: marker.id,
+      lang,
+    });
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(shareUrl).catch(() => {});
+    }
+    setCopiedMarkerId(marker.id);
+    setTimeout(() => {
+      setCopiedMarkerId((prev) => (prev === marker.id ? null : prev));
+    }, 2200);
+  };
+
+  const standaloneMapUrl = useMemo(() => {
+    if (isOpenGta6Map) {
+      return activeEmbedUrl
+        ? activeEmbedUrl.replace(/([?&])embed=1(&?)/, (_m, sep, tail) =>
+            tail ? sep : '',
+          ) || OPEN_GTA6_DIRECT_URL
+        : OPEN_GTA6_DIRECT_URL;
+    }
+    return activeEmbedUrl;
+  }, [isOpenGta6Map, activeEmbedUrl]);
 
   useEffect(() => {
     onMarkersChange?.(markers);
@@ -716,28 +816,49 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
             </span>
             {isOpenGta6Map && (
               <>
-                <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-[11px] text-slate-300 whitespace-nowrap">
-                  {openGta6Bundle
-                    ? isAr
+                {openGta6Bundle && (
+                  <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-[11px] text-slate-300 whitespace-nowrap">
+                    {isAr
                       ? `${openGta6Bundle.totalLocations.toLocaleString('en-US')} موقع · ${openGta6Bundle.secretsCount} سر`
-                      : `${openGta6Bundle.totalLocations.toLocaleString('en-US')} spots · ${openGta6Bundle.secretsCount} secrets`
-                    : getOpenGta6Attribution(lang)}
-                </span>
-                <span className="hidden xl:inline text-[10px] text-slate-400 whitespace-nowrap">
+                      : `${openGta6Bundle.totalLocations.toLocaleString('en-US')} spots · ${openGta6Bundle.secretsCount} secrets`}
+                  </span>
+                )}
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[10px] text-slate-300 whitespace-nowrap">
                   {getOpenGta6Attribution(lang)}
                 </span>
               </>
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {isOpenGta6Map && onSwitchToLeonida && (
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {standaloneMapUrl && (
+              <a
+                href={standaloneMapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-standalone-map-link="true"
+                className="min-h-[38px] px-2.5 sm:px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-slate-100 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              >
+                <ExternalLink className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                <span>{isAr ? 'فتح الخريطة في نافذة مستقلة' : 'Open Map in New Tab'}</span>
+              </a>
+            )}
+            {iframeCandidates.urls.length > 1 && (
               <button
                 type="button"
-                onClick={onSwitchToLeonida}
-                className="min-h-[38px] px-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-slate-200 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                onClick={() => {
+                  setActiveIframeIdx((prev) => (prev + 1) % iframeCandidates.urls.length);
+                  setIframeReloadNonce((n) => n + 1);
+                }}
+                title={isAr ? 'تبديل المصدر الاحتياطي' : 'Switch Backup Mirror'}
+                className="min-h-[38px] px-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-slate-300 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
-                {isAr ? 'خريطة ليونيدا المحلية' : 'Local Leonida Map'}
+                <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">
+                  {isAr
+                    ? `مصدر ${activeIframeIdx + 1}/${iframeCandidates.urls.length}`
+                    : `Source ${activeIframeIdx + 1}/${iframeCandidates.urls.length}`}
+                </span>
               </button>
             )}
             <button
@@ -765,44 +886,77 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
 
       {/* Main Split Area: Sandboxed Iframe + Optional Companion Drawer */}
       <div className="relative flex-1 min-h-0 flex overflow-hidden">
-        <div className="flex-1 min-w-0 h-full relative bg-[#0b1018]">
+        <div className="flex-1 min-w-0 min-h-[420px] h-full relative bg-[#0b1018]">
           {activeEmbedUrl ? (
-            <iframe
-              key={`${activeEmbedUrl}:${iframeReloadNonce}`}
-              src={activeEmbedUrl}
-              title={mapTitle}
-              sandbox="allow-scripts allow-same-origin"
-              referrerPolicy="no-referrer-when-downgrade"
-              loading="lazy"
-              onError={() => {
-                const { tripped } = recordProviderFailure(activeEmbedUrl);
-                if (activeIframeIdx + 1 < iframeCandidates.urls.length) {
-                  const nextIdx = activeIframeIdx + 1;
-                  const nextUrl = iframeCandidates.urls[nextIdx];
-                  emitCircuitFailover({
-                    resourceKind: 'embed',
-                    gameId: mapConfig.gameId,
-                    mapId: mapConfig.mapId,
-                    fromUrl: activeEmbedUrl,
-                    toUrl: nextUrl,
-                    usedBackupIndex: nextIdx - 1,
-                    circuitTripped: tripped,
-                    timestampMs: Date.now(),
-                  });
-                  setActiveIframeIdx(nextIdx);
-                } else {
-                  onFailoverToInteractive?.();
-                }
-              }}
-              className="w-full h-full border-0 bg-[#0b1018]"
-            />
+            <>
+              <iframe
+                key={`${activeEmbedUrl}:${iframeReloadNonce}`}
+                src={activeEmbedUrl}
+                title={mapTitle}
+                sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms"
+                allow="fullscreen; webgl"
+                referrerPolicy="no-referrer-when-downgrade"
+                onLoad={() => {
+                  setIframeLoading(false);
+                  recordProviderSuccess(activeEmbedUrl);
+                }}
+                onError={() => {
+                  setIframeLoading(false);
+                  const { tripped } = recordProviderFailure(activeEmbedUrl);
+                  if (activeIframeIdx + 1 < iframeCandidates.urls.length) {
+                    const nextIdx = activeIframeIdx + 1;
+                    const nextUrl = iframeCandidates.urls[nextIdx];
+                    emitCircuitFailover({
+                      resourceKind: 'embed',
+                      gameId: mapConfig.gameId,
+                      mapId: mapConfig.mapId,
+                      fromUrl: activeEmbedUrl,
+                      toUrl: nextUrl,
+                      usedBackupIndex: nextIdx - 1,
+                      circuitTripped: tripped,
+                      timestampMs: Date.now(),
+                    });
+                    setActiveIframeIdx(nextIdx);
+                  } else if (hasInteractiveFallback) {
+                    onFailoverToInteractive?.();
+                  }
+                }}
+                className="relative z-10 block w-full h-full min-h-[420px] border-0 bg-transparent"
+              />
+              {iframeLoading && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#0b1018]/75 backdrop-blur-[2px]"
+                >
+                  <div className="rounded-2xl bg-slate-900/95 border border-white/15 px-4 py-3 flex items-center gap-2.5 shadow-2xl">
+                    <Loader2 className="w-4 h-4 text-amber-400 animate-spin shrink-0" />
+                    <span className="text-xs font-semibold text-slate-100">
+                      {t.exploreStatusLoadingMap}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </>
           ) : (
-            <div className="h-full flex items-center justify-center p-6">
-              <div className="max-w-md rounded-2xl bg-slate-900 border border-slate-700/60 p-5 text-center space-y-2">
+            <div className="h-full min-h-[420px] flex items-center justify-center p-6">
+              <div className="max-w-md rounded-2xl bg-slate-900 border border-slate-700/60 p-5 text-center space-y-3">
                 <AlertCircle className="w-7 h-7 text-amber-400 mx-auto" />
                 <p className="text-sm font-bold text-white">
                   {t.exploreStatusLoadingMap}
                 </p>
+                {standaloneMapUrl && (
+                  <a
+                    href={standaloneMapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-standalone-map-link="true"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isAr ? 'فتح الخريطة في نافذة مستقلة' : 'Open Map in New Tab'}</span>
+                  </a>
+                )}
               </div>
             </div>
           )}
@@ -985,6 +1139,26 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
                           <p>{selectedMarker.accessGuide}</p>
                         </div>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleCopyLocationLink(selectedMarker)}
+                        className="w-full min-h-[36px] px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-amber-200 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        {copiedMarkerId === selectedMarker.id ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            <span className="text-emerald-300">
+                              {isAr ? 'تم نسخ رابط الموقع ✓' : 'Location Link Copied ✓'}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5 shrink-0" />
+                            <span>{isAr ? 'نسخ رابط الموقع' : 'Copy Location Link'}</span>
+                          </>
+                        )}
+                      </button>
 
                       <div className="grid grid-cols-2 gap-2">
                         <button

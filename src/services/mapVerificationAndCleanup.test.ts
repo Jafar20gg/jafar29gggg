@@ -375,9 +375,10 @@ describe('Map Source Verification, Broken Map Cleanup & AI Self-Healing', () => 
       autoSyncRepairsToGitHub: false,
     });
 
-    saveVisitorMarkers('gta6', 'leonida', [
+    saveVisitorMarkers('gta6', 'open_gta6', [
       makeMarker({
         id: 'm_good',
+        mapId: 'open_gta6',
         title: 'Secret Docks',
         description: 'Hidden dock',
         x: 1400,
@@ -385,6 +386,7 @@ describe('Map Source Verification, Broken Map Cleanup & AI Self-Healing', () => 
       }),
       makeMarker({
         id: 'm_bad',
+        mapId: 'open_gta6',
         title: 'x',
         description: 'Broken short title',
         x: 999999,
@@ -402,7 +404,7 @@ describe('Map Source Verification, Broken Map Cleanup & AI Self-Healing', () => 
         unlockStepsAr: '',
         difficulty: 'easy',
         category: 'secret',
-        mapId: 'leonida',
+        mapId: 'open_gta6',
         x: -100,
         z: 0,
       },
@@ -434,11 +436,11 @@ describe('Map Source Verification, Broken Map Cleanup & AI Self-Healing', () => 
     try {
       const brokenPrimaryMap: ExploreMapConfig = {
         gameId: 'gta6',
-        mapId: 'leonida',
-        name: 'State of Leonida',
-        nameAr: 'ليونيدا',
-        description: 'State of Leonida',
-        descriptionAr: 'خريطة ليونيدا',
+        mapId: 'open_gta6',
+        name: 'Open GTA 6 Map',
+        nameAr: 'خريطة GTA 6',
+        description: 'Open GTA 6 Map',
+        descriptionAr: 'خريطة GTA 6',
         sourceType: 'image_url',
         sourceUrl: 'https://dead-host.example.com/broken.jpg',
         imageUrl: 'https://dead-host.example.com/broken.jpg',
@@ -477,12 +479,12 @@ describe('Map Source Verification, Broken Map Cleanup & AI Self-Healing', () => 
 
       expect(AUTOPILOT_6H_INTERVAL_MS).toBe(6 * 60 * 60 * 1000);
       expect(summary.healedIssuesCount).toBeGreaterThanOrEqual(3);
-      expect(loadVisitorMarkers('gta6', 'leonida').map((m) => m.id)).toEqual(['m_good']);
+      expect(loadVisitorMarkers('gta6', 'open_gta6').map((m) => m.id)).toEqual(['m_good']);
       expect(loadLocalGameSecrets('gta6')).toHaveLength(0);
 
       const healedMaps = loadLocalCustomMaps();
-      const healedLeonida = healedMaps.find((m) => m.gameId === 'gta6' && m.mapId === 'leonida');
-      expect(healedLeonida?.sourceUrl).toBe('https://cdn.example.com/healthy-backup.jpg');
+      const healedGta6 = healedMaps.find((m) => m.gameId === 'gta6' && m.mapId === 'open_gta6');
+      expect(healedGta6?.sourceUrl).toBe('https://cdn.example.com/healthy-backup.jpg');
       expect(loadAiAutopilotLog().some((entry) => entry.kind === 'map_heal')).toBe(true);
     } finally {
       globalThis.Image = origImage;

@@ -225,12 +225,11 @@ export function subscribeToCustomMaps(
         const canonGame = canonicalizeGameId(String(d.gameId || 'gta6'));
         const rawName = String(d.name || 'Custom Map');
         const canonMap = canonicalizeMapId(canonGame, String(d.mapId || docSnap.id), rawName);
-        const isGta6Leonida = canonGame === 'gta6' && canonMap === 'leonida';
         const sanitizedMap = sanitizeExploreMapConfig({
           mapId: canonMap,
           gameId: canonGame,
-          name: isGta6Leonida ? 'Leonida' : rawName,
-          nameAr: isGta6Leonida ? 'ليونيدا' : String(d.nameAr || rawName || 'خريطة مخصصة'),
+          name: rawName,
+          nameAr: String(d.nameAr || rawName || 'خريطة مخصصة'),
           description: String(d.description || ''),
           descriptionAr: String(d.descriptionAr || ''),
           sourceType,

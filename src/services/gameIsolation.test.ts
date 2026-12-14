@@ -348,15 +348,17 @@ describe('Multi-Game Strict Isolation', () => {
     expect(shouldAutoDeleteMarker(0, 5, true)).toBe(false); // pinned markers protected
   });
 
-  it('includes GTA 6 Open GTA 6 live map and Leonida map config with exact aspect ratio and zero mortar tools', () => {
+  it('includes GTA 6 Open GTA 6 external live map only (zero local leonida map) with zero mortar tools', () => {
     const gta6 = GAMES_REGISTRY.find((g) => g.id === 'gta6');
     expect(gta6).toBeDefined();
     expect(gta6?.mode).toBe('community_explore');
+    expect(gta6?.maps).toHaveLength(1);
     expect(gta6?.maps?.[0].mapId).toBe('open_gta6');
-    const leonidaMap = gta6?.maps?.find((m) => m.mapId === 'leonida');
-    expect(leonidaMap).toBeDefined();
-    expect(leonidaMap?.coordWidth).toBe(5775);
-    expect(leonidaMap?.coordHeight).toBe(7900);
+    expect(gta6?.maps?.[0].sourceType).toBe('iframe_embed');
+    expect(gta6?.maps?.[0].attribution).toBe('Open GTA 6 Map · CC BY 4.0');
+    expect(gta6?.maps?.some((m) => m.mapId === 'leonida')).toBe(false);
+    expect(gta6?.maps?.[0].coordWidth).toBe(1000);
+    expect(gta6?.maps?.[0].coordHeight).toBe(1000);
   });
 
   it('validates external and relative map URLs safely while enforcing XYZ tile placeholders', () => {
@@ -518,14 +520,19 @@ describe('Multi-Game Strict Isolation', () => {
     expect(catalogJson.adsConfig.enabled).toBe(true);
     expect(catalogJson.adsConfig.adClient).toBe('ca-pub-1234567890123456');
     const exportedGta6 = catalogJson.games.find((g: { id: string }) => g.id === 'gta6');
-    const exportedLeonida = exportedGta6.maps.find((m: { mapId: string }) => m.mapId === 'leonida');
-    expect(exportedLeonida.dataFile).toBe('./data/maps/gta6_leonida.json');
+    expect(exportedGta6.maps).toHaveLength(1);
+    expect(exportedGta6.maps[0].mapId).toBe('open_gta6');
 
-    const leonidaRegistryMap = gta6.maps!.find((m) => m.mapId === 'leonida')!;
-    const mapJson = JSON.parse(buildStaticMapFileJson(leonidaRegistryMap, [sampleMarker]));
+    const rdr2 = GAMES_REGISTRY.find((g) => g.id === 'rdr2')!;
+    const exportedRdr2 = catalogJson.games.find((g: { id: string }) => g.id === 'rdr2');
+    const exportedRdr2World = exportedRdr2.maps.find((m: { mapId: string }) => m.mapId === 'world');
+    expect(exportedRdr2World.dataFile).toBe('./data/maps/rdr2_world.json');
+
+    const rdr2RegistryMap = rdr2.maps!.find((m) => m.mapId === 'world')!;
+    const mapJson = JSON.parse(buildStaticMapFileJson(rdr2RegistryMap, [sampleMarker]));
     expect(mapJson.schemaVersion).toBe(1);
-    expect(mapJson.gameId).toBe('gta6');
-    expect(mapJson.mapId).toBe('leonida');
+    expect(mapJson.gameId).toBe('rdr2');
+    expect(mapJson.mapId).toBe('world');
     expect(mapJson.markers).toHaveLength(1);
     expect(mapJson.markers[0].sourceScope).toBe('static');
     expect(mapJson.markers[0].accessGuide).toBe('Enter via broken grate on the north bank');
@@ -737,14 +744,15 @@ describe('Multi-Game Strict Isolation', () => {
       expect(game.settingsGuide?.length || 0).toBeGreaterThanOrEqual(1);
     }
 
-    const leonidaJsonPath = path.resolve(process.cwd(), 'public/data/maps/gta6_leonida.json');
-    const raw = JSON.parse(fs.readFileSync(leonidaJsonPath, 'utf-8'));
-    expect(raw.markers.length).toBeGreaterThanOrEqual(6);
-    expect(raw.routes.length).toBeGreaterThanOrEqual(1);
-    const combinedText = raw.markers.map((m: { title: string; description: string }) => `${m.title} ${m.description}`).join(' ');
-    for (const region of ['Vice City', 'Leonida Keys', 'Grassrivers', 'Port Gellhorn', 'Ambrosia', 'Kalaga']) {
-      expect(combinedText).toContain(region);
-    }
+    const gta6Reg = exploreBuiltIns.find((g) => g.id === 'gta6');
+    expect(gta6Reg?.maps).toHaveLength(1);
+    expect(gta6Reg?.maps?.[0].mapId).toBe('open_gta6');
+    expect(gta6Reg?.maps?.[0].sourceType).toBe('iframe_embed');
+    expect(gta6Reg?.maps?.[0].dataFiles?.length).toBeGreaterThanOrEqual(3);
+
+    const rdr2JsonPath = path.resolve(process.cwd(), 'public/data/maps/rdr2_world.json');
+    const raw = JSON.parse(fs.readFileSync(rdr2JsonPath, 'utf-8'));
+    expect(raw.markers.length).toBeGreaterThanOrEqual(3);
   });
 
   it('supports full 5-language i18n (ar, en, fr, es, tr), RTL detection, and localized news lookup', () => {
@@ -863,9 +871,9 @@ describe('Multi-Game Strict Isolation', () => {
 
     try {
       const multi = await fetchMultiSourceMapFeeds(
-        'gta6',
-        'leonida',
-        './data/maps/gta6_leonida.json',
+        'rdr2',
+        'world',
+        './data/maps/rdr2_world.json',
         ['https://cdn.example.com/feed2.json'],
       );
       expect(multi.loadedFeedsCount).toBe(2);
@@ -1308,37 +1316,45 @@ describe('Multi-Game Strict Isolation', () => {
     }
 
     // Verify changedMaps multi-map GitHub publish deduplicates files cleanly
-    const gta6Map = exploreGames.find((g) => g.id === 'gta6')!.maps!.find((m) => m.mapId === 'leonida')!;
+    const rdr2Map = exploreGames.find((g) => g.id === 'rdr2')!.maps![0];
     const cyberMap = exploreGames.find((g) => g.id === 'cyberpunk2077')!.maps![0];
     const publishFiles = buildPlatformPublishFiles({
       games: GAMES_REGISTRY,
       catalogOrder: GAMES_REGISTRY.map((g) => g.id),
       newsItems: [],
-      changedMap: { mapConfig: gta6Map, markers: [] },
+      changedMap: { mapConfig: rdr2Map, markers: [] },
       changedMaps: [
-        { mapConfig: gta6Map, markers: [] },
+        { mapConfig: rdr2Map, markers: [] },
         { mapConfig: cyberMap, markers: [] },
       ],
     });
     expect(publishFiles.map((f) => f.path)).toEqual([
       'public/data/games.json',
       'public/data/news.json',
-      'public/data/maps/gta6_leonida.json',
+      'public/data/maps/rdr2_world.json',
       'public/data/maps/cyberpunk2077_night_city.json',
       'public/robots.txt',
       'public/sitemap.xml',
     ]);
 
-    // Verify player-facing UI components contain zero outbound target="_blank" redirects
+    // Verify news & ad components contain zero outbound target="_blank" redirects,
+    // while IframeMapWorkspace exposes target="_blank" exclusively on the standalone map window button
     for (const rel of [
       'src/components/NewsFeedSection.tsx',
       'src/components/NewsHeadlinesTicker.tsx',
-      'src/components/IframeMapWorkspace.tsx',
       'src/components/AdBannerBar.tsx',
     ]) {
       const code = fs.readFileSync(path.resolve(process.cwd(), rel), 'utf-8');
       expect(code).not.toContain('target="_blank"');
     }
+    const iframeWorkspaceCode = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/IframeMapWorkspace.tsx'),
+      'utf-8',
+    );
+    const blankMatches = iframeWorkspaceCode.match(/target="_blank"/g) || [];
+    const standaloneMatches = iframeWorkspaceCode.match(/data-standalone-map-link="true"/g) || [];
+    expect(blankMatches.length).toBeGreaterThanOrEqual(1);
+    expect(blankMatches.length).toBe(standaloneMatches.length);
   });
 
   it('tracks GitHub push status, timestamps, and pending local edits accurately', () => {
@@ -2309,8 +2325,8 @@ describe('Multi-Game Strict Isolation', () => {
               {
                 id: 'gta6-sec-dock',
                 category: 'secret',
-                x: 2450,
-                y: 3120,
+                x: 450,
+                y: 620,
                 title: { ar: 'نفق الميناء السري', en: 'Hidden Port Tunnel' },
                 description: { ar: 'ممر مخفي تحت الرصيف الشرقي', en: 'Tunnel under east pier' },
                 accessGuide: { ar: 'اسبح من الجهة الجنوبية', en: 'Swim from the south quay' },
@@ -2333,7 +2349,7 @@ describe('Multi-Game Strict Isolation', () => {
       expect(actionRes.titlesPreview).toContain('نفق الميناء السري');
       expect(catalogEventsCount).toBe(1);
 
-      const savedVisitor = loadVisitorMarkers('gta6', 'leonida');
+      const savedVisitor = loadVisitorMarkers('gta6', 'open_gta6');
       expect(savedVisitor.some((m) => m.id === 'gta6-sec-dock')).toBe(true);
       expect(savedVisitor.find((m) => m.id === 'gta6-sec-dock')?.accessGuide).toBe(
         'اسبح من الجهة الجنوبية',
@@ -2351,19 +2367,19 @@ describe('Multi-Game Strict Isolation', () => {
       persistDiscoveredSecretsToGameStores(
         {
           gameId: 'gta6',
-          mapId: 'leonida',
+          mapId: 'open_gta6',
           items: [
             {
               id: 'gta6-sec-hydrate',
               category: 'secret',
-              x: 1200,
-              y: 1400,
+              x: 220,
+              y: 380,
               title: { ar: 'مخبأ صامت', en: 'Silent Cache' },
               description: { ar: 'وصف', en: 'Desc' },
             },
           ],
-          coordWidth: 5775,
-          coordHeight: 7900,
+          coordWidth: 1000,
+          coordHeight: 1000,
         },
         { emitEvent: false },
       );
@@ -2436,8 +2452,8 @@ describe('Multi-Game Strict Isolation', () => {
     expect(canonicalizeGameId('GTA VI')).toBe('gta6');
     expect(canonicalizeGameId('Leonida')).toBe('gta6');
     expect(canonicalizeGameId('arma-reforger')).toBe('arma_reforger');
-    expect(canonicalizeMapId('gta-6', 'gta6')).toBe('leonida');
-    expect(canonicalizeMapId('gta6', 'world')).toBe('leonida');
+    expect(canonicalizeMapId('gta-6', 'gta6')).toBe('open_gta6');
+    expect(canonicalizeMapId('gta6', 'world')).toBe('open_gta6');
     expect(canonicalizeMapId('arma_reforger', 'everon')).toBe('everon');
 
     // 2. Last-4-only key masking (never exposes leading prefix)
@@ -2545,11 +2561,11 @@ describe('Multi-Game Strict Isolation', () => {
     expect(ranked.changed).toBe(true);
   });
 
-  it('unifies gta-6 and GTA6 map IDs to leonida and exposes weapon category', async () => {
-    expect(canonicalizeMapId('gta6', 'gta-6')).toBe('leonida');
-    expect(canonicalizeMapId('gta6', 'GTA6')).toBe('leonida');
-    expect(canonicalizeMapId('gta6', 'gta_6_main', 'GTA 6')).toBe('leonida');
-    expect(canonicalizeMapId('gta6', 'custom_region', 'Leonida')).toBe('leonida');
+  it('unifies gta-6, GTA6, and leonida map IDs to open_gta6 and exposes weapon category', async () => {
+    expect(canonicalizeMapId('gta6', 'gta-6')).toBe('open_gta6');
+    expect(canonicalizeMapId('gta6', 'GTA6')).toBe('open_gta6');
+    expect(canonicalizeMapId('gta6', 'gta_6_main', 'GTA 6')).toBe('open_gta6');
+    expect(canonicalizeMapId('gta6', 'custom_region', 'Leonida')).toBe('open_gta6');
 
     const { COMMUNITY_CATEGORIES } = await import('../data/games');
     const { getCategoryLabel } = await import('../i18n/platformI18n');

@@ -382,7 +382,22 @@ export default function App() {
     z: number;
     seq: number;
   } | null>(null);
-  const [exploreFocusRequest, setExploreFocusRequest] = useState<ExploreFocusRequest | null>(null);
+  const [exploreFocusRequest, setExploreFocusRequest] = useState<ExploreFocusRequest | null>(() => {
+    if (
+      initialDeepLink.gameId &&
+      initialDeepLink.gameId !== 'arma_reforger' &&
+      (initialDeepLink.markerId ||
+        (initialDeepLink.x !== undefined && initialDeepLink.z !== undefined))
+    ) {
+      return {
+        markerId: initialDeepLink.markerId,
+        x: initialDeepLink.x ?? 500,
+        z: initialDeepLink.z ?? 500,
+        seq: 1,
+      };
+    }
+    return null;
+  });
   const [exploreUiByGame, setExploreUiByGame] = useState<Record<string, ExploreQuickUiSettings>>({});
   const [portalTab, setPortalTab] = useState<GamePortalTabId>(
     () => initialDeepLink.tab || initialSession?.portalTab || 'maps',
@@ -607,14 +622,12 @@ export default function App() {
       const canonGame = canonicalizeGameId(m.gameId);
       if (canonGame === 'arma_reforger') return;
       const canonMap = canonicalizeMapId(canonGame, m.mapId, m.name);
-      const isGta6Leonida = canonGame === 'gta6' && canonMap === 'leonida';
       const prev = byKey.get(`${canonGame}:${canonMap}`);
       byKey.set(`${canonGame}:${canonMap}`, {
         ...(prev || {}),
         ...m,
         gameId: canonGame,
         mapId: canonMap,
-        ...(isGta6Leonida ? { name: 'Leonida', nameAr: 'ليونيدا' } : {}),
         backupSources: [
           ...(m.backupSources || []),
           ...(prev?.backupSources || []),
@@ -677,14 +690,12 @@ export default function App() {
         if (!sanitized) return;
         const m = sanitized;
         const canonMapId = canonicalizeMapId(game.id, m.mapId, m.name);
-        const isGta6Leonida = game.id === 'gta6' && canonMapId === 'leonida';
         const prev = mapById.get(canonMapId);
         if (!prev) {
           mapById.set(canonMapId, {
             ...m,
             gameId: game.id,
             mapId: canonMapId,
-            ...(isGta6Leonida ? { name: 'Leonida', nameAr: 'ليونيدا' } : {}),
           });
         } else {
           const prevUrl = normalizePortableAssetPath(prev.sourceUrl || prev.imageUrl);
@@ -723,7 +734,6 @@ export default function App() {
             ...primary,
             gameId: game.id,
             mapId: canonMapId,
-            ...(isGta6Leonida ? { name: 'Leonida', nameAr: 'ليونيدا' } : {}),
             ...(backups.length > 0 ? { backupSources: backups } : {}),
           });
         }
@@ -864,7 +874,11 @@ export default function App() {
     const safeBackups = (activeExploreMap.backupSources || []).filter(
       (b) => !isBlockedExternalEmbedSite(b.sourceUrl),
     );
-    const bypassed = Boolean(activeExploreMapKey && iframeBypassedByMapKey[activeExploreMapKey]);
+    const nonIframeBackups = safeBackups.filter((b) => b.sourceType !== 'iframe_embed');
+    const canBypassToInteractive = Boolean(activeExploreMap.fallbackMapUrl || nonIframeBackups.length > 0);
+    const bypassed = Boolean(
+      canBypassToInteractive && activeExploreMapKey && iframeBypassedByMapKey[activeExploreMapKey],
+    );
     const escalatedEmbed = activeExploreMapKey ? escalatedEmbedByMapKey[activeExploreMapKey] : '';
 
     if (escalatedEmbed && !bypassed && !isBlockedExternalEmbedSite(escalatedEmbed)) {
@@ -892,7 +906,6 @@ export default function App() {
     }
 
     // Never open blocked external sites inside <iframe>; step through healthy non-iframe backups or same-game map
-    const nonIframeBackups = safeBackups.filter((b) => b.sourceType !== 'iframe_embed');
     const backupDirect = nonIframeBackups.find(
       (b) => b.sourceType === 'image_url' || b.sourceType === 'xyz_tiles',
     );
@@ -1797,14 +1810,15 @@ export default function App() {
                     onQuickRestoreDefault={handleExploreQuickRestoreDefault}
                     onSelectPlatformLang={handleSelectLang}
                     hasPortalTabs={!focusMode}
-                    onSwitchToLeonida={
-                      resolvedExploreMapConfig.gameId === 'gta6' &&
-                      resolvedExploreMapConfig.mapId === 'open_gta6'
-                        ? () => handleSelectExploreMap('gta6', 'leonida')
-                        : undefined
-                    }
                     onFailoverToInteractive={() => {
                       if (!activeExploreMapKey) return;
+                      const hasInteractiveFallback = Boolean(
+                        resolvedExploreMapConfig.fallbackMapUrl ||
+                          (resolvedExploreMapConfig.backupSources || []).some(
+                            (b) => b.sourceType !== 'iframe_embed',
+                          ),
+                      );
+                      if (!hasInteractiveFallback) return;
                       setIframeBypassedByMapKey((prev) => ({
                         ...prev,
                         [activeExploreMapKey]: true,

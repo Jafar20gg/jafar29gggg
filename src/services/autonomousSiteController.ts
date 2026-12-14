@@ -454,7 +454,7 @@ export async function autoImportCompleteGame(params: {
   const existingGame = existingPool.find((g) => canonicalizeGameId(g.id) === gameId);
   const mapId = canonicalizeMapId(
     gameId,
-    existingGame?.maps?.[0]?.mapId || (gameId === 'gta6' ? 'leonida' : `${gameId}_world`),
+    existingGame?.maps?.[0]?.mapId || (gameId === 'gta6' ? 'open_gta6' : `${gameId}_world`),
   );
   const genre: GameDefinition['genre'] =
     existingGame?.genre ||
@@ -730,7 +730,7 @@ export async function autoImportCompleteGame(params: {
 
 /**
  * Safely unwraps (e.g. google.com/url?q=...) and validates an external map/guide URL,
- * infers the target game cleanly (canonicalizing GTA 6 -> gta6 / leonida and blocking Arma Reforger),
+ * infers the target game cleanly (canonicalizing GTA 6 -> gta6 / open_gta6 and blocking Arma Reforger),
  * and imports its map + secrets bundle via the isolated `data_secrets` channel.
  */
 export async function autoImportGameFromUrl(params: {

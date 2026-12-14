@@ -9,6 +9,12 @@ import {
   resolveRelativeAssetUrl,
 } from './staticDataService';
 import { getErrorLogs, type AppErrorLogItem } from './multiKeyPoolManager';
+import {
+  OPEN_GTA6_CATEGORIES_URL,
+  OPEN_GTA6_DISTRICTS_URL,
+  OPEN_GTA6_LOCATIONS_URL,
+  loadCachedOpenGta6Bundle,
+} from './openGta6MapService';
 import type { StrictAgentChannel } from './strictIsolatedAgentHub';
 import { verifyAndCloseIssuesFromProbe } from './supervisorAgent';
 import { syncSupabaseStateRecord } from './supabaseAdapter';
@@ -152,6 +158,7 @@ async function probeHeadUrlReadOnly(rawPath: string, timeoutMs = 4500): Promise<
   try {
     const res = await fetch(resolvedUrl, {
       method: 'HEAD',
+      cache: 'no-store',
       ...(ctrl ? { signal: ctrl.signal } : {}),
     });
     const latencyMs = Math.max(1, Math.round(nowPerf() - start));
@@ -276,7 +283,13 @@ export async function runAutonomousSiteProbe(params: {
 
   // 0. Homepage, Online State, Admin Gate Isolation & SEO Files (robots.txt / sitemap.xml)
   params.onProgress?.('فحص الصفحة الرئيسية وحالة الاتصال وملفات SEO...');
-  const online = typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean' ? navigator.onLine : true;
+  const [robotsProbe, sitemapProbe] = await Promise.all([
+    probeHeadUrlReadOnly('./robots.txt', 3500),
+    probeHeadUrlReadOnly('./sitemap.xml', 3500),
+  ]);
+
+  const navOnline = typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean' ? navigator.onLine : true;
+  const online = Boolean(robotsProbe.ok || sitemapProbe.ok) || navOnline;
   let offlineBannerLeak = false;
   let publicAdminGateHidden = true;
   if (typeof document !== 'undefined') {
@@ -293,11 +306,6 @@ export async function runAutonomousSiteProbe(params: {
       // ignore non-DOM errors
     }
   }
-
-  const [robotsProbe, sitemapProbe] = await Promise.all([
-    probeHeadUrlReadOnly('./robots.txt', 3500),
-    probeHeadUrlReadOnly('./sitemap.xml', 3500),
-  ]);
 
   totalChecks += 1;
   if (!offlineBannerLeak) {
@@ -504,12 +512,56 @@ export async function runAutonomousSiteProbe(params: {
       });
     }
 
+    if (game.id === 'gta6') {
+      const feedUrls: Array<{ id: string; label: string; url: string }> = [
+        { id: 'open_gta6:locations', label: 'locations.json', url: OPEN_GTA6_LOCATIONS_URL },
+        { id: 'open_gta6:categories', label: 'categories.json', url: OPEN_GTA6_CATEGORIES_URL },
+        { id: 'open_gta6:districts', label: 'districts.json', url: OPEN_GTA6_DISTRICTS_URL },
+      ];
+      for (const feed of feedUrls) {
+        totalChecks += 1;
+        const feedProbe = await probeHeadUrlReadOnly(feed.url, 4500);
+        if (feedProbe.ok) {
+          passedChecks += 1;
+        } else {
+          brokenMapCount += 1;
+          const iss: ProbeIssue = {
+            id: `gta6_feed_fail_${feed.label}`,
+            severity: 'warning',
+            area: 'map',
+            gameId: 'gta6',
+            titleAr: `تعذر فحص مصدر Open GTA 6 الخارجي (${feed.label})`,
+            titleEn: `Open GTA 6 external JSON feed check failed (${feed.label})`,
+            detailAr: `${feed.url} — ${feedProbe.statusLabel} (${feedProbe.latencyMs}ms)`,
+            latencyMs: feedProbe.latencyMs,
+            ...(feedProbe.statusCode ? { statusCode: feedProbe.statusCode } : {}),
+            suggestedAgent: 'health_guard',
+            suggestedFile: 'src/services/openGta6MapService.ts',
+          };
+          gameIssues.push(iss);
+          issues.push(iss);
+        }
+        mapsChecked.push({
+          mapId: feed.id,
+          sourceUrl: feed.url,
+          ok: feedProbe.ok,
+          latencyMs: feedProbe.latencyMs,
+          ...(feedProbe.statusCode ? { statusCode: feedProbe.statusCode } : {}),
+          reasonAr: feedProbe.ok
+            ? `مصدر خارجي متصل (${feedProbe.statusLabel})`
+            : `تعثر المصدر الخارجي (${feedProbe.statusLabel})`,
+        });
+      }
+    }
+
     // Secrets & Markers inspection
     const primaryMapId = mapsForGame[0]?.mapId || 'main';
     const localSecrets = loadLocalGameSecrets(game.id);
     const visitorMarkers = loadVisitorMarkers(game.id, primaryMapId);
-    const secretsCount = (game.secrets?.length || 0) + localSecrets.length;
-    const markersCount = visitorMarkers.length;
+    const openGta6Bundle = game.id === 'gta6' ? loadCachedOpenGta6Bundle() : null;
+    const secretsCount =
+      (game.secrets?.length || 0) + localSecrets.length + (openGta6Bundle?.secretsCount || 0);
+    const markersCount = visitorMarkers.length + (openGta6Bundle?.totalLocations || 0);
 
     totalChecks += 1;
     if (secretsCount + markersCount >= 3) {
@@ -559,10 +611,14 @@ export async function runAutonomousSiteProbe(params: {
       issues.push(iss);
     }
 
-    // Check card/preview image availability from primary map or secret cover
+    // Check card/preview image availability from primary map (if not iframe_embed) or secret cover
     let cardImageOk: boolean | null = null;
+    const primaryMapImage =
+      mapsForGame[0]?.sourceType === 'iframe_embed'
+        ? ''
+        : mapsForGame[0]?.imageUrl?.trim() || '';
     const cardPreviewUrl =
-      mapsForGame[0]?.imageUrl?.trim() ||
+      primaryMapImage ||
       game.secrets?.find((s) => s.imageUrl?.trim())?.imageUrl?.trim() ||
       '';
     if (cardPreviewUrl) {

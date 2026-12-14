@@ -414,12 +414,10 @@ export const GameHubModal: React.FC<GameHubModalProps> = ({
                           game.maps
                             .reduce((acc, m) => {
                               const cId = canonicalizeMapId(game.id, m.mapId, m.name);
-                              const isGta6Leonida = game.id === 'gta6' && cId === 'leonida';
                               if (!acc.has(cId)) {
                                 acc.set(cId, {
                                   ...m,
                                   mapId: cId,
-                                  ...(isGta6Leonida ? { name: 'Leonida', nameAr: 'ليونيدا' } : {}),
                                 });
                               }
                               return acc;

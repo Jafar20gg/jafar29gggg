@@ -234,7 +234,13 @@ export async function fetchMultiSourceMapFeeds(
     new Set(
       [primaryPath, ...(Array.isArray(dataFiles) ? dataFiles : []), defaultPath]
         .map((p) => (typeof p === 'string' ? p.trim() : ''))
-        .filter((p) => p.length > 0 && !p.includes('..')),
+        .filter(
+          (p) =>
+            p.length > 0 &&
+            !p.includes('..') &&
+            !p.includes('fbritoferreira.github.io/gta6/data/') &&
+            !p.includes('gta6_leonida.json'),
+        ),
     ),
   ).slice(0, 8);
 
@@ -1397,6 +1403,9 @@ export function isBrokenOrBlockedExploreMap(mapConfig: ExploreMapConfig | null |
   if (!primaryUrl || isGoogleRedirectUrl(primaryUrl) || isBlockedExternalEmbedSite(primaryUrl)) {
     return true;
   }
+  if (primaryUrl.includes('leonida_map_web') || primaryUrl.includes('gta6_leonida')) {
+    return true;
+  }
   if (isCrossGameLeakageUrl(canonicalizeGameId(mapConfig.gameId), primaryUrl)) {
     return true;
   }
@@ -1523,7 +1532,6 @@ export function loadLocalCustomMaps(): ExploreMapConfig[] {
       const canonGame = canonicalizeGameId(m.gameId);
       if (canonGame === 'arma_reforger') continue;
       const canonMap = canonicalizeMapId(canonGame, m.mapId, m.name);
-      const isGta6Leonida = canonGame === 'gta6' && canonMap === 'leonida';
       const key = `${canonGame}:${canonMap}`;
       const existing = byKey.get(key);
       const normalizedEntry: ExploreMapConfig = {
@@ -1531,7 +1539,6 @@ export function loadLocalCustomMaps(): ExploreMapConfig[] {
         ...m,
         gameId: canonGame,
         mapId: canonMap,
-        ...(isGta6Leonida ? { name: 'Leonida', nameAr: 'ليونيدا' } : {}),
       };
       const sanitized = sanitizeExploreMapConfig(normalizedEntry);
       if (sanitized) {
@@ -1548,12 +1555,10 @@ export function saveLocalCustomMap(mapConfig: ExploreMapConfig): ExploreMapConfi
   const canonGame = canonicalizeGameId(mapConfig.gameId);
   if (canonGame === 'arma_reforger') return loadLocalCustomMaps();
   const canonMap = canonicalizeMapId(canonGame, mapConfig.mapId, mapConfig.name);
-  const isGta6Leonida = canonGame === 'gta6' && canonMap === 'leonida';
   const normalizedMap = sanitizeExploreMapConfig({
     ...mapConfig,
     gameId: canonGame,
     mapId: canonMap,
-    ...(isGta6Leonida ? { name: 'Leonida', nameAr: 'ليونيدا' } : {}),
   });
   if (!normalizedMap) {
     return loadLocalCustomMaps();
@@ -2390,7 +2395,7 @@ export function buildSampleSecretsTreasuresJson(
   coordHeight = 8000,
 ): string {
   const safeGame = gameId === 'arma_reforger' ? 'gta6' : gameId || 'gta6';
-  const safeMap = mapId || 'leonida';
+  const safeMap = mapId || 'open_gta6';
   const cx = Math.round(coordWidth * 0.45);
   const cz = Math.round(coordHeight * 0.4);
   const tx = Math.round(coordWidth * 0.62);

@@ -467,7 +467,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               data-testid="footer-version-trigger"
               className="text-[11px] font-mono tabular-nums text-slate-600 hover:text-slate-500 select-none bg-transparent border-0 p-1 cursor-default"
             >
-              v2.6.1
+              v2.6.2
             </button>
           </div>
         </div>

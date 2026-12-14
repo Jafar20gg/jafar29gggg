@@ -699,7 +699,7 @@ export function getDefaultSameGameMapAsset(
 ): string {
   switch (gameId) {
     case 'gta6':
-      return './assets/maps/gta6_leonida.svg';
+      return './assets/maps/urban_grid.jpg';
     case 'rdr2':
       return './assets/maps/rdr2_world.jpg';
     case 'elden_ring':

@@ -651,9 +651,9 @@ export async function discoverAndInjectNewSecrets(
 
   const hasCustomBounds =
     typeof currentMap.coordWidth === 'number' &&
-    currentMap.coordWidth > 1000 &&
+    currentMap.coordWidth >= 1000 &&
     typeof currentMap.coordHeight === 'number' &&
-    currentMap.coordHeight > 1000;
+    currentMap.coordHeight >= 1000;
 
   const maxW = Math.round((currentMap.coordWidth || 8000) - 100);
   const maxH = Math.round((currentMap.coordHeight || 8000) - 100);
@@ -664,6 +664,9 @@ export async function discoverAndInjectNewSecrets(
   const focusHint = opts?.customInstruction?.trim()
     ? `\nطلب المسؤول الإضافي: "${opts.customInstruction.trim()}"`
     : '';
+
+  const sampleX = hasCustomBounds ? Math.min(2400, Math.round((currentMap.coordWidth || 1000) * 0.45)) : 240;
+  const sampleY = hasCustomBounds ? Math.min(1800, Math.round((currentMap.coordHeight || 1000) * 0.45)) : -160;
 
   const prompt = `أنت كشاف أماكن سرية وكنوز ومركبات مخفية للعبة "${currentMap.gameTitle}" (${currentMap.gameId}).
 النقاط الموجودة حالياً على الخريطة (لا تكررها، وتحاشَ أي موقع يبعد أقل من 1.5 وحدة عن نقطة موجودة بنفس العنوان): ${JSON.stringify(existingTitles)}${focusHint}${extractedSourceContext}
@@ -680,8 +683,8 @@ export async function discoverAndInjectNewSecrets(
     {
       "id": "${currentMap.gameId}-new-${Date.now()}",
       "category": "secret",
-      "x": ${hasCustomBounds ? 2400 : 240},
-      "y": ${hasCustomBounds ? 1800 : -160},
+      "x": ${sampleX},
+      "y": ${sampleY},
       "title": { "ar": "...", "en": "...", "es": "...", "fr": "...", "ru": "..." },
       "description": { "ar": "...", "en": "...", "es": "...", "fr": "...", "ru": "..." },
       "accessGuide": { "ar": "...", "en": "...", "es": "...", "fr": "...", "ru": "..." }

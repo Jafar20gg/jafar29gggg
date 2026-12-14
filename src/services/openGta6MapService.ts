@@ -17,7 +17,7 @@ export const OPEN_GTA6_DISTRICTS_URL = `${OPEN_GTA6_BASE_URL}/data/districts.jso
 export const OPEN_GTA6_LOCATIONS_URL = `${OPEN_GTA6_BASE_URL}/data/locations.json`;
 
 export const OPEN_GTA6_ATTRIBUTION_EN = 'Open GTA 6 Map · CC BY 4.0';
-export const OPEN_GTA6_ATTRIBUTION_AR = 'خريطة Open GTA 6 · ترخيص CC BY 4.0';
+export const OPEN_GTA6_ATTRIBUTION_AR = 'Open GTA 6 Map · CC BY 4.0';
 
 // Strictly non-Arma GTA6 scoped cache key
 export const OPEN_GTA6_CACHE_KEY = 'game_gta6_open_gta6_bundle_v1';
@@ -556,19 +556,37 @@ export function queryOpenGta6SearchEntries(
   lang: PlatformLocale,
   bundle: OpenGta6LiveBundle | null = loadCachedOpenGta6Bundle(),
   limit = 16,
+  options?: { allowEmptyQuery?: boolean },
 ): GlobalSearchEntry[] {
   if (!bundle || bundle.searchIndex.length === 0) return [];
   const q = queryText.trim().toLowerCase();
-  if (!q) return [];
+  if (!q && !options?.allowEmptyQuery) return [];
   const isRtl = isRtlLocale(lang);
   const matches: OpenGta6CompactLocation[] = [];
 
-  for (let i = 0; i < bundle.searchIndex.length; i++) {
-    const item = bundle.searchIndex[i];
-    const hay = `${item.t} ${item.kn} ${item.a} ${item.r} ${item.d} ${item.k}`.toLowerCase();
-    if (hay.includes(q)) {
-      matches.push(item);
-      if (matches.length >= limit) break;
+  if (!q) {
+    for (let i = 0; i < bundle.searchIndex.length; i++) {
+      if (bundle.searchIndex[i].s === 1) {
+        matches.push(bundle.searchIndex[i]);
+        if (matches.length >= limit) break;
+      }
+    }
+    if (matches.length < limit) {
+      for (let i = 0; i < bundle.searchIndex.length; i++) {
+        if (bundle.searchIndex[i].s === 0) {
+          matches.push(bundle.searchIndex[i]);
+          if (matches.length >= limit) break;
+        }
+      }
+    }
+  } else {
+    for (let i = 0; i < bundle.searchIndex.length; i++) {
+      const item = bundle.searchIndex[i];
+      const hay = `${item.t} ${item.kn} ${item.a} ${item.r} ${item.d} ${item.k}`.toLowerCase();
+      if (hay.includes(q)) {
+        matches.push(item);
+        if (matches.length >= limit) break;
+      }
     }
   }
 
@@ -584,7 +602,7 @@ export function queryOpenGta6SearchEntries(
       kind: 'community_marker',
       title: item.t,
       subtitle: isRtl
-        ? `Open GTA 6 · ${item.kn} · ${locationPart}`
+        ? `${item.kn} · ${locationPart}`
         : `Open GTA 6 · ${item.kn} · ${locationPart}`,
       searchKeywords: `${item.t} ${item.kn} ${item.a} ${item.r} ${item.d} ${item.k} open gta 6 gta6`.toLowerCase(),
       category: item.c,

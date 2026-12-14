@@ -59,9 +59,9 @@ describe('v2.6.1 Audit Fixes & Open GTA 6 Integration', () => {
     }
   });
 
-  it('preserves open_gta6 alongside leonida while keeping Arma Reforger strictly isolated', () => {
+  it('routes all GTA 6 map aliases to open_gta6 (100% external) while keeping Arma Reforger strictly isolated', () => {
     expect(canonicalizeMapId('gta6', 'open_gta6')).toBe('open_gta6');
-    expect(canonicalizeMapId('gta6', 'leonida')).toBe('leonida');
+    expect(canonicalizeMapId('gta6', 'leonida')).toBe('open_gta6');
     expect(canonicalizeMapId('arma_reforger', 'everon')).toBe('everon');
     expect(canonicalizeMapId('arma_reforger', 'arland')).toBe('arland');
     expect(canonicalizeMapId('arma_reforger', 'kolguyev')).toBe('kolguyev');
@@ -197,5 +197,30 @@ describe('v2.6.1 Audit Fixes & Open GTA 6 Integration', () => {
     expect(adminSrc).not.toContain('signInAdminWithEmail');
     expect(adminSrc).not.toContain('#owner-gate-99');
     expect(adminSrc).not.toContain('#owner-panel-99');
+  });
+
+  it('enforces v2.6.2 external-only GTA 6, unblocked iframe attributes, standalone map link, copy-link, and version bump', () => {
+    const iframeSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src', 'components', 'IframeMapWorkspace.tsx'),
+      'utf8',
+    );
+    const landingSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src', 'components', 'LandingPage.tsx'),
+      'utf8',
+    );
+    const portalTabsSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src', 'components', 'GamePortalTabs.tsx'),
+      'utf8',
+    );
+
+    expect(iframeSrc).toContain('allow="fullscreen; webgl"');
+    expect(iframeSrc).toContain('allow-popups');
+    expect(iframeSrc).toContain('data-standalone-map-link="true"');
+    expect(iframeSrc).toContain('نسخ رابط الموقع');
+    expect(iframeSrc).not.toContain('onSwitchToLeonida');
+    expect(portalTabsSrc).toContain('نسخ رابط الموقع');
+    expect(landingSrc).toContain('v2.6.2');
+    expect(fs.existsSync(path.resolve(process.cwd(), 'public', 'assets', 'leonida_map_web.jpg'))).toBe(false);
+    expect(fs.existsSync(path.resolve(process.cwd(), 'public', 'data', 'maps', 'gta6_leonida.json'))).toBe(false);
   });
 });

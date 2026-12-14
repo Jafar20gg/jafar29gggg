@@ -540,6 +540,15 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
     Array<{ sourceType: string; ok: boolean; reasonAr: string; reasonEn: string }>
   >([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [quickBackupGameId, setQuickBackupGameId] = useState<string>(
+    initialGameId && initialGameId !== 'arma_reforger'
+      ? initialGameId
+      : exploreGames[0]?.id || 'gta6',
+  );
+  const [quickBackupMapId, setQuickBackupMapId] = useState<string>('open_gta6');
+  const [quickBackupUrl, setQuickBackupUrl] = useState<string>('');
+  const [quickBackupLabel, setQuickBackupLabel] = useState<string>('');
+  const [quickBackupBusy, setQuickBackupBusy] = useState<boolean>(false);
 
   // --- Multi-Slot Ad Manager State ---
   const [draftAdSlots, setDraftAdSlots] = useState<AdSlotItem[]>(() =>
@@ -571,7 +580,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   const [importTargetMapId, setImportTargetMapId] = useState<string>(
     activeGameId !== 'arma_reforger' && activeMapId
       ? activeMapId
-      : exploreGames[0]?.maps?.[0]?.mapId || 'leonida',
+      : exploreGames[0]?.maps?.[0]?.mapId || 'open_gta6',
   );
   const [lastImportedTarget, setLastImportedTarget] = useState<{
     gameId: string;
@@ -591,7 +600,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   const [aiMapTargetId, setAiMapTargetId] = useState<string>(
     activeGameId !== 'arma_reforger' && activeMapId
       ? activeMapId
-      : exploreGames[0]?.maps?.[0]?.mapId || 'leonida',
+      : exploreGames[0]?.maps?.[0]?.mapId || 'open_gta6',
   );
   const [aiNewsPrompt, setAiNewsPrompt] = useState('');
   const [aiMarkerPrompt, setAiMarkerPrompt] = useState('');
@@ -1928,6 +1937,95 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
       setNotice({ type: 'err', text: err instanceof Error ? err.message : 'Failed to save map.' });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleAttachQuickBackupSource = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const rawUrl = quickBackupUrl.trim();
+    if (!rawUrl) {
+      setNotice({ type: 'err', text: isAr ? 'أدخل رابط المصدر الاحتياطي أولاً.' : 'Enter backup source URL first.' });
+      return;
+    }
+    const targetGame = exploreGames.find((g) => g.id === quickBackupGameId);
+    const targetMap =
+      targetGame?.maps?.find((m) => m.mapId === quickBackupMapId) || targetGame?.maps?.[0];
+    if (!targetGame || !targetMap) {
+      setNotice({ type: 'err', text: isAr ? 'تعذر العثور على الخريطة المستهدفة.' : 'Target map not found.' });
+      return;
+    }
+
+    const classified = classifyMapSourceUrl(rawUrl, targetMap.sourceType === 'iframe_embed' ? 'iframe_embed' : undefined);
+    if (!classified.valid || classified.blocked || !classified.normalized) {
+      setNotice({
+        type: 'err',
+        text: classified.error || (isAr ? 'الرابط غير صالح أو محظور للتضمين.' : 'Invalid or blocked backup URL.'),
+      });
+      return;
+    }
+
+    setQuickBackupBusy(true);
+    setNotice(null);
+    try {
+      const probeRes = await probeAndVerifyMapSource({
+        sourceType: classified.sourceType,
+        sourceUrl: classified.normalized,
+        resolveUrl: resolveRelativeAssetUrl,
+      });
+      const candidateBackup: MapBackupSource = {
+        sourceType: classified.sourceType,
+        sourceUrl: classified.normalized,
+        ...(quickBackupLabel.trim() ? { label: quickBackupLabel.trim().slice(0, 60) } : {}),
+      };
+      const nextBackups = sanitizeBackupSources(
+        [candidateBackup, ...(targetMap.backupSources || [])],
+        targetGame.id,
+      );
+      const updatedMap: ExploreMapConfig = {
+        ...targetMap,
+        backupSources: nextBackups,
+        isCustom: true,
+        authorUid: targetMap.authorUid || (user ? user.uid : 'local'),
+        updatedAtMs: Date.now(),
+      };
+      saveLocalCustomMap(updatedMap);
+      onLocalCatalogChange?.();
+      refreshLocalSyncClock(true);
+
+      const nextGamesList = games.map((g) =>
+        g.id === targetGame.id
+          ? {
+              ...g,
+              maps: (g.maps || []).map((m) => (m.mapId === updatedMap.mapId ? updatedMap : m)),
+            }
+          : g,
+      );
+      const ghRes = await triggerGitHubPublish({
+        manual: false,
+        commitMessage: `Add external backup source to ${targetGame.id}/${updatedMap.mapId}`,
+        overrides: {
+          games: nextGamesList,
+          changedMap: { mapConfig: updatedMap, markers: [] },
+        },
+      });
+
+      setQuickBackupUrl('');
+      setQuickBackupLabel('');
+      setNotice({
+        type: 'ok',
+        text:
+          (isAr
+            ? `تم ربط المصدر الاحتياطي التلقائي بـ ${targetMap.nameAr || targetMap.name} (${nextBackups.length} مصادر)`
+            : `Attached automatic backup source to ${targetMap.name} (${nextBackups.length} total)`) +
+          (!probeRes.ok
+            ? isAr
+              ? ' · تم الحفظ رغم بطء الفحص الأولي'
+              : ' · saved despite slow pre-flight check'
+            : '') +
+          (ghRes?.ok ? (isAr ? ' · تم المزامنة مع GitHub' : ' · Synced to GitHub') : ''),
+      });
+    } finally {
+      setQuickBackupBusy(false);
     }
   };
 
@@ -4861,7 +4959,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                             setBackupSourcesText(e.target.value);
                             if (backupVerifyReport.length > 0) setBackupVerifyReport([]);
                           }}
-                          placeholder={'https://cdn.example.com/map_backup.jpg\n./maps/gta6/leonida/{z}/{x}/{y}.png\nhttps://embed-map.example.com/atlas'}
+                          placeholder={'https://cdn.example.com/map_backup.jpg\nhttps://tiles.example.com/gta6/{z}/{x}/{y}.png\nhttps://embed-map.example.com/atlas'}
                           className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-white text-xs font-mono resize-none"
                         />
                         {backupVerifyReport.length > 0 && (
@@ -4913,6 +5011,81 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                   </form>
 
                   <div className="lg:col-span-5 space-y-3">
+                    <form
+                      onSubmit={(e) => void handleAttachQuickBackupSource(e)}
+                      className="rounded-2xl border border-amber-400/25 bg-slate-900/65 p-3.5 space-y-2.5"
+                    >
+                      <div className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                        <Link2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {isAr
+                            ? 'إضافة مصدر خارجي احتياطي تلقائي'
+                            : 'Add Automatic External Backup Source'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <select
+                          value={quickBackupGameId}
+                          onChange={(e) => {
+                            const nextGameId = e.target.value;
+                            setQuickBackupGameId(nextGameId);
+                            const gObj = exploreGames.find((g) => g.id === nextGameId);
+                            setQuickBackupMapId(gObj?.maps?.[0]?.mapId || 'main');
+                          }}
+                          className="min-h-[38px] px-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
+                        >
+                          {exploreGames.map((g) => (
+                            <option key={g.id} value={g.id}>
+                              {isAr ? g.nameAr : g.name}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          value={quickBackupMapId}
+                          onChange={(e) => setQuickBackupMapId(e.target.value)}
+                          className="min-h-[38px] px-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
+                        >
+                          {(exploreGames.find((g) => g.id === quickBackupGameId)?.maps || []).map((m) => (
+                            <option key={m.mapId} value={m.mapId}>
+                              {isAr ? m.nameAr || m.name : m.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <input
+                        type="url"
+                        dir="ltr"
+                        required
+                        value={quickBackupUrl}
+                        onChange={(e) => setQuickBackupUrl(e.target.value)}
+                        placeholder="https://backup-map.example.org/?embed=1"
+                        className="w-full min-h-[38px] px-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs font-mono text-white"
+                      />
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={quickBackupLabel}
+                          onChange={(e) => setQuickBackupLabel(e.target.value)}
+                          placeholder={isAr ? 'وصف قصير للمصدر (اختياري)' : 'Label (optional)'}
+                          className="flex-1 min-h-[36px] px-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
+                        />
+                        <button
+                          type="submit"
+                          disabled={quickBackupBusy || !quickBackupUrl.trim()}
+                          className="min-h-[36px] px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-50"
+                        >
+                          {quickBackupBusy
+                            ? isAr
+                              ? 'جارٍ الربط...'
+                              : 'Linking...'
+                            : isAr
+                              ? 'ربط تلقائي'
+                              : 'Attach Backup'}
+                        </button>
+                      </div>
+                    </form>
+
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-sm font-bold text-white">
                         {isAr ? `الخرائط المضافة (${customMaps.length})` : `Custom Maps (${customMaps.length})`}

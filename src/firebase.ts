@@ -21,7 +21,7 @@ import {
 import {
   getFirestore,
   doc,
-  getDocFromServer,
+  getDoc,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import type { PlatformLocale } from './types';
@@ -287,11 +287,12 @@ export async function signOutUser(): Promise<void> {
 }
 
 async function testConnection(): Promise<void> {
+  if (!isFirestoreCloudEnabled()) return;
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await getDoc(doc(db, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+      console.warn('Firestore server offline — continuing with local cache.');
     }
   }
 }

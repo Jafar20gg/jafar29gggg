@@ -81,6 +81,7 @@ export interface UrlSessionParams {
   mapId?: string;
   tab?: ResumePortalTab;
   lang?: PlatformLocale;
+  markerId?: string;
   x?: number;
   z?: number;
   zoom?: number;
@@ -220,12 +221,14 @@ export function readUrlSessionParams(): UrlSessionParams {
     const xNum = Number(params.get('x'));
     const zNum = Number(params.get('z'));
     const zoomNum = Number(params.get('zoom'));
+    const markerId = (params.get('marker') || '').trim() || undefined;
 
     return {
       gameId,
       mapId,
       tab,
       lang,
+      markerId,
       x: params.has('x') && Number.isFinite(xNum) ? xNum : undefined,
       z: params.has('z') && Number.isFinite(zNum) ? zNum : undefined,
       zoom: params.has('zoom') && Number.isFinite(zoomNum) ? zoomNum : undefined,
@@ -233,6 +236,32 @@ export function readUrlSessionParams(): UrlSessionParams {
   } catch {
     return {};
   }
+}
+
+export function buildLocationShareUrl(opts: {
+  gameId: string;
+  mapId?: string;
+  x: number;
+  z: number;
+  markerId?: string;
+  lang?: PlatformLocale;
+}): string {
+  const params = new URLSearchParams();
+  params.set('game', opts.gameId);
+  if (opts.mapId) params.set('map', opts.mapId);
+  if (Number.isFinite(opts.x)) params.set('x', String(Math.round(opts.x)));
+  if (Number.isFinite(opts.z)) params.set('z', String(Math.round(opts.z)));
+  if (opts.markerId) params.set('marker', opts.markerId);
+  if (opts.lang) params.set('lang', opts.lang);
+  const query = `?${params.toString()}`;
+  try {
+    if (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null') {
+      return `${window.location.origin}${window.location.pathname}${query}`;
+    }
+  } catch {
+    // ignore outside browser
+  }
+  return query;
 }
 
 export function syncSessionToUrl(opts: {

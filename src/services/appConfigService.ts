@@ -1,6 +1,7 @@
 import { User } from 'firebase/auth';
 import {
   doc,
+  getDocFromCache,
   getDocFromServer,
   onSnapshot,
   serverTimestamp,
@@ -450,20 +451,32 @@ export async function saveGlobalAppConfig(
 export async function probeGlobalAppConfigCloud(): Promise<{
   reachable: boolean;
   exists: boolean;
+  cached?: boolean;
   error?: string;
 }> {
   if (!isFirestoreCloudEnabled()) {
     return { reachable: false, exists: false };
   }
-  const path = 'settings/app_config';
   try {
     const snap = await getDocFromServer(doc(db, 'settings', 'app_config'));
     return { reachable: true, exists: snap.exists() };
   } catch (err) {
+    try {
+      const cachedSnap = await getDocFromCache(doc(db, 'settings', 'app_config'));
+      if (cachedSnap.exists()) {
+        return { reachable: false, exists: true, cached: true };
+      }
+    } catch {
+      // ignore cache miss
+    }
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    if (rawMsg.includes('does exist in the local cache')) {
+      return { reachable: false, exists: true, cached: true };
+    }
     return {
       reachable: false,
       exists: false,
-      error: err instanceof Error ? err.message : String(err),
+      error: rawMsg,
     };
   }
 }

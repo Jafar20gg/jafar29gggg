@@ -118,10 +118,14 @@ export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
         item.gameNameAr.toLowerCase().includes(q)
       );
     });
-    if (!q || (searchGameFilter !== 'all' && searchGameFilter !== 'gta6')) {
+    const includeOpenGta6 =
+      searchGameFilter === 'gta6' || (q.length > 0 && searchGameFilter === 'all');
+    if (!includeOpenGta6) {
       return baseMatches.slice(0, 24);
     }
-    const ogta6Matches = queryOpenGta6SearchEntries(q, lang, undefined, 16);
+    const ogta6Matches = queryOpenGta6SearchEntries(q, lang, undefined, 16, {
+      allowEmptyQuery: searchGameFilter === 'gta6',
+    });
     const seen = new Set(baseMatches.map((m) => m.id));
     const combined = [...baseMatches];
     for (const entry of ogta6Matches) {

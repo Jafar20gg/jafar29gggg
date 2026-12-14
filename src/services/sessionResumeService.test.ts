@@ -6,6 +6,7 @@ import { StorageService } from './storageService';
 import {
   BOOKMARKED_SPOTS_STORAGE_KEY,
   buildGlobalSearchCatalog,
+  buildLocationShareUrl,
   isSpotBookmarked,
   LAST_SESSION_STORAGE_KEY,
   loadBookmarkedSpots,
@@ -43,9 +44,20 @@ describe('Session & Map Viewport Resume Service', () => {
     const restored = loadLastSessionSnapshot();
     expect(restored?.mode).toBe('workspace');
     expect(restored?.gameId).toBe('gta6');
-    expect(restored?.mapId).toBe('leonida');
+    expect(restored?.mapId).toBe('open_gta6');
     expect(restored?.portalTab).toBe('maps');
     expect(restored?.focusMode).toBe(true);
+
+    const shareUrl = buildLocationShareUrl({
+      gameId: 'gta6',
+      mapId: 'open_gta6',
+      markerId: 'ogta6_101',
+      x: 403.8,
+      z: 496.1,
+    });
+    expect(shareUrl).toContain('game=gta6');
+    expect(shareUrl).toContain('map=open_gta6');
+    expect(shareUrl).toContain('marker=ogta6_101');
   });
 
   it('restores exact per-(gameId, mapId) Leaflet & Canvas camera state while leaving Arma FCS storage untouched', () => {

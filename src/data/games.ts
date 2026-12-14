@@ -57,25 +57,29 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         name: 'Open GTA 6 Map (9,640+ Locations)',
         nameAr: 'خريطة Open GTA 6 الحية (+9,640 موقع)',
         sourceType: 'iframe_embed',
-        imageUrl: `./assets/leonida_map_web.jpg`,
+        imageUrl: 'https://fbritoferreira.github.io/gta6/?embed=1&view=-0.39/403.8/496.1',
         sourceUrl: 'https://fbritoferreira.github.io/gta6/?embed=1&view=-0.39/403.8/496.1',
         primaryMapUrl: 'https://fbritoferreira.github.io/gta6/?embed=1&view=-0.39/403.8/496.1',
-        fallbackMapUrl: `./assets/leonida_map_web.jpg`,
+        dataFiles: [
+          'https://fbritoferreira.github.io/gta6/data/locations.json',
+          'https://fbritoferreira.github.io/gta6/data/categories.json',
+          'https://fbritoferreira.github.io/gta6/data/districts.json',
+        ],
         backupSources: [
           {
-            sourceType: 'image_url',
-            sourceUrl: `./assets/leonida_map_web.jpg`,
-            label: 'Leonida Interactive Fallback',
+            sourceType: 'iframe_embed',
+            sourceUrl: 'https://fbritoferreira.github.io/gta6/?embed=1&view=0/500/500',
+            label: 'Open GTA 6 · Full Island View',
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `./assets/maps/gta6_leonida.svg`,
-            label: 'Layer Mirror B',
+            sourceType: 'iframe_embed',
+            sourceUrl: 'https://fbritoferreira.github.io/gta6/?view=-0.39/403.8/496.1',
+            label: 'Open GTA 6 · Direct View',
           },
           {
-            sourceType: 'image_url',
-            sourceUrl: `./assets/maps/gta6_leonida_topo.svg`,
-            label: 'Layer Mirror C',
+            sourceType: 'iframe_embed',
+            sourceUrl: 'https://fbritoferreira.github.io/gta6/',
+            label: 'Open GTA 6 · Root Mirror',
           },
         ],
         coordWidth: 1000,
@@ -83,49 +87,12 @@ export const GAMES_REGISTRY: GameDefinition[] = [
         minZoom: -2,
         maxNativeZoom: 5,
         maxZoom: 6,
-        attribution: 'Open GTA 6 Map (fbritoferreira) · CC BY 4.0',
-        attributionAr: 'خريطة Open GTA 6 المجتمعية · ترخيص CC BY 4.0',
+        attribution: 'Open GTA 6 Map · CC BY 4.0',
+        attributionAr: 'Open GTA 6 Map · CC BY 4.0',
         description:
           'Live interactive Open GTA 6 community atlas with 9,640+ locations, 238+ secrets, districts, and category search synced directly via CORS JSON.',
         descriptionAr:
           'أطلس Open GTA 6 المجتمعي التفاعلي المباشر يضم أكثر من 9,640 موقعاً و238 سراً ومناطق ليونيدا متزامنة عبر JSON مع البحث والأسرار.',
-      },
-      {
-        gameId: 'gta6',
-        mapId: 'leonida',
-        name: 'Leonida',
-        nameAr: 'ليونيدا',
-        dataFile: './data/maps/gta6_leonida.json',
-        dataFiles: ['./data/maps/gta6_leonida.json'],
-        sourceType: 'image_url',
-        imageUrl: `./assets/leonida_map_web.jpg`,
-        sourceUrl: `./assets/leonida_map_web.jpg`,
-        backupSources: [
-          {
-                    'sourceType': 'image_url',
-                    'sourceUrl': `./assets/maps/gta6_leonida.svg`,
-                    'label': 'Layer Mirror B'
-          },
-          {
-                    'sourceType': 'image_url',
-                    'sourceUrl': `./assets/maps/gta6_leonida_topo.svg`,
-                    'label': 'Layer Mirror C'
-          },
-          {
-                    'sourceType': 'image_url',
-                    'sourceUrl': `./assets/maps/gta6_leonida_night.svg`,
-                    'label': 'Layer Mirror D'
-          }
-        ],
-        coordWidth: 5775,
-        coordHeight: 7900,
-        minZoom: -4,
-        maxNativeZoom: 2,
-        maxZoom: 3,
-        description:
-          'Interactive exploration map covering Vice City, Leonida Keys, Grassrivers, Port Gellhorn, Ambrosia & Mount Kalaga.',
-        descriptionAr:
-          'خريطة استكشاف تفاعلية تشمل فايس سيتي، جزر ليونيدا كيز، جراس ريفرز، بورت جيلهورن، أمبروزيا، وجبل كالاغا.',
       },
     ],
   },

@@ -40,6 +40,7 @@ import {
 } from '../i18n/platformI18n';
 import { checkBrowserSubmissionRateLimit } from '../services/aiModeratorService';
 import { getMarkerVerificationStatus } from '../services/gameIsolation';
+import { buildLocationShareUrl } from '../services/sessionResumeService';
 import { resolveRelativeAssetUrl } from '../services/staticDataService';
 import {
   buildUnifiedMapPayload,
@@ -310,6 +311,7 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
   const [scanStatusNote, setScanStatusNote] = useState('');
   const [scanStatusIsError, setScanStatusIsError] = useState(false);
   const [visibleCount, setVisibleCount] = useState(36);
+  const [copiedSpotId, setCopiedSpotId] = useState<string | null>(null);
 
   useEffect(() => {
     setVisibleCount(36);
@@ -648,30 +650,69 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
                       )}
                     </div>
 
-                    <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                    <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] font-mono text-slate-500 tabular-nums">
                         X:{Math.round(item.x)} · Z:{Math.round(item.z)}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onViewOnMap({
-                            mapId: item.mapId,
-                            x: item.x,
-                            z: item.z,
-                            markerId: curatedSecrets.some((s) => s.id === item.id) ? undefined : item.id,
-                          })
-                        }
-                        style={{
-                          backgroundColor: themeTokens.accent,
-                          color: themeTokens.accentContrast,
-                          borderRadius: themeTokens.radiusControl,
-                        }}
-                        className="min-h-[34px] px-3 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer hover:brightness-105"
-                      >
-                        <IconCrosshairCoords2039 className="w-3.5 h-3.5 shrink-0" />
-                        <span>{t.secretsViewOnMap}</span>
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const targetMapId =
+                              item.mapId || activeGame.maps?.[0]?.mapId || 'open_gta6';
+                            const url = buildLocationShareUrl({
+                              gameId: activeGame.id,
+                              mapId: targetMapId,
+                              x: item.x,
+                              z: item.z,
+                              markerId: item.id,
+                              lang,
+                            });
+                            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                              void navigator.clipboard.writeText(url).catch(() => {});
+                            }
+                            setCopiedSpotId(item.id);
+                            setTimeout(() => {
+                              setCopiedSpotId((prev) => (prev === item.id ? null : prev));
+                            }, 2000);
+                          }}
+                          className="min-h-[34px] px-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-bold text-slate-200 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
+                        >
+                          {copiedSpotId === item.id ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                              <span className="text-emerald-300">
+                                {rtl ? 'تم النسخ' : 'Copied'}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5 shrink-0" />
+                              <span>{rtl ? 'نسخ رابط الموقع' : 'Copy Link'}</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onViewOnMap({
+                              mapId: item.mapId,
+                              x: item.x,
+                              z: item.z,
+                              markerId: curatedSecrets.some((s) => s.id === item.id) ? undefined : item.id,
+                            })
+                          }
+                          style={{
+                            backgroundColor: themeTokens.accent,
+                            color: themeTokens.accentContrast,
+                            borderRadius: themeTokens.radiusControl,
+                          }}
+                          className="min-h-[34px] px-3 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer hover:brightness-105"
+                        >
+                          <IconCrosshairCoords2039 className="w-3.5 h-3.5 shrink-0" />
+                          <span>{t.secretsViewOnMap}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </article>

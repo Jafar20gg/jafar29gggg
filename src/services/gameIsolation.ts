@@ -56,8 +56,8 @@ export function canonicalizeGameId(raw: string): string {
 }
 
 /**
- * Unifies GTA 6 main-map slugs (`gta-6`, `gta6`, `GTA6`, `world`, `vice_city`, `leonida_map`)
- * under the canonical primary `leonida` map while keeping Arma terrains untouched.
+ * Unifies GTA 6 main-map slugs (`gta-6`, `gta6`, `GTA6`, `world`, `vice_city`, `leonida`, `open_gta6`)
+ * under the canonical external `open_gta6` map while keeping Arma terrains untouched.
  */
 export function canonicalizeMapId(gameId: string, mapId: string, mapName?: string): string {
   const canonGame = canonicalizeGameId(gameId);
@@ -89,7 +89,7 @@ export function canonicalizeMapId(gameId: string, mapId: string, mapName?: strin
       compactName === 'grandtheftauto6' ||
       compactName === 'grandtheftautovi'
     ) {
-      return 'leonida';
+      return 'open_gta6';
     }
   }
   return cleanedMap;
