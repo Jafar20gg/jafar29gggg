@@ -22,16 +22,22 @@
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://jafar20gg.github.io/jafar29gggg/privacy.html</loc>
+    <loc>https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=ar</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=ar" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=ar" />
     <lastmod>2026-12-12</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://jafar20gg.github.io/jafar29gggg/terms.html</loc>
+    <loc>https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=ar" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=ar" />
     <lastmod>2026-12-12</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
   </url>
   <url>
     <loc>https://jafar20gg.github.io/jafar29gggg/?game=arma_reforger&amp;lang=ar</loc>
@@ -52,19 +58,37 @@
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=ar</loc>
-    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=ar" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=en" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=ar" />
+    <loc>https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=ar</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=ar" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=ar" />
     <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=en</loc>
-    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=ar" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=en" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=gta6&amp;lang=ar" />
+    <loc>https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=ar" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=ar" />
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=ar</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=ar" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=ar" />
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=ar" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=ar" />
     <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.75</priority>
@@ -83,24 +107,6 @@
     <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=rdr2&amp;lang=ar" />
     <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=rdr2&amp;lang=en" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=rdr2&amp;lang=ar" />
-    <lastmod>2026-12-12</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=ar</loc>
-    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=ar" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=en" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=ar" />
-    <lastmod>2026-12-12</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=en</loc>
-    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=ar" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=en" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=elden_ring&amp;lang=ar" />
     <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.75</priority>
@@ -142,42 +148,6 @@
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=ar</loc>
-    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=ar" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=en" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=ar" />
-    <lastmod>2026-12-12</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=en</loc>
-    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=ar" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=en" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=cyberpunk2077&amp;lang=ar" />
-    <lastmod>2026-12-12</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=ar</loc>
-    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=ar" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=en" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=ar" />
-    <lastmod>2026-12-12</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=en</loc>
-    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=ar" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=en" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=ar" />
-    <lastmod>2026-12-12</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
     <loc>https://jafar20gg.github.io/jafar29gggg/?game=zelda_totk&amp;lang=ar</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=zelda_totk&amp;lang=ar" />
     <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=zelda_totk&amp;lang=en" />
@@ -196,6 +166,24 @@
     <priority>0.75</priority>
   </url>
   <url>
+    <loc>https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=ar</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=ar" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=ar" />
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=ar" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=ar" />
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
     <loc>https://jafar20gg.github.io/jafar29gggg/?game=starfield&amp;lang=ar</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=starfield&amp;lang=ar" />
     <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=starfield&amp;lang=en" />
@@ -209,6 +197,24 @@
     <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=starfield&amp;lang=ar" />
     <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=starfield&amp;lang=en" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=starfield&amp;lang=ar" />
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=ar</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=ar" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=ar" />
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=ar" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=skyrim&amp;lang=ar" />
     <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.75</priority>
@@ -245,24 +251,6 @@
     <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=gta_sa&amp;lang=ar" />
     <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=gta_sa&amp;lang=en" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=gta_sa&amp;lang=ar" />
-    <lastmod>2026-12-12</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=ar</loc>
-    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=ar" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=en" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=ar" />
-    <lastmod>2026-12-12</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=en</loc>
-    <xhtml:link rel="alternate" hreflang="ar" href="https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=ar" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=en" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://jafar20gg.github.io/jafar29gggg/?game=dayz&amp;lang=ar" />
     <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.75</priority>
