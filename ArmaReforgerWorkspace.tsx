@@ -29,8 +29,6 @@ import { DiagnosticsModal } from './DiagnosticsModal';
 import { HelpModal } from './HelpModal';
 import { SettingsModal } from './SettingsModal';
 import { CustomMarkerModal } from './CustomMarkerModal';
-import { WeatherWidget } from './WeatherWidget';
-import { ThreeDotMenu } from './ThreeDotMenu';
 import { MortarInformationSystem } from './MortarInformationSystem';
 import { MobileBottomBar } from './MobileBottomBar';
 

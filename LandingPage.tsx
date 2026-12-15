@@ -126,7 +126,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     >
       <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 py-5 sm:py-8 space-y-8 pb-28 md:pb-12">
         {/* Featured Game Hero Banner (Single Clean Focal Point) */}
-        <section className="relative rounded-3xl overflow-hidden border border-white/12 bg-[#0F1724] shadow-2xl">
+        <section className="relative rounded-3xl overflow-hidden border border-amber-400/20 bg-gradient-to-br from-[#121c2d] via-[#0F1724] to-[#0d1c19] shadow-[0_24px_80px_-20px_rgba(245,158,11,0.18)]">
           <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
             <div className="lg:col-span-7 p-5 sm:p-8 flex flex-col justify-center space-y-4">
               <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300">
@@ -355,7 +355,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Clean Visitor-Safe Footer (Preserves v2.7.0 7-tap owner trigger cleanly) */}
       <footer className="border-t border-white/10 bg-[#080c14] py-4 px-4 sm:px-6 pb-24 md:pb-5">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-          <span>{t.footerIsolationNote}</span>
+          <span className="text-slate-400">
+            {isRtl
+              ? 'Atlas GameNews — منصة الخرائط التفاعلية، أسرار الألعاب، وأخبار التحديثات بالذكاء الاصطناعي'
+              : 'Atlas GameNews — Interactive Game Maps, Secrets & AI-Curated Intel'}
+          </span>
           <div className="flex items-center gap-4">
             <a
               href="./privacy.html"

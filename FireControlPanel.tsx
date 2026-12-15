@@ -6,7 +6,6 @@ import { applyTuningToCharges, effectiveMinElevationMils } from '../services/bal
 import React, { useState } from 'react';
 import { WeaponConfig, BallisticSolution, TerrainConfig, AiSettings, WeatherSettings } from '../types';
 import { formatGridCoord } from '../data/ballistics';
-import { MortarInfoCard } from './MortarInfoCard';
 import { 
   Crosshair, 
   Target, 
