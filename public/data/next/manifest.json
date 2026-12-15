@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "profile": "next",
-  "generatedAtIso": "2026-12-15T11:13:59.409Z",
+  "generatedAtIso": "2026-12-15T12:34:52.172Z",
   "gamesCount": 16,
   "games": [
     {
@@ -16,36 +16,14 @@
       "hasDemElevation": false
     },
     {
-      "id": "gta6",
-      "name_ar": "جراند ثفت أوتو 6 · GTA 6",
-      "name_en": "GTA 6",
+      "id": "assassins_creed",
+      "name_ar": "Assassin's Creed · الأسرار والمعابد",
+      "name_en": "Assassin's Creed Series",
       "mode": "community_explore",
-      "configPath": "./data/next/gta6/config.json",
-      "markersPath": "./data/next/gta6/markers.geojson",
-      "markersCount": 497,
-      "verifiedSourcesCount": 1,
-      "hasDemElevation": false
-    },
-    {
-      "id": "elden_ring",
-      "name_ar": "إيلدن رينغ · Elden Ring",
-      "name_en": "Elden Ring",
-      "mode": "community_explore",
-      "configPath": "./data/next/elden_ring/config.json",
-      "markersPath": "./data/next/elden_ring/markers.geojson",
-      "markersCount": 10,
+      "configPath": "./data/next/assassins_creed/config.json",
+      "markersPath": "./data/next/assassins_creed/markers.geojson",
+      "markersCount": 7,
       "verifiedSourcesCount": 0,
-      "hasDemElevation": false
-    },
-    {
-      "id": "rdr2",
-      "name_ar": "ريد ديد ريدمبشن 2 · RDR2",
-      "name_en": "Red Dead Redemption 2",
-      "mode": "community_explore",
-      "configPath": "./data/next/rdr2/config.json",
-      "markersPath": "./data/next/rdr2/markers.geojson",
-      "markersCount": 8,
-      "verifiedSourcesCount": 1,
       "hasDemElevation": false
     },
     {
@@ -55,40 +33,7 @@
       "mode": "community_explore",
       "configPath": "./data/next/cyberpunk2077/config.json",
       "markersPath": "./data/next/cyberpunk2077/markers.geojson",
-      "markersCount": 8,
-      "verifiedSourcesCount": 1,
-      "hasDemElevation": false
-    },
-    {
-      "id": "gtav",
-      "name_ar": "GTA V · لوس سانتوس",
-      "name_en": "Grand Theft Auto V",
-      "mode": "community_explore",
-      "configPath": "./data/next/gtav/config.json",
-      "markersPath": "./data/next/gtav/markers.geojson",
-      "markersCount": 8,
-      "verifiedSourcesCount": 1,
-      "hasDemElevation": false
-    },
-    {
-      "id": "witcher3",
-      "name_ar": "ذا ويتشر 3: وايلد هانت",
-      "name_en": "The Witcher 3: Wild Hunt",
-      "mode": "community_explore",
-      "configPath": "./data/next/witcher3/config.json",
-      "markersPath": "./data/next/witcher3/markers.geojson",
-      "markersCount": 7,
-      "verifiedSourcesCount": 1,
-      "hasDemElevation": false
-    },
-    {
-      "id": "zelda_totk",
-      "name_ar": "زيلدا: دموع المملكة · TOTK",
-      "name_en": "Zelda: Tears of the Kingdom",
-      "mode": "community_explore",
-      "configPath": "./data/next/zelda_totk/config.json",
-      "markersPath": "./data/next/zelda_totk/markers.geojson",
-      "markersCount": 7,
+      "markersCount": 24,
       "verifiedSourcesCount": 1,
       "hasDemElevation": false
     },
@@ -104,13 +49,13 @@
       "hasDemElevation": false
     },
     {
-      "id": "starfield",
-      "name_ar": "Starfield · ستارفيلد",
-      "name_en": "Starfield",
+      "id": "elden_ring",
+      "name_ar": "إيلدن رينغ · Elden Ring",
+      "name_en": "Elden Ring",
       "mode": "community_explore",
-      "configPath": "./data/next/starfield/config.json",
-      "markersPath": "./data/next/starfield/markers.geojson",
-      "markersCount": 7,
+      "configPath": "./data/next/elden_ring/config.json",
+      "markersPath": "./data/next/elden_ring/markers.geojson",
+      "markersCount": 10,
       "verifiedSourcesCount": 0,
       "hasDemElevation": false
     },
@@ -126,23 +71,67 @@
       "hasDemElevation": false
     },
     {
+      "id": "gta6",
+      "name_ar": "جراند ثفت أوتو 6 · GTA 6",
+      "name_en": "GTA 6",
+      "mode": "community_explore",
+      "configPath": "./data/next/gta6/config.json",
+      "markersPath": "./data/next/gta6/markers.geojson",
+      "markersCount": 497,
+      "verifiedSourcesCount": 1,
+      "hasDemElevation": false
+    },
+    {
+      "id": "gta_sa",
+      "name_ar": "GTA: San Andreas · سان أندرياس",
+      "name_en": "GTA: San Andreas",
+      "mode": "community_explore",
+      "configPath": "./data/next/gta_sa/config.json",
+      "markersPath": "./data/next/gta_sa/markers.geojson",
+      "markersCount": 7,
+      "verifiedSourcesCount": 0,
+      "hasDemElevation": false
+    },
+    {
+      "id": "gtav",
+      "name_ar": "GTA V · لوس سانتوس",
+      "name_en": "Grand Theft Auto V",
+      "mode": "community_explore",
+      "configPath": "./data/next/gtav/config.json",
+      "markersPath": "./data/next/gtav/markers.geojson",
+      "markersCount": 23,
+      "verifiedSourcesCount": 1,
+      "hasDemElevation": false
+    },
+    {
+      "id": "minecraft",
+      "name_ar": "Minecraft · ماينكرافت",
+      "name_en": "Minecraft",
+      "mode": "community_explore",
+      "configPath": "./data/next/minecraft/config.json",
+      "markersPath": "./data/next/minecraft/markers.geojson",
+      "markersCount": 7,
+      "verifiedSourcesCount": 0,
+      "hasDemElevation": false
+    },
+    {
+      "id": "rdr2",
+      "name_ar": "ريد ديد ريدمبشن 2 · RDR2",
+      "name_en": "Red Dead Redemption 2",
+      "mode": "community_explore",
+      "configPath": "./data/next/rdr2/config.json",
+      "markersPath": "./data/next/rdr2/markers.geojson",
+      "markersCount": 23,
+      "verifiedSourcesCount": 1,
+      "hasDemElevation": false
+    },
+    {
       "id": "rust",
       "name_ar": "Rust · جزيرة البقاء",
       "name_en": "Rust",
       "mode": "community_explore",
       "configPath": "./data/next/rust/config.json",
       "markersPath": "./data/next/rust/markers.geojson",
-      "markersCount": 7,
-      "verifiedSourcesCount": 0,
-      "hasDemElevation": false
-    },
-    {
-      "id": "assassins_creed",
-      "name_ar": "Assassin's Creed · الأسرار والمعابد",
-      "name_en": "Assassin's Creed Series",
-      "mode": "community_explore",
-      "configPath": "./data/next/assassins_creed/config.json",
-      "markersPath": "./data/next/assassins_creed/markers.geojson",
       "markersCount": 7,
       "verifiedSourcesCount": 0,
       "hasDemElevation": false
@@ -159,25 +148,36 @@
       "hasDemElevation": false
     },
     {
-      "id": "gta_sa",
-      "name_ar": "GTA: San Andreas · سان أندرياس",
-      "name_en": "GTA: San Andreas",
+      "id": "starfield",
+      "name_ar": "Starfield · ستارفيلد",
+      "name_en": "Starfield",
       "mode": "community_explore",
-      "configPath": "./data/next/gta_sa/config.json",
-      "markersPath": "./data/next/gta_sa/markers.geojson",
+      "configPath": "./data/next/starfield/config.json",
+      "markersPath": "./data/next/starfield/markers.geojson",
       "markersCount": 7,
       "verifiedSourcesCount": 0,
       "hasDemElevation": false
     },
     {
-      "id": "minecraft",
-      "name_ar": "Minecraft · ماينكرافت",
-      "name_en": "Minecraft",
+      "id": "witcher3",
+      "name_ar": "ذا ويتشر 3: وايلد هانت",
+      "name_en": "The Witcher 3: Wild Hunt",
       "mode": "community_explore",
-      "configPath": "./data/next/minecraft/config.json",
-      "markersPath": "./data/next/minecraft/markers.geojson",
-      "markersCount": 7,
-      "verifiedSourcesCount": 0,
+      "configPath": "./data/next/witcher3/config.json",
+      "markersPath": "./data/next/witcher3/markers.geojson",
+      "markersCount": 18,
+      "verifiedSourcesCount": 1,
+      "hasDemElevation": false
+    },
+    {
+      "id": "zelda_totk",
+      "name_ar": "زيلدا: دموع المملكة · TOTK",
+      "name_en": "Zelda: Tears of the Kingdom",
+      "mode": "community_explore",
+      "configPath": "./data/next/zelda_totk/config.json",
+      "markersPath": "./data/next/zelda_totk/markers.geojson",
+      "markersCount": 20,
+      "verifiedSourcesCount": 1,
       "hasDemElevation": false
     }
   ]

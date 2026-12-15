@@ -64,5 +64,7 @@
       "status": "verified",
       "notesAr": "مصدر مفتوح موثق بإحداثيات حقيقية وملفات GeoJSON جاهزة عبر CORS. لا تتوفر بيانات DEM."
     }
-  ]
+  ],
+  "coordWidth": 8000,
+  "coordHeight": 6000
 }

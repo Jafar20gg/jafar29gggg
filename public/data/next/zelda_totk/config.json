@@ -61,5 +61,7 @@
       "status": "verified",
       "notesAr": "إحداثيات ثلاثية المحاور X/Y/Z حقيقية وملف قلعة Hyrule بصيغة GeoJSON. بدون خادم DEM عام."
     }
-  ]
+  ],
+  "coordWidth": 8000,
+  "coordHeight": 8000
 }

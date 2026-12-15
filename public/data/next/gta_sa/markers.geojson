@@ -2,7 +2,7 @@
   "type": "FeatureCollection",
   "gameId": "gta_sa",
   "profile": "next",
-  "generatedAtIso": "2026-12-15T11:13:59.408Z",
+  "generatedAtIso": "2026-12-15T12:34:52.172Z",
   "features": [
     {
       "type": "Feature",
@@ -15,7 +15,7 @@
       },
       "properties": {
         "id": "gtasa_area69_jetpack",
-        "title_ar": "Area 69 Underground Jetpack Vault",
+        "title_ar": "خزنة الحقيبة النفاثة تحت الأرض في المنطقة 69",
         "title_en": "Area 69 Underground Jetpack Vault",
         "category": "rare_vehicle",
         "district": "State of San Andreas",
@@ -40,7 +40,7 @@
       },
       "properties": {
         "id": "gtasa_hydra_carrier",
-        "title_ar": "Easter Basin Carrier & Area 69 Hydra Jet",
+        "title_ar": "مقاتلة هيدرا النفاثة على حاملة الطائرات وإيستر بيسن",
         "title_en": "Easter Basin Carrier & Area 69 Hydra Jet",
         "category": "rare_vehicle",
         "district": "State of San Andreas",
@@ -65,7 +65,7 @@
       },
       "properties": {
         "id": "gtasa_backobeyond_ghostcar",
-        "title_ar": "Back O' Beyond Ghost Glendale & Mystery Cabin",
+        "title_ar": "السيارة الشبحية وكوخ الغموض في غابات باك أو بيوند",
         "title_en": "Back O' Beyond Ghost Glendale & Mystery Cabin",
         "category": "mystery",
         "district": "State of San Andreas",
@@ -90,7 +90,7 @@
       },
       "properties": {
         "id": "gtasa_san_fierro_oyster",
-        "title_ar": "Garver Bridge Underwater Pearl Oyster Vault",
+        "title_ar": "محارة اللؤلؤ السرية تحت جسر غارفر في سان فييرو",
         "title_en": "Garver Bridge Underwater Pearl Oyster Vault",
         "category": "treasure",
         "district": "State of San Andreas",

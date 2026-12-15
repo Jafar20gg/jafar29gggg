@@ -2,7 +2,7 @@
   "type": "FeatureCollection",
   "gameId": "zelda_totk",
   "profile": "next",
-  "generatedAtIso": "2026-12-15T11:13:59.405Z",
+  "generatedAtIso": "2026-12-15T12:34:52.172Z",
   "features": [
     {
       "type": "Feature",
@@ -15,7 +15,7 @@
       },
       "properties": {
         "id": "totk_autobuild_mine",
-        "title_ar": "Great Abandoned Central Mine Autobuild Power",
+        "title_ar": "قدرة البناء التلقائي في المنجم المركزي المهجور العظيم",
         "title_en": "Great Abandoned Central Mine Autobuild Power",
         "category": "secret",
         "district": "Hyrule, Sky & Depths",
@@ -40,7 +40,7 @@
       },
       "properties": {
         "id": "totk_giant_stallion",
-        "title_ar": "Malanya Spring Giant White Stallion",
+        "title_ar": "الفحل الأبيض العملاق عند نبع مالانيا",
         "title_en": "Malanya Spring Giant White Stallion",
         "category": "rare_vehicle",
         "district": "Hyrule, Sky & Depths",
@@ -65,7 +65,7 @@
       },
       "properties": {
         "id": "totk_hyrule_castle_bow",
-        "title_ar": "Hyrule Castle Dusk Bow & Champion's Leathers",
+        "title_ar": "قوس الغسق الأسطوري وسترة البطل في قصر هايرول",
         "title_en": "Hyrule Castle Dusk Bow & Champion's Leathers",
         "category": "treasure",
         "district": "Hyrule, Sky & Depths",
@@ -90,7 +90,7 @@
       },
       "properties": {
         "id": "totk_hoverbike_blueprint",
-        "title_ar": "Yiga Schematic Wing & Hovercraft Depot",
+        "title_ar": "مخطط الطائرة الحوامة ومستودع عشيرة ييغا",
         "title_en": "Yiga Schematic Wing & Hovercraft Depot",
         "category": "mystery",
         "district": "Hyrule, Sky & Depths",
@@ -174,6 +174,331 @@
         "coordinates": [
           3980,
           2840
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3842,
+          5084
+        ]
+      },
+      "properties": {
+        "id": "totk_os_castle_docks",
+        "title_ar": "أرصفة قصر هايرول المائية السرية",
+        "title_en": "Hyrule Castle: Docks",
+        "category": "secret",
+        "district": "قصر هايرول",
+        "description_ar": "قسم موثق داخل قلعة هايرول (Docks) مستخرج من ملف castle.json بمشروع zeldamods/objmap-totk.",
+        "access_ar": "ادخل قصر هايرول من الطبقات العلوية أو السفلية وافحص الجدران القابلة للكسر والكنوز القريبة.",
+        "coordinates": [
+          3842,
+          5084
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3886,
+          4964
+        ]
+      },
+      "properties": {
+        "id": "totk_os_castle_library",
+        "title_ar": "مكتبة قصر هايرول والممرات الخفية",
+        "title_en": "Hyrule Castle: Library",
+        "category": "secret",
+        "district": "قصر هايرول",
+        "description_ar": "قسم موثق داخل قلعة هايرول (Library) مستخرج من ملف castle.json بمشروع zeldamods/objmap-totk.",
+        "access_ar": "ادخل قصر هايرول من الطبقات العلوية أو السفلية وافحص الجدران القابلة للكسر والكنوز القريبة.",
+        "coordinates": [
+          3886,
+          4964
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3874,
+          5007
+        ]
+      },
+      "properties": {
+        "id": "totk_os_castle_king_s_study",
+        "title_ar": "مكتب الملك روام السري في القصر",
+        "title_en": "Hyrule Castle: King's Study",
+        "category": "secret",
+        "district": "قصر هايرول",
+        "description_ar": "قسم موثق داخل قلعة هايرول (King's Study) مستخرج من ملف castle.json بمشروع zeldamods/objmap-totk.",
+        "access_ar": "ادخل قصر هايرول من الطبقات العلوية أو السفلية وافحص الجدران القابلة للكسر والكنوز القريبة.",
+        "coordinates": [
+          3874,
+          5007
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3735,
+          4887
+        ]
+      },
+      "properties": {
+        "id": "totk_os_castle_lockup",
+        "title_ar": "زنزانات قصر هايرول السفلية",
+        "title_en": "Hyrule Castle: Lockup",
+        "category": "secret",
+        "district": "قصر هايرول",
+        "description_ar": "قسم موثق داخل قلعة هايرول (Lockup) مستخرج من ملف castle.json بمشروع zeldamods/objmap-totk.",
+        "access_ar": "ادخل قصر هايرول من الطبقات العلوية أو السفلية وافحص الجدران القابلة للكسر والكنوز القريبة.",
+        "coordinates": [
+          3735,
+          4887
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3682,
+          4821
+        ]
+      },
+      "properties": {
+        "id": "totk_os_castle_west_passage",
+        "title_ar": "الممر الغربي الحجري لقصر هايرول",
+        "title_en": "Hyrule Castle: West Passage",
+        "category": "secret",
+        "district": "قصر هايرول",
+        "description_ar": "قسم موثق داخل قلعة هايرول (West Passage) مستخرج من ملف castle.json بمشروع zeldamods/objmap-totk.",
+        "access_ar": "ادخل قصر هايرول من الطبقات العلوية أو السفلية وافحص الجدران القابلة للكسر والكنوز القريبة.",
+        "coordinates": [
+          3682,
+          4821
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3915,
+          4763
+        ]
+      },
+      "properties": {
+        "id": "totk_os_castle_dining_hall",
+        "title_ar": "قاعة الطعام الكبرى في القصر",
+        "title_en": "Hyrule Castle: Dining Hall",
+        "category": "secret",
+        "district": "قصر هايرول",
+        "description_ar": "قسم موثق داخل قلعة هايرول (Dining Hall) مستخرج من ملف castle.json بمشروع zeldamods/objmap-totk.",
+        "access_ar": "ادخل قصر هايرول من الطبقات العلوية أو السفلية وافحص الجدران القابلة للكسر والكنوز القريبة.",
+        "coordinates": [
+          3915,
+          4763
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3817,
+          4714
+        ]
+      },
+      "properties": {
+        "id": "totk_os_castle_observation_room",
+        "title_ar": "غرفة المراقبة العلوية بالقصر",
+        "title_en": "Hyrule Castle: Observation Room",
+        "category": "secret",
+        "district": "قصر هايرول",
+        "description_ar": "قسم موثق داخل قلعة هايرول (Observation Room) مستخرج من ملف castle.json بمشروع zeldamods/objmap-totk.",
+        "access_ar": "ادخل قصر هايرول من الطبقات العلوية أو السفلية وافحص الجدران القابلة للكسر والكنوز القريبة.",
+        "coordinates": [
+          3817,
+          4714
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          815,
+          6894
+        ]
+      },
+      "properties": {
+        "id": "totk_os_korok_H23",
+        "title_ar": "بذرة كوروك موثقة (H23 · قطاع A-1)",
+        "title_en": "Korok Seed H23 (A-1)",
+        "category": "treasure",
+        "district": "قطاع A-1",
+        "description_ar": "إحداثيات حقيقية لبذرة كوروك في القطاع A-1 من بيانات zeldamods/objmap-totk.",
+        "access_ar": "تصل للإحداثيات المحددة في قطاع A-1 وأكمل اللغز البيئي لحصد بذرة الكوروك.",
+        "coordinates": [
+          815,
+          6894
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1073,
+          5510
+        ]
+      },
+      "properties": {
+        "id": "totk_os_korok_T16",
+        "title_ar": "بذرة كوروك موثقة (T16 · قطاع B-3)",
+        "title_en": "Korok Seed T16 (B-3)",
+        "category": "treasure",
+        "district": "قطاع B-3",
+        "description_ar": "إحداثيات حقيقية لبذرة كوروك في القطاع B-3 من بيانات zeldamods/objmap-totk.",
+        "access_ar": "تصل للإحداثيات المحددة في قطاع B-3 وأكمل اللغز البيئي لحصد بذرة الكوروك.",
+        "coordinates": [
+          1073,
+          5510
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2209,
+          6719
+        ]
+      },
+      "properties": {
+        "id": "totk_os_korok_H29",
+        "title_ar": "بذرة كوروك موثقة (H29 · قطاع C-1)",
+        "title_en": "Korok Seed H29 (C-1)",
+        "category": "treasure",
+        "district": "قطاع C-1",
+        "description_ar": "إحداثيات حقيقية لبذرة كوروك في القطاع C-1 من بيانات zeldamods/objmap-totk.",
+        "access_ar": "تصل للإحداثيات المحددة في قطاع C-1 وأكمل اللغز البيئي لحصد بذرة الكوروك.",
+        "coordinates": [
+          2209,
+          6719
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2581,
+          7413
+        ]
+      },
+      "properties": {
+        "id": "totk_os_korok_H05",
+        "title_ar": "بذرة كوروك موثقة (H05 · قطاع D-1)",
+        "title_en": "Korok Seed H05 (D-1)",
+        "category": "treasure",
+        "district": "قطاع D-1",
+        "description_ar": "إحداثيات حقيقية لبذرة كوروك في القطاع D-1 من بيانات zeldamods/objmap-totk.",
+        "access_ar": "تصل للإحداثيات المحددة في قطاع D-1 وأكمل اللغز البيئي لحصد بذرة الكوروك.",
+        "coordinates": [
+          2581,
+          7413
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3197,
+          4476
+        ]
+      },
+      "properties": {
+        "id": "totk_os_korok_R26",
+        "title_ar": "بذرة كوروك موثقة (R26 · قطاع E-4)",
+        "title_en": "Korok Seed R26 (E-4)",
+        "category": "treasure",
+        "district": "قطاع E-4",
+        "description_ar": "إحداثيات حقيقية لبذرة كوروك في القطاع E-4 من بيانات zeldamods/objmap-totk.",
+        "access_ar": "تصل للإحداثيات المحددة في قطاع E-4 وأكمل اللغز البيئي لحصد بذرة الكوروك.",
+        "coordinates": [
+          3197,
+          4476
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3998,
+          1647
+        ]
+      },
+      "properties": {
+        "id": "totk_os_korok_L31",
+        "title_ar": "بذرة كوروك موثقة (L31 · قطاع F-7)",
+        "title_en": "Korok Seed L31 (F-7)",
+        "category": "treasure",
+        "district": "قطاع F-7",
+        "description_ar": "إحداثيات حقيقية لبذرة كوروك في القطاع F-7 من بيانات zeldamods/objmap-totk.",
+        "access_ar": "تصل للإحداثيات المحددة في قطاع F-7 وأكمل اللغز البيئي لحصد بذرة الكوروك.",
+        "coordinates": [
+          3998,
+          1647
         ],
         "mapId": "hyrule",
         "verified": true

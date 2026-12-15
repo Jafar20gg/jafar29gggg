@@ -23,6 +23,11 @@ import {
   loadCachedOpenGta6Bundle,
 } from './openGta6MapService';
 import { OPEN_GTA6_LOCAL_DATA_BASE } from './gta6MapLibreService';
+import {
+  getActiveDataProfile,
+  listCustomUnifiedNextGames,
+  loadProfileFallbackEvents,
+} from './dataProfileService';
 import { resolveRelativeAssetUrl } from './staticDataService';
 
 export type DiagnosticCategory =
@@ -289,6 +294,32 @@ export async function runAdminDiagnosticsNow(params: {
         : `Styles (Night/Day): ${stylesOk ? 'OK' : 'Check'} · Local Vector Data: ${datasetsOk ? 'OK' : 'Incomplete'}`,
     });
   }
+
+  // 2c. Active Isolation Profile & Unified MapLibre Engine Status
+  const activeProfile = getActiveDataProfile();
+  const profileFallbacks = loadProfileFallbackEvents();
+  const customNextCount = listCustomUnifiedNextGames().length;
+  findings.push({
+    id: 'data-profile-unified-engine',
+    category: 'maps_markers',
+    severity: 'ok',
+    titleAr:
+      activeProfile === 'next'
+        ? 'المسار النشط: البيانات الجديدة (next) — المحرك الموحد MapLibre (3 أنماط + Safe 3D) ✓'
+        : 'المسار النشط: البيانات السابقة المستقرة (stable) — محمية ومستقلة ✓',
+    titleEn:
+      activeProfile === 'next'
+        ? 'Active Profile: next — Unified MapLibre Engine (3 styles + Safe 3D) active ✓'
+        : 'Active Profile: stable — Protected baseline snapshot active ✓',
+    detailAr:
+      activeProfile === 'next'
+        ? `يعمل المحرك الموحد لجميع الألعاب الاستكشافية (${customNextCount} تخصيص/لعبة مضافة عبر القالب الموحد، مع عزل Arma Reforger بالكامل). سجل التحويل التلقائي: ${profileFallbacks.length}.`
+        : `البيانات المستقرة تعمل بصورتها الأصلية (${customNextCount} قالب مخصص محفوظ داخل next بأمان). يمكنك تجربة المحرك الموحد من تبويب «إدارة النسخ والعزل».`,
+    detailEn:
+      activeProfile === 'next'
+        ? `Unified MapLibre Engine running across all community_explore games (${customNextCount} custom unified game(s), Arma Reforger isolated). Silent fallback count: ${profileFallbacks.length}.`
+        : `Baseline stable data active (${customNextCount} custom template(s) stored safely in next). Switch to next anytime from Version & Isolation.`,
+  });
 
   // 3. Cache & Non-Arma Storage Health Check
   const storage = getSafeBrowserStorage();

@@ -4,6 +4,7 @@ import {
   Check,
   Database,
   Download,
+  Plus,
   RefreshCw,
   ShieldCheck,
   Trash2,
@@ -21,6 +22,7 @@ import {
   runNextTemplatesAudit,
   useDataProfile,
 } from '../services/dataProfileService';
+import { UnifiedTemplateGameImporterModal } from './UnifiedTemplateGameImporterModal';
 
 interface AdminDataIsolationPanelProps {
   lang: PlatformLocale;
@@ -46,6 +48,7 @@ export const AdminDataIsolationPanel: React.FC<AdminDataIsolationPanelProps> = (
   const [fallbacks, setFallbacks] = useState<ProfileFallbackEvent[]>(() =>
     loadProfileFallbackEvents(),
   );
+  const [isImporterOpen, setIsImporterOpen] = useState(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const refreshAudit = async () => {
@@ -159,7 +162,7 @@ export const AdminDataIsolationPanel: React.FC<AdminDataIsolationPanelProps> = (
                   : 'تعمل الآن على: البيانات الجديدة'}
                 {!isAr && (
                   <span className="ms-2 text-slate-400">
-                    ({profile === 'stable' ? 'Stable v2.6.3' : 'Experimental next'})
+                    ({profile === 'stable' ? 'Stable v2.7.0' : 'Experimental next'})
                   </span>
                 )}
               </p>
@@ -179,8 +182,8 @@ export const AdminDataIsolationPanel: React.FC<AdminDataIsolationPanelProps> = (
 
         <p className="text-xs text-slate-400 leading-relaxed">
           {isAr
-            ? 'المسار المستقر (stable) محمي تماماً ويحتفظ ببيانات v2.6.2/v2.6.3 الكاملة دون تعديل. عند تفعيل المسار التجريبي (next)، يتولى نظام Safe Fallback الصامت إرجاع أي لعبة إلى stable تلقائياً إذا تعذر تحميل ملفاتها أو فشل التحقق من بنيتها.'
-            : 'The stable profile preserves the full v2.6.2/v2.6.3 working datasets untouched. When next is active, silent Safe Fallback transparently reverts any failing asset back to stable.'}
+            ? 'المسار المستقر (stable) محمي تماماً ويحتفظ ببيانات الإطلاق المستقرة دون تعديل. عند تفعيل المسار التجريبي (next)، يتولى نظام Safe Fallback الصامت إرجاع أي لعبة إلى stable تلقائياً إذا تعذر تحميل ملفاتها أو فشل التحقق من بنيتها.'
+            : 'The stable profile preserves the baseline working datasets untouched. When next is active, silent Safe Fallback transparently reverts any failing asset back to stable.'}
         </p>
 
         {/* Primary Switch & Backup Controls */}
@@ -244,6 +247,16 @@ export const AdminDataIsolationPanel: React.FC<AdminDataIsolationPanelProps> = (
 
           <button
             type="button"
+            data-testid="open-unified-importer-isolation"
+            onClick={() => setIsImporterOpen(true)}
+            className="min-h-[40px] px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-2 cursor-pointer"
+          >
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>{isAr ? 'إضافة لعبة عبر القالب الموحد' : 'Add Game via Unified Template'}</span>
+          </button>
+
+          <button
+            type="button"
             disabled={auditBusy}
             onClick={() => void refreshAudit()}
             className="min-h-[40px] px-3.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-white/10 text-slate-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60 ms-auto"
@@ -287,12 +300,20 @@ export const AdminDataIsolationPanel: React.FC<AdminDataIsolationPanelProps> = (
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="font-bold text-white truncate">
-                    {isAr ? row.nameAr : row.nameEn}
+                  <div className="font-bold text-white truncate flex items-center gap-1.5">
+                    <span className="truncate">{isAr ? row.nameAr : row.nameEn}</span>
+                    {row.isCustomOverride && (
+                      <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 text-[10px] font-bold shrink-0">
+                        {isAr ? 'مخصص next' : 'Custom'}
+                      </span>
+                    )}
                   </div>
                   <div className="text-[11px] text-slate-400 font-mono tabular-nums" dir="ltr">
                     {row.gameId} · {row.markersCount} pts ·{' '}
                     {row.verifiedSourcesCount} verified src
+                    {typeof row.missingArabicCount === 'number' && row.missingArabicCount > 0
+                      ? ` · ${row.missingArabicCount} missing AR`
+                      : ''}
                   </div>
                   {row.errors.length > 0 && (
                     <div className="text-[10px] text-rose-300 truncate">{row.errors[0]}</div>
@@ -363,6 +384,22 @@ export const AdminDataIsolationPanel: React.FC<AdminDataIsolationPanelProps> = (
           </div>
         )}
       </div>
+
+      <UnifiedTemplateGameImporterModal
+        isOpen={isImporterOpen}
+        onClose={() => setIsImporterOpen(false)}
+        lang={lang}
+        existingGameIds={games.map((g) => g.id)}
+        onNotice={onNotice}
+        onImported={() => {
+          void refreshAudit();
+          onProfileOrBackupApplied?.();
+        }}
+        onDeleted={() => {
+          void refreshAudit();
+          onProfileOrBackupApplied?.();
+        }}
+      />
     </div>
   );
 };

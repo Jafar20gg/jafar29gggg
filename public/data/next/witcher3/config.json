@@ -60,8 +60,10 @@
       "httpStatus": 200,
       "hasCoordinates": true,
       "hasDemElevation": false,
-      "status": "verified_needs_transform",
-      "notesAr": "بيانات إحداثيات حقيقية بصيغة JS (تُحوّل لـ GeoJSON في المرحلة الثانية). لا يوجد خادم DEM مباشر."
+      "status": "verified",
+      "notesAr": "تم تحويل إحداثيات مواضع القوة الحقيقية من بيانات witcher3map إلى GeoJSON موحد. لا يوجد خادم DEM مباشر."
     }
-  ]
+  ],
+  "coordWidth": 8000,
+  "coordHeight": 6000
 }

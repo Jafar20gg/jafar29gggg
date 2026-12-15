@@ -2,7 +2,7 @@
   "type": "FeatureCollection",
   "gameId": "minecraft",
   "profile": "next",
-  "generatedAtIso": "2026-12-15T11:13:59.408Z",
+  "generatedAtIso": "2026-12-15T12:34:52.172Z",
   "features": [
     {
       "type": "Feature",
@@ -15,7 +15,7 @@
       },
       "properties": {
         "id": "mc_ancient_city",
-        "title_ar": "Deep Dark Ancient City Center Chests",
+        "title_ar": "صناديق المدينة القديمة السرية في أعماق الديب دارك",
         "title_en": "Deep Dark Ancient City Center Chests",
         "category": "treasure",
         "district": "Overworld & Ancient Depths",
@@ -40,7 +40,7 @@
       },
       "properties": {
         "id": "mc_trial_chambers",
-        "title_ar": "Trial Chambers Ominous Vault & Heavy Core",
+        "title_ar": "خزنة غرف التحدي المشؤومة ونواة المطرقة الثقيلة",
         "title_en": "Trial Chambers Ominous Vault & Heavy Core",
         "category": "secret",
         "district": "Overworld & Ancient Depths",
@@ -65,7 +65,7 @@
       },
       "properties": {
         "id": "mc_endship_elytra",
-        "title_ar": "End City Floating Ship & Elytra Wings",
+        "title_ar": "سفينة مدينة النهاية الطائرة وأجنحة الإليترا",
         "title_en": "End City Floating Ship & Elytra Wings",
         "category": "rare_vehicle",
         "district": "Overworld & Ancient Depths",
@@ -90,7 +90,7 @@
       },
       "properties": {
         "id": "mc_stronghold_portal",
-        "title_ar": "Stronghold End Portal & Library Secret",
+        "title_ar": "بوابة عالم النهاية ومكتبة الحصن السرية",
         "title_en": "Stronghold End Portal & Library Secret",
         "category": "mystery",
         "district": "Overworld & Ancient Depths",

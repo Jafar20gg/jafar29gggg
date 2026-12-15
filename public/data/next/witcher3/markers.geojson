@@ -2,7 +2,7 @@
   "type": "FeatureCollection",
   "gameId": "witcher3",
   "profile": "next",
-  "generatedAtIso": "2026-12-15T11:13:59.405Z",
+  "generatedAtIso": "2026-12-15T12:34:52.172Z",
   "features": [
     {
       "type": "Feature",
@@ -15,7 +15,7 @@
       },
       "properties": {
         "id": "w3_aerondight_sword",
-        "title_ar": "Lac Celavy Aerondight Silver Sword",
+        "title_ar": "سيف إيروندايت الفضي الأسطوري في بحيرة سيلافي",
         "title_en": "Lac Celavy Aerondight Silver Sword",
         "category": "treasure",
         "district": "Velen, Novigrad & Toussaint",
@@ -40,7 +40,7 @@
       },
       "properties": {
         "id": "w3_wolf_gear_tower",
-        "title_ar": "Kaer Morhen Watchtower Wolf School Gear",
+        "title_ar": "مخططات عتاد مدرسة الذئب في برج مراقبة كير مورهن",
         "title_en": "Kaer Morhen Watchtower Wolf School Gear",
         "category": "secret",
         "district": "Velen, Novigrad & Toussaint",
@@ -65,7 +65,7 @@
       },
       "properties": {
         "id": "w3_roach_tourney_caparison",
-        "title_ar": "Beauclair Tourney Undvik & Demon Horse Gear",
+        "title_ar": "سرج ودرع الحصان الأسطوري في بطولة بوكلير",
         "title_en": "Beauclair Tourney Undvik & Demon Horse Gear",
         "category": "rare_vehicle",
         "district": "Velen, Novigrad & Toussaint",
@@ -90,7 +90,7 @@
       },
       "properties": {
         "id": "w3_velen_place_power",
-        "title_ar": "Bald Mountain Place of Power & Mutation Cave",
+        "title_ar": "موضع القوة وكهف الطفرات في الجبل الأصلع بفيلين",
         "title_en": "Bald Mountain Place of Power & Mutation Cave",
         "category": "mystery",
         "district": "Velen, Novigrad & Toussaint",
@@ -174,6 +174,281 @@
         "coordinates": [
           5420,
           4380
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3572,
+          5080
+        ]
+      },
+      "properties": {
+        "id": "w3_os_pop_velen_1",
+        "title_ar": "موضع قوة IGNI — Novigrad",
+        "title_en": "Place of Power (IGNI) — Novigrad",
+        "category": "secret",
+        "district": "Novigrad",
+        "description_ar": "حجر طاقة علامة IGNI في Novigrad يمنحك نقطة مهارة مجانية (من بيانات witcher3map).",
+        "access_ar": "تفاعل مع المسلة المضيئة لعلامة IGNI للحصول على تعزيز مؤقت ونقطة مهارة دائمة.",
+        "coordinates": [
+          3572,
+          5080
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5629,
+          4479
+        ]
+      },
+      "properties": {
+        "id": "w3_os_pop_velen_2",
+        "title_ar": "موضع قوة AXII — E Novigrad",
+        "title_en": "Place of Power (AXII) — E Novigrad",
+        "category": "secret",
+        "district": "E Novigrad",
+        "description_ar": "حجر طاقة علامة AXII في E Novigrad يمنحك نقطة مهارة مجانية (من بيانات witcher3map).",
+        "access_ar": "تفاعل مع المسلة المضيئة لعلامة AXII للحصول على تعزيز مؤقت ونقطة مهارة دائمة.",
+        "coordinates": [
+          5629,
+          4479
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1936,
+          3501
+        ]
+      },
+      "properties": {
+        "id": "w3_os_pop_velen_3",
+        "title_ar": "موضع قوة QUEN — NW Velen",
+        "title_en": "Place of Power (QUEN) — NW Velen",
+        "category": "secret",
+        "district": "NW Velen",
+        "description_ar": "حجر طاقة علامة QUEN في NW Velen يمنحك نقطة مهارة مجانية (من بيانات witcher3map).",
+        "access_ar": "تفاعل مع المسلة المضيئة لعلامة QUEN للحصول على تعزيز مؤقت ونقطة مهارة دائمة.",
+        "coordinates": [
+          1936,
+          3501
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2847,
+          706
+        ]
+      },
+      "properties": {
+        "id": "w3_os_pop_velen_4",
+        "title_ar": "موضع قوة AARD — SW Velen",
+        "title_en": "Place of Power (AARD) — SW Velen",
+        "category": "secret",
+        "district": "SW Velen",
+        "description_ar": "حجر طاقة علامة AARD في SW Velen يمنحك نقطة مهارة مجانية (من بيانات witcher3map).",
+        "access_ar": "تفاعل مع المسلة المضيئة لعلامة AARD للحصول على تعزيز مؤقت ونقطة مهارة دائمة.",
+        "coordinates": [
+          2847,
+          706
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2090,
+          1483
+        ]
+      },
+      "properties": {
+        "id": "w3_os_pop_velen_5",
+        "title_ar": "موضع قوة YRDEN — فيلين ونوفيغراد",
+        "title_en": "Place of Power (YRDEN) — velen",
+        "category": "secret",
+        "district": "فيلين ونوفيغراد",
+        "description_ar": "حجر طاقة علامة YRDEN في فيلين ونوفيغراد يمنحك نقطة مهارة مجانية (من بيانات witcher3map).",
+        "access_ar": "تفاعل مع المسلة المضيئة لعلامة YRDEN للحصول على تعزيز مؤقت ونقطة مهارة دائمة.",
+        "coordinates": [
+          2090,
+          1483
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4694,
+          1125
+        ]
+      },
+      "properties": {
+        "id": "w3_os_pop_velen_6",
+        "title_ar": "موضع قوة QUEN — SE Velen",
+        "title_en": "Place of Power (QUEN) — SE Velen",
+        "category": "secret",
+        "district": "SE Velen",
+        "description_ar": "حجر طاقة علامة QUEN في SE Velen يمنحك نقطة مهارة مجانية (من بيانات witcher3map).",
+        "access_ar": "تفاعل مع المسلة المضيئة لعلامة QUEN للحصول على تعزيز مؤقت ونقطة مهارة دائمة.",
+        "coordinates": [
+          4694,
+          1125
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3220,
+          1384
+        ]
+      },
+      "properties": {
+        "id": "w3_os_pop_toussaint_1",
+        "title_ar": "موضع قوة QUEN — توسان",
+        "title_en": "Place of Power (QUEN) — toussaint",
+        "category": "secret",
+        "district": "توسان",
+        "description_ar": "حجر طاقة علامة QUEN في توسان يمنحك نقطة مهارة مجانية (من بيانات witcher3map).",
+        "access_ar": "تفاعل مع المسلة المضيئة لعلامة QUEN للحصول على تعزيز مؤقت ونقطة مهارة دائمة.",
+        "coordinates": [
+          3220,
+          1384
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1665,
+          1650
+        ]
+      },
+      "properties": {
+        "id": "w3_os_pop_toussaint_2",
+        "title_ar": "موضع قوة AXII — توسان",
+        "title_en": "Place of Power (AXII) — toussaint",
+        "category": "secret",
+        "district": "توسان",
+        "description_ar": "حجر طاقة علامة AXII في توسان يمنحك نقطة مهارة مجانية (من بيانات witcher3map).",
+        "access_ar": "تفاعل مع المسلة المضيئة لعلامة AXII للحصول على تعزيز مؤقت ونقطة مهارة دائمة.",
+        "coordinates": [
+          1665,
+          1650
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2070,
+          1139
+        ]
+      },
+      "properties": {
+        "id": "w3_os_pop_toussaint_3",
+        "title_ar": "موضع قوة AARD — توسان",
+        "title_en": "Place of Power (AARD) — toussaint",
+        "category": "secret",
+        "district": "توسان",
+        "description_ar": "حجر طاقة علامة AARD في توسان يمنحك نقطة مهارة مجانية (من بيانات witcher3map).",
+        "access_ar": "تفاعل مع المسلة المضيئة لعلامة AARD للحصول على تعزيز مؤقت ونقطة مهارة دائمة.",
+        "coordinates": [
+          2070,
+          1139
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3630,
+          1794
+        ]
+      },
+      "properties": {
+        "id": "w3_os_pop_toussaint_4",
+        "title_ar": "موضع قوة IGNI — توسان",
+        "title_en": "Place of Power (IGNI) — toussaint",
+        "category": "secret",
+        "district": "توسان",
+        "description_ar": "حجر طاقة علامة IGNI في توسان يمنحك نقطة مهارة مجانية (من بيانات witcher3map).",
+        "access_ar": "تفاعل مع المسلة المضيئة لعلامة IGNI للحصول على تعزيز مؤقت ونقطة مهارة دائمة.",
+        "coordinates": [
+          3630,
+          1794
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2485,
+          2821
+        ]
+      },
+      "properties": {
+        "id": "w3_os_pop_toussaint_5",
+        "title_ar": "موضع قوة YRDEN — توسان",
+        "title_en": "Place of Power (YRDEN) — toussaint",
+        "category": "secret",
+        "district": "توسان",
+        "description_ar": "حجر طاقة علامة YRDEN في توسان يمنحك نقطة مهارة مجانية (من بيانات witcher3map).",
+        "access_ar": "تفاعل مع المسلة المضيئة لعلامة YRDEN للحصول على تعزيز مؤقت ونقطة مهارة دائمة.",
+        "coordinates": [
+          2485,
+          2821
         ],
         "mapId": "continent",
         "verified": true

@@ -2,7 +2,7 @@
   "type": "FeatureCollection",
   "gameId": "starfield",
   "profile": "next",
-  "generatedAtIso": "2026-12-15T11:13:59.406Z",
+  "generatedAtIso": "2026-12-15T12:34:52.172Z",
   "features": [
     {
       "type": "Feature",
@@ -15,7 +15,7 @@
       },
       "properties": {
         "id": "sf_mantis_razorleaf",
-        "title_ar": "Denebola I-b Mantis Lair & Razorleaf Starship",
+        "title_ar": "وكر مانتيس وسفينة رازورليف الشبحية في دينيبولا",
         "title_en": "Denebola I-b Mantis Lair & Razorleaf Starship",
         "category": "rare_vehicle",
         "district": "Settled Systems Sector Map",
@@ -40,7 +40,7 @@
       },
       "properties": {
         "id": "sf_new_atlantis_lodge",
-        "title_ar": "New Atlantis Lodge Mark I Basement Suit",
+        "title_ar": "درع مارك الأول الفضائي في قبو مقر نيو أتلانتس",
         "title_en": "New Atlantis Lodge Mark I Basement Suit",
         "category": "secret",
         "district": "Settled Systems Sector Map",
@@ -65,7 +65,7 @@
       },
       "properties": {
         "id": "sf_vultures_roost",
-        "title_ar": "Jaffa IV Vulture's Roost Contraband Vault",
+        "title_ar": "مخزن المهربات السري في عش النسر بكوكب جافا 4",
         "title_en": "Jaffa IV Vulture's Roost Contraband Vault",
         "category": "treasure",
         "district": "Settled Systems Sector Map",
@@ -90,7 +90,7 @@
       },
       "properties": {
         "id": "sf_temple_eta",
-        "title_ar": "Procyon III Temple Eta Gravity Anomaly",
+        "title_ar": "معبد إيتا وشذوذ الجاذبية في بروسيون الثالث",
         "title_en": "Procyon III Temple Eta Gravity Anomaly",
         "category": "mystery",
         "district": "Settled Systems Sector Map",

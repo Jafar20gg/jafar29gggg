@@ -59,5 +59,7 @@
       "status": "engine_only",
       "notesAr": "كود محرك الخريطة فقط؛ لا تتوفر بيانات GeoJSON عامة جاهزة عبر CORS في المستودع."
     }
-  ]
+  ],
+  "coordWidth": 8000,
+  "coordHeight": 6000
 }

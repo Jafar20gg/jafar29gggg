@@ -226,7 +226,7 @@ describe('v2.6.1 Audit Fixes & Open GTA 6 Integration', () => {
     expect(mapLibreSrc).toContain('flyTo');
     expect(appSrc).toContain('<OpenGta6MapLibreWorkspace');
     expect(portalTabsSrc).toContain('نسخ رابط الموقع');
-    expect(landingSrc).toContain('v2.6.3');
+    expect(landingSrc).toContain('v2.7.0');
 
     // Legacy Leonida assets must stay deleted
     expect(fs.existsSync(path.resolve(process.cwd(), 'public', 'assets', 'leonida_map_web.jpg'))).toBe(false);

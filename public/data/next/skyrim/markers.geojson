@@ -2,7 +2,7 @@
   "type": "FeatureCollection",
   "gameId": "skyrim",
   "profile": "next",
-  "generatedAtIso": "2026-12-15T11:13:59.408Z",
+  "generatedAtIso": "2026-12-15T12:34:52.172Z",
   "features": [
     {
       "type": "Feature",
@@ -15,7 +15,7 @@
       },
       "properties": {
         "id": "sky_dawnstar_chest",
-        "title_ar": "Dawnstar Hidden Khajiit Chest",
+        "title_ar": "صندوق تجار الكاجيت المخفي في دونستار",
         "title_en": "Dawnstar Hidden Khajiit Chest",
         "category": "treasure",
         "district": "Skyrim & Solstheim",
@@ -40,7 +40,7 @@
       },
       "properties": {
         "id": "sky_shadowmere_mount",
-        "title_ar": "Falkreath Sanctuary Shadowmere Demon Horse",
+        "title_ar": "الحصان الشيطاني الخالد شادومير في ملاذ فالكريث",
         "title_en": "Falkreath Sanctuary Shadowmere Demon Horse",
         "category": "rare_vehicle",
         "district": "Skyrim & Solstheim",
@@ -65,7 +65,7 @@
       },
       "properties": {
         "id": "sky_blackreach_dragon",
-        "title_ar": "Blackreach Secret Sun & Vulthuryol Dragon",
+        "title_ar": "لغز الشمس المخفية والتنين فولتوريول في بلاك ريتش",
         "title_en": "Blackreach Secret Sun & Vulthuryol Dragon",
         "category": "mystery",
         "district": "Skyrim & Solstheim",
@@ -90,7 +90,7 @@
       },
       "properties": {
         "id": "sky_dawnbreaker_shrine",
-        "title_ar": "Mount Kilkreath Dawnbreaker Shrine",
+        "title_ar": "مزار سيف الفجر الساطع على جبل كيلكريث",
         "title_en": "Mount Kilkreath Dawnbreaker Shrine",
         "category": "secret",
         "district": "Skyrim & Solstheim",

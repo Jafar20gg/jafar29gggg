@@ -2,7 +2,7 @@
   "type": "FeatureCollection",
   "gameId": "rust",
   "profile": "next",
-  "generatedAtIso": "2026-12-15T11:13:59.408Z",
+  "generatedAtIso": "2026-12-15T12:34:52.172Z",
   "features": [
     {
       "type": "Feature",
@@ -15,7 +15,7 @@
       },
       "properties": {
         "id": "rust_large_oilrig",
-        "title_ar": "Large Oil Rig Red Keycard & Locked Crate",
+        "title_ar": "خزنة البطاقة الحمراء والصندوق المغلق في منصة النفط الكبرى",
         "title_en": "Large Oil Rig Red Keycard & Locked Crate",
         "category": "container_poi",
         "district": "Procedural Island & Monuments",
@@ -40,7 +40,7 @@
       },
       "properties": {
         "id": "rust_underwater_sub",
-        "title_ar": "Underwater Labs & Duo Submarine Moonpool",
+        "title_ar": "المختبرات المغمورة وغواصة الهجوم الثنائية",
         "title_en": "Underwater Labs & Duo Submarine Moonpool",
         "category": "rare_vehicle",
         "district": "Procedural Island & Monuments",
@@ -65,7 +65,7 @@
       },
       "properties": {
         "id": "rust_military_tunnels",
-        "title_ar": "Military Tunnels Elite Crate Bunker",
+        "title_ar": "مخبأ صناديق النخبة في الأنفاق العسكرية",
         "title_en": "Military Tunnels Elite Crate Bunker",
         "category": "secret",
         "district": "Procedural Island & Monuments",
@@ -90,7 +90,7 @@
       },
       "properties": {
         "id": "rust_launch_bradley",
-        "title_ar": "Launch Site Bradley APC & Red Card Roof",
+        "title_ar": "مدرعة برادلي وسطح البطاقة الحمراء في قاعدة الإطلاق",
         "title_en": "Launch Site Bradley APC & Red Card Roof",
         "category": "mystery",
         "district": "Procedural Island & Monuments",

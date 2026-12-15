@@ -2,7 +2,7 @@
   "type": "FeatureCollection",
   "gameId": "cyberpunk2077",
   "profile": "next",
-  "generatedAtIso": "2026-12-15T11:13:59.404Z",
+  "generatedAtIso": "2026-12-15T12:34:52.172Z",
   "features": [
     {
       "type": "Feature",
@@ -15,7 +15,7 @@
       },
       "properties": {
         "id": "cp_murkmobile_caliburn",
-        "title_ar": "Murkmobile Free Rayfield Caliburn Hypercar",
+        "title_ar": "سيارة رايفيلد كاليبورن السوداء المجانية (ميركموبايل)",
         "title_en": "Murkmobile Free Rayfield Caliburn Hypercar",
         "category": "rare_vehicle",
         "district": "Night City & Dogtown",
@@ -40,7 +40,7 @@
       },
       "properties": {
         "id": "cp_quadra_kenblock",
-        "title_ar": "Northside Type-66 Hoon Weaponized Car",
+        "title_ar": "سيارة تايب-66 هون المسلحة في نورث سايد",
         "title_en": "Northside Type-66 Hoon Weaponized Car",
         "category": "rare_vehicle",
         "district": "Night City & Dogtown",
@@ -65,7 +65,7 @@
       },
       "properties": {
         "id": "cp_konpeki_satori",
-        "title_ar": "Konpeki Plaza Helipad Satori Katana & Iguana Egg",
+        "title_ar": "سيف ساتوري كاتانا وبيضة الإغوانا في سطح فندق كونبيكي",
         "title_en": "Konpeki Plaza Helipad Satori Katana & Iguana Egg",
         "category": "treasure",
         "district": "Night City & Dogtown",
@@ -90,7 +90,7 @@
       },
       "properties": {
         "id": "cp_dogtown_relic",
-        "title_ar": "Dogtown Black Market Militech Relic Terminal",
+        "title_ar": "محطة بيانات ريليك ميليتيك في السوق السوداء بدوغتاون",
         "title_en": "Dogtown Black Market Militech Relic Terminal",
         "category": "secret",
         "district": "Night City & Dogtown",
@@ -115,7 +115,7 @@
       },
       "properties": {
         "id": "cp_badlands_ff06b5",
-        "title_ar": "Badlands FF:06:B5 Church & Demiurge Truck",
+        "title_ar": "كنيسة لغز FF:06:B5 وشاحنة ديميورغ في الأراضي القاحلة",
         "title_en": "Badlands FF:06:B5 Church & Demiurge Truck",
         "category": "mystery",
         "district": "Night City & Dogtown",
@@ -199,6 +199,406 @@
         "coordinates": [
           3880,
           2120
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5534,
+          2576
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100397",
+        "title_ar": "مواجهة سايبربسايكو: The Wasteland",
+        "title_en": "Cyberpsycho: The Wasteland",
+        "category": "mystery",
+        "district": "نايت سيتي",
+        "description_ar": "موقع اشتباك سايبربسايكو موثق (The Wasteland) للحصول على غنائم ومكونات نادرة.",
+        "access_ar": "اقترب بحذر واستخدم الاختراق السريع أو الأسلحة غير المميتة لإتمام المهمة.",
+        "coordinates": [
+          5534,
+          2576
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5651,
+          3185
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100398",
+        "title_ar": "مواجهة سايبربسايكو: House on a Hill",
+        "title_en": "Cyberpsycho: House on a Hill",
+        "category": "mystery",
+        "district": "نايت سيتي",
+        "description_ar": "موقع اشتباك سايبربسايكو موثق (House on a Hill) للحصول على غنائم ومكونات نادرة.",
+        "access_ar": "اقترب بحذر واستخدم الاختراق السريع أو الأسلحة غير المميتة لإتمام المهمة.",
+        "coordinates": [
+          5651,
+          3185
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          7402,
+          2799
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100399",
+        "title_ar": "مواجهة سايبربسايكو: Second Chances",
+        "title_en": "Cyberpsycho: Second Chances",
+        "category": "mystery",
+        "district": "نايت سيتي",
+        "description_ar": "موقع اشتباك سايبربسايكو موثق (Second Chances) للحصول على غنائم ومكونات نادرة.",
+        "access_ar": "اقترب بحذر واستخدم الاختراق السريع أو الأسلحة غير المميتة لإتمام المهمة.",
+        "coordinates": [
+          7402,
+          2799
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1520,
+          3653
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100400",
+        "title_ar": "مواجهة سايبربسايكو: On Deaf Ears",
+        "title_en": "Cyberpsycho: On Deaf Ears",
+        "category": "mystery",
+        "district": "نايت سيتي",
+        "description_ar": "موقع اشتباك سايبربسايكو موثق (On Deaf Ears) للحصول على غنائم ومكونات نادرة.",
+        "access_ar": "اقترب بحذر واستخدم الاختراق السريع أو الأسلحة غير المميتة لإتمام المهمة.",
+        "coordinates": [
+          1520,
+          3653
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2190,
+          4184
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100823",
+        "title_ar": "جدارية التاروت: الأحمق (The Fool)",
+        "title_en": "Tarot Mural: The Fool",
+        "category": "secret",
+        "district": "نايت سيتي",
+        "description_ar": "جدارية تاروت سرية موثقة في نايت سيتي (The Fool) ضمن خريطة Cyberpunk-2077-MapData.",
+        "access_ar": "استخدم الماسح السيبراني عند الجدار القريب لمسح جدارية التاروت وتوثيقها في دفتر المهام.",
+        "coordinates": [
+          2190,
+          4184
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2094,
+          4114
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100824",
+        "title_ar": "جدارية التاروت: العربة (The Chariot)",
+        "title_en": "Tarot Mural: The Chariot",
+        "category": "secret",
+        "district": "نايت سيتي",
+        "description_ar": "جدارية تاروت سرية موثقة في نايت سيتي (The Chariot) ضمن خريطة Cyberpunk-2077-MapData.",
+        "access_ar": "استخدم الماسح السيبراني عند الجدار القريب لمسح جدارية التاروت وتوثيقها في دفتر المهام.",
+        "coordinates": [
+          2094,
+          4114
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2242,
+          4149
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100825",
+        "title_ar": "جدارية التاروت: الشمس (The Sun)",
+        "title_en": "Tarot Mural: The Sun",
+        "category": "secret",
+        "district": "نايت سيتي",
+        "description_ar": "جدارية تاروت سرية موثقة في نايت سيتي (The Sun) ضمن خريطة Cyberpunk-2077-MapData.",
+        "access_ar": "استخدم الماسح السيبراني عند الجدار القريب لمسح جدارية التاروت وتوثيقها في دفتر المهام.",
+        "coordinates": [
+          2242,
+          4149
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2323,
+          4342
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100826",
+        "title_ar": "جدارية التاروت: الساحر (The Magician)",
+        "title_en": "Tarot Mural: The Magician",
+        "category": "secret",
+        "district": "نايت سيتي",
+        "description_ar": "جدارية تاروت سرية موثقة في نايت سيتي (The Magician) ضمن خريطة Cyberpunk-2077-MapData.",
+        "access_ar": "استخدم الماسح السيبراني عند الجدار القريب لمسح جدارية التاروت وتوثيقها في دفتر المهام.",
+        "coordinates": [
+          2323,
+          4342
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2130,
+          4065
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100827",
+        "title_ar": "جدارية التاروت: الإمبراطورة (The Empress)",
+        "title_en": "Tarot Mural: The Empress",
+        "category": "secret",
+        "district": "نايت سيتي",
+        "description_ar": "جدارية تاروت سرية موثقة في نايت سيتي (The Empress) ضمن خريطة Cyberpunk-2077-MapData.",
+        "access_ar": "استخدم الماسح السيبراني عند الجدار القريب لمسح جدارية التاروت وتوثيقها في دفتر المهام.",
+        "coordinates": [
+          2130,
+          4065
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1580,
+          4457
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100828",
+        "title_ar": "جدارية التاروت: الإمبراطور (The Emperor)",
+        "title_en": "Tarot Mural: The Emperor",
+        "category": "secret",
+        "district": "نايت سيتي",
+        "description_ar": "جدارية تاروت سرية موثقة في نايت سيتي (The Emperor) ضمن خريطة Cyberpunk-2077-MapData.",
+        "access_ar": "استخدم الماسح السيبراني عند الجدار القريب لمسح جدارية التاروت وتوثيقها في دفتر المهام.",
+        "coordinates": [
+          1580,
+          4457
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1894,
+          2449
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100830",
+        "title_ar": "جدارية التاروت: الناسك (The Hermit)",
+        "title_en": "Tarot Mural: The Hermit",
+        "category": "secret",
+        "district": "نايت سيتي",
+        "description_ar": "جدارية تاروت سرية موثقة في نايت سيتي (The Hermit) ضمن خريطة Cyberpunk-2077-MapData.",
+        "access_ar": "استخدم الماسح السيبراني عند الجدار القريب لمسح جدارية التاروت وتوثيقها في دفتر المهام.",
+        "coordinates": [
+          1894,
+          2449
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4775,
+          3064
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100832",
+        "title_ar": "جدارية التاروت: عجلة الحظ (Wheel of Fortune)",
+        "title_en": "Tarot Mural: Wheel of Fortune",
+        "category": "secret",
+        "district": "نايت سيتي",
+        "description_ar": "جدارية تاروت سرية موثقة في نايت سيتي (Wheel of Fortune) ضمن خريطة Cyberpunk-2077-MapData.",
+        "access_ar": "استخدم الماسح السيبراني عند الجدار القريب لمسح جدارية التاروت وتوثيقها في دفتر المهام.",
+        "coordinates": [
+          4775,
+          3064
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2851,
+          1410
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100834",
+        "title_ar": "جدارية التاروت: النجم (The Star)",
+        "title_en": "Tarot Mural: The Star",
+        "category": "secret",
+        "district": "نايت سيتي",
+        "description_ar": "جدارية تاروت سرية موثقة في نايت سيتي (The Star) ضمن خريطة Cyberpunk-2077-MapData.",
+        "access_ar": "استخدم الماسح السيبراني عند الجدار القريب لمسح جدارية التاروت وتوثيقها في دفتر المهام.",
+        "coordinates": [
+          2851,
+          1410
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3708,
+          4121
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100835",
+        "title_ar": "جدارية التاروت: القمر (The Moon)",
+        "title_en": "Tarot Mural: The Moon",
+        "category": "secret",
+        "district": "نايت سيتي",
+        "description_ar": "جدارية تاروت سرية موثقة في نايت سيتي (The Moon) ضمن خريطة Cyberpunk-2077-MapData.",
+        "access_ar": "استخدم الماسح السيبراني عند الجدار القريب لمسح جدارية التاروت وتوثيقها في دفتر المهام.",
+        "coordinates": [
+          3708,
+          4121
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3281,
+          4547
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100836",
+        "title_ar": "جدارية التاروت: العاشقان (The Lovers)",
+        "title_en": "Tarot Mural: The Lovers",
+        "category": "secret",
+        "district": "نايت سيتي",
+        "description_ar": "جدارية تاروت سرية موثقة في نايت سيتي (The Lovers) ضمن خريطة Cyberpunk-2077-MapData.",
+        "access_ar": "استخدم الماسح السيبراني عند الجدار القريب لمسح جدارية التاروت وتوثيقها في دفتر المهام.",
+        "coordinates": [
+          3281,
+          4547
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2033,
+          3578
+        ]
+      },
+      "properties": {
+        "id": "cp_os_100837",
+        "title_ar": "جدارية التاروت: البرج (The Tower)",
+        "title_en": "Tarot Mural: The Tower",
+        "category": "secret",
+        "district": "نايت سيتي",
+        "description_ar": "جدارية تاروت سرية موثقة في نايت سيتي (The Tower) ضمن خريطة Cyberpunk-2077-MapData.",
+        "access_ar": "استخدم الماسح السيبراني عند الجدار القريب لمسح جدارية التاروت وتوثيقها في دفتر المهام.",
+        "coordinates": [
+          2033,
+          3578
         ],
         "mapId": "night_city",
         "verified": true

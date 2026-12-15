@@ -1,7 +1,73 @@
 {
   "schemaVersion": 1,
-  "auditedAtIso": "2026-12-15T11:13:59.409Z",
+  "auditedAtIso": "2026-12-15T12:34:52.172Z",
   "sourcesByGame": {
+    "arma_reforger": [
+      {
+        "name": "Enfumap CDN Tiles + Verified 35 POIs (src/data/maps.ts)",
+        "url": "https://enfumap.com/tiles/everon/{z}/{x}/{y}.webp?v=1790937841",
+        "extraUrls": [],
+        "license": "© Bohemia Interactive a.s. | Enfumap",
+        "format": "WebP XYZ Tiles",
+        "cors": true,
+        "httpStatus": 200,
+        "hasCoordinates": true,
+        "hasDemElevation": false,
+        "status": "verified",
+        "notesAr": "بلاطات WebP + 54 نقطة POI موثقة (35 Everon + 9 Arland + 10 Kolguyev). لا يتوفر خادم DEM عام مجاني."
+      }
+    ],
+    "assassins_creed": [],
+    "cyberpunk2077": [
+      {
+        "name": "Cyberpunk 2077 MapData (sharkAndshark/Cyberpunk-2077-MapData)",
+        "url": "https://raw.githubusercontent.com/sharkAndshark/Cyberpunk-2077-MapData/master/en/locations.json",
+        "extraUrls": [
+          "https://raw.githubusercontent.com/sharkAndshark/Cyberpunk-2077-MapData/master/en/categories.json"
+        ],
+        "license": "Open Source",
+        "format": "JSON Coordinates",
+        "cors": true,
+        "httpStatus": 200,
+        "hasCoordinates": true,
+        "hasDemElevation": false,
+        "status": "verified",
+        "notesAr": "نقاط إحداثيات وفئات لمدينة Night City موثقة وتعمل عبر CORS. لا تتوفر بيانات DEM."
+      }
+    ],
+    "dayz": [
+      {
+        "name": "iZurvive SDK (iv-mexx/izurvive-sdk)",
+        "url": "https://api.github.com/repos/iv-mexx/izurvive-sdk/contents",
+        "extraUrls": [],
+        "license": "MIT",
+        "format": "SDK Specification",
+        "cors": true,
+        "httpStatus": 200,
+        "hasCoordinates": false,
+        "hasDemElevation": false,
+        "status": "sdk_only",
+        "notesAr": "مكتبة تحويل إحداثيات فقط ولا توفر ملف GeoJSON/DEM جاهزاً للتحميل المباشر."
+      }
+    ],
+    "elden_ring": [
+      {
+        "name": "Elden Ring Fan API (deliton/eldenring-api)",
+        "url": "https://raw.githubusercontent.com/deliton/eldenring-api/main/api/public/data/locations.json",
+        "extraUrls": [
+          "https://raw.githubusercontent.com/deliton/eldenring-api/main/api/public/data/bosses.json"
+        ],
+        "license": "MIT",
+        "format": "JSON Metadata Only",
+        "cors": true,
+        "httpStatus": 200,
+        "hasCoordinates": false,
+        "hasDemElevation": false,
+        "status": "partial_no_coords",
+        "notesAr": "يحتوي أوصافاً وصوراً فقط بدون إحداثيات X/Y؛ تعتمد الخريطة على الإحداثيات المحلية المدققة حالياً."
+      }
+    ],
+    "ghost_of_tsushima": [],
     "gta6": [
       {
         "name": "Open GTA 6 Map (fbritoferreira/gta6)",
@@ -20,6 +86,25 @@
         "notesAr": "بيانات محلية ومستضافة موثقة (9,640+ نقطة، 2,634 مضلع مبنى فردي في surface.json). لا تتوفر بيانات DEM."
       }
     ],
+    "gta_sa": [],
+    "gtav": [
+      {
+        "name": "GTAV GeoJSON (Foxxite/GTAV-Geo-Json)",
+        "url": "https://raw.githubusercontent.com/Foxxite/GTAV-Geo-Json/master/area.geojson",
+        "extraUrls": [
+          "https://raw.githubusercontent.com/Foxxite/GTAV-Geo-Json/master/street.geojson"
+        ],
+        "license": "Open Source",
+        "format": "GeoJSON FeatureCollection",
+        "cors": true,
+        "httpStatus": 200,
+        "hasCoordinates": true,
+        "hasDemElevation": false,
+        "status": "verified",
+        "notesAr": "مضلعات مناطق وشوارع GeoJSON موثقة جاهزة. بدون مبانٍ فردية أو DEM."
+      }
+    ],
+    "minecraft": [],
     "rdr2": [
       {
         "name": "RDR2 Collectors Map (jeanropke/RDR2CollectorsMap)",
@@ -40,38 +125,40 @@
         "notesAr": "مصدر مفتوح موثق بإحداثيات حقيقية وملفات GeoJSON جاهزة عبر CORS. لا تتوفر بيانات DEM."
       }
     ],
-    "gtav": [
+    "rust": [],
+    "skyrim": [
       {
-        "name": "GTAV GeoJSON (Foxxite/GTAV-Geo-Json)",
-        "url": "https://raw.githubusercontent.com/Foxxite/GTAV-Geo-Json/master/area.geojson",
-        "extraUrls": [
-          "https://raw.githubusercontent.com/Foxxite/GTAV-Geo-Json/master/street.geojson"
-        ],
-        "license": "Open Source",
-        "format": "GeoJSON FeatureCollection",
+        "name": "UESP GameMap Engine (uesp/uesp-gamemap)",
+        "url": "https://api.github.com/repos/uesp/uesp-gamemap/contents",
+        "extraUrls": [],
+        "license": "Open Source Engine",
+        "format": "Engine Code",
         "cors": true,
         "httpStatus": 200,
-        "hasCoordinates": true,
+        "hasCoordinates": false,
         "hasDemElevation": false,
-        "status": "verified",
-        "notesAr": "مضلعات مناطق وشوارع GeoJSON موثقة جاهزة. بدون مبانٍ فردية أو DEM."
+        "status": "engine_only",
+        "notesAr": "كود محرك الخريطة فقط؛ لا تتوفر بيانات GeoJSON عامة جاهزة عبر CORS في المستودع."
       }
     ],
-    "cyberpunk2077": [
+    "starfield": [],
+    "witcher3": [
       {
-        "name": "Cyberpunk 2077 MapData (sharkAndshark/Cyberpunk-2077-MapData)",
-        "url": "https://raw.githubusercontent.com/sharkAndshark/Cyberpunk-2077-MapData/master/en/locations.json",
+        "name": "The Witcher 3 Interactive Map (witcher3map/witcher3map)",
+        "url": "https://raw.githubusercontent.com/witcher3map/witcher3map/master/assets/scripts/custom/mapdata-white_orchard.js",
         "extraUrls": [
-          "https://raw.githubusercontent.com/sharkAndshark/Cyberpunk-2077-MapData/master/en/categories.json"
+          "https://raw.githubusercontent.com/witcher3map/witcher3map/master/assets/scripts/custom/mapdata-velen.js",
+          "https://raw.githubusercontent.com/witcher3map/witcher3map/master/assets/scripts/custom/mapdata-skellige.js",
+          "https://raw.githubusercontent.com/witcher3map/witcher3map/master/assets/scripts/custom/mapdata-toussaint.js"
         ],
-        "license": "Open Source",
-        "format": "JSON Coordinates",
+        "license": "MIT",
+        "format": "JS Coordinate Modules",
         "cors": true,
         "httpStatus": 200,
         "hasCoordinates": true,
         "hasDemElevation": false,
         "status": "verified",
-        "notesAr": "نقاط إحداثيات وفئات لمدينة Night City موثقة وتعمل عبر CORS. لا تتوفر بيانات DEM."
+        "notesAr": "تم تحويل إحداثيات مواضع القوة الحقيقية من بيانات witcher3map إلى GeoJSON موحد. لا يوجد خادم DEM مباشر."
       }
     ],
     "zelda_totk": [
@@ -90,93 +177,6 @@
         "status": "verified",
         "notesAr": "إحداثيات ثلاثية المحاور X/Y/Z حقيقية وملف قلعة Hyrule بصيغة GeoJSON. بدون خادم DEM عام."
       }
-    ],
-    "witcher3": [
-      {
-        "name": "The Witcher 3 Interactive Map (witcher3map/witcher3map)",
-        "url": "https://raw.githubusercontent.com/witcher3map/witcher3map/master/assets/scripts/custom/mapdata-white_orchard.js",
-        "extraUrls": [
-          "https://raw.githubusercontent.com/witcher3map/witcher3map/master/assets/scripts/custom/mapdata-velen.js",
-          "https://raw.githubusercontent.com/witcher3map/witcher3map/master/assets/scripts/custom/mapdata-skellige.js",
-          "https://raw.githubusercontent.com/witcher3map/witcher3map/master/assets/scripts/custom/mapdata-toussaint.js"
-        ],
-        "license": "MIT",
-        "format": "JS Coordinate Modules",
-        "cors": true,
-        "httpStatus": 200,
-        "hasCoordinates": true,
-        "hasDemElevation": false,
-        "status": "verified_needs_transform",
-        "notesAr": "بيانات إحداثيات حقيقية بصيغة JS (تُحوّل لـ GeoJSON في المرحلة الثانية). لا يوجد خادم DEM مباشر."
-      }
-    ],
-    "arma_reforger": [
-      {
-        "name": "Enfumap CDN Tiles + Verified 35 POIs (src/data/maps.ts)",
-        "url": "https://enfumap.com/tiles/everon/{z}/{x}/{y}.webp?v=1790937841",
-        "extraUrls": [],
-        "license": "© Bohemia Interactive a.s. | Enfumap",
-        "format": "WebP XYZ Tiles",
-        "cors": true,
-        "httpStatus": 200,
-        "hasCoordinates": true,
-        "hasDemElevation": false,
-        "status": "verified",
-        "notesAr": "بلاطات WebP + 54 نقطة POI موثقة (35 Everon + 9 Arland + 10 Kolguyev). لا يتوفر خادم DEM عام مجاني."
-      }
-    ],
-    "elden_ring": [
-      {
-        "name": "Elden Ring Fan API (deliton/eldenring-api)",
-        "url": "https://raw.githubusercontent.com/deliton/eldenring-api/main/api/public/data/locations.json",
-        "extraUrls": [
-          "https://raw.githubusercontent.com/deliton/eldenring-api/main/api/public/data/bosses.json"
-        ],
-        "license": "MIT",
-        "format": "JSON Metadata Only",
-        "cors": true,
-        "httpStatus": 200,
-        "hasCoordinates": false,
-        "hasDemElevation": false,
-        "status": "partial_no_coords",
-        "notesAr": "يحتوي أوصافاً وصوراً فقط بدون إحداثيات X/Y؛ تعتمد الخريطة على الإحداثيات المحلية المدققة حالياً."
-      }
-    ],
-    "dayz": [
-      {
-        "name": "iZurvive SDK (iv-mexx/izurvive-sdk)",
-        "url": "https://api.github.com/repos/iv-mexx/izurvive-sdk/contents",
-        "extraUrls": [],
-        "license": "MIT",
-        "format": "SDK Specification",
-        "cors": true,
-        "httpStatus": 200,
-        "hasCoordinates": false,
-        "hasDemElevation": false,
-        "status": "sdk_only",
-        "notesAr": "مكتبة تحويل إحداثيات فقط ولا توفر ملف GeoJSON/DEM جاهزاً للتحميل المباشر."
-      }
-    ],
-    "skyrim": [
-      {
-        "name": "UESP GameMap Engine (uesp/uesp-gamemap)",
-        "url": "https://api.github.com/repos/uesp/uesp-gamemap/contents",
-        "extraUrls": [],
-        "license": "Open Source Engine",
-        "format": "Engine Code",
-        "cors": true,
-        "httpStatus": 200,
-        "hasCoordinates": false,
-        "hasDemElevation": false,
-        "status": "engine_only",
-        "notesAr": "كود محرك الخريطة فقط؛ لا تتوفر بيانات GeoJSON عامة جاهزة عبر CORS في المستودع."
-      }
-    ],
-    "starfield": [],
-    "ghost_of_tsushima": [],
-    "gta_sa": [],
-    "rust": [],
-    "minecraft": [],
-    "assassins_creed": []
+    ]
   }
 }

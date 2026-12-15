@@ -2,7 +2,7 @@
   "type": "FeatureCollection",
   "gameId": "assassins_creed",
   "profile": "next",
-  "generatedAtIso": "2026-12-15T11:13:59.408Z",
+  "generatedAtIso": "2026-12-15T12:34:52.172Z",
   "features": [
     {
       "type": "Feature",
@@ -15,7 +15,7 @@
       },
       "properties": {
         "id": "ac_oasis_isu_chamber",
-        "title_ar": "Northern Oasis Submerged Isu Chamber",
+        "title_ar": "غرفة الإيسو المغمورة تحت الواحة الشمالية",
         "title_en": "Northern Oasis Submerged Isu Chamber",
         "category": "secret",
         "district": "Isu Vaults & Ancient Tombs",
@@ -40,7 +40,7 @@
       },
       "properties": {
         "id": "ac_isu_mount_lightning",
-        "title_ar": "Anbar Canyon Lightning Sand Mount",
+        "title_ar": "مطية الإيسو البرقية في وادي الأنبار الرملي",
         "title_en": "Anbar Canyon Lightning Sand Mount",
         "category": "rare_vehicle",
         "district": "Isu Vaults & Ancient Tombs",
@@ -65,7 +65,7 @@
       },
       "properties": {
         "id": "ac_alamut_tomb",
-        "title_ar": "Alamut Hidden Library & Lost Books Vault",
+        "title_ar": "مكتبة قلعة ألموت السرية وخزنة الكتب المفقودة",
         "title_en": "Alamut Hidden Library & Lost Books Vault",
         "category": "treasure",
         "district": "Isu Vaults & Ancient Tombs",
@@ -90,7 +90,7 @@
       },
       "properties": {
         "id": "ac_observatory_codex",
-        "title_ar": "Baghdad House of Wisdom Astrolabe Enigma",
+        "title_ar": "مرصد بيت الحكمة ولغز الأسطرلاب في بغداد",
         "title_en": "Baghdad House of Wisdom Astrolabe Enigma",
         "category": "mystery",
         "district": "Isu Vaults & Ancient Tombs",

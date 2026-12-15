@@ -265,6 +265,7 @@ import { AdminControlCenterPanel } from './AdminControlCenterPanel';
 import { LiveAgentChatPanel } from './LiveAgentChatPanel';
 import { SmartProbePanel } from './SmartProbePanel';
 import { AdminDataIsolationPanel } from './AdminDataIsolationPanel';
+import { UnifiedTemplateGameImporterModal } from './UnifiedTemplateGameImporterModal';
 import type { AutonomousSiteProbeReport, ProbeIssue } from '../services/siteProbeService';
 import { markErrorResolved } from '../services/multiKeyPoolManager';
 import { recordExternalAiActivity } from '../services/aiWorkspaceService';
@@ -551,6 +552,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   const [quickBackupUrl, setQuickBackupUrl] = useState<string>('');
   const [quickBackupLabel, setQuickBackupLabel] = useState<string>('');
   const [quickBackupBusy, setQuickBackupBusy] = useState<boolean>(false);
+  const [unifiedImporterOpen, setUnifiedImporterOpen] = useState<boolean>(false);
 
   // --- Multi-Slot Ad Manager State ---
   const [draftAdSlots, setDraftAdSlots] = useState<AdSlotItem[]>(() =>
@@ -4629,6 +4631,31 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                       onNotice={setNotice}
                     />
                   </div>
+                  <div className="rounded-2xl bg-slate-900/70 border border-amber-400/25 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-bold text-white">
+                        {isAr
+                          ? 'إضافة لعبة عبر القالب الموحد (مسار next)'
+                          : 'Add Game via Unified Template (next profile)'}
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        {isAr
+                          ? 'أدخل config.json و markers.geojson مباشرة مع فحص تلقائي وحماية كاملة لمسار stable.'
+                          : 'Import standardized config.json + markers.geojson with automatic schema validation while keeping stable safe.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="open-unified-importer-maps"
+                      onClick={() => setUnifiedImporterOpen(true)}
+                      className="min-h-[40px] px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-2 cursor-pointer shrink-0"
+                    >
+                      <Plus className="w-4 h-4 shrink-0" />
+                      <span>
+                        {isAr ? 'إضافة لعبة عبر القالب الموحد' : 'Add Game via Unified Template'}
+                      </span>
+                    </button>
+                  </div>
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                   <form
                     onSubmit={handleSaveMapSubmit}
@@ -7538,6 +7565,20 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
           </>
         )}
       </div>
+
+      <UnifiedTemplateGameImporterModal
+        isOpen={unifiedImporterOpen}
+        onClose={() => setUnifiedImporterOpen(false)}
+        lang={lang}
+        existingGameIds={games.map((g) => g.id)}
+        onNotice={setNotice}
+        onImported={() => {
+          onLocalCatalogChange?.();
+        }}
+        onDeleted={() => {
+          onLocalCatalogChange?.();
+        }}
+      />
     </div>
   );
 };

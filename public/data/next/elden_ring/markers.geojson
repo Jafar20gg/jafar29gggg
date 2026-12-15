@@ -2,7 +2,7 @@
   "type": "FeatureCollection",
   "gameId": "elden_ring",
   "profile": "next",
-  "generatedAtIso": "2026-12-15T11:13:59.404Z",
+  "generatedAtIso": "2026-12-15T12:34:52.172Z",
   "features": [
     {
       "type": "Feature",
@@ -15,7 +15,7 @@
       },
       "properties": {
         "id": "er_fringe_hero_grave",
-        "title_ar": "Fringefolk Hero's Grave Secret Seal",
+        "title_ar": "ختم قبر البطل السري في فرينجفولك",
         "title_en": "Fringefolk Hero's Grave Secret Seal",
         "category": "secret",
         "district": "The Lands Between",
@@ -40,7 +40,7 @@
       },
       "properties": {
         "id": "er_meteorite_staff",
-        "title_ar": "Street of Sages Ruins Meteorite Staff",
+        "title_ar": "عصا النيزك السحرية في أطلال شارع الحكماء",
         "title_en": "Street of Sages Ruins Meteorite Staff",
         "category": "treasure",
         "district": "The Lands Between",
@@ -65,7 +65,7 @@
       },
       "properties": {
         "id": "er_radagon_soreseal",
-        "title_ar": "Fort Faroth Radagon's Soreseal",
+        "title_ar": "تميمة راداغون الأسطورية في قلعة فاروث",
         "title_en": "Fort Faroth Radagon's Soreseal",
         "category": "container_poi",
         "district": "The Lands Between",
@@ -90,7 +90,7 @@
       },
       "properties": {
         "id": "er_torrent_steed",
-        "title_ar": "Spectral Steed Ring (Torrent Mount)",
+        "title_ar": "خاتم استدعاء الحصان الطيفي تورينت",
         "title_en": "Spectral Steed Ring (Torrent Mount)",
         "category": "rare_vehicle",
         "district": "The Lands Between",
@@ -115,7 +115,7 @@
       },
       "properties": {
         "id": "er_dlc_first_scadu",
-        "title_ar": "Church of Consolation Scadutree Fragments",
+        "title_ar": "شظايا شجرة السكادوتري في كنيسة العزاء",
         "title_en": "Church of Consolation Scadutree Fragments",
         "category": "treasure",
         "district": "Shadow Realm (DLC)",
@@ -140,7 +140,7 @@
       },
       "properties": {
         "id": "er_dlc_belurat_cross",
-        "title_ar": "Belurat Tower Hidden Vault & Miquella Cross",
+        "title_ar": "خزنة برج بيلورات السرية وصليب ميكيلا",
         "title_en": "Belurat Tower Hidden Vault & Miquella Cross",
         "category": "secret",
         "district": "Shadow Realm (DLC)",
@@ -165,7 +165,7 @@
       },
       "properties": {
         "id": "er_dlc_shadow_keep_back",
-        "title_ar": "Shadow Keep Secret Flooded Lift",
+        "title_ar": "المصعد المغمور السري في حصن الظلال",
         "title_en": "Shadow Keep Secret Flooded Lift",
         "category": "mystery",
         "district": "Shadow Realm (DLC)",

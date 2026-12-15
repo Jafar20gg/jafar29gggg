@@ -62,5 +62,7 @@
       "status": "verified",
       "notesAr": "بيانات محلية ومستضافة موثقة (9,640+ نقطة، 2,634 مضلع مبنى فردي في surface.json). لا تتوفر بيانات DEM."
     }
-  ]
+  ],
+  "coordWidth": 1000,
+  "coordHeight": 1000
 }

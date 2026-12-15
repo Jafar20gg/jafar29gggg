@@ -17,6 +17,7 @@ import {
   loadCachedOpenGta6Bundle,
 } from './openGta6MapService';
 import { OPEN_GTA6_LOCAL_DATA_BASE } from './gta6MapLibreService';
+import { getActiveDataProfile, runNextTemplatesAudit } from './dataProfileService';
 import type { StrictAgentChannel } from './strictIsolatedAgentHub';
 import { verifyAndCloseIssuesFromProbe } from './supervisorAgent';
 import { syncSupabaseStateRecord } from './supabaseAdapter';
@@ -693,7 +694,7 @@ export async function runAutonomousSiteProbe(params: {
       }
     }
 
-    gameReports.push({
+      gameReports.push({
       gameId: game.id,
       titleAr: game.nameAr || game.name,
       titleEn: game.name,
@@ -705,6 +706,50 @@ export async function runAutonomousSiteProbe(params: {
       cardImageOk,
       issues: gameIssues,
     });
+  }
+
+  // 2b. Unified MapLibre Engine (next profile) verification when `next` is active
+  if (getActiveDataProfile() === 'next') {
+    params.onProgress?.('فحص قوالب المحرك الموحد لمسار البيانات الجديدة (next)...');
+    const nextAudit = await runNextTemplatesAudit(exploreGames);
+    for (const entry of nextAudit) {
+      totalChecks += 1;
+      if (entry.configOk && entry.markersOk) {
+        passedChecks += 1;
+      } else {
+        issues.push({
+          id: `next_template_${entry.gameId}`,
+          severity: 'warning',
+          area: 'map',
+          gameId: entry.gameId,
+          titleAr: `قالب مسار next للعبة ${entry.nameAr} يحتاج مراجعة`,
+          titleEn: `Next profile template check failed for ${entry.nameEn}`,
+          detailAr: entry.errors.join(' · ') || 'تعذر التحقق من ملفات next الموحدة؛ سيعمل Fallback إلى stable تلقائياً.',
+          suggestedAgent: 'health_guard',
+          suggestedFile: `public/data/next/${entry.gameId}/config.json`,
+        });
+      }
+
+      if (entry.markersOk) {
+        totalChecks += 1;
+        const missingAr = entry.missingArabicCount || 0;
+        if (missingAr === 0) {
+          passedChecks += 1;
+        } else {
+          issues.push({
+            id: `missing_next_tr_${entry.gameId}`,
+            severity: 'info',
+            area: 'secrets',
+            gameId: entry.gameId,
+            titleAr: `نواقص تعريب داخل مسار next للعبة ${entry.nameAr} (${missingAr})`,
+            titleEn: `Missing Arabic localization in next/${entry.gameId} (${missingAr})`,
+            detailAr: `يوجد ${missingAr} سجل في markers.geojson بحاجة لإكمال العنوان أو الوصف العربي.`,
+            suggestedAgent: 'data_secrets',
+            suggestedFile: `public/data/next/${entry.gameId}/markers.geojson`,
+          });
+        }
+      }
+    }
   }
 
   // 3. Real News Redirect & Localization Audit

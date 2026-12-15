@@ -45,5 +45,7 @@
   "sourceType": "image_url",
   "markersFile": "./data/next/assassins_creed/markers.geojson",
   "hasDemElevation": false,
-  "verifiedSources": []
+  "verifiedSources": [],
+  "coordWidth": 8000,
+  "coordHeight": 6000
 }

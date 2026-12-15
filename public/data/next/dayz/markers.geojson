@@ -2,7 +2,7 @@
   "type": "FeatureCollection",
   "gameId": "dayz",
   "profile": "next",
-  "generatedAtIso": "2026-12-15T11:13:59.405Z",
+  "generatedAtIso": "2026-12-15T12:34:52.172Z",
   "features": [
     {
       "type": "Feature",
@@ -15,7 +15,7 @@
       },
       "properties": {
         "id": "dayz_dambog_bunker",
-        "title_ar": "Livonia Dambog Secret Underground Bunker",
+        "title_ar": "ملجأ دامبوغ العسكري السري تحت الأرض في ليفونيا",
         "title_en": "Livonia Dambog Secret Underground Bunker",
         "category": "secret",
         "district": "Chernarus & Livonia",
@@ -40,7 +40,7 @@
       },
       "properties": {
         "id": "dayz_humvee_convoy",
-        "title_ar": "M1025 Humvee & ADA 4x4 Military Convoy Spawn",
+        "title_ar": "قافلة الهامفي العسكرية M1025 ومركبات ADA 4x4",
         "title_en": "M1025 Humvee & ADA 4x4 Military Convoy Spawn",
         "category": "rare_vehicle",
         "district": "Chernarus & Livonia",
@@ -65,7 +65,7 @@
       },
       "properties": {
         "id": "dayz_pavlovo_nbc",
-        "title_ar": "Pavlovo Military Static Gas NBC Vault",
+        "title_ar": "مخزن بدلات الغاز وأسلحة المنطقة الملوثة في بافلوفو",
         "title_en": "Pavlovo Military Static Gas NBC Vault",
         "category": "container_poi",
         "district": "Chernarus & Livonia",
@@ -90,7 +90,7 @@
       },
       "properties": {
         "id": "dayz_green_mountain",
-        "title_ar": "Green Mountain Radio Tower Anomaly",
+        "title_ar": "لغز برج الإذاعة العسكري في الجبل الأخضر",
         "title_en": "Green Mountain Radio Tower Anomaly",
         "category": "mystery",
         "district": "Chernarus & Livonia",

@@ -540,9 +540,17 @@ export function buildGlobalSearchCatalog(params: {
   activeGameId: string;
   activeExploreMarkers: CommunityMarkerRecord[];
   armaSearchItems: PlatformSearchResult[];
+  extraExploreEntries?: GlobalSearchEntry[];
   lang: PlatformLocale;
 }): GlobalSearchEntry[] {
-  const { games, activeGameId, activeExploreMarkers, armaSearchItems, lang } = params;
+  const {
+    games,
+    activeGameId,
+    activeExploreMarkers,
+    armaSearchItems,
+    extraExploreEntries,
+    lang,
+  } = params;
   const entries: GlobalSearchEntry[] = [];
   const seen = new Set<string>();
 
@@ -604,6 +612,14 @@ export function buildGlobalSearchCatalog(params: {
         targetTab: 'maps',
         searchKeywords: kw,
       });
+    }
+  }
+
+  // 2b. Active profile (next) indexed GeoJSON markers across all exploration games
+  if (extraExploreEntries && extraExploreEntries.length > 0) {
+    for (const entry of extraExploreEntries) {
+      if (entry.gameId === 'arma_reforger') continue;
+      pushEntry(entry);
     }
   }
 

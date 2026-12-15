@@ -76,6 +76,7 @@ import {
   resolveGameTheme,
 } from '../services/gameThemeService';
 import {
+  applyNextPhase2StyleEnhancements,
   buildLocationsGeoJson,
   detectWebGL2Support,
   gameCoordsToLngLat,
@@ -92,6 +93,7 @@ import {
   loadGta6MapStyleMode,
   loadGta6VectorDataset,
   mergeGta6AndCommunityPins,
+  normalizeNextGta6StyleMode,
   OPEN_GTA6_DEFAULT_LIBRE_ZOOM,
   OPEN_GTA6_INITIAL_VIEW,
   OpenGta6GroupId,
@@ -100,6 +102,8 @@ import {
   saveGta6MapStyleMode,
   toggleGta6FoundPinId,
 } from '../services/gta6MapLibreService';
+import { useDataProfile } from '../services/dataProfileService';
+import { applySafe3DAndTerrain } from '../services/unifiedMapLibreEngine';
 import {
   sanitizeVisitorMapTitle,
   validateMarkerImageUrl,
@@ -191,6 +195,16 @@ const ATLAS_STYLE_OPTIONS: ReadonlyArray<{
   { id: 'satellite', ar: 'قمر صناعي', en: 'Satellite' },
 ];
 
+const ATLAS_NEXT_3_STYLE_OPTIONS: ReadonlyArray<{
+  id: Gta6MapStyleMode;
+  ar: string;
+  en: string;
+}> = [
+  { id: 'normal', ar: 'عادي', en: 'Normal' },
+  { id: 'night', ar: 'ليلي تكتيكي', en: 'Tactical Night' },
+  { id: 'satellite', ar: 'قمر صناعي 3D', en: 'Satellite 3D' },
+];
+
 const GROUP_LABELS: Record<
   OpenGta6GroupId,
   { ar: string; en: string }
@@ -229,7 +243,18 @@ function normalizeTargetPinId(rawId?: string): string {
 function getStyleSpecForMode(
   dataset: Gta6VectorDataset,
   mode: Gta6MapStyleMode,
+  isNextProfile = false,
 ): Record<string, unknown> {
+  if (isNextProfile) {
+    const unified = normalizeNextGta6StyleMode(mode);
+    const base =
+      unified === 'normal'
+        ? dataset.styleDay
+        : unified === 'satellite'
+          ? dataset.styleSatellite
+          : dataset.styleNight;
+    return applyNextPhase2StyleEnhancements(base, unified);
+  }
   if (mode === 'normal') return dataset.styleDay;
   if (mode === 'terrain') return dataset.styleTerrain;
   if (mode === 'satellite') return dataset.styleSatellite;
@@ -303,9 +328,20 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
   const [webglRuntimeFailed, setWebglRuntimeFailed] = useState<boolean>(false);
   const isWebglFallback = !webgl2Supported || webglRuntimeFailed;
 
-  // Persisted 4-Mode Map Style (normal / night / terrain / satellite) + 2D/3D Pitch Toggle
+  // Data Profile (stable 4-mode preserved vs Phase 2 next 3-mode unified engine)
+  const { isNext: isNextProfile } = useDataProfile();
+
+  // Persisted Map Style (stable: 4 modes | next: 3 unified modes) + 2D/3D Pitch Toggle
   const [atlasTheme, setAtlasTheme] = useState<Gta6MapStyleMode>(() =>
     loadGta6MapStyleMode(),
+  );
+  const effectiveAtlasTheme: Gta6MapStyleMode = useMemo(
+    () => (isNextProfile ? normalizeNextGta6StyleMode(atlasTheme) : atlasTheme),
+    [isNextProfile, atlasTheme],
+  );
+  const visibleStyleOptions = useMemo(
+    () => (isNextProfile ? ATLAS_NEXT_3_STYLE_OPTIONS : ATLAS_STYLE_OPTIONS),
+    [isNextProfile],
   );
   const [is3DMode, setIs3DMode] = useState<boolean>(false);
   const [layerPickerOpen, setLayerPickerOpen] = useState<boolean>(false);
@@ -826,10 +862,22 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
         // ignore source hydration race
       }
 
+      const activeStyleMode = appliedStyleModeRef.current || effectiveAtlasTheme;
       try {
-        map.setLight(getLightSpecForMode(appliedStyleModeRef.current || atlasTheme));
+        map.setLight(getLightSpecForMode(activeStyleMode));
       } catch {
         // ignore light setup race
+      }
+
+      if (isNextProfile) {
+        const wants3D = map.getPitch() >= 15 || activeStyleMode === 'satellite';
+        applySafe3DAndTerrain(map, {
+          enable3D: wants3D,
+          enableTerrain: wants3D,
+          demSourceId: 'terrain-dem',
+          buildingsLayerId: 'buildings-3d',
+          lightMode: normalizeNextGta6StyleMode(activeStyleMode),
+        });
       }
 
       if (savedCameraRef.current) {
@@ -851,7 +899,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
       setMapLoaded(true);
       scheduleClusterSync();
     },
-    [scheduleClusterSync, atlasTheme],
+    [scheduleClusterSync, effectiveAtlasTheme, isNextProfile],
   );
 
   // Close Google Maps Layers popover on outside click
@@ -893,8 +941,8 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
           : openGta6ZoomToLibre(urlParams.zoom)
         : OPEN_GTA6_DEFAULT_LIBRE_ZOOM;
 
-    const initialStyleMode = atlasTheme;
-    const initialStyle = getStyleSpecForMode(dataset, initialStyleMode);
+    const initialStyleMode = effectiveAtlasTheme;
+    const initialStyle = getStyleSpecForMode(dataset, initialStyleMode, isNextProfile);
 
     let map: MapLibreMap;
     try {
@@ -909,7 +957,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
         pitch: 0,
         bearing: 0,
         minZoom: 2.2,
-        maxZoom: 11,
+        maxZoom: isNextProfile ? 14 : 11,
         maxPitch: 68,
         maxBounds: getOpenGta6MaxBounds(),
         renderWorldCopies: false,
@@ -1107,16 +1155,24 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
     };
   }, [mapLoaded, scheduleClusterSync]);
 
-  // Switch Map Style (normal / night / terrain) via map.setStyle() preserving camera and re-hydrating all layers in style.load
-  const handleSelectAtlasTheme = useCallback((nextMode: Gta6MapStyleMode) => {
-    setAtlasTheme(nextMode);
-    saveGta6MapStyleMode(nextMode);
-    setLayerPickerOpen(false);
-  }, []);
+  // Switch Map Style via map.setStyle() preserving camera and re-hydrating all layers in style.load
+  const handleSelectAtlasTheme = useCallback(
+    (nextMode: Gta6MapStyleMode) => {
+      const normalized = isNextProfile ? normalizeNextGta6StyleMode(nextMode) : nextMode;
+      setAtlasTheme(normalized);
+      saveGta6MapStyleMode(normalized);
+      setLayerPickerOpen(false);
+    },
+    [isNextProfile],
+  );
+
+  const appliedProfileRef = useRef<boolean>(isNextProfile);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
-    if (!map || !dataset || appliedStyleModeRef.current === atlasTheme) return;
+    if (!map || !dataset) return;
+    const profileChanged = appliedProfileRef.current !== isNextProfile;
+    if (!profileChanged && appliedStyleModeRef.current === effectiveAtlasTheme) return;
     if (!map.isStyleLoaded() && !mapLoaded) return;
 
     const center = map.getCenter();
@@ -1126,15 +1182,21 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
       pitch: map.getPitch(),
       bearing: map.getBearing(),
     };
-    appliedStyleModeRef.current = atlasTheme;
+    appliedStyleModeRef.current = effectiveAtlasTheme;
+    appliedProfileRef.current = isNextProfile;
     styleSwapInProgressRef.current = true;
-    const targetStyle = getStyleSpecForMode(dataset, atlasTheme);
+    try {
+      map.setMaxZoom(isNextProfile ? 14 : 11);
+    } catch {
+      // ignore zoom limit update race
+    }
+    const targetStyle = getStyleSpecForMode(dataset, effectiveAtlasTheme, isNextProfile);
     try {
       map.setStyle(targetStyle as unknown as StyleSpecification, { diff: false });
     } catch {
       styleSwapInProgressRef.current = false;
     }
-  }, [atlasTheme, dataset, mapLoaded]);
+  }, [effectiveAtlasTheme, isNextProfile, dataset, mapLoaded]);
 
   // Toggle Districts Boundaries & Native District Labels Visibility
   useEffect(() => {
@@ -1348,6 +1410,16 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
       ? Math.max(map.getZoom(), 4.8)
       : map.getZoom();
 
+    if (isNextProfile) {
+      applySafe3DAndTerrain(map, {
+        enable3D: entering3D,
+        enableTerrain: entering3D,
+        demSourceId: 'terrain-dem',
+        buildingsLayerId: 'buildings-3d',
+        lightMode: normalizeNextGta6StyleMode(effectiveAtlasTheme),
+      });
+    }
+
     setIs3DMode(entering3D);
     map.easeTo({
       pitch: targetPitch,
@@ -1356,7 +1428,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
       duration: 520,
       essential: true,
     });
-  }, []);
+  }, [isNextProfile, effectiveAtlasTheme]);
 
   const handleResetView = useCallback(() => {
     const map = mapInstanceRef.current;
@@ -1720,32 +1792,42 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
               <span>{isAr ? 'بحث' : 'Search'}</span>
             </button>
 
-            {/* Quick 3-Style Cycle Button (synced with Google Maps floating Layers button) */}
+            {/* Quick Style Cycle Button (synced with floating Layers button) */}
             <button
               type="button"
               data-testid="gta6-theme-toggle"
               onClick={() => {
+                if (isNextProfile) {
+                  const nextMode: Gta6MapStyleMode =
+                    effectiveAtlasTheme === 'night'
+                      ? 'normal'
+                      : effectiveAtlasTheme === 'normal'
+                        ? 'satellite'
+                        : 'night';
+                  handleSelectAtlasTheme(nextMode);
+                  return;
+                }
                 const nextMode: Gta6MapStyleMode =
-                  atlasTheme === 'night'
+                  effectiveAtlasTheme === 'night'
                     ? 'normal'
-                    : atlasTheme === 'normal'
+                    : effectiveAtlasTheme === 'normal'
                       ? 'terrain'
                       : 'night';
                 handleSelectAtlasTheme(nextMode);
               }}
               className="h-[32px] px-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-100 inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
             >
-              {atlasTheme === 'night' ? (
+              {effectiveAtlasTheme === 'night' ? (
                 <Moon className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-              ) : atlasTheme === 'normal' ? (
+              ) : effectiveAtlasTheme === 'normal' ? (
                 <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               ) : (
                 <Mountain className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               )}
               <span>
                 {isAr
-                  ? ATLAS_STYLE_OPTIONS.find((o) => o.id === atlasTheme)?.ar || 'ليلي تكتيكي'
-                  : ATLAS_STYLE_OPTIONS.find((o) => o.id === atlasTheme)?.en || 'Tactical Night'}
+                  ? visibleStyleOptions.find((o) => o.id === effectiveAtlasTheme)?.ar || 'ليلي تكتيكي'
+                  : visibleStyleOptions.find((o) => o.id === effectiveAtlasTheme)?.en || 'Tactical Night'}
               </span>
             </button>
 
@@ -2396,7 +2478,9 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
               {layerPickerOpen && (
                 <div
                   data-testid="gta6-layers-picker-popover"
-                  className="absolute top-12 left-0 w-[236px] max-w-[calc(100vw-24px)] rounded-2xl bg-slate-950/96 backdrop-blur-xl border border-white/15 p-2.5 shadow-2xl space-y-2"
+                  className={`absolute top-12 left-0 ${
+                    isNextProfile ? 'w-[292px]' : 'w-[236px]'
+                  } max-w-[calc(100vw-24px)] rounded-2xl bg-slate-950/96 backdrop-blur-xl border border-white/15 p-2.5 shadow-2xl space-y-2`}
                 >
                   <div className="flex items-center justify-between gap-2 px-0.5">
                     <span className="text-xs font-bold text-white">
@@ -2412,9 +2496,9 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    {ATLAS_STYLE_OPTIONS.map((opt) => {
-                      const active = atlasTheme === opt.id;
+                  <div className={`grid ${isNextProfile ? 'grid-cols-3' : 'grid-cols-2'} gap-2`}>
+                    {visibleStyleOptions.map((opt) => {
+                      const active = effectiveAtlasTheme === opt.id;
                       const previewBg =
                         opt.id === 'normal'
                           ? 'bg-[#99c8e8]'

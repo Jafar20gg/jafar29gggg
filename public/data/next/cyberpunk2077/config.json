@@ -61,5 +61,7 @@
       "status": "verified",
       "notesAr": "نقاط إحداثيات وفئات لمدينة Night City موثقة وتعمل عبر CORS. لا تتوفر بيانات DEM."
     }
-  ]
+  ],
+  "coordWidth": 8000,
+  "coordHeight": 6000
 }

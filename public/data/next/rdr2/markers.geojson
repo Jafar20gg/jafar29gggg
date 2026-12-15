@@ -2,7 +2,7 @@
   "type": "FeatureCollection",
   "gameId": "rdr2",
   "profile": "next",
-  "generatedAtIso": "2026-12-15T11:13:59.404Z",
+  "generatedAtIso": "2026-12-15T12:34:52.172Z",
   "features": [
     {
       "type": "Feature",
@@ -15,7 +15,7 @@
       },
       "properties": {
         "id": "rdr2_limpany_gold",
-        "title_ar": "Limpany Burned Sheriff Gold Bar",
+        "title_ar": "سبيكة ذهب مكتب الشريف المحترق في ليمباني",
         "title_en": "Limpany Burned Sheriff Gold Bar",
         "category": "treasure",
         "district": "World Map",
@@ -40,7 +40,7 @@
       },
       "properties": {
         "id": "rdr2_white_arabian",
-        "title_ar": "Lake Isabella White Arabian Horse",
+        "title_ar": "الحصان العربي الأبيض الأسطوري عند بحيرة إيزابيلا",
         "title_en": "Lake Isabella White Arabian Horse",
         "category": "rare_vehicle",
         "district": "World Map",
@@ -65,7 +65,7 @@
       },
       "properties": {
         "id": "rdr2_strange_statues",
-        "title_ar": "Strange Statues Cave (3 Gold Bars)",
+        "title_ar": "كهف التماثيل الغريبة (3 سبائك ذهبية)",
         "title_en": "Strange Statues Cave (3 Gold Bars)",
         "category": "secret",
         "district": "World Map",
@@ -90,7 +90,7 @@
       },
       "properties": {
         "id": "rdr2_saint_denis_vampire",
-        "title_ar": "Saint Denis Vampire & Ornate Dagger",
+        "title_ar": "مصاص دماء سانت دينيس والخنجر المزخرف",
         "title_en": "Saint Denis Vampire & Ornate Dagger",
         "category": "mystery",
         "district": "World Map",
@@ -115,7 +115,7 @@
       },
       "properties": {
         "id": "rdr2_braithwaite_secret",
-        "title_ar": "Braithwaite Manor Hidden Gold & Brooch",
+        "title_ar": "ذهب ومجوهرات قصر برايثويت المحترق",
         "title_en": "Braithwaite Manor Hidden Gold & Brooch",
         "category": "container_poi",
         "district": "World Map",
@@ -199,6 +199,381 @@
         "coordinates": [
           6180,
           3820
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6744,
+          4254
+        ]
+      },
+      "properties": {
+        "id": "rdr2_os_ft_annesburg",
+        "title_ar": "محطة أنيسبورغ الشرقية",
+        "title_en": "Annesburg Fast Travel Post",
+        "category": "container_poi",
+        "district": "روانوك ريدج",
+        "description_ar": "نقطة سفر سريع ومحطة انتقال موثقة في منطقة روانوك ريدج من بيانات RDR2 Collectors Map.",
+        "access_ar": "توجه إلى لوحة المحطة في محطة أنيسبورغ الشرقية لتفعيل السفر السريع ومراقبة المنطقة.",
+        "coordinates": [
+          6744,
+          4254
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2498,
+          1622
+        ]
+      },
+      "properties": {
+        "id": "rdr2_os_ft_armadillo",
+        "title_ar": "محطة أرماديلو الصحراوية",
+        "title_en": "Armadillo Fast Travel Post",
+        "category": "container_poi",
+        "district": "نيو أوستن",
+        "description_ar": "نقطة سفر سريع ومحطة انتقال موثقة في منطقة نيو أوستن من بيانات RDR2 Collectors Map.",
+        "access_ar": "توجه إلى لوحة المحطة في محطة أرماديلو الصحراوية لتفعيل السفر السريع ومراقبة المنطقة.",
+        "coordinates": [
+          2498,
+          1622
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4401,
+          2548
+        ]
+      },
+      "properties": {
+        "id": "rdr2_os_ft_blackwater",
+        "title_ar": "ميناء ومحطة بلاكووتر",
+        "title_en": "Blackwater Fast Travel Post",
+        "category": "container_poi",
+        "district": "غرب إليزابيث",
+        "description_ar": "نقطة سفر سريع ومحطة انتقال موثقة في منطقة غرب إليزابيث من بيانات RDR2 Collectors Map.",
+        "access_ar": "توجه إلى لوحة المحطة في ميناء ومحطة بلاكووتر لتفعيل السفر السريع ومراقبة المنطقة.",
+        "coordinates": [
+          4401,
+          2548
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4043,
+          5009
+        ]
+      },
+      "properties": {
+        "id": "rdr2_os_ft_colter",
+        "title_ar": "مخيم ومحطة كولتر الثلجية",
+        "title_en": "Colter Fast Travel Post",
+        "category": "container_poi",
+        "district": "أمبارينو",
+        "description_ar": "نقطة سفر سريع ومحطة انتقال موثقة في منطقة أمبارينو من بيانات RDR2 Collectors Map.",
+        "access_ar": "توجه إلى لوحة المحطة في مخيم ومحطة كولتر الثلجية لتفعيل السفر السريع ومراقبة المنطقة.",
+        "coordinates": [
+          4043,
+          5009
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5842,
+          3678
+        ]
+      },
+      "properties": {
+        "id": "rdr2_os_ft_emerald",
+        "title_ar": "محطة مزرعة إميرالد",
+        "title_en": "Emerald Ranch Fast Travel Post",
+        "category": "container_poi",
+        "district": "ذا هارتلاندز",
+        "description_ar": "نقطة سفر سريع ومحطة انتقال موثقة في منطقة ذا هارتلاندز من بيانات RDR2 Collectors Map.",
+        "access_ar": "توجه إلى لوحة المحطة في محطة مزرعة إميرالد لتفعيل السفر السريع ومراقبة المنطقة.",
+        "coordinates": [
+          5842,
+          3678
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6214,
+          2994
+        ]
+      },
+      "properties": {
+        "id": "rdr2_os_ft_lagras",
+        "title_ar": "محطة مستنقعات لاغراس",
+        "title_en": "Lagras Fast Travel Post",
+        "category": "container_poi",
+        "district": "بايو نوى",
+        "description_ar": "نقطة سفر سريع ومحطة انتقال موثقة في منطقة بايو نوى من بيانات RDR2 Collectors Map.",
+        "access_ar": "توجه إلى لوحة المحطة في محطة مستنقعات لاغراس لتفعيل السفر السريع ومراقبة المنطقة.",
+        "coordinates": [
+          6214,
+          2994
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3279,
+          1746
+        ]
+      },
+      "properties": {
+        "id": "rdr2_os_ft_macfarlanes",
+        "title_ar": "محطة مزرعة ماكفارلين",
+        "title_en": "MacFarlane's Ranch Fast Travel Post",
+        "category": "container_poi",
+        "district": "هينيجانز ستيد",
+        "description_ar": "نقطة سفر سريع ومحطة انتقال موثقة في منطقة هينيجانز ستيد من بيانات RDR2 Collectors Map.",
+        "access_ar": "توجه إلى لوحة المحطة في محطة مزرعة ماكفارلين لتفعيل السفر السريع ومراقبة المنطقة.",
+        "coordinates": [
+          3279,
+          1746
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3622,
+          2305
+        ]
+      },
+      "properties": {
+        "id": "rdr2_os_ft_manzanita",
+        "title_ar": "محطة مانزانيتا الحرجية",
+        "title_en": "Manzanita Post Fast Travel",
+        "category": "container_poi",
+        "district": "تال تريز",
+        "description_ar": "نقطة سفر سريع ومحطة انتقال موثقة في منطقة تال تريز من بيانات RDR2 Collectors Map.",
+        "access_ar": "توجه إلى لوحة المحطة في محطة مانزانيتا الحرجية لتفعيل السفر السريع ومراقبة المنطقة.",
+        "coordinates": [
+          3622,
+          2305
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5671,
+          2518
+        ]
+      },
+      "properties": {
+        "id": "rdr2_os_ft_rhodes",
+        "title_ar": "محطة سكة حديد رودس",
+        "title_en": "Rhodes Fast Travel Post",
+        "category": "container_poi",
+        "district": "سكارليت ميدوز",
+        "description_ar": "نقطة سفر سريع ومحطة انتقال موثقة في منطقة سكارليت ميدوز من بيانات RDR2 Collectors Map.",
+        "access_ar": "توجه إلى لوحة المحطة في محطة سكة حديد رودس لتفعيل السفر السريع ومراقبة المنطقة.",
+        "coordinates": [
+          5671,
+          2518
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6577,
+          2400
+        ]
+      },
+      "properties": {
+        "id": "rdr2_os_ft_saint_denis",
+        "title_ar": "محطة سانت دينيس المركزية",
+        "title_en": "Saint Denis Fast Travel Post",
+        "category": "container_poi",
+        "district": "ليموين",
+        "description_ar": "نقطة سفر سريع ومحطة انتقال موثقة في منطقة ليموين من بيانات RDR2 Collectors Map.",
+        "access_ar": "توجه إلى لوحة المحطة في محطة سانت دينيس المركزية لتفعيل السفر السريع ومراقبة المنطقة.",
+        "coordinates": [
+          6577,
+          2400
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3766,
+          3107
+        ]
+      },
+      "properties": {
+        "id": "rdr2_os_ft_strawberry",
+        "title_ar": "محطة بلدة ستروبيري",
+        "title_en": "Strawberry Fast Travel Post",
+        "category": "container_poi",
+        "district": "بيغ فالي",
+        "description_ar": "نقطة سفر سريع ومحطة انتقال موثقة في منطقة بيغ فالي من بيانات RDR2 Collectors Map.",
+        "access_ar": "توجه إلى لوحة المحطة في محطة بلدة ستروبيري لتفعيل السفر السريع ومراقبة المنطقة.",
+        "coordinates": [
+          3766,
+          3107
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1403,
+          1409
+        ]
+      },
+      "properties": {
+        "id": "rdr2_os_ft_tumbleweed",
+        "title_ar": "محطة تمبلويد الحدودية",
+        "title_en": "Tumbleweed Fast Travel Post",
+        "category": "container_poi",
+        "district": "غابوتوث ريدج",
+        "description_ar": "نقطة سفر سريع ومحطة انتقال موثقة في منطقة غابوتوث ريدج من بيانات RDR2 Collectors Map.",
+        "access_ar": "توجه إلى لوحة المحطة في محطة تمبلويد الحدودية لتفعيل السفر السريع ومراقبة المنطقة.",
+        "coordinates": [
+          1403,
+          1409
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4756,
+          3816
+        ]
+      },
+      "properties": {
+        "id": "rdr2_os_ft_valentine",
+        "title_ar": "محطة بلدة فالنتاين",
+        "title_en": "Valentine Fast Travel Post",
+        "category": "container_poi",
+        "district": "ذا هارتلاندز",
+        "description_ar": "نقطة سفر سريع ومحطة انتقال موثقة في منطقة ذا هارتلاندز من بيانات RDR2 Collectors Map.",
+        "access_ar": "توجه إلى لوحة المحطة في محطة بلدة فالنتاين لتفعيل السفر السريع ومراقبة المنطقة.",
+        "coordinates": [
+          4756,
+          3816
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6727,
+          3810
+        ]
+      },
+      "properties": {
+        "id": "rdr2_os_ft_van_horn",
+        "title_ar": "ميناء فان هورن التجاري",
+        "title_en": "Van Horn Fast Travel Post",
+        "category": "container_poi",
+        "district": "روانوك ريدج",
+        "description_ar": "نقطة سفر سريع ومحطة انتقال موثقة في منطقة روانوك ريدج من بيانات RDR2 Collectors Map.",
+        "access_ar": "توجه إلى لوحة المحطة في ميناء فان هورن التجاري لتفعيل السفر السريع ومراقبة المنطقة.",
+        "coordinates": [
+          6727,
+          3810
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5184,
+          4845
+        ]
+      },
+      "properties": {
+        "id": "rdr2_os_ft_wapiti",
+        "title_ar": "محطة محمية وابيتي",
+        "title_en": "Wapiti Reservation Fast Travel",
+        "category": "container_poi",
+        "district": "أمبارينو",
+        "description_ar": "نقطة سفر سريع ومحطة انتقال موثقة في منطقة أمبارينو من بيانات RDR2 Collectors Map.",
+        "access_ar": "توجه إلى لوحة المحطة في محطة محمية وابيتي لتفعيل السفر السريع ومراقبة المنطقة.",
+        "coordinates": [
+          5184,
+          4845
         ],
         "mapId": "world",
         "verified": true

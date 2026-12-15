@@ -4,8 +4,11 @@ import type {
   AdSlotItem,
   CommunityMarkerCategory,
   CommunityMarkerRecord,
+  ExploreMapConfig,
   GameDefinition,
+  GameGenreCategory,
   OwnerPlatformGuardrails,
+  PlatformLocale,
 } from '../types';
 import { ARMA_STORAGE_PREFIX, canonicalizeGameId } from './gameIsolation';
 import {
@@ -18,7 +21,9 @@ import {
   normalizeGuardrails,
   savePlatformGuardrails,
 } from './platformGuardrailsService';
-import { GAMES_REGISTRY } from '../data/games';
+import { CATEGORY_META_BY_ID, GAMES_REGISTRY } from '../data/games';
+import { getCategoryLabel } from '../i18n/platformI18n';
+import type { GlobalSearchEntry } from './sessionResumeService';
 
 export type DataProfileId = 'stable' | 'next';
 
@@ -62,6 +67,12 @@ export interface UnifiedNextGameConfig {
   sourceType?: string;
   markersFile?: string;
   hasDemElevation?: boolean;
+  coordWidth?: number;
+  coordHeight?: number;
+  description_ar?: string;
+  description_en?: string;
+  accentColor?: string;
+  genre?: GameGenreCategory;
   verifiedSources?: UnifiedNextVerifiedSource[];
 }
 
@@ -125,6 +136,8 @@ export interface NextGameTemplateAuditEntry {
   markersCount: number;
   verifiedSourcesCount: number;
   hasDemElevation: boolean;
+  missingArabicCount?: number;
+  isCustomOverride?: boolean;
   errors: string[];
 }
 
@@ -236,6 +249,22 @@ export function resolveProfileAssetCandidates(
   return [`./data/next/${suffix}`, `./data/stable/${suffix}`, `./data/${suffix}`];
 }
 
+const ARABIC_CHAR_REGEX = /[\u0600-\u06FF]/;
+
+export function isSafeNextAssetUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  if (/^(javascript|vbscript):/i.test(trimmed)) return false;
+  if (/^data:/i.test(trimmed) && !/^data:image\/(png|jpeg|jpg|webp|svg\+xml);/i.test(trimmed)) {
+    return false;
+  }
+  if (/^(https?:\/\/|\/|\.\/)/i.test(trimmed)) {
+    return true;
+  }
+  // Allow clean relative asset paths without colons/schemes
+  return !/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed);
+}
+
 export function validateNextGameConfig(
   raw: unknown,
 ): SchemaValidationResult<UnifiedNextGameConfig> {
@@ -246,6 +275,8 @@ export function validateNextGameConfig(
   const obj = raw as Record<string, unknown>;
   if (typeof obj.id !== 'string' || obj.id.trim().length === 0) {
     errors.push('Missing required string "id"');
+  } else if (!/^[a-z0-9][a-z0-9_-]{1,48}$/i.test(obj.id.trim())) {
+    errors.push('Invalid "id": expected 2-49 alphanumeric/underscore/hyphen characters');
   }
   if (typeof obj.name_ar !== 'string' || obj.name_ar.trim().length === 0) {
     errors.push('Missing required string "name_ar"');
@@ -277,9 +308,36 @@ export function validateNextGameConfig(
   }
   if (!Array.isArray(obj.styles) || obj.styles.length === 0) {
     errors.push('Invalid "styles": expected non-empty array');
+  } else {
+    obj.styles.forEach((st, idx) => {
+      if (!st || typeof st !== 'object') {
+        errors.push(`styles[${idx}] must be an object`);
+        return;
+      }
+      const stObj = st as Record<string, unknown>;
+      const urlCandidate =
+        (typeof stObj.imageUrl === 'string' && stObj.imageUrl) ||
+        (typeof stObj.styleUrl === 'string' && stObj.styleUrl) ||
+        '';
+      if (urlCandidate && !isSafeNextAssetUrl(urlCandidate)) {
+        errors.push(`styles[${idx}] contains an unsafe or unsupported asset URL`);
+      }
+    });
   }
   if (typeof obj.attribution !== 'string' || obj.attribution.trim().length === 0) {
     errors.push('Missing required string "attribution"');
+  }
+  if (
+    obj.coordWidth !== undefined &&
+    (typeof obj.coordWidth !== 'number' || !Number.isFinite(obj.coordWidth) || obj.coordWidth < 100)
+  ) {
+    errors.push('Invalid "coordWidth": expected finite number >= 100');
+  }
+  if (
+    obj.coordHeight !== undefined &&
+    (typeof obj.coordHeight !== 'number' || !Number.isFinite(obj.coordHeight) || obj.coordHeight < 100)
+  ) {
+    errors.push('Invalid "coordHeight": expected finite number >= 100');
   }
 
   if (errors.length > 0) {
@@ -307,6 +365,7 @@ export function validateNextMarkersGeoJson(
   if (!Array.isArray(obj.features)) {
     errors.push('GeoJSON "features" must be an array');
   } else {
+    const seenFeatureIds = new Set<string>();
     obj.features.forEach((feat, idx) => {
       if (!feat || typeof feat !== 'object') {
         errors.push(`features[${idx}] is not an object`);
@@ -348,6 +407,14 @@ export function validateNextMarkersGeoJson(
           errors.push(`features[${idx}].properties.${field} must be a string`);
         }
       }
+      const featId = typeof props.id === 'string' ? props.id.trim() : '';
+      if (!featId) {
+        errors.push(`features[${idx}].properties.id cannot be empty`);
+      } else if (seenFeatureIds.has(featId)) {
+        errors.push(`Duplicate marker id "${featId}" at features[${idx}]`);
+      } else {
+        seenFeatureIds.add(featId);
+      }
       if (
         !Array.isArray(props.coordinates) ||
         props.coordinates.length < 2 ||
@@ -370,6 +437,26 @@ export function validateNextMarkersGeoJson(
     errors: [],
     data: raw as UnifiedNextMarkersGeoJson,
   };
+}
+
+export function countMissingNextArabicFields(
+  geojson: UnifiedNextMarkersGeoJson,
+): { missingCount: number; nonArabicTitleCount: number } {
+  let missingCount = 0;
+  let nonArabicTitleCount = 0;
+  for (const feat of geojson.features || []) {
+    const p = feat.properties;
+    const tAr = (p.title_ar || '').trim();
+    const dAr = (p.description_ar || '').trim();
+    const aAr = (p.access_ar || '').trim();
+    if (!tAr || !dAr || !aAr) {
+      missingCount += 1;
+    }
+    if (!tAr || !ARABIC_CHAR_REGEX.test(tAr)) {
+      nonArabicTitleCount += 1;
+    }
+  }
+  return { missingCount, nonArabicTitleCount };
 }
 
 export function loadNextProfileOverrides(): NextProfileOverridesStore {
@@ -395,6 +482,12 @@ export function loadNextProfileOverrides(): NextProfileOverridesStore {
   }
 }
 
+let nextSearchCache: { key: string; entries: GlobalSearchEntry[] } | null = null;
+
+export function invalidateNextSearchCache(): void {
+  nextSearchCache = null;
+}
+
 export function saveNextProfileOverrides(
   nextStore: NextProfileOverridesStore,
 ): NextProfileOverridesStore {
@@ -408,6 +501,7 @@ export function saveNextProfileOverrides(
   } catch {
     // ignore storage quota errors
   }
+  invalidateNextSearchCache();
   emitProfileChange(getActiveDataProfile());
   return sanitized;
 }
@@ -621,70 +715,538 @@ export async function loadUnifiedNextMarkersSafely(
 export async function runNextTemplatesAudit(
   gamesList: GameDefinition[] = GAMES_REGISTRY,
 ): Promise<NextGameTemplateAuditEntry[]> {
-  const results: NextGameTemplateAuditEntry[] = [];
+  const overrides = loadNextProfileOverrides();
+  const seenIds = new Set<string>();
+  const auditTargets: Array<{ id: string; nameAr: string; nameEn: string; isCustomOverride: boolean }> = [];
+
   for (const g of gamesList) {
+    seenIds.add(g.id);
+    auditTargets.push({
+      id: g.id,
+      nameAr: g.nameAr || g.name,
+      nameEn: g.name,
+      isCustomOverride: Boolean(overrides.configsByGame[g.id]),
+    });
+  }
+
+  for (const [id, cfg] of Object.entries(overrides.configsByGame)) {
+    if (seenIds.has(id)) continue;
+    seenIds.add(id);
+    auditTargets.push({
+      id,
+      nameAr: cfg.name_ar || cfg.name_en || id,
+      nameEn: cfg.name_en || id,
+      isCustomOverride: true,
+    });
+  }
+
+  const results: NextGameTemplateAuditEntry[] = [];
+  for (const target of auditTargets) {
     const errors: string[] = [];
     let configOk = false;
     let markersOk = false;
     let markersCount = 0;
     let verifiedSourcesCount = 0;
     let hasDemElevation = false;
+    let missingArabicCount = 0;
 
-    try {
-      const cfgRes = await fetch(resolveUrl(`./data/next/${g.id}/config.json`), {
-        cache: 'no-cache',
-      });
-      if (!cfgRes.ok) {
-        errors.push(`config.json HTTP ${cfgRes.status}`);
+    const overrideCfg = overrides.configsByGame[target.id];
+    if (overrideCfg) {
+      const check = validateNextGameConfig(overrideCfg);
+      if (check.valid && check.data) {
+        configOk = true;
+        hasDemElevation = Boolean(check.data.hasDemElevation);
+        verifiedSourcesCount = (check.data.verifiedSources || []).filter((s) =>
+          String(s.status || '').startsWith('verified'),
+        ).length;
       } else {
-        const cfgJson = await cfgRes.json();
-        const check = validateNextGameConfig(cfgJson);
-        if (check.valid && check.data) {
-          configOk = true;
-          hasDemElevation = Boolean(check.data.hasDemElevation);
-          verifiedSourcesCount = (check.data.verifiedSources || []).filter((s) =>
-            String(s.status || '').startsWith('verified'),
-          ).length;
-        } else {
-          errors.push(...check.errors.slice(0, 2));
-        }
+        errors.push(...check.errors.slice(0, 2));
       }
-    } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err));
+    } else {
+      try {
+        const cfgRes = await fetch(resolveUrl(`./data/next/${target.id}/config.json`), {
+          cache: 'no-cache',
+        });
+        if (!cfgRes.ok) {
+          errors.push(`config.json HTTP ${cfgRes.status}`);
+        } else {
+          const cfgJson = await cfgRes.json();
+          const check = validateNextGameConfig(cfgJson);
+          if (check.valid && check.data) {
+            configOk = true;
+            hasDemElevation = Boolean(check.data.hasDemElevation);
+            verifiedSourcesCount = (check.data.verifiedSources || []).filter((s) =>
+              String(s.status || '').startsWith('verified'),
+            ).length;
+          } else {
+            errors.push(...check.errors.slice(0, 2));
+          }
+        }
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err));
+      }
     }
 
-    try {
-      const mkRes = await fetch(resolveUrl(`./data/next/${g.id}/markers.geojson`), {
-        cache: 'no-cache',
-      });
-      if (!mkRes.ok) {
-        errors.push(`markers.geojson HTTP ${mkRes.status}`);
+    const overrideGeo = overrides.markersByGame[target.id];
+    if (overrideGeo) {
+      const check = validateNextMarkersGeoJson(overrideGeo);
+      if (check.valid && check.data) {
+        markersOk = true;
+        markersCount = check.data.features.length;
+        const arStats = countMissingNextArabicFields(check.data);
+        missingArabicCount = arStats.missingCount + arStats.nonArabicTitleCount;
       } else {
-        const mkJson = await mkRes.json();
-        const check = validateNextMarkersGeoJson(mkJson);
-        if (check.valid && check.data) {
-          markersOk = true;
-          markersCount = check.data.features.length;
-        } else {
-          errors.push(...check.errors.slice(0, 2));
-        }
+        errors.push(...check.errors.slice(0, 2));
       }
-    } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err));
+    } else {
+      try {
+        const mkRes = await fetch(resolveUrl(`./data/next/${target.id}/markers.geojson`), {
+          cache: 'no-cache',
+        });
+        if (!mkRes.ok) {
+          errors.push(`markers.geojson HTTP ${mkRes.status}`);
+        } else {
+          const mkJson = await mkRes.json();
+          const check = validateNextMarkersGeoJson(mkJson);
+          if (check.valid && check.data) {
+            markersOk = true;
+            markersCount = check.data.features.length;
+            const arStats = countMissingNextArabicFields(check.data);
+            missingArabicCount = arStats.missingCount + arStats.nonArabicTitleCount;
+          } else {
+            errors.push(...check.errors.slice(0, 2));
+          }
+        }
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err));
+      }
     }
 
     results.push({
-      gameId: g.id,
-      nameAr: g.nameAr || g.name,
-      nameEn: g.name,
+      gameId: target.id,
+      nameAr: target.nameAr,
+      nameEn: target.nameEn,
       configOk,
       markersOk,
       markersCount,
       verifiedSourcesCount,
       hasDemElevation,
+      missingArabicCount,
+      isCustomOverride: target.isCustomOverride,
       errors,
     });
   }
+  return results;
+}
+
+export interface UnifiedTemplateValidationSummary {
+  valid: boolean;
+  errors: string[];
+  warnings: string[];
+  config?: UnifiedNextGameConfig;
+  markers?: UnifiedNextMarkersGeoJson;
+  isDuplicateGameId: boolean;
+  missingArabicCount: number;
+}
+
+export function validateUnifiedTemplateBundle(params: {
+  configRaw: unknown;
+  markersRaw: unknown;
+  existingGameIds?: string[];
+}): UnifiedTemplateValidationSummary {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  const cfgRes = validateNextGameConfig(params.configRaw);
+  if (!cfgRes.valid || !cfgRes.data) {
+    errors.push(...cfgRes.errors.map((e) => `config.json: ${e}`));
+  }
+
+  const mkRes = validateNextMarkersGeoJson(params.markersRaw);
+  if (!mkRes.valid || !mkRes.data) {
+    errors.push(...mkRes.errors.map((e) => `markers.geojson: ${e}`));
+  }
+
+  let isDuplicateGameId = false;
+  let missingArabicCount = 0;
+
+  if (cfgRes.valid && cfgRes.data) {
+    const canonId = canonicalizeGameId(cfgRes.data.id);
+    if (canonId === 'arma_reforger' || cfgRes.data.mode === 'tactical_fcs') {
+      errors.push('arma_reforger محجوزة ومعزولة بالكامل ولا يمكن استبدالها عبر القالب الموحد.');
+    }
+    if (params.existingGameIds?.some((id) => canonicalizeGameId(id) === canonId)) {
+      isDuplicateGameId = true;
+      warnings.push(`معرّف اللعبة "${canonId}" موجود مسبقاً — سيتم تحديث بياناتها داخل مسار next فقط دون لمس stable.`);
+    }
+  }
+
+  if (mkRes.valid && mkRes.data) {
+    if (mkRes.data.features.length === 0) {
+      warnings.push('ملف markers.geojson لا يحتوي أي نقاط بعد (0 Features).');
+    }
+    const arAudit = countMissingNextArabicFields(mkRes.data);
+    missingArabicCount = arAudit.missingCount + arAudit.nonArabicTitleCount;
+    if (missingArabicCount > 0) {
+      warnings.push(
+        `يوجد ${missingArabicCount} سجل يفتقد عنواناً أو وصفاً عربياً كاملاً داخل markers.geojson.`,
+      );
+    }
+  }
+
+  return {
+    valid: errors.length === 0 && Boolean(cfgRes.data) && Boolean(mkRes.data),
+    errors,
+    warnings,
+    ...(cfgRes.data ? { config: cfgRes.data } : {}),
+    ...(mkRes.data ? { markers: mkRes.data } : {}),
+    isDuplicateGameId,
+    missingArabicCount,
+  };
+}
+
+export function saveCustomUnifiedNextGame(params: {
+  config: UnifiedNextGameConfig;
+  markers: UnifiedNextMarkersGeoJson;
+}): {
+  config: UnifiedNextGameConfig;
+  markers: UnifiedNextMarkersGeoJson;
+} {
+  const canonId = canonicalizeGameId(params.config.id);
+  if (canonId === 'arma_reforger' || params.config.mode === 'tactical_fcs') {
+    throw new Error('Arma Reforger is strictly isolated and cannot be modified.');
+  }
+
+  const normalizedConfig: UnifiedNextGameConfig = {
+    ...params.config,
+    schemaVersion: params.config.schemaVersion || 1,
+    profile: 'next',
+    id: canonId,
+    mode: 'community_explore',
+    defaultMapId: params.config.defaultMapId?.trim() || 'world',
+    coordWidth: Math.max(100, Number(params.config.coordWidth) || 8000),
+    coordHeight: Math.max(100, Number(params.config.coordHeight) || 6000),
+  };
+
+  const normalizedMarkers: UnifiedNextMarkersGeoJson = {
+    type: 'FeatureCollection',
+    gameId: canonId,
+    profile: 'next',
+    generatedAtIso: params.markers.generatedAtIso || new Date().toISOString(),
+    features: params.markers.features.map((f) => ({
+      ...f,
+      properties: {
+        ...f.properties,
+        mapId: f.properties.mapId || normalizedConfig.defaultMapId,
+      },
+    })),
+  };
+
+  const current = loadNextProfileOverrides();
+  saveNextProfileOverrides({
+    configsByGame: {
+      ...current.configsByGame,
+      [canonId]: normalizedConfig,
+    },
+    markersByGame: {
+      ...current.markersByGame,
+      [canonId]: normalizedMarkers,
+    },
+    updatedAtMs: Date.now(),
+  });
+
+  return { config: normalizedConfig, markers: normalizedMarkers };
+}
+
+export function deleteCustomUnifiedNextGame(gameId: string): void {
+  const canonId = canonicalizeGameId(gameId);
+  if (canonId === 'arma_reforger') return;
+  const current = loadNextProfileOverrides();
+  const nextConfigs = { ...current.configsByGame };
+  const nextMarkers = { ...current.markersByGame };
+  delete nextConfigs[canonId];
+  delete nextMarkers[canonId];
+  saveNextProfileOverrides({
+    configsByGame: nextConfigs,
+    markersByGame: nextMarkers,
+    updatedAtMs: Date.now(),
+  });
+}
+
+export function listCustomUnifiedNextGames(): UnifiedNextGameConfig[] {
+  const store = loadNextProfileOverrides();
+  return Object.values(store.configsByGame).filter(
+    (cfg) => cfg && cfg.id && cfg.id !== 'arma_reforger',
+  );
+}
+
+export function convertNextConfigToGameDefinition(
+  cfg: UnifiedNextGameConfig,
+): GameDefinition {
+  const canonId = canonicalizeGameId(cfg.id);
+  const mapId = (cfg.defaultMapId || 'world').trim() || 'world';
+  const coordWidth = Math.max(100, Number(cfg.coordWidth) || 8000);
+  const coordHeight = Math.max(100, Number(cfg.coordHeight) || 6000);
+
+  const validImageStyles = (cfg.styles || [])
+    .map((st, idx) => {
+      const obj = st as Record<string, unknown>;
+      const rawUrl = String(obj.imageUrl || obj.styleUrl || '').trim();
+      const label = String(obj.label_ar || obj.label_en || `Style ${idx + 1}`).trim();
+      return { rawUrl, label };
+    })
+    .filter((item) => item.rawUrl && isSafeNextAssetUrl(item.rawUrl));
+
+  const primaryUrl = validImageStyles[0]?.rawUrl || './assets/maps/rdr2_world.svg';
+  const backupSources = validImageStyles.slice(1).map((item) => ({
+    sourceType: 'image_url' as const,
+    sourceUrl: item.rawUrl,
+    label: item.label,
+  }));
+
+  const mapConfig: ExploreMapConfig = {
+    gameId: canonId,
+    mapId,
+    name: cfg.name_en,
+    nameAr: cfg.name_ar,
+    dataFile: cfg.markersFile || `./data/next/${canonId}/markers.geojson`,
+    sourceType: 'image_url',
+    imageUrl: primaryUrl,
+    sourceUrl: primaryUrl,
+    primaryMapUrl: primaryUrl,
+    ...(backupSources.length > 0 ? { backupSources } : {}),
+    coordWidth,
+    coordHeight,
+    minZoom: cfg.zoom.min,
+    maxZoom: cfg.zoom.max,
+    attribution: cfg.attribution,
+    attributionAr: cfg.attribution,
+    description: cfg.description_en || `${cfg.name_en} interactive unified MapLibre atlas`,
+    descriptionAr:
+      cfg.description_ar || `أطلس ${cfg.name_ar} التفاعلي على المحرك الموحد (next)`,
+    isCustom: true,
+    updatedAtMs: Date.now(),
+  };
+
+  return {
+    id: canonId,
+    name: cfg.name_en,
+    nameAr: cfg.name_ar,
+    shortName: cfg.name_en.slice(0, 20),
+    badgeText: 'next Unified',
+    description: cfg.description_en || `${cfg.name_en} added via Unified Template in next profile.`,
+    descriptionAr:
+      cfg.description_ar || `لعبة مضافة عبر القالب الموحد داخل مسار next التجريبي.`,
+    accentColor: cfg.accentColor || '#38bdf8',
+    genre: cfg.genre || 'open_world',
+    sortOrder: 85,
+    isBuiltIn: false,
+    mode: 'community_explore',
+    storageNamespace: `game_${canonId}`,
+    maps: [mapConfig],
+  };
+}
+
+export function buildSampleUnifiedTemplateBundle(opts?: {
+  id?: string;
+  nameAr?: string;
+  nameEn?: string;
+}): {
+  config: UnifiedNextGameConfig;
+  markers: UnifiedNextMarkersGeoJson;
+} {
+  const rawId = (opts?.id || 'custom_horizon_atlas').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
+  const id = rawId && rawId !== 'arma_reforger' ? rawId : 'custom_horizon_atlas';
+  const nameAr = opts?.nameAr?.trim() || 'عالم الاستكشاف التجريبي';
+  const nameEn = opts?.nameEn?.trim() || 'Custom Frontier Atlas';
+
+  const config: UnifiedNextGameConfig = {
+    schemaVersion: 1,
+    profile: 'next',
+    id,
+    name_ar: nameAr,
+    name_en: nameEn,
+    mode: 'community_explore',
+    defaultMapId: 'world',
+    center: [4000, 3000],
+    zoom: { min: -3, default: 0, max: 3 },
+    coordWidth: 8000,
+    coordHeight: 6000,
+    styles: [
+      {
+        id: 'primary',
+        label_ar: 'الخريطة الأساسية',
+        label_en: 'Primary Map',
+        imageUrl: './assets/maps/rdr2_world_atlas.svg',
+      },
+      {
+        id: 'mirror_night',
+        label_ar: 'الخريطة الليلية',
+        label_en: 'Night Layer',
+        imageUrl: './assets/maps/rdr2_world_night.svg',
+      },
+    ],
+    attribution: 'Atlas Games Explorer · Unified Template',
+    sourceType: 'image_url',
+    hasDemElevation: false,
+    verifiedSources: [],
+  };
+
+  const markers: UnifiedNextMarkersGeoJson = {
+    type: 'FeatureCollection',
+    gameId: id,
+    profile: 'next',
+    generatedAtIso: new Date().toISOString(),
+    features: [
+      {
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [4000, 3000] },
+        properties: {
+          id: `${id}_central_vault`,
+          title_ar: 'خزنة المعبد المركزي السرية',
+          title_en: 'Central Sanctuary Secret Vault',
+          category: 'secret',
+          district: 'المنطقة الوسطى',
+          description_ar: 'نقطة استكشافية مركزية تضم سلاحاً ومقتنيات نادرة في منتصف الخريطة.',
+          access_ar: 'توجه إلى الإحداثيات (4000, 3000) وافحص المدخل الشرقي للبرج.',
+          coordinates: [4000, 3000],
+          mapId: 'world',
+          verified: true,
+        },
+      },
+    ],
+  };
+
+  return { config, markers };
+}
+
+export async function fetchExternalUnifiedTemplateJson(
+  urlRaw: string,
+): Promise<{ ok: true; data: unknown } | { ok: false; error: string }> {
+  const clean = urlRaw.trim();
+  if (!clean) return { ok: false, error: 'الرابط فارغ.' };
+  if (/^https?:\/\/(?:www\.)?google\.[^/]+\/url/i.test(clean)) {
+    return { ok: false, error: 'يُمنع استخدام روابط تحويل Google؛ استخدم رابط JSON مباشر.' };
+  }
+  if (!isSafeNextAssetUrl(clean)) {
+    return { ok: false, error: 'صيغة الرابط غير آمنة أو غير مدعومة.' };
+  }
+  if (typeof fetch !== 'function') {
+    return { ok: false, error: 'واجهة fetch غير متاحة في هذه البيئة.' };
+  }
+  try {
+    const res = await fetch(resolveUrl(clean), { cache: 'no-cache' });
+    if (!res.ok) {
+      return { ok: false, error: `فشل جلب الرابط بالحالة HTTP ${res.status}.` };
+    }
+    const parsed = await res.json();
+    return { ok: true, data: parsed };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'تعذر تحليل استجابة JSON من الرابط الخارجي.',
+    };
+  }
+}
+
+/**
+ * Loads all `next` profile GeoJSON markers (static files + local custom overrides)
+ * across non-Arma exploration games to power Quick Search (⌘K) in active-profile mode.
+ */
+export async function loadNextProfileSearchEntries(
+  games: GameDefinition[],
+  lang: PlatformLocale,
+): Promise<GlobalSearchEntry[]> {
+  const overrides = loadNextProfileOverrides();
+  const cacheKey = `${lang}|${overrides.updatedAtMs}|${games.map((g) => g.id).join(',')}`;
+  if (nextSearchCache && nextSearchCache.key === cacheKey) {
+    return nextSearchCache.entries;
+  }
+
+  const exploreGames = games.filter((g) => g.mode !== 'tactical_fcs' && g.id !== 'arma_reforger');
+  const results: GlobalSearchEntry[] = [];
+
+  await Promise.all(
+    exploreGames.map(async (g) => {
+      const canonId = canonicalizeGameId(g.id);
+      const fallbackMapId = g.maps?.[0]?.mapId || 'world';
+      const accent = g.accentColor || '#fbbf24';
+      let geojson: UnifiedNextMarkersGeoJson | null = null;
+
+      const overrideGeo = overrides.markersByGame[canonId];
+      if (overrideGeo) {
+        const check = validateNextMarkersGeoJson(overrideGeo);
+        if (check.valid && check.data) geojson = check.data;
+      }
+
+      if (!geojson && typeof fetch === 'function') {
+        try {
+          const res = await fetch(resolveUrl(`./data/next/${canonId}/markers.geojson`), {
+            cache: 'no-cache',
+          });
+          if (res.ok) {
+            const raw = await res.json();
+            const check = validateNextMarkersGeoJson(raw);
+            if (check.valid && check.data) {
+              geojson = check.data;
+            }
+          }
+        } catch {
+          // silent fallback to curated entries already in buildGlobalSearchCatalog
+        }
+      }
+
+      if (!geojson) return;
+
+      for (const feat of geojson.features) {
+        const p = feat.properties;
+        const x = Number(p.coordinates?.[0] ?? feat.geometry.coordinates[0] ?? 0);
+        const z = Number(p.coordinates?.[1] ?? feat.geometry.coordinates[1] ?? 0);
+        if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+        const rawCat = String(p.category || 'secret').toLowerCase();
+        const cat: CommunityMarkerCategory = ALLOWED_CATEGORIES.has(rawCat)
+          ? (rawCat as CommunityMarkerCategory)
+          : 'secret';
+        const title = lang === 'ar' ? p.title_ar || p.title_en : p.title_en || p.title_ar;
+        const catColor = CATEGORY_META_BY_ID[cat]?.color || accent;
+        const catLabel = getCategoryLabel(cat, lang);
+        const kw = [
+          p.title_ar,
+          p.title_en,
+          p.description_ar,
+          p.access_ar,
+          p.district,
+          g.name,
+          g.nameAr,
+          g.shortName,
+          catLabel,
+          cat,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+
+        results.push({
+          id: p.id,
+          gameId: g.id,
+          gameName: g.name,
+          gameNameAr: g.nameAr,
+          mapId: p.mapId || fallbackMapId,
+          title,
+          subtitle: `${lang === 'ar' ? g.nameAr : g.name} · ${p.district || catLabel}`,
+          x,
+          z,
+          kind: 'community_marker',
+          category: cat,
+          accentColor: catColor,
+          targetTab: 'maps',
+          searchKeywords: kw,
+        });
+      }
+    }),
+  );
+
+  nextSearchCache = { key: cacheKey, entries: results };
   return results;
 }
 
@@ -867,8 +1429,14 @@ export const DataProfileManager = {
   resolveAssetCandidates: resolveProfileAssetCandidates,
   validateNextGameConfig,
   validateNextMarkersGeoJson,
+  validateUnifiedTemplateBundle,
+  saveCustomUnifiedNextGame,
+  deleteCustomUnifiedNextGame,
+  listCustomUnifiedNextGames,
+  convertNextConfigToGameDefinition,
   loadUnifiedNextConfigSafely,
   loadUnifiedNextMarkersSafely,
+  loadNextProfileSearchEntries,
   runNextTemplatesAudit,
   exportBackup: exportOwnerIsolationBackupJson,
   importBackup: importOwnerIsolationBackupJson,

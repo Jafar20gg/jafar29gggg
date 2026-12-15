@@ -2,7 +2,7 @@
   "type": "FeatureCollection",
   "gameId": "gtav",
   "profile": "next",
-  "generatedAtIso": "2026-12-15T11:13:59.405Z",
+  "generatedAtIso": "2026-12-15T12:34:52.172Z",
   "features": [
     {
       "type": "Feature",
@@ -15,7 +15,7 @@
       },
       "properties": {
         "id": "gtav_chiliad_ufo",
-        "title_ar": "Mount Chiliad Mystery Glyph & UFO",
+        "title_ar": "نقش لغز جبل تشيلياد والأطباق الطائرة",
         "title_en": "Mount Chiliad Mystery Glyph & UFO",
         "category": "mystery",
         "district": "Los Santos & Blaine County",
@@ -40,7 +40,7 @@
       },
       "properties": {
         "id": "gtav_navy_revolver",
-        "title_ar": "Los Santos Slasher Navy Revolver",
+        "title_ar": "مسدس البحرية النادر (لغز سفاح لوس سانتوس)",
         "title_en": "Los Santos Slasher Navy Revolver",
         "category": "treasure",
         "district": "Los Santos & Blaine County",
@@ -65,7 +65,7 @@
       },
       "properties": {
         "id": "gtav_zancudo_lazer",
-        "title_ar": "Fort Zancudo P-996 Lazer Stealth Jet",
+        "title_ar": "مقاتلة P-996 ليزر النفاثة في قاعدة فورت زانكودو",
         "title_en": "Fort Zancudo P-996 Lazer Stealth Jet",
         "category": "rare_vehicle",
         "district": "Los Santos & Blaine County",
@@ -90,7 +90,7 @@
       },
       "properties": {
         "id": "gtav_duke_odeath",
-        "title_ar": "Route 68 Armored Duke O'Death Car",
+        "title_ar": "سيارة ديوك أوف ديث المصفحة على طريق 68",
         "title_en": "Route 68 Armored Duke O'Death Car",
         "category": "rare_vehicle",
         "district": "Los Santos & Blaine County",
@@ -115,7 +115,7 @@
       },
       "properties": {
         "id": "gtav_humane_hatch",
-        "title_ar": "Pacific Ocean Underwater Bunker Hatch",
+        "title_ar": "الفتحة السرية الغارقة في قاع المحيط الهادئ",
         "title_en": "Pacific Ocean Underwater Bunker Hatch",
         "category": "secret",
         "district": "Los Santos & Blaine County",
@@ -199,6 +199,381 @@
         "coordinates": [
           4650,
           2700
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          692,
+          2661
+        ]
+      },
+      "properties": {
+        "id": "gtav_os_area_chumash",
+        "title_ar": "ساحل تشوماش الغربي",
+        "title_en": "Chumash",
+        "category": "container_poi",
+        "district": "ساحل تشوماش الغربي",
+        "description_ar": "إحداثيات مركز منطقة ساحل تشوماش الغربي مستخرجة من مضلعات GTAV GeoJSON المفتوحة.",
+        "access_ar": "تصل للمنطقة عبر الطرق الرئيسية باتجاه Chumash لجمع المهام والمركبات القريبة.",
+        "coordinates": [
+          692,
+          2661
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3929,
+          2580
+        ]
+      },
+      "properties": {
+        "id": "gtav_os_area_vinewood_hills",
+        "title_ar": "تلال فاينوود ومرصد غاليليو",
+        "title_en": "Vinewood Hills",
+        "category": "container_poi",
+        "district": "تلال فاينوود ومرصد غاليليو",
+        "description_ar": "إحداثيات مركز منطقة تلال فاينوود ومرصد غاليليو مستخرجة من مضلعات GTAV GeoJSON المفتوحة.",
+        "access_ar": "تصل للمنطقة عبر الطرق الرئيسية باتجاه Vinewood Hills لجمع المهام والمركبات القريبة.",
+        "coordinates": [
+          3929,
+          2580
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2510,
+          803
+        ]
+      },
+      "properties": {
+        "id": "gtav_os_area_los_santos_international_airport",
+        "title_ar": "مطار لوس سانتوس الدولي",
+        "title_en": "Los Santos International Airport",
+        "category": "container_poi",
+        "district": "مطار لوس سانتوس الدولي",
+        "description_ar": "إحداثيات مركز منطقة مطار لوس سانتوس الدولي مستخرجة من مضلعات GTAV GeoJSON المفتوحة.",
+        "access_ar": "تصل للمنطقة عبر الطرق الرئيسية باتجاه Los Santos International Airport لجمع المهام والمركبات القريبة.",
+        "coordinates": [
+          2510,
+          803
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2312,
+          1783
+        ]
+      },
+      "properties": {
+        "id": "gtav_os_area_del_perro",
+        "title_ar": "منطقة ديل بيرو والرصيف البحري",
+        "title_en": "Del Perro",
+        "category": "container_poi",
+        "district": "منطقة ديل بيرو والرصيف البحري",
+        "description_ar": "إحداثيات مركز منطقة منطقة ديل بيرو والرصيف البحري مستخرجة من مضلعات GTAV GeoJSON المفتوحة.",
+        "access_ar": "تصل للمنطقة عبر الطرق الرئيسية باتجاه Del Perro لجمع المهام والمركبات القريبة.",
+        "coordinates": [
+          2312,
+          1783
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2748,
+          2060
+        ]
+      },
+      "properties": {
+        "id": "gtav_os_area_rockford_hills",
+        "title_ar": "تلال روكفورد الفاخرة",
+        "title_en": "Rockford Hills",
+        "category": "container_poi",
+        "district": "تلال روكفورد الفاخرة",
+        "description_ar": "إحداثيات مركز منطقة تلال روكفورد الفاخرة مستخرجة من مضلعات GTAV GeoJSON المفتوحة.",
+        "access_ar": "تصل للمنطقة عبر الطرق الرئيسية باتجاه Rockford Hills لجمع المهام والمركبات القريبة.",
+        "coordinates": [
+          2748,
+          2060
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2530,
+          1505
+        ]
+      },
+      "properties": {
+        "id": "gtav_os_area_vespucci",
+        "title_ar": "شاطئ وقنوات فيسبوتشي",
+        "title_en": "Vespucci",
+        "category": "container_poi",
+        "district": "شاطئ وقنوات فيسبوتشي",
+        "description_ar": "إحداثيات مركز منطقة شاطئ وقنوات فيسبوتشي مستخرجة من مضلعات GTAV GeoJSON المفتوحة.",
+        "access_ar": "تصل للمنطقة عبر الطرق الرئيسية باتجاه Vespucci لجمع المهام والمركبات القريبة.",
+        "coordinates": [
+          2530,
+          1505
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3627,
+          5249
+        ]
+      },
+      "properties": {
+        "id": "gtav_os_area_paleto_bay",
+        "title_ar": "خليج باليتو الشمالي",
+        "title_en": "Paleto Bay",
+        "category": "container_poi",
+        "district": "خليج باليتو الشمالي",
+        "description_ar": "إحداثيات مركز منطقة خليج باليتو الشمالي مستخرجة من مضلعات GTAV GeoJSON المفتوحة.",
+        "access_ar": "تصل للمنطقة عبر الطرق الرئيسية باتجاه Paleto Bay لجمع المهام والمركبات القريبة.",
+        "coordinates": [
+          3627,
+          5249
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3711,
+          1704
+        ]
+      },
+      "properties": {
+        "id": "gtav_os_area_pillbox_hill",
+        "title_ar": "تلة بيلبوكس وبرج ميز بنك",
+        "title_en": "Pillbox Hill",
+        "category": "container_poi",
+        "district": "تلة بيلبوكس وبرج ميز بنك",
+        "description_ar": "إحداثيات مركز منطقة تلة بيلبوكس وبرج ميز بنك مستخرجة من مضلعات GTAV GeoJSON المفتوحة.",
+        "access_ar": "تصل للمنطقة عبر الطرق الرئيسية باتجاه Pillbox Hill لجمع المهام والمركبات القريبة.",
+        "coordinates": [
+          3711,
+          1704
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4619,
+          4037
+        ]
+      },
+      "properties": {
+        "id": "gtav_os_area_alamo_sea",
+        "title_ar": "بحيرة ألامو المالحة",
+        "title_en": "Alamo Sea",
+        "category": "container_poi",
+        "district": "بحيرة ألامو المالحة",
+        "description_ar": "إحداثيات مركز منطقة بحيرة ألامو المالحة مستخرجة من مضلعات GTAV GeoJSON المفتوحة.",
+        "access_ar": "تصل للمنطقة عبر الطرق الرئيسية باتجاه Alamo Sea لجمع المهام والمركبات القريبة.",
+        "coordinates": [
+          4619,
+          4037
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3848,
+          1285
+        ]
+      },
+      "properties": {
+        "id": "gtav_os_area_davis",
+        "title_ar": "حي ديفيس الجنوبي",
+        "title_en": "Davis",
+        "category": "container_poi",
+        "district": "حي ديفيس الجنوبي",
+        "description_ar": "إحداثيات مركز منطقة حي ديفيس الجنوبي مستخرجة من مضلعات GTAV GeoJSON المفتوحة.",
+        "access_ar": "تصل للمنطقة عبر الطرق الرئيسية باتجاه Davis لجمع المهام والمركبات القريبة.",
+        "coordinates": [
+          3848,
+          1285
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4127,
+          2214
+        ]
+      },
+      "properties": {
+        "id": "gtav_os_area_downtown_vinewood",
+        "title_ar": "وسط مدينة فاينوود",
+        "title_en": "Downtown Vinewood",
+        "category": "container_poi",
+        "district": "وسط مدينة فاينوود",
+        "description_ar": "إحداثيات مركز منطقة وسط مدينة فاينوود مستخرجة من مضلعات GTAV GeoJSON المفتوحة.",
+        "access_ar": "تصل للمنطقة عبر الطرق الرئيسية باتجاه Downtown Vinewood لجمع المهام والمركبات القريبة.",
+        "coordinates": [
+          4127,
+          2214
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4755,
+          624
+        ]
+      },
+      "properties": {
+        "id": "gtav_os_area_terminal",
+        "title_ar": "ميناء وحاويات لوس سانتوس",
+        "title_en": "Terminal",
+        "category": "container_poi",
+        "district": "ميناء وحاويات لوس سانتوس",
+        "description_ar": "إحداثيات مركز منطقة ميناء وحاويات لوس سانتوس مستخرجة من مضلعات GTAV GeoJSON المفتوحة.",
+        "access_ar": "تصل للمنطقة عبر الطرق الرئيسية باتجاه Terminal لجمع المهام والمركبات القريبة.",
+        "coordinates": [
+          4755,
+          624
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4686,
+          1849
+        ]
+      },
+      "properties": {
+        "id": "gtav_os_area_mirror_park",
+        "title_ar": "حديقة ميرور بارك",
+        "title_en": "Mirror Park",
+        "category": "container_poi",
+        "district": "حديقة ميرور بارك",
+        "description_ar": "إحداثيات مركز منطقة حديقة ميرور بارك مستخرجة من مضلعات GTAV GeoJSON المفتوحة.",
+        "access_ar": "تصل للمنطقة عبر الطرق الرئيسية باتجاه Mirror Park لجمع المهام والمركبات القريبة.",
+        "coordinates": [
+          4686,
+          1849
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5804,
+          3879
+        ]
+      },
+      "properties": {
+        "id": "gtav_os_area_sandy_shores",
+        "title_ar": "بلدة ساندي شورز الصحراوية",
+        "title_en": "Sandy Shores",
+        "category": "container_poi",
+        "district": "بلدة ساندي شورز الصحراوية",
+        "description_ar": "إحداثيات مركز منطقة بلدة ساندي شورز الصحراوية مستخرجة من مضلعات GTAV GeoJSON المفتوحة.",
+        "access_ar": "تصل للمنطقة عبر الطرق الرئيسية باتجاه Sandy Shores لجمع المهام والمركبات القريبة.",
+        "coordinates": [
+          5804,
+          3879
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5970,
+          4351
+        ]
+      },
+      "properties": {
+        "id": "gtav_os_area_grapeseed",
+        "title_ar": "مزارع غريب سيد",
+        "title_en": "Grapeseed",
+        "category": "container_poi",
+        "district": "مزارع غريب سيد",
+        "description_ar": "إحداثيات مركز منطقة مزارع غريب سيد مستخرجة من مضلعات GTAV GeoJSON المفتوحة.",
+        "access_ar": "تصل للمنطقة عبر الطرق الرئيسية باتجاه Grapeseed لجمع المهام والمركبات القريبة.",
+        "coordinates": [
+          5970,
+          4351
         ],
         "mapId": "los_santos",
         "verified": true

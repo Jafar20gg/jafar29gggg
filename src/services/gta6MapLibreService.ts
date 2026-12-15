@@ -683,6 +683,86 @@ export function getLightSpecForMode(mode: Gta6MapStyleMode): {
   return { anchor: 'map', color: '#cbd5e1', position: [1.35, 145, 42], intensity: 0.42 };
 }
 
+export type UnifiedNextGta6StyleMode = 'normal' | 'night' | 'satellite';
+
+/**
+ * In Phase 2 `next` profile, folds legacy `'terrain'` into rich `'satellite'` (3D Satellite).
+ */
+export function normalizeNextGta6StyleMode(
+  mode: Gta6MapStyleMode | string | null | undefined,
+): UnifiedNextGta6StyleMode {
+  if (mode === 'normal') return 'normal';
+  if (mode === 'satellite' || mode === 'terrain') return 'satellite';
+  return 'night';
+}
+
+/**
+ * Applies Phase 2 runtime enhancements in memory when `next` profile is active
+ * without mutating `public/data/stable/*` or breaking `stable` JSON tests:
+ * - Raises highway shield minzoom (interstate >= 7.2, regional >= 8.2) so overview stays uncluttered
+ * - Enforces non-overlapping symbol collision flags (`text-allow-overlap: false`, `icon-allow-overlap: false`)
+ * - Enriches satellite 3D directional lighting & warm natural terrain tones
+ */
+export function applyNextPhase2StyleEnhancements(
+  baseStyle: Record<string, unknown>,
+  mode: UnifiedNextGta6StyleMode,
+): Record<string, unknown> {
+  const cloned = JSON.parse(JSON.stringify(baseStyle)) as {
+    name?: string;
+    metadata?: Record<string, unknown>;
+    light?: Record<string, unknown>;
+    layers?: Array<{
+      id?: string;
+      type?: string;
+      minzoom?: number;
+      layout?: Record<string, unknown>;
+      paint?: Record<string, unknown>;
+    }>;
+  };
+
+  cloned.metadata = {
+    ...(cloned.metadata || {}),
+    profile: 'next',
+    theme: mode,
+    phase: 2,
+  };
+  cloned.light = getLightSpecForMode(mode);
+
+  if (Array.isArray(cloned.layers)) {
+    cloned.layers = cloned.layers.map((layer) => {
+      if (!layer) return layer;
+      const nextLayer = { ...layer };
+
+      if (nextLayer.id === 'routes-shields-interstate') {
+        nextLayer.minzoom = Math.max(7.2, Number(nextLayer.minzoom || 0));
+      } else if (nextLayer.id === 'routes-shields-regional') {
+        nextLayer.minzoom = Math.max(8.2, Number(nextLayer.minzoom || 0));
+      }
+
+      if (nextLayer.type === 'symbol') {
+        nextLayer.layout = {
+          ...(nextLayer.layout || {}),
+          'text-allow-overlap': false,
+          'icon-allow-overlap': false,
+          'text-ignore-placement': false,
+        };
+      }
+
+      if (mode === 'satellite' && nextLayer.id === 'land-fill') {
+        nextLayer.paint = {
+          ...(nextLayer.paint || {}),
+          'fill-color': '#1f4d2b',
+          'fill-outline-color': '#3f6e44',
+        };
+      }
+
+      return nextLayer;
+    });
+  }
+
+  return cloned as unknown as Record<string, unknown>;
+}
+
 function pointInRing(x: number, y: number, ring: number[][]): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {

@@ -61,5 +61,7 @@
       "status": "verified",
       "notesAr": "مضلعات مناطق وشوارع GeoJSON موثقة جاهزة. بدون مبانٍ فردية أو DEM."
     }
-  ]
+  ],
+  "coordWidth": 8000,
+  "coordHeight": 6000
 }

@@ -139,11 +139,18 @@ import {
   SettingsGuideTabView,
 } from './components/GamePortalTabs';
 import { AdminModalTab, PlatformAdminModal } from './components/PlatformAdminModal';
-import { DATA_PROFILE_UPDATED_EVENT } from './services/dataProfileService';
+import {
+  convertNextConfigToGameDefinition,
+  DATA_PROFILE_UPDATED_EVENT,
+  listCustomUnifiedNextGames,
+  loadNextProfileSearchEntries,
+  useDataProfile,
+} from './services/dataProfileService';
 import { ArmaReforgerWorkspace } from './components/ArmaReforgerWorkspace';
 import { CommunityExploreMap, ExploreFocusRequest } from './components/CommunityExploreMap';
 import { IframeMapWorkspace } from './components/IframeMapWorkspace';
 import { OpenGta6MapLibreWorkspace } from './components/OpenGta6MapLibreWorkspace';
+import { UnifiedNextMapLibreWorkspace } from './components/UnifiedNextMapLibreWorkspace';
 import { SpatialQuickDock } from './components/SpatialQuickDock';
 import {
   getDefaultSameGameMapAsset,
@@ -416,6 +423,13 @@ export default function App() {
   const [gameUrlImportBusy, setGameUrlImportBusy] = useState<boolean>(false);
   const [iframeBypassedByMapKey, setIframeBypassedByMapKey] = useState<Record<string, boolean>>({});
   const [escalatedEmbedByMapKey, setEscalatedEmbedByMapKey] = useState<Record<string, string>>({});
+  const { isNext: isNextProfile } = useDataProfile();
+  const [nextFallbackByMapKey, setNextFallbackByMapKey] = useState<Record<string, boolean>>({});
+  const [nextSearchEntries, setNextSearchEntries] = useState<GlobalSearchEntry[]>([]);
+
+  useEffect(() => {
+    setNextFallbackByMapKey({});
+  }, [isNextProfile]);
 
   const hasManuallySwitchedRef = useRef<boolean>(false);
 
@@ -690,6 +704,22 @@ export default function App() {
     baseList.forEach(mergeGameEntry);
     localCustomGames.forEach(mergeGameEntry);
     cloudGames.forEach(mergeGameEntry);
+    if (isNextProfile) {
+      for (const cfg of listCustomUnifiedNextGames()) {
+        if (cfg.id === 'arma_reforger' || cfg.mode === 'tactical_fcs') continue;
+        const converted = convertNextConfigToGameDefinition(cfg);
+        const existing = byId.get(converted.id);
+        if (!existing) {
+          mergeGameEntry(converted);
+        } else if (converted.maps && converted.maps.length > 0) {
+          mergeGameEntry({
+            ...converted,
+            isBuiltIn: existing.isBuiltIn,
+            maps: converted.maps.map((m) => ({ ...m, isCustom: true })),
+          });
+        }
+      }
+    }
 
     const isGenericPlaceholderMapUrl = (url: string) =>
       /\/(urban_grid|medieval_continent)\.(jpg|jpeg|png|webp)$/i.test(url.trim());
@@ -795,6 +825,7 @@ export default function App() {
     exploreRefreshNonce,
     catalogSecretsNonce,
     openGta6Bundle,
+    isNextProfile,
   ]);
 
   // Restore saved custom activeGameId cleanly once static/local/cloud games finish loading (URL ?game= wins if specified)
@@ -1153,6 +1184,20 @@ export default function App() {
     });
   }, [activeGame.mode, armaSearchItems, activeExploreMarkers, uiLang]);
 
+  useEffect(() => {
+    if (!isNextProfile) {
+      setNextSearchEntries([]);
+      return;
+    }
+    let cancelled = false;
+    void loadNextProfileSearchEntries(visibleCatalogGames, uiLang).then((entries) => {
+      if (!cancelled) setNextSearchEntries(entries);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isNextProfile, visibleCatalogGames, uiLang, exploreRefreshNonce]);
+
   const globalSearchItems = useMemo<GlobalSearchEntry[]>(
     () =>
       buildGlobalSearchCatalog({
@@ -1160,9 +1205,18 @@ export default function App() {
         activeGameId: activeGame.id,
         activeExploreMarkers,
         armaSearchItems,
+        extraExploreEntries: isNextProfile ? nextSearchEntries : undefined,
         lang: uiLang,
       }),
-    [visibleCatalogGames, activeGame.id, activeExploreMarkers, armaSearchItems, uiLang],
+    [
+      visibleCatalogGames,
+      activeGame.id,
+      activeExploreMarkers,
+      armaSearchItems,
+      isNextProfile,
+      nextSearchEntries,
+      uiLang,
+    ],
   );
 
   const handleSelectSearchResult = useCallback(
@@ -1834,6 +1888,47 @@ export default function App() {
                     onQuickRestoreDefault={handleExploreQuickRestoreDefault}
                     onSelectPlatformLang={handleSelectLang}
                     hasPortalTabs={!focusMode}
+                    onViewportChange={({ centerX, centerZ, zoom }) => {
+                      syncSessionToUrl({
+                        inWorkspace: !showLanding,
+                        gameId: activeGame.id,
+                        mapId: resolvedExploreMapConfig.mapId,
+                        tab: portalTab,
+                        centerX,
+                        centerZ,
+                        zoom,
+                      });
+                    }}
+                  />
+                ) : isNextProfile &&
+                  resolvedExploreMapConfig.sourceType !== 'iframe_embed' &&
+                  !nextFallbackByMapKey[activeExploreMapKey] ? (
+                  <UnifiedNextMapLibreWorkspace
+                    key={`next-unified:${activeExploreMapKey}:${exploreRefreshNonce}`}
+                    mapConfig={resolvedExploreMapConfig}
+                    lang={uiLang}
+                    user={user}
+                    onRequestSignIn={handleSignIn}
+                    focusRequest={exploreFocusRequest}
+                    onMarkersChange={setActiveExploreMarkers}
+                    activeGame={activeGame}
+                    themeTokens={activeTheme}
+                    exploreUi={activeExploreUi}
+                    onUpdateExploreUi={handleUpdateExploreUi}
+                    onQuickShowAll={handleExploreQuickShowAll}
+                    onQuickMapOnly={handleExploreQuickMapOnly}
+                    onQuickRestoreDefault={handleExploreQuickRestoreDefault}
+                    onSelectPlatformLang={handleSelectLang}
+                    hasPortalTabs={!focusMode}
+                    focusMode={focusMode}
+                    onToggleFocusMode={handleToggleFocusMode}
+                    onFallbackToStable={() => {
+                      if (!activeExploreMapKey) return;
+                      setNextFallbackByMapKey((prev) => ({
+                        ...prev,
+                        [activeExploreMapKey]: true,
+                      }));
+                    }}
                     onViewportChange={({ centerX, centerZ, zoom }) => {
                       syncSessionToUrl({
                         inWorkspace: !showLanding,

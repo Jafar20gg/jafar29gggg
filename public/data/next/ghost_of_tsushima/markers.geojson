@@ -2,7 +2,7 @@
   "type": "FeatureCollection",
   "gameId": "ghost_of_tsushima",
   "profile": "next",
-  "generatedAtIso": "2026-12-15T11:13:59.406Z",
+  "generatedAtIso": "2026-12-15T12:34:52.172Z",
   "features": [
     {
       "type": "Feature",
@@ -15,7 +15,7 @@
       },
       "properties": {
         "id": "got_shrine_shadow",
-        "title_ar": "Iki Island Shrine in Shadow Secret Armor",
+        "title_ar": "ضريح الظل ودرع الأسطورة السري على جزيرة إيكي",
         "title_en": "Iki Island Shrine in Shadow Secret Armor",
         "category": "secret",
         "district": "Tsushima & Iki Island",
@@ -40,7 +40,7 @@
       },
       "properties": {
         "id": "got_sarugami_horse",
-        "title_ar": "Sakai Armored Horse Saddle & Charge Ability",
+        "title_ar": "درع الحصان الحربي لعشيرة ساكاي ومهارة الاندفاع",
         "title_en": "Sakai Armored Horse Saddle & Charge Ability",
         "category": "rare_vehicle",
         "district": "Tsushima & Iki Island",
@@ -65,7 +65,7 @@
       },
       "properties": {
         "id": "got_tadayori_myth",
-        "title_ar": "Violet Crown Hill Tadayori Mythic Armor",
+        "title_ar": "درع الرامي الأسطوري تادايوري على تلة التاج البنفسجي",
         "title_en": "Violet Crown Hill Tadayori Mythic Armor",
         "category": "treasure",
         "district": "Tsushima & Iki Island",
@@ -90,7 +90,7 @@
       },
       "properties": {
         "id": "got_gosaku_armor",
-        "title_ar": "Akashima Unbreakable Gosaku Vault",
+        "title_ar": "خزنة درع غوساكو الحصين في أكاشيما",
         "title_en": "Akashima Unbreakable Gosaku Vault",
         "category": "mystery",
         "district": "Tsushima & Iki Island",
