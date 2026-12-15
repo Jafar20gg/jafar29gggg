@@ -9,6 +9,7 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const NEWS_PATH = path.join(ROOT_DIR, 'public', 'data', 'news.json');
 const LOG_PATH = path.join(ROOT_DIR, 'public', 'data', 'next', 'automation-log.json');
 const NEXT_DIR = path.join(ROOT_DIR, 'public', 'data', 'next');
+const MEMORY_PATH = path.join(NEXT_DIR, 'ai-cloud-memory.json');
 
 const PROTECTED_GAMES = new Set(['arma_reforger', 'arma-reforger']);
 const ROTATION_GAMES = ['rdr2', 'elden_ring', 'cyberpunk2077', 'witcher3', 'skyrim'];
@@ -33,7 +34,7 @@ function stripJsonFence(raw) {
   return fenced ? fenced[1].trim() : txt;
 }
 
-async function fetchGeminiStructuredUpdate(apiKey, targetGameId) {
+async function fetchGeminiStructuredUpdate(apiKey, targetGameId, recentTopics = []) {
   const candidates = [
     process.env.GEMINI_MODEL?.trim(),
     'gemini-2.5-flash',
@@ -45,6 +46,7 @@ async function fetchGeminiStructuredUpdate(apiKey, targetGameId) {
     `1) Provide 2 concise gaming news items (update/event/guide) across major open-world games (e.g., GTA 6, RDR2, Elden Ring, Cyberpunk 2077 — NEVER Arma Reforger).`,
     `   Each news item needs title and 2-sentence summary in ALL 5 languages: en, ar, fr, es, tr. No external URLs.`,
     `2) Provide 2 newly curated secret/treasure markers for "${targetGameId}" inside [400..7600, 400..5600] with title_ar, title_en, district, description_ar, access_ar, category (one of: secret, treasure, mystery, rare_vehicle, weapon, container_poi), x, y.`,
+    recentTopics.length ? `Avoid repeating these recent topics: ${recentTopics.slice(0, 12).join(' | ')}` : '',
     `Respond ONLY with valid JSON: { "news": [...], "markers": [...] }.`,
   ].join('\n');
 
@@ -79,6 +81,51 @@ async function fetchGeminiStructuredUpdate(apiKey, targetGameId) {
   throw new Error(lastErr || 'No Gemini model available for updater.');
 }
 
+
+async function searchPermittedMapSources(apiKey, targetGameId) {
+  try {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              {
+                text: `Find 1 to 2 open-source or Creative Commons high-resolution world map image or XYZ tile URLs for "${targetGameId}" (e.g., Wikimedia Commons or open GitHub repositories). List direct URLs if available.`,
+              },
+            ],
+          },
+        ],
+        tools: [{ google_search: {} }],
+      }),
+    });
+    if (!res.ok) return [];
+    const payload = await res.json();
+    const chunks = payload?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+    const urls = chunks.map((c) => c?.web?.uri).filter(Boolean).slice(0, 4);
+    const verified = [];
+    for (const u of urls) {
+      try {
+        const probe = await fetch(u, { method: 'HEAD', signal: AbortSignal.timeout(5000) });
+        if (probe.ok) {
+          verified.push({
+            url: u,
+            contentType: probe.headers.get('content-type') || 'text/html',
+            verifiedAt: new Date().toISOString(),
+          });
+        }
+      } catch {
+        // ignore unreachable candidate
+      }
+    }
+    return verified;
+  } catch {
+    return [];
+  }
+}
+
 async function main() {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
@@ -94,8 +141,18 @@ async function main() {
     process.exit(0);
   }
 
+  const cloudMemory = readJsonSafe(MEMORY_PATH, {
+    schemaVersion: 1,
+    totalRuns: 0,
+    lastRunAt: null,
+    lastTargetGame: null,
+    recentTopics: [],
+    mapHealth: {},
+  });
+  const recentTopics = Array.isArray(cloudMemory.recentTopics) ? cloudMemory.recentTopics : [];
+
   console.log(`[ai-24-7] Running autonomous 24/7 sync targeting game=${targetGameId}...`);
-  const aiData = await fetchGeminiStructuredUpdate(apiKey, targetGameId);
+  const aiData = await fetchGeminiStructuredUpdate(apiKey, targetGameId, recentTopics);
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const nowIso = new Date().toISOString();
@@ -205,6 +262,52 @@ async function main() {
       writeJsonPretty(markersFile, fc);
     }
   }
+
+  // 2.5. Map Health Audit & Persistent Cloud AI Memory (public/data/next/ai-cloud-memory.json)
+  const mapHealth = {};
+  try {
+    const entries = fs.readdirSync(NEXT_DIR, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory() || PROTECTED_GAMES.has(entry.name)) continue;
+      const geoPath = path.join(NEXT_DIR, entry.name, 'markers.geojson');
+      if (!fs.existsSync(geoPath)) continue;
+      const geo = readJsonSafe(geoPath, { features: [] });
+      const feats = Array.isArray(geo.features) ? geo.features : [];
+      const invalidCoords = feats.filter((f) => {
+        const c = f?.geometry?.coordinates;
+        return !Array.isArray(c) || c.length < 2 || !Number.isFinite(Number(c[0])) || !Number.isFinite(Number(c[1]));
+      }).length;
+      mapHealth[entry.name] = {
+        markers: feats.length,
+        invalidCoords,
+        status: feats.length === 0 ? 'empty' : invalidCoords > 0 ? 'needs_fix' : 'healthy',
+      };
+    }
+  } catch (err) {
+    console.warn('[ai-24-7] Map health audit warning:', err?.message || err);
+  }
+
+  const discoveredMapSources = await searchPermittedMapSources(apiKey, targetGameId);
+  const prevMapSources =
+    cloudMemory.discoveredMapSources && typeof cloudMemory.discoveredMapSources === 'object'
+      ? cloudMemory.discoveredMapSources
+      : {};
+  if (discoveredMapSources.length > 0) {
+    prevMapSources[targetGameId] = discoveredMapSources;
+  }
+
+  const newTopics = validNewItems.map((item) => item.title.en).filter(Boolean);
+  const updatedTopics = [...newTopics, ...recentTopics].slice(0, 30);
+  writeJsonPretty(MEMORY_PATH, {
+    schemaVersion: 1,
+    totalRuns: (Number(cloudMemory.totalRuns) || 0) + 1,
+    lastRunAt: nowIso,
+    lastTargetGame: targetGameId,
+    lastRunAdded: { news: newsAdded, markers: markersAdded },
+    recentTopics: updatedTopics,
+    mapHealth,
+    discoveredMapSources: prevMapSources,
+  });
 
   // 3. Prepend structured entry to public/data/next/automation-log.json
   const currentLogs = readJsonSafe(LOG_PATH, []);
