@@ -354,7 +354,8 @@ export const UnifiedTemplateGameImporterModal: React.FC<
 
   return (
     <div
-      className="fixed inset-0 z-[130] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-[1150] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+      onClick={(e) => e.stopPropagation()}
       role="dialog"
       aria-modal="true"
       aria-label={isAr ? 'إضافة لعبة عبر القالب الموحد' : 'Add Game via Unified Template'}

@@ -429,6 +429,7 @@ export const Autonomous247AgentView: React.FC<Autonomous247AgentViewProps> = ({
   const [logs, setLogs] = useState<AutomationLogRecord[]>([]);
   const [countdownSec, setCountdownSec] = useState(14 * 60 + 32);
   const [reviewItem, setReviewItem] = useState<AutomationLogRecord | null>(null);
+  const [cycleTriggerFeedback, setCycleTriggerFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     void loadAutomationRunLogs().then(setLogs);
@@ -609,7 +610,14 @@ export const Autonomous247AgentView: React.FC<Autonomous247AgentViewProps> = ({
           <button
             type="button"
             disabled={autopilotBusy}
-            onClick={() => void onRunFullAiAutopilot()}
+            onClick={() => {
+              setCycleTriggerFeedback(
+                isAr
+                  ? 'تم إرسال أمر تشغيل دورة 24/7 — راجع إشعار اللوحة بالأعلى أو تأكد من إعداد مفتاح الذكاء الاصطناعي.'
+                  : '24/7 cycle triggered — check the top notice or ensure an AI API key is configured.'
+              );
+              void onRunFullAiAutopilot();
+            }}
             className="min-h-[42px] px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-55 text-[#0B1018] text-xs font-extrabold flex items-center gap-2 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${autopilotBusy ? 'animate-spin' : ''}`} />
@@ -625,6 +633,19 @@ export const Autonomous247AgentView: React.FC<Autonomous247AgentViewProps> = ({
           </button>
         </div>
       </div>
+
+      {cycleTriggerFeedback && (
+        <div className="rounded-xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2.5 text-xs text-amber-200 flex items-center justify-between gap-2">
+          <span>{cycleTriggerFeedback}</span>
+          <button
+            type="button"
+            onClick={() => setCycleTriggerFeedback(null)}
+            className="text-amber-300 hover:text-white font-bold px-1.5 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* 4 Autonomous Agent Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">

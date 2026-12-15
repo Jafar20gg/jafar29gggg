@@ -167,84 +167,85 @@ export const NewsFeedSection: React.FC<NewsFeedSectionProps> = ({
       }
     >
       {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-400/35 flex items-center justify-center text-amber-300 shrink-0">
-            <Newspaper className="w-4 h-4" />
+      <div className="space-y-3 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-400/35 flex items-center justify-center text-amber-300 shrink-0">
+              <Newspaper className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-extrabold text-white truncate">
+                {variant === 'landing'
+                  ? copy.homeLatestNewsTitle
+                  : variant === 'hub'
+                    ? t.hubNewsTitle
+                    : t.newsSectionTitle}
+              </h2>
+              {variant !== 'hub' && (
+                <p className="text-xs text-slate-400 truncate">{t.newsSectionSubtitle}</p>
+              )}
+            </div>
           </div>
-          <div className="min-w-0">
-            <h2 className="text-base sm:text-lg font-extrabold text-white truncate">
-              {variant === 'landing'
-                ? copy.homeLatestNewsTitle
-                : variant === 'hub'
-                  ? t.hubNewsTitle
-                  : t.newsSectionTitle}
-            </h2>
-            {variant !== 'hub' && (
-              <p className="text-xs text-slate-400 truncate">{t.newsSectionSubtitle}</p>
-            )}
-          </div>
+
+          {variant === 'landing' && onViewAllNews && (
+            <button
+              type="button"
+              onClick={onViewAllNews}
+              className="min-h-[38px] px-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/12 text-xs font-bold text-amber-300 inline-flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+            >
+              <span>{copy.homeViewAllNews}</span>
+              <JumpArrow className="w-3.5 h-3.5 shrink-0" />
+            </button>
+          )}
         </div>
 
-        {variant === 'landing' && onViewAllNews ? (
-          <button
-            type="button"
-            onClick={onViewAllNews}
-            className="min-h-[38px] px-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/12 text-xs font-bold text-amber-300 inline-flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
-          >
-            <span>{copy.homeViewAllNews}</span>
-            <JumpArrow className="w-3.5 h-3.5 shrink-0" />
-          </button>
-        ) : (
-          !fixedGameId &&
-          variant !== 'landing' && (
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0 max-w-full">
-              <div className="flex items-center flex-wrap sm:flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:pb-0 no-scrollbar min-w-0">
-                {(['all', 'updates', 'fixes', 'events', 'general'] as const).map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setCategoryFilter(cat)}
-                    className={`min-h-[32px] px-2.5 rounded-lg text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                      categoryFilter === cat
-                        ? 'bg-emerald-400 text-[#0B1018] border-emerald-300'
-                        : 'bg-slate-900/70 text-slate-300 border-white/10 hover:border-white/25'
-                    }`}
-                  >
-                    {getFeedCategoryLabel(cat, locale)}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center flex-wrap sm:flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:pb-0 no-scrollbar min-w-0">
+        {!fixedGameId && variant !== 'landing' && (
+          <div className="flex flex-col gap-2 min-w-0 max-w-full">
+            <div className="flex items-center flex-wrap gap-1.5 min-w-0">
+              {(['all', 'updates', 'fixes', 'events', 'general'] as const).map((cat) => (
                 <button
+                  key={cat}
                   type="button"
-                  onClick={() => setGameFilter('all')}
+                  onClick={() => setCategoryFilter(cat)}
                   className={`min-h-[32px] px-2.5 rounded-lg text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                    gameFilter === 'all'
+                    categoryFilter === cat
+                      ? 'bg-emerald-400 text-[#0B1018] border-emerald-300'
+                      : 'bg-slate-900/70 text-slate-300 border-white/10 hover:border-white/25'
+                  }`}
+                >
+                  {getFeedCategoryLabel(cat, locale)}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center flex-wrap gap-1.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setGameFilter('all')}
+                className={`min-h-[32px] px-2.5 rounded-lg text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  gameFilter === 'all'
+                    ? 'bg-amber-400 text-[#0B1018] border-amber-300'
+                    : 'bg-slate-900/70 text-slate-300 border-white/10 hover:border-white/25'
+                }`}
+              >
+                {t.newsAllGames}
+              </button>
+              {filterGames.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setGameFilter(g.id)}
+                  className={`min-h-[32px] px-2.5 rounded-lg text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    gameFilter === g.id
                       ? 'bg-amber-400 text-[#0B1018] border-amber-300'
                       : 'bg-slate-900/70 text-slate-300 border-white/10 hover:border-white/25'
                   }`}
                 >
-                  {t.newsAllGames}
+                  {isRtl ? g.nameAr : g.shortName || g.name}
                 </button>
-                {filterGames.map((g) => (
-                  <button
-                    key={g.id}
-                    type="button"
-                    onClick={() => setGameFilter(g.id)}
-                    className={`min-h-[32px] px-2.5 rounded-lg text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                      gameFilter === g.id
-                        ? 'bg-amber-400 text-[#0B1018] border-amber-300'
-                        : 'bg-slate-900/70 text-slate-300 border-white/10 hover:border-white/25'
-                    }`}
-                  >
-                    {isRtl ? g.nameAr : g.shortName || g.name}
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
-          )
+          </div>
         )}
       </div>
 

@@ -6,7 +6,6 @@ import { applyTuningToCharges, effectiveMinElevationMils } from '../services/bal
 import React, { useState } from 'react';
 import { WeaponConfig, BallisticSolution, TerrainConfig, AiSettings, WeatherSettings } from '../types';
 import { formatGridCoord } from '../data/ballistics';
-import { MortarInfoCard } from './MortarInfoCard';
 import { 
   Crosshair, 
   Target, 
@@ -264,14 +263,7 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
           </div>
         </div>
 
-        {/* Dedicated Mortar Information Panel (Section 1 & Section 2 Requirements) */}
-        <MortarInfoCard
-          weapon={selectedWeapon}
-          selectedAmmo={activeAmmo}
-          onSelectWeapon={onSelectWeapon}
-          availableWeapons={weapons}
-          lang={lang}
-        />
+
 
         {/* Ammunition Type Selector (HE, ILLUM, SMOKE, TRAINING) */}
         {selectedWeapon.ammunition && selectedWeapon.ammunition.length > 0 && (

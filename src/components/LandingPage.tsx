@@ -126,7 +126,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     >
       <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 py-5 sm:py-8 space-y-8 pb-28 md:pb-12">
         {/* Featured Game Hero Banner (Single Clean Focal Point) */}
-        <section className="relative rounded-3xl overflow-hidden border border-white/12 bg-[#0F1724] shadow-2xl">
+        <section className="relative rounded-3xl overflow-hidden border border-amber-400/20 bg-gradient-to-br from-[#121c2d] via-[#0F1724] to-[#0d1c19] shadow-[0_24px_80px_-20px_rgba(245,158,11,0.18)]">
           <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
             <div className="lg:col-span-7 p-5 sm:p-8 flex flex-col justify-center space-y-4">
               <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300">
@@ -156,25 +156,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <EnterArrow className="w-4 h-4 shrink-0" />
                 </button>
 
-                <button
-                  type="button"
-                  onClick={onResumeLastMap}
-                  style={{
-                    borderColor: `${lastAccentColor}55`,
-                    backgroundColor: `${lastAccentColor}14`,
-                  }}
-                  className="min-h-[48px] px-4 rounded-xl border text-slate-100 hover:brightness-110 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
-                >
-                  <Play className="w-3.5 h-3.5 shrink-0" style={{ color: lastAccentColor }} />
-                  <span className="truncate max-w-[230px]">
-                    {`${t.resumeMapPrefix} ${lastGameName} · ${lastMapName}`}
-                  </span>
-                  {savedCoords && (
-                    <span className="hidden sm:inline font-mono text-[11px] tabular-nums opacity-75" dir="ltr">
-                      ({Math.round(savedCoords.x)}, {Math.round(savedCoords.z)})
+                {lastGame && lastGame.id !== featuredPrimaryGame?.id && (
+                  <button
+                    type="button"
+                    onClick={onResumeLastMap}
+                    style={{
+                      borderColor: `${lastAccentColor}55`,
+                      backgroundColor: `${lastAccentColor}14`,
+                    }}
+                    className="min-h-[48px] px-4 rounded-xl border text-slate-100 hover:brightness-110 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5 shrink-0" style={{ color: lastAccentColor }} />
+                    <span className="truncate max-w-[230px]">
+                      {`${t.resumeMapPrefix} ${lastGameName} · ${lastMapName}`}
                     </span>
-                  )}
-                </button>
+                    {savedCoords && (
+                      <span className="hidden sm:inline font-mono text-[11px] tabular-nums opacity-75" dir="ltr">
+                        ({Math.round(savedCoords.x)}, {Math.round(savedCoords.z)})
+                      </span>
+                    )}
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -218,31 +220,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
-        {/* Single Clean Unified Search Bar Trigger */}
-        {cfg.topSearchBarEnabled && onOpenGlobalSearch && (
-          <section aria-label={copy.navQuickSearch}>
-            <button
-              type="button"
-              onClick={onOpenGlobalSearch}
-              className="w-full min-h-[50px] px-4 rounded-2xl bg-[#111827]/90 hover:bg-[#151f32] border border-white/12 hover:border-amber-400/45 flex items-center justify-between gap-3 text-start transition-colors cursor-pointer shadow-lg"
-            >
-              <span className="flex items-center gap-3 min-w-0">
-                <Search className="w-4 h-4 text-amber-300 shrink-0" />
-                <span className="text-xs sm:text-sm text-slate-300 truncate">
-                  {isRtl
-                    ? 'ابحث في جميع الخرائط، الأسرار، المركبات النادرة، وإحداثيات الألعاب...'
-                    : 'Search across all game maps, secrets, rare vehicles, and coordinates...'}
-                </span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 shrink-0">
-                <IconCommandSearch2039 className="w-4 h-4 text-slate-400 sm:hidden" />
-                <kbd className="hidden sm:inline-flex items-center px-2 py-1 rounded-lg bg-white/[0.06] border border-white/10 text-[11px] font-mono text-amber-300">
-                  ⌘K
-                </kbd>
-              </span>
-            </button>
-          </section>
-        )}
+
 
         {/* 2-Column Mobile / 4-Column Desktop Compact Game Grid */}
         {cfg.sections.landingCatalog && games.length > 0 && (
@@ -377,7 +355,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Clean Visitor-Safe Footer (Preserves v2.7.0 7-tap owner trigger cleanly) */}
       <footer className="border-t border-white/10 bg-[#080c14] py-4 px-4 sm:px-6 pb-24 md:pb-5">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-          <span>{t.footerIsolationNote}</span>
+          <span className="text-slate-400">
+            {isRtl
+              ? 'Atlas GameNews — منصة الخرائط التفاعلية، أسرار الألعاب، وأخبار التحديثات بالذكاء الاصطناعي'
+              : 'Atlas GameNews — Interactive Game Maps, Secrets & AI-Curated Intel'}
+          </span>
           <div className="flex items-center gap-4">
             <a
               href="./privacy.html"
@@ -397,7 +379,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               data-testid="footer-version-trigger"
               className="text-[11px] font-mono tabular-nums text-slate-600 hover:text-slate-400 select-none bg-transparent border-0 p-1 cursor-default"
             >
-              v2.7.0
+              v2.7.1
             </button>
           </div>
         </div>

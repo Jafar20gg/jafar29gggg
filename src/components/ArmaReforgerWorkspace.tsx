@@ -29,8 +29,6 @@ import { DiagnosticsModal } from './DiagnosticsModal';
 import { HelpModal } from './HelpModal';
 import { SettingsModal } from './SettingsModal';
 import { CustomMarkerModal } from './CustomMarkerModal';
-import { WeatherWidget } from './WeatherWidget';
-import { ThreeDotMenu } from './ThreeDotMenu';
 import { MortarInformationSystem } from './MortarInformationSystem';
 import { MobileBottomBar } from './MobileBottomBar';
 
@@ -585,19 +583,17 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
       className={`flex flex-col flex-1 min-h-0 h-full w-full overflow-hidden bg-[#0B1018] font-sans ${themeClass}`}
       dir={isAr ? 'rtl' : 'ltr'}
     >
-      {settings.visibility.showHeader && (
-        <Header
-          terrains={TERRAINS}
-          activeTerrainId={activeTerrainId}
-          onSelectTerrain={handleSelectTerrain}
-          solution={solution}
-          selectedWeapon={selectedWeapon}
-          lang={settings.language}
-          visibility={settings.visibility}
-          onBack={onBack}
-          onOpenGameHub={onOpenGameHub}
-        />
-      )}
+      <Header
+        terrains={TERRAINS}
+        activeTerrainId={activeTerrainId}
+        onSelectTerrain={handleSelectTerrain}
+        solution={solution}
+        selectedWeapon={selectedWeapon}
+        lang={settings.language}
+        visibility={settings.visibility}
+        onBack={onBack}
+        onOpenGameHub={onOpenGameHub}
+      />
 
       {settings.visibility.showMobileTabs && (
         <div className="lg:hidden flex items-center justify-between bg-[#101826] border-b border-white/10 px-3 py-1.5 shrink-0 z-20">
@@ -645,39 +641,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         </div>
       )}
 
-      <ThreeDotMenu
-        isOpen={isThreeDotOpen}
-        onToggle={() => setIsThreeDotOpen((v) => !v)}
-        onClose={() => setIsThreeDotOpen(false)}
-        mode="tactical_fcs"
-        gameName="Arma Reforger"
-        themeTokens={armaTheme}
-        platformLang={platformLang || settings.language}
-        onSelectPlatformLang={onSelectPlatformLang}
-        settings={settings}
-        onUpdateSettings={handleUpdateSettings}
-        onQuickMapOnly={handleQuickMapOnly}
-        onQuickShowAll={handleQuickShowAll}
-        onQuickRestoreDefault={handleQuickRestoreDefault}
-        onOpenFullSettings={() => setIsSettingsOpen(true)}
-        onToggleFcs={() => handleUpdateSettings({ fcsPanelOpen: !settings.fcsPanelOpen })}
-        isFcsOpen={settings.fcsPanelOpen}
-        onToggleWeather={() => handleUpdateSettings({ weatherPanelOpen: !settings.weatherPanelOpen })}
-        isWeatherOpen={settings.weatherPanelOpen}
-        onToggleRuler={() => setIsRulerActive((v) => !v)}
-        isRulerActive={isRulerActive}
-        onFitMission={handleFitMission}
-        onToggleLang={toggleLang}
-        onOpenMortarInfo={() => setIsMortarInfoOpen(true)}
-        onOpenDiagnostics={() => setIsDiagnosticsOpen(true)}
-        onOpenHelp={() => setIsHelpOpen(true)}
-        failedTiles={diagnostics.failedCount}
-        overlays={overlays}
-        onUpdateOverlays={handleUpdateOverlays}
-        storageAllowed={storageConsent !== 'denied'}
-        onSetStorage={handleSetStorage}
-        lang={settings.language}
-      />
+
 
       <div
         className={`flex-1 flex min-h-0 overflow-hidden relative ${
@@ -729,16 +693,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
             focusRequest={focusRequest}
           />
 
-          {settings.weatherPanelOpen && (
-            <div className="absolute top-16 right-3 sm:right-4 z-[1001] animate-in fade-in slide-in-from-top-2 duration-150">
-              <WeatherWidget
-                weather={weather}
-                onChange={handleUpdateWeather}
-                onClose={() => handleUpdateSettings({ weatherPanelOpen: false })}
-                lang={settings.language}
-              />
-            </div>
-          )}
+
 
           <MobileBottomBar
             solution={solution}

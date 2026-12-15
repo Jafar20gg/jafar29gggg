@@ -63,9 +63,10 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={onBack}
             aria-label={isAr ? 'العودة للرئيسية' : 'Back Home'}
-            className="h-9 w-9 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+            className="h-9 px-2.5 sm:px-3 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-200 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors text-xs font-bold"
           >
-            <BackIcon className="w-4 h-4" />
+            <BackIcon className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline">{isAr ? 'الرئيسية' : 'Home'}</span>
           </button>
         )}
         <div className="w-8 h-8 rounded-xl bg-amber-400/10 border border-amber-400/35 flex items-center justify-center text-amber-300 shrink-0">

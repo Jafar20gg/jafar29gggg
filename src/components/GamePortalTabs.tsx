@@ -483,6 +483,13 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
     [uniqueFiltered, visibleCount],
   );
 
+  const formatGameCategoryLabel = (cat: CommunityMarkerCategory) => {
+    if (cat === 'rare_vehicle' && activeGame.id === 'rdr2') {
+      return rtl ? 'خيول نادرة' : 'Rare Horses';
+    }
+    return getCategoryLabel(cat, lang);
+  };
+
   const difficultyLabel = (d: GameSecretGuide['difficulty']) =>
     d === 'easy'
       ? t.secretsDifficultyEasy
@@ -629,7 +636,7 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
                     : 'bg-slate-900/75 text-slate-300 border-white/10 hover:border-white/25'
                 }`}
               >
-                {getCategoryLabel(cat, lang)}
+                {formatGameCategoryLabel(cat)}
               </button>
             );
           })}
@@ -697,7 +704,7 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
                           <IconOrbitalCompass2039 className="w-6 h-6" />
                         </div>
                         <span className="text-xs font-bold text-slate-200">
-                          {getCategoryLabel(item.category, lang)}
+                          {formatGameCategoryLabel(item.category)}
                         </span>
                         <span className="text-[10px] text-slate-400">
                           {t.fallbackVisualBadge}
@@ -727,7 +734,7 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
                         <span style={{ color: themeTokens.accent }}>
-                          {getCategoryLabel(item.category, lang)} · {difficultyLabel(item.difficulty)}
+                          {formatGameCategoryLabel(item.category)} · {difficultyLabel(item.difficulty)}
                         </span>
                         {item.verified && (
                           <span className="inline-flex items-center gap-1 text-emerald-400">

@@ -330,6 +330,13 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
     [externalThemeTokens, activeGame, mapConfig.gameId],
   );
   const themeVars = useMemo(() => getThemeCssVariables(effectiveTheme), [effectiveTheme]);
+  const formatExploreCategoryLabel = (cat: CommunityMarkerCategory) => {
+    if (cat === 'rare_vehicle' && mapConfig.gameId === 'rdr2') {
+      return isRtl ? 'خيول نادرة' : 'Rare Horses';
+    }
+    return getCategoryLabel(cat, lang);
+  };
+
   const gameDisplayName = activeGame
     ? pickLocalizedText({ en: activeGame.name, ar: activeGame.nameAr }, lang, activeGame.name)
     : mapConfig.gameId;
@@ -422,6 +429,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
   const [loadingMarkers, setLoadingMarkers] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [imageReady, setImageReady] = useState<boolean>(false);
+  const [leafletReadyNonce, setLeafletReadyNonce] = useState<number>(0);
   const [imageFailed, setImageFailed] = useState<boolean>(false);
   const [usingGridFallback, setUsingGridFallback] = useState<boolean>(false);
   const [unifiedCanvasMode, setUnifiedCanvasMode] = useState<boolean>(false);
@@ -880,6 +888,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
 
         activeMap = map;
         mapInstanceRef.current = map;
+        setLeafletReadyNonce((n) => n + 1);
 
         const clearStallWatchdog = () => {
           if (stallWatchdog) {
@@ -1164,6 +1173,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
             });
             activeMap = fallbackMap;
             mapInstanceRef.current = fallbackMap;
+            setLeafletReadyNonce((n) => n + 1);
             mountTacticalGridLayer(fallbackMap);
             routesLayerRef.current = L.layerGroup().addTo(fallbackMap);
             markersLayerRef.current = L.layerGroup().addTo(fallbackMap);
@@ -1257,7 +1267,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
       setVoteError(null);
       setConfirmDeleteId(null);
     }
-  }, [focusRequest?.seq, focusRequest, mapConfig.sourceType, mapConfig.maxZoom]);
+  }, [focusRequest?.seq, focusRequest, mapConfig.sourceType, mapConfig.maxZoom, leafletReadyNonce, imageReady]);
 
   // 5. Render filtered community markers onto Leaflet layer
   useEffect(() => {
@@ -2390,7 +2400,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
                     className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: cat.color }}
                   />
-                  <span>{getCategoryLabel(cat.id, lang)}</span>
+                  <span>{formatExploreCategoryLabel(cat.id)}</span>
                   <span className={`font-mono tabular-nums text-[11px] ${active ? 'text-slate-700' : 'text-slate-400'}`}>
                     {count}
                   </span>
@@ -2726,7 +2736,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
                     }}
                   />
                   <span className="font-semibold text-slate-200">
-                    {getCategoryLabel(selectedMarker.category, lang)}
+                    {formatExploreCategoryLabel(selectedMarker.category)}
                   </span>
                   {selectedMarker.pinned && (
                     <>
@@ -3112,7 +3122,7 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: cat.color }}
                       />
-                      <span className="truncate">{getCategoryLabel(cat.id, lang)}</span>
+                      <span className="truncate">{formatExploreCategoryLabel(cat.id)}</span>
                     </button>
                   );
                 })}

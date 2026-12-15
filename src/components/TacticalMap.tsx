@@ -20,8 +20,6 @@ import {
   Crosshair, 
   Target, 
   Layers, 
-  Maximize2, 
-  Minimize2, 
   RotateCcw, 
   Ruler, 
   MapPin, 
@@ -31,7 +29,6 @@ import {
   Minus,
   Trash2,
   AlertCircle,
-  Wind,
   Settings,
   Navigation,
   Sliders,
@@ -1137,30 +1134,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
               >
                 {isAr ? 'طوبوغرافي' : 'Topo'}
               </button>
-              {terrain.layers.sat && (
-                <button
-                  onClick={() => onLayerChange('sat')}
-                  className={`px-2 py-1 md:px-2.5 text-xs font-semibold rounded transition-all ${
-                    activeLayer === 'sat'
-                      ? 'bg-sky-500 text-slate-950 shadow-sm'
-                      : 'text-slate-300 hover:text-white hover:bg-slate-800'
-                  }`}
-                >
-                  {isAr ? 'قمر صناعي' : 'Satellite'}
-                </button>
-              )}
-              {terrain.layers.drawn && (
-                <button
-                  onClick={() => onLayerChange('drawn')}
-                  className={`px-2 py-1 md:px-2.5 text-xs font-semibold rounded transition-all ${
-                    activeLayer === 'drawn'
-                      ? 'bg-sky-500 text-slate-950 shadow-sm'
-                      : 'text-slate-300 hover:text-white hover:bg-slate-800'
-                  }`}
-                >
-                  {isAr ? 'مرسوم' : 'Drawn'}
-                </button>
-              )}
+
             </div>
           )}
 
@@ -1225,29 +1199,11 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
               </button>
 
               <button
-                onClick={onToggleWeather}
-                className={`p-1.5 rounded transition-all ${
-                  settings.weatherPanelOpen ? 'text-sky-400 bg-sky-950/70 ring-1 ring-sky-500' : 'text-slate-400 hover:bg-slate-800'
-                }`}
-                title={t.weatherButton}
-              >
-                <Wind className="w-4 h-4" />
-              </button>
-
-              <button
                 onClick={fitMission}
                 className="p-1.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 transition-all"
                 title={isAr ? 'توسيط الخارطة على مهمة الرماية' : 'Center on Gun & Target Mission'}
               >
                 <RotateCcw className="w-4 h-4" />
-              </button>
-
-              <button
-                onClick={toggleFullscreen}
-                className="p-1.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 transition-all hidden sm:block"
-                title={isAr ? 'ملء الشاشة' : 'Toggle Fullscreen'}
-              >
-                {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
               </button>
             </div>
           )}

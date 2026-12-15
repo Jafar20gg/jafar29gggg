@@ -3336,6 +3336,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
   };
 
   return (
+    <>
     <div
       className="fixed inset-0 z-[1090] bg-slate-950/85 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
@@ -3732,22 +3733,10 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                 Icon: React.ComponentType<{ className?: string }>;
               }> = [
                 { id: 'controls', label: isAr ? 'لوحة التحكم والمولّد' : 'Command & AI Generator', Icon: Sliders },
-                { id: 'data_isolation', label: isAr ? 'إدارة النسخ والعزل (Stable/Next)' : 'Version & Isolation', Icon: Database },
                 { id: 'ai_news', label: isAr ? 'أتمتة 24/7 والأخبار' : '24/7 AI & News', Icon: Sparkles },
+                { id: 'maps', label: isAr ? 'إدارة الألعاب والخرائط' : 'Games & Maps', Icon: Layers },
                 { id: 'smart_probe', label: isAr ? 'المفتش الذكي & السجلات' : 'Smart Inspector & Logs', Icon: Activity },
-                { id: 'maps', label: isAr ? 'إدارة الخرائط والمصادر' : 'Maps & Sources', Icon: Layers },
-                { id: 'games', label: isAr ? 'الألعاب والترتيب' : 'Games & Order', Icon: FolderOpen },
-                { id: 'agents', label: isAr ? 'الأمان والمفاتيح' : 'Security & Keys', Icon: KeyRound },
-                { id: 'live_agent_chat', label: isAr ? 'غرفة دردشة الوكلاء 24/7' : '24/7 Live Agent Chat', Icon: MessageSquare },
-                { id: 'analytics', label: isAr ? 'الإحصائيات والعلامات' : 'Analytics & Markers', Icon: BarChart3 },
-                { id: 'ads', label: isAr ? 'إدارة الإعلانات' : 'Ad Manager', Icon: Megaphone },
-                { id: 'account_access', label: isAr ? 'الحساب والأشخاص' : 'Account & People', Icon: ShieldCheck },
                 { id: 'backup', label: isAr ? 'نشر GitHub و JSON' : 'GitHub Sync & JSON', Icon: Github },
-                { id: 'live_blueprint', label: isAr ? 'المخطط الحي' : 'Live Blueprint', Icon: Cpu },
-                { id: 'auto_coding_studio', label: isAr ? 'استوديو الصيانة الذاتية' : 'Self-Healing Studio', Icon: Wrench },
-                { id: 'key_pool_errors', label: isAr ? 'مسبح المفاتيح والأخطاء' : 'Key Pool & Logs', Icon: Bug },
-                { id: 'ai_workspace', label: isAr ? 'قسم الذكاء الاصطناعي' : 'AI Workspace', Icon: Bot },
-                { id: 'guardrails', label: isAr ? 'القواعد والمحظورات' : 'Guardrails', Icon: Sliders },
               ];
               const activeNavItem =
                 adminNavItems.find((item) => item.id === tab) || adminNavItems[0];
@@ -3950,6 +3939,49 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                       {/* TAB: ROYAL COMMAND CENTER, SINGLE-INPUT GENERATOR & SWITCHBOARD */}
                       {tab === 'controls' && (
                         <div className="space-y-6">
+                          {/* Quick Owner Gemini API Key Bar */}
+                          <div className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 text-amber-300">
+                                <KeyRound className="w-4 h-4 shrink-0" />
+                                <h3 className="text-xs sm:text-sm font-bold text-white">
+                                  {isAr ? 'مفتاح الذكاء الاصطناعي (Gemini API Key)' : 'Gemini AI API Key'}
+                                </h3>
+                              </div>
+                              <span className={`text-[11px] font-semibold ${geminiKeyInput.trim() ? 'text-emerald-300' : 'text-amber-300'}`}>
+                                {geminiKeyInput.trim()
+                                  ? (isAr ? 'المفتاح محفوظ وجاهز ✓' : 'Key saved & ready ✓')
+                                  : (isAr ? 'أدخل المفتاح لتشغيل التوليد والاستخراج' : 'Enter key to enable AI generation')}
+                              </span>
+                            </div>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <div className="relative flex-1">
+                                <input
+                                  type={showGeminiKey ? 'text' : 'password'}
+                                  dir="ltr"
+                                  value={geminiKeyInput}
+                                  onChange={(e) => setGeminiKeyInput(e.target.value)}
+                                  placeholder="AIzaSy..."
+                                  className="w-full min-h-[40px] ps-3 pe-10 rounded-xl bg-slate-950 border border-white/15 text-white text-xs font-mono"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowGeminiKey((v) => !v)}
+                                  aria-label={showGeminiKey ? 'Hide key' : 'Show key'}
+                                  className="absolute inset-y-0 end-2 flex items-center text-slate-400 hover:text-white cursor-pointer"
+                                >
+                                  {showGeminiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={handleSaveGeminiKey}
+                                className="min-h-[40px] px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs whitespace-nowrap shrink-0 cursor-pointer"
+                              >
+                                {isAr ? 'حفظ المفتاح محلياً' : 'Save Key Locally'}
+                              </button>
+                            </div>
+                          </div>
                           <RoyalOverviewDeck
                             lang={lang}
                             games={games}
@@ -7654,19 +7686,21 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
         )}
       </div>
 
-      <UnifiedTemplateGameImporterModal
-        isOpen={unifiedImporterOpen}
-        onClose={() => setUnifiedImporterOpen(false)}
-        lang={lang}
-        existingGameIds={games.map((g) => g.id)}
-        onNotice={setNotice}
-        onImported={() => {
-          onLocalCatalogChange?.();
-        }}
-        onDeleted={() => {
-          onLocalCatalogChange?.();
-        }}
-      />
     </div>
+
+    <UnifiedTemplateGameImporterModal
+      isOpen={unifiedImporterOpen}
+      onClose={() => setUnifiedImporterOpen(false)}
+      lang={lang}
+      existingGameIds={games.map((g) => g.id)}
+      onNotice={setNotice}
+      onImported={() => {
+        onLocalCatalogChange?.();
+      }}
+      onDeleted={() => {
+        onLocalCatalogChange?.();
+      }}
+    />
+    </>
   );
 };
