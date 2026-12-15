@@ -176,6 +176,7 @@ import { LandingPage } from './components/LandingPage';
 import { FirebaseErrorBoundary } from './components/FirebaseErrorBoundary';
 import { AdBannerBar } from './components/AdBannerBar';
 import { OfflineIndicator } from './components/PWAStatusBar';
+import { PlayerBugReportButton } from './components/PlayerBugReportButton';
 import { CustomPasswordReset } from './components/CustomPasswordReset';
 import {
   DEFAULT_GLOBAL_APP_CONFIG,
@@ -2108,6 +2109,14 @@ export default function App() {
             onSetSearchModalOpen={setIsGlobalSearchOpen}
             accentColor={activeTheme.accent}
             dockEnabled={globalAppConfig.bottomQuickDockEnabled}
+          />
+        )}
+        {!adminModal.open && (
+          <PlayerBugReportButton
+            lang={uiLang}
+            route={activeRoute}
+            gameId={activeGame.id}
+            mapId={activeGame.mode === 'tactical_fcs' ? activeArmaTerrainId : activeExploreMap?.mapId || 'main'}
           />
         )}
         <OfflineIndicator lang={uiLang} />
