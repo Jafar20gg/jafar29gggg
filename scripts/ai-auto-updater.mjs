@@ -36,9 +36,8 @@ function stripJsonFence(raw) {
 async function fetchGeminiStructuredUpdate(apiKey, targetGameId) {
   const candidates = [
     process.env.GEMINI_MODEL?.trim(),
-    'gemini-4-hydrogen',
-    'gemini-3.5-flash-lite',
     'gemini-2.5-flash',
+    'gemini-2.0-flash',
   ].filter(Boolean);
 
   const prompt = [
