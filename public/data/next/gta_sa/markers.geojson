@@ -1,0 +1,183 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "gta_sa",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.480Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3150,
+          1950
+        ]
+      },
+      "properties": {
+        "id": "gtasa_area69_jetpack",
+        "title_ar": "Area 69 Underground Jetpack Vault",
+        "title_en": "Area 69 Underground Jetpack Vault",
+        "category": "rare_vehicle",
+        "district": "State of San Andreas",
+        "description_ar": "الموجود هنا: النفاثة الفردية الطائرة (Jetpack) داخل المختبر السري تحت القاعدة العسكرية في Bone County.",
+        "access_ar": "كيف تحصله: تسلل لفتحة التهوية خلال مهمة Black Project أو احصل عليها في مطار Verdant Meadows بعد إكمال المهمة.",
+        "coordinates": [
+          3150,
+          1950
+        ],
+        "mapId": "san_andreas",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1680,
+          2840
+        ]
+      },
+      "properties": {
+        "id": "gtasa_hydra_carrier",
+        "title_ar": "Easter Basin Carrier & Area 69 Hydra Jet",
+        "title_en": "Easter Basin Carrier & Area 69 Hydra Jet",
+        "category": "rare_vehicle",
+        "district": "State of San Andreas",
+        "description_ar": "الموجود هنا: المقاتلة النفاثة العمودية Hydra متوفرة مجاناً مع صواريخ حرارية على حاملة الطائرات وحظيرة الصحراء.",
+        "access_ar": "كيف تحصله: بعد مهمة Vertical Bird تظهر الطائرة دائماً داخل الحظيرة المفتوحة في مطار Verdant Meadows.",
+        "coordinates": [
+          1680,
+          2840
+        ],
+        "mapId": "san_andreas",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2250,
+          4680
+        ]
+      },
+      "properties": {
+        "id": "gtasa_backobeyond_ghostcar",
+        "title_ar": "Back O' Beyond Ghost Glendale & Mystery Cabin",
+        "title_en": "Back O' Beyond Ghost Glendale & Mystery Cabin",
+        "category": "mystery",
+        "district": "State of San Andreas",
+        "description_ar": "الموجود هنا: السيارة الشبحية المتهالكة التي تنحدر تلقائياً وسط الضباب في غابة Back O' Beyond.",
+        "access_ar": "كيف تحصله: سر على المسار الترابي قرب التجمع الحجري على شكل حدوة حصان ليلاً لمشاهدة السيارة بلا سائق.",
+        "coordinates": [
+          2250,
+          4680
+        ],
+        "mapId": "san_andreas",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1950,
+          1680
+        ]
+      },
+      "properties": {
+        "id": "gtasa_san_fierro_oyster",
+        "title_ar": "Garver Bridge Underwater Pearl Oyster Vault",
+        "title_en": "Garver Bridge Underwater Pearl Oyster Vault",
+        "category": "treasure",
+        "district": "State of San Andreas",
+        "description_ar": "الموجود هنا: محار اللؤلؤ تحت الجسر المعدني يمنحك نقوداً ومضاعفة نفس الغوص عند تجميع السلسلة.",
+        "access_ar": "كيف تحصله: اغطس أسفل الركيزة الوسطى لجسر San Fierro الأحمر لالتقاط المحارة المضيئة.",
+        "coordinates": [
+          1950,
+          1680
+        ],
+        "mapId": "san_andreas",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3150,
+          1950
+        ]
+      },
+      "properties": {
+        "id": "gtasa_sec_jetpack",
+        "title_ar": "النفاثة الطائرة السرية في المنطقة 69",
+        "title_en": "Area 69 Underground Jetpack",
+        "category": "rare_vehicle",
+        "district": "GTA: San Andreas · سان أندرياس",
+        "description_ar": "النفاثة الطائرة العسكرية في الطابق السفلي للقاعدة المحظورة في صحراء بون.",
+        "access_ar": "تسلل عبر فتحة التهوية في القاعدة العسكرية وانزل إلى المختبر السفلي.",
+        "coordinates": [
+          3150,
+          1950
+        ],
+        "mapId": "san_andreas",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1680,
+          2840
+        ]
+      },
+      "properties": {
+        "id": "gtasa_sec_hydra",
+        "title_ar": "المقاتلة النفاثة العمودية Hydra",
+        "title_en": "Hydra VTOL Fighter Jet Spawn",
+        "category": "rare_vehicle",
+        "district": "GTA: San Andreas · سان أندرياس",
+        "description_ar": "طائرة حربية نفاثة متوفرة مجاناً مع صواريخ حرارية في حظيرة الصحراء.",
+        "access_ar": "أكمل مهمة Vertical Bird لتظهر الطائرة بشكل دائم في حظيرة مطارك.",
+        "coordinates": [
+          1680,
+          2840
+        ],
+        "mapId": "san_andreas",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2250,
+          4680
+        ]
+      },
+      "properties": {
+        "id": "gtasa_sec_ghostcar",
+        "title_ar": "السيارة الشبحية في غابات Back O Beyond",
+        "title_en": "Back O’ Beyond Ghost Glendale Mystery",
+        "category": "mystery",
+        "district": "GTA: San Andreas · سان أندرياس",
+        "description_ar": "السيارة الشبحية الشهيرة التي تنحدر تلقائياً بلا سائق وسط الغابة الضبابية.",
+        "access_ar": "اقترب من التل على شكل حدوة حصان ليلاً لمراقبتها وهي تنحدر.",
+        "coordinates": [
+          2250,
+          4680
+        ],
+        "mapId": "san_andreas",
+        "verified": true
+      }
+    }
+  ]
+}

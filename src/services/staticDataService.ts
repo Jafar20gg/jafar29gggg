@@ -58,6 +58,11 @@ import {
   secretMarkerToCommunityMarker,
 } from './silentMapImporter';
 import { readMeshCache, writeMeshCache } from './storageMeshService';
+import {
+  getActiveDataProfile,
+  loadUnifiedNextMarkersSafely,
+  resolveProfileAssetCandidates,
+} from './dataProfileService';
 
 const LOCAL_CUSTOM_GAMES_KEY = 'multigame_local_custom_games_v1';
 const LOCAL_CUSTOM_MAPS_KEY = 'multigame_local_custom_maps_v1';
@@ -144,9 +149,11 @@ export async function fetchStaticGamesCatalog(): Promise<StaticGamesCatalogFile 
   if (typeof fetch !== 'function') {
     return readMeshCache<StaticGamesCatalogFile>('static_games_catalog');
   }
+  const activeProfile = getActiveDataProfile();
   const priorityUrls = Array.from(
     new Set([
-      BACKEND_CONFIG.staticCatalogPath,
+      ...resolveProfileAssetCandidates(BACKEND_CONFIG.staticCatalogPath, activeProfile),
+      './data/stable/games.json',
       './data/games.json',
     ]),
   );
@@ -191,35 +198,46 @@ export async function fetchStaticMapFile(
   signal?: AbortSignal,
 ): Promise<StaticMapFile | null> {
   if (typeof fetch !== 'function') return null;
-  try {
-    const path = getStaticMapJsonPath(gameId, mapId, dataFile);
-    const res = await fetch(resolveRelativeAssetUrl(path), { cache: 'no-cache', signal });
-    if (!res.ok) return null;
-    const json = (await res.json()) as Partial<StaticMapFile>;
-    if (!json || !Array.isArray(json.markers)) return null;
-    return {
-      schemaVersion: 1,
-      gameId: String(json.gameId || gameId),
-      mapId: String(json.mapId || mapId),
-      mapConfig: json.mapConfig as ExploreMapConfig,
-      markers: json.markers.map((m) => ({
-        ...m,
-        sourceScope: 'static' as const,
-      })),
-      ...(Array.isArray(json.routes)
-        ? {
-            routes: json.routes.map((r) => ({
-              ...r,
-              gameId: String(r.gameId || gameId),
-              mapId: String(r.mapId || mapId),
-              sourceScope: 'static' as const,
-            })),
-          }
-        : {}),
-    };
-  } catch {
-    return null;
+  const activeProfile = getActiveDataProfile();
+  const basePath = getStaticMapJsonPath(gameId, mapId, dataFile);
+  const candidatePaths = Array.from(
+    new Set([
+      ...resolveProfileAssetCandidates(basePath, activeProfile),
+      basePath,
+    ]),
+  );
+
+  for (const candidatePath of candidatePaths) {
+    try {
+      const res = await fetch(resolveRelativeAssetUrl(candidatePath), { cache: 'no-cache', signal });
+      if (!res.ok) continue;
+      const json = (await res.json()) as Partial<StaticMapFile>;
+      if (!json || !Array.isArray(json.markers)) continue;
+      return {
+        schemaVersion: 1,
+        gameId: String(json.gameId || gameId),
+        mapId: String(json.mapId || mapId),
+        mapConfig: json.mapConfig as ExploreMapConfig,
+        markers: json.markers.map((m) => ({
+          ...m,
+          sourceScope: 'static' as const,
+        })),
+        ...(Array.isArray(json.routes)
+          ? {
+              routes: json.routes.map((r) => ({
+                ...r,
+                gameId: String(r.gameId || gameId),
+                mapId: String(r.mapId || mapId),
+                sourceScope: 'static' as const,
+              })),
+            }
+          : {}),
+      };
+    } catch {
+      // try next Safe Fallback candidate silently
+    }
   }
+  return null;
 }
 
 export async function fetchMultiSourceMapFeeds(
@@ -253,6 +271,26 @@ export async function fetchMultiSourceMapFeeds(
   let primaryFailed = false;
   let primaryTripped = false;
   let emittedSwitch = false;
+
+  // If `next` profile is active, load unified `next/<gameId>/markers.geojson` with silent Safe Fallback to `stable`
+  if (getActiveDataProfile() === 'next' && gameId) {
+    try {
+      const nextResult = await loadUnifiedNextMarkersSafely(gameId, mapId);
+      if (nextResult.ok && nextResult.markers.length > 0) {
+        loadedFeedsCount += 1;
+        nextResult.markers.forEach((m) => {
+          if (!m || typeof m.id !== 'string' || typeof m.title !== 'string') return;
+          if (markerById.has(m.id)) return;
+          const coordKey = `${m.title.trim().toLowerCase()}|${Math.round(Number(m.x) || 0)}|${Math.round(Number(m.z) || 0)}`;
+          if (markerCoordKeySet.has(coordKey)) return;
+          markerById.set(m.id, m);
+          markerCoordKeySet.add(coordKey);
+        });
+      }
+    } catch {
+      // Safe Fallback to stable feeds below
+    }
+  }
 
   for (let i = 0; i < feedPaths.length; i += 1) {
     const feedPath = feedPaths[i];

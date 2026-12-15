@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "profile": "next",
+  "id": "arma_reforger",
+  "name_ar": "Arma Reforger",
+  "name_en": "Arma Reforger",
+  "mode": "tactical_fcs",
+  "defaultMapId": "everon",
+  "center": [
+    6400,
+    6400
+  ],
+  "zoom": {
+    "min": 0,
+    "default": 2,
+    "max": 8
+  },
+  "styles": [
+    {
+      "id": "everon",
+      "label_ar": "Everon",
+      "label_en": "Everon",
+      "tileUrl": "https://enfumap.com/tiles/everon/{z}/{x}/{y}.webp?v=1790937841",
+      "satUrl": "https://enfumap.com/tiles/everon/sat/{z}/{x}/{y}.webp?v=1791307910",
+      "drawnUrl": "https://enfumap.com/tiles/everon/drawn/{z}/{x}/{y}.webp?v=1792004898",
+      "worldSize": 12800
+    },
+    {
+      "id": "arland",
+      "label_ar": "Arland",
+      "label_en": "Arland",
+      "tileUrl": "https://enfumap.com/tiles/arland/{z}/{x}/{y}.webp?v=1790938027",
+      "satUrl": "https://enfumap.com/tiles/arland/sat/{z}/{x}/{y}.webp?v=1791308331",
+      "drawnUrl": "https://enfumap.com/tiles/arland/drawn/{z}/{x}/{y}.webp?v=1792025896",
+      "worldSize": 4096
+    },
+    {
+      "id": "kolguyev",
+      "label_ar": "Kolguyev",
+      "label_en": "Kolguyev",
+      "tileUrl": "https://enfumap.com/tiles/kolguyev/{z}/{x}/{y}.webp?v=1790938259",
+      "satUrl": "https://enfumap.com/tiles/kolguyev/sat/{z}/{x}/{y}.webp?v=1791309426",
+      "drawnUrl": "",
+      "worldSize": 12800
+    }
+  ],
+  "attribution": "© Bohemia Interactive a.s. | Enfumap",
+  "sourceType": "xyz_tiles",
+  "markersFile": "./data/next/arma_reforger/markers.geojson",
+  "hasDemElevation": false,
+  "verifiedSources": [
+    {
+      "name": "Enfumap CDN Tiles + Verified 35 POIs (src/data/maps.ts)",
+      "url": "https://enfumap.com/tiles/everon/{z}/{x}/{y}.webp?v=1790937841",
+      "extraUrls": [],
+      "license": "© Bohemia Interactive a.s. | Enfumap",
+      "format": "WebP XYZ Tiles",
+      "cors": true,
+      "httpStatus": 200,
+      "hasCoordinates": true,
+      "hasDemElevation": false,
+      "status": "verified",
+      "notesAr": "بلاطات WebP + 54 نقطة POI موثقة (35 Everon + 9 Arland + 10 Kolguyev). لا يتوفر خادم DEM عام مجاني."
+    }
+  ]
+}

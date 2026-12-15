@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "profile": "next",
+  "id": "gta6",
+  "name_ar": "جراند ثفت أوتو 6 · GTA 6",
+  "name_en": "GTA 6",
+  "mode": "community_explore",
+  "defaultMapId": "open_gta6",
+  "center": [
+    403.8,
+    496.1
+  ],
+  "zoom": {
+    "min": -1,
+    "default": 3.61,
+    "max": 7
+  },
+  "styles": [
+    {
+      "id": "normal",
+      "label_ar": "عادي",
+      "label_en": "Normal",
+      "styleUrl": "./data/gta6/style-day.json"
+    },
+    {
+      "id": "night",
+      "label_ar": "ليلي تكتيكي",
+      "label_en": "Tactical Night",
+      "styleUrl": "./data/gta6/style-night.json"
+    },
+    {
+      "id": "terrain",
+      "label_ar": "تضاريس",
+      "label_en": "Terrain",
+      "styleUrl": "./data/gta6/style-terrain.json"
+    },
+    {
+      "id": "satellite",
+      "label_ar": "قمر صناعي",
+      "label_en": "Satellite",
+      "styleUrl": "./data/gta6/style-satellite.json"
+    }
+  ],
+  "attribution": "Open GTA 6 Map · CC BY 4.0",
+  "sourceType": "maplibre_vector",
+  "markersFile": "./data/next/gta6/markers.geojson",
+  "hasDemElevation": false,
+  "verifiedSources": [
+    {
+      "name": "Open GTA 6 Map (fbritoferreira/gta6)",
+      "url": "https://fbritoferreira.github.io/gta6/data/locations.json",
+      "extraUrls": [
+        "https://fbritoferreira.github.io/gta6/data/places.json",
+        "https://fbritoferreira.github.io/gta6/data/districts.json"
+      ],
+      "license": "CC BY 4.0",
+      "format": "JSON + Polygon Rings",
+      "cors": true,
+      "httpStatus": 200,
+      "hasCoordinates": true,
+      "hasDemElevation": false,
+      "status": "verified",
+      "notesAr": "بيانات محلية ومستضافة موثقة (9,640+ نقطة، 2,634 مضلع مبنى فردي في surface.json). لا تتوفر بيانات DEM."
+    }
+  ]
+}

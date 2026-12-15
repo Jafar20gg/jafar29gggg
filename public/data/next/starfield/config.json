@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "profile": "next",
+  "id": "starfield",
+  "name_ar": "Starfield · ستارفيلد",
+  "name_en": "Starfield",
+  "mode": "community_explore",
+  "defaultMapId": "settled_systems",
+  "center": [
+    4000,
+    3000
+  ],
+  "zoom": {
+    "min": -3,
+    "default": 0,
+    "max": 3
+  },
+  "styles": [
+    {
+      "id": "primary",
+      "label_ar": "خريطة قطاع الأنظمة المأهولة",
+      "label_en": "Settled Systems Sector Map",
+      "imageUrl": "./assets/maps/starfield_systems.svg"
+    },
+    {
+      "id": "mirror_1",
+      "label_ar": "Layer Mirror B",
+      "label_en": "Layer Mirror B",
+      "imageUrl": "./assets/maps/starfield_systems_topo.svg"
+    },
+    {
+      "id": "mirror_2",
+      "label_ar": "Layer Mirror C",
+      "label_en": "Layer Mirror C",
+      "imageUrl": "./assets/maps/starfield_systems_night.svg"
+    },
+    {
+      "id": "mirror_3",
+      "label_ar": "Layer Mirror D",
+      "label_en": "Layer Mirror D",
+      "imageUrl": "./assets/maps/starfield_systems_grid.svg"
+    }
+  ],
+  "attribution": "Atlas Games Explorer · Verified Local & Open Sources",
+  "sourceType": "image_url",
+  "markersFile": "./data/next/starfield/markers.geojson",
+  "hasDemElevation": false,
+  "verifiedSources": []
+}

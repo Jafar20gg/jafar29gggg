@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "profile": "next",
+  "id": "assassins_creed",
+  "name_ar": "Assassin's Creed · الأسرار والمعابد",
+  "name_en": "Assassin's Creed Series",
+  "mode": "community_explore",
+  "defaultMapId": "world",
+  "center": [
+    4000,
+    3000
+  ],
+  "zoom": {
+    "min": -3,
+    "default": 0,
+    "max": 3
+  },
+  "styles": [
+    {
+      "id": "primary",
+      "label_ar": "معابد الإيسو والمقابر القديمة",
+      "label_en": "Isu Vaults & Ancient Tombs",
+      "imageUrl": "./assets/maps/ac_world.svg"
+    },
+    {
+      "id": "mirror_1",
+      "label_ar": "Layer Mirror B",
+      "label_en": "Layer Mirror B",
+      "imageUrl": "./assets/maps/ac_world_topo.svg"
+    },
+    {
+      "id": "mirror_2",
+      "label_ar": "Layer Mirror C",
+      "label_en": "Layer Mirror C",
+      "imageUrl": "./assets/maps/ac_world_night.svg"
+    },
+    {
+      "id": "mirror_3",
+      "label_ar": "Layer Mirror D",
+      "label_en": "Layer Mirror D",
+      "imageUrl": "./assets/maps/ac_world_grid.svg"
+    }
+  ],
+  "attribution": "Atlas Games Explorer · Verified Local & Open Sources",
+  "sourceType": "image_url",
+  "markersFile": "./data/next/assassins_creed/markers.geojson",
+  "hasDemElevation": false,
+  "verifiedSources": []
+}

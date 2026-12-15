@@ -1,0 +1,183 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "minecraft",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.481Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3900,
+          3600
+        ]
+      },
+      "properties": {
+        "id": "mc_ancient_city",
+        "title_ar": "Deep Dark Ancient City Center Chests",
+        "title_en": "Deep Dark Ancient City Center Chests",
+        "category": "treasure",
+        "district": "Overworld & Ancient Depths",
+        "description_ar": "الموجود هنا: كتب Swift Sneak III وأدوات مطورة بالدايموند وقطع الصدى داخل المدينة العميقة.",
+        "access_ar": "كيف تحصله: احفر لارتفاع Y=-51 تحت الجبال الثلجية، واحمل كتل الصوف وانحنِ دائماً قرب الحساسات السمعية لفتح الصناديق.",
+        "coordinates": [
+          3900,
+          3600
+        ],
+        "mapId": "overworld",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5180,
+          2450
+        ]
+      },
+      "properties": {
+        "id": "mc_trial_chambers",
+        "title_ar": "Trial Chambers Ominous Vault & Heavy Core",
+        "title_en": "Trial Chambers Ominous Vault & Heavy Core",
+        "category": "secret",
+        "district": "Overworld & Ancient Depths",
+        "description_ar": "الموجود هنا: نواة Heavy Core لصناعة مطرقة Mace الأسطورية وكتب Wind Burst النادرة.",
+        "access_ar": "كيف تحصله: اشترِ خريطة الغرف من القروي رسام الخرائط، اشرب Ominous Bottle ثم افتح Ominous Vaults بمفاتيح الاختبار.",
+        "coordinates": [
+          5180,
+          2450
+        ],
+        "mapId": "overworld",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2260,
+          1890
+        ]
+      },
+      "properties": {
+        "id": "mc_endship_elytra",
+        "title_ar": "End City Floating Ship & Elytra Wings",
+        "title_en": "End City Floating Ship & Elytra Wings",
+        "category": "rare_vehicle",
+        "district": "Overworld & Ancient Depths",
+        "description_ar": "الموجود هنا: أجنحة الطيران Elytra ورأس التنين وجرعات الشفاء في مقدمة السفينة الطائرة.",
+        "access_ar": "كيف تحصله: بعد هزيمة تنين النهاية اعبر بوابة End Gateway نحو End Cities وابحث عن السفينة الطائرة فوق البرج.",
+        "coordinates": [
+          2260,
+          1890
+        ],
+        "mapId": "overworld",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6210,
+          4120
+        ]
+      },
+      "properties": {
+        "id": "mc_stronghold_portal",
+        "title_ar": "Stronghold End Portal & Library Secret",
+        "title_en": "Stronghold End Portal & Library Secret",
+        "category": "mystery",
+        "district": "Overworld & Ancient Depths",
+        "description_ar": "الموجود هنا: بوابة عالم النهاية ومكتبتان تحتويان على أفضل كتب التطوير تحت الأرض.",
+        "access_ar": "كيف تحصله: ارمِ عيون الإندر Eyes of Ender على السطح وتابع تقاطع الزوايا واحفر مباشرة عند التوقف.",
+        "coordinates": [
+          6210,
+          4120
+        ],
+        "mapId": "overworld",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3900,
+          3600
+        ]
+      },
+      "properties": {
+        "id": "mc_sec_ancient_city",
+        "title_ar": "المدينة القديمة السرية وصناديق الـ Deep Dark",
+        "title_en": "Deep Dark Ancient City Center Chests",
+        "category": "treasure",
+        "district": "Minecraft · ماينكرافت",
+        "description_ar": "كنوز التسلل السريع وقطع الصدى داخل المدينة القديمة في أعماق الجبال.",
+        "access_ar": "احمل الصوف وانحنِ دائماً قرب الحساسات السمعية لفتح الصناديق دون إيقاظ الـ Warden.",
+        "coordinates": [
+          3900,
+          3600
+        ],
+        "mapId": "overworld",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5180,
+          2450
+        ]
+      },
+      "properties": {
+        "id": "mc_sec_trial_chambers",
+        "title_ar": "خزنة غرف التحدي ونواة المطرقة Heavy Core",
+        "title_en": "Trial Chambers Heavy Core Ominous Vault",
+        "category": "secret",
+        "district": "Minecraft · ماينكرافت",
+        "description_ar": "النواة الثقيلة النادرة لصناعة مطرقة Mace الأسطورية وكتب الريح.",
+        "access_ar": "اشرب زجاجة Ominous Bottle قبل التحدي وافتح الخزنات المظلمة بالمفتاح.",
+        "coordinates": [
+          5180,
+          2450
+        ],
+        "mapId": "overworld",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2260,
+          1890
+        ]
+      },
+      "properties": {
+        "id": "mc_sec_elytra",
+        "title_ar": "أجنحة الطيران Elytra في سفينة عالم النهاية",
+        "title_en": "End City Floating Ship & Elytra Wings",
+        "category": "rare_vehicle",
+        "district": "Minecraft · ماينكرافت",
+        "description_ar": "أجنحة الطيران الحصرية ورأس التنين داخل السفينة الطائرة في عالم النهاية.",
+        "access_ar": "ادخل بوابة End Gateway بعد التنين وابحث عن السفينة الطائرة لالتقاط الأجنحة.",
+        "coordinates": [
+          2260,
+          1890
+        ],
+        "mapId": "overworld",
+        "verified": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "rust",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.481Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6850,
+          1920
+        ]
+      },
+      "properties": {
+        "id": "rust_large_oilrig",
+        "title_ar": "Large Oil Rig Red Keycard & Locked Crate",
+        "title_en": "Large Oil Rig Red Keycard & Locked Crate",
+        "category": "container_poi",
+        "district": "Procedural Island & Monuments",
+        "description_ar": "الموجود هنا: أعلى غنائم الأسلحة المتفجرة (AK, C4, L96) في غرفة البطاقة الحمراء على قمة منصة النفط.",
+        "access_ar": "كيف تحصله: أحضر بطاقات Green + Blue + Red وFuse مع قارب أو هليكوبتر، شغّل القرص ثم صد هجوم الحرس المدرع.",
+        "coordinates": [
+          6850,
+          1920
+        ],
+        "mapId": "island",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1480,
+          4850
+        ]
+      },
+      "properties": {
+        "id": "rust_underwater_sub",
+        "title_ar": "Underwater Labs & Duo Submarine Moonpool",
+        "title_en": "Underwater Labs & Duo Submarine Moonpool",
+        "category": "rare_vehicle",
+        "district": "Procedural Island & Monuments",
+        "description_ar": "الموجود هنا: غواصة ثنائية مسلحة بالطوربيد وباب دخول صامت للمختبرات البحرية السرية.",
+        "access_ar": "كيف تحصله: اشترِ الغواصة من Fishing Village ثم غُص عند علامة المرسى المائي في قاع البحر للدخول دون مقاومة سطحية.",
+        "coordinates": [
+          1480,
+          4850
+        ],
+        "mapId": "island",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3850,
+          3120
+        ]
+      },
+      "properties": {
+        "id": "rust_military_tunnels",
+        "title_ar": "Military Tunnels Elite Crate Bunker",
+        "title_en": "Military Tunnels Elite Crate Bunker",
+        "category": "secret",
+        "district": "Procedural Island & Monuments",
+        "description_ar": "الموجود هنا: 4 صناديق Elite عسكرية وبطاقة حمراء مخفية داخل نفق القطار المحصن.",
+        "access_ar": "كيف تحصله: ادخل ببدلة إشعاع Hazmat + ضمادات وافتح غرف البطاقات Green -> Blue داخل النفق.",
+        "coordinates": [
+          3850,
+          3120
+        ],
+        "mapId": "island",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4920,
+          4380
+        ]
+      },
+      "properties": {
+        "id": "rust_launch_bradley",
+        "title_ar": "Launch Site Bradley APC & Red Card Roof",
+        "title_en": "Launch Site Bradley APC & Red Card Roof",
+        "category": "mystery",
+        "district": "Procedural Island & Monuments",
+        "description_ar": "الموجود هنا: غنائم مدرعة Bradley وغرف السطح أعلى برج الصاروخ العملاق.",
+        "access_ar": "كيف تحصله: دمر مدرعة Bradley بـ 7 قنابل HV Rockets أو اصعد الصاروخ بـ 2 Fuse وبطاقة خضراء + حمراء.",
+        "coordinates": [
+          4920,
+          4380
+        ],
+        "mapId": "island",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6850,
+          1920
+        ]
+      },
+      "properties": {
+        "id": "rust_sec_oilrig",
+        "title_ar": "خزنة منصة النفط الكبرى (البطاقة الحمراء)",
+        "title_en": "Large Oil Rig Red Keycard Vault",
+        "category": "container_poi",
+        "district": "Rust · جزيرة البقاء",
+        "description_ar": "غرفة الصندوق المشفر على منصة النفط الكبرى وتمنح أعلى غنائم الأسلحة.",
+        "access_ar": "احمل البطاقات الخضراء والزرقاء والحمراء والفيوز ثم اهزم الحرس بعد بدء فك التشفير.",
+        "coordinates": [
+          6850,
+          1920
+        ],
+        "mapId": "island",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1480,
+          4850
+        ]
+      },
+      "properties": {
+        "id": "rust_sec_sub",
+        "title_ar": "الغواصة المسلحة والمختبرات تحت الماء",
+        "title_en": "Duo Submarine & Underwater Labs Moonpool",
+        "category": "rare_vehicle",
+        "district": "Rust · جزيرة البقاء",
+        "description_ar": "غواصة ثنائية مسلحة بالطوربيد لدخول المختبرات البحرية السرية بهدوء.",
+        "access_ar": "اشترِ الغواصة من قرية الصيادين وغُص إلى بوابة المختبر البحري.",
+        "coordinates": [
+          1480,
+          4850
+        ],
+        "mapId": "island",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3850,
+          3120
+        ]
+      },
+      "properties": {
+        "id": "rust_sec_miltun",
+        "title_ar": "نفق الجيش وصناديق الـ Elite السرية",
+        "title_en": "Military Tunnels Elite Crate Bunker",
+        "category": "secret",
+        "district": "Rust · جزيرة البقاء",
+        "description_ar": "أربع صناديق نادرة وبطاقة حمراء مخفية داخل نفق القطار المحصن.",
+        "access_ar": "جهز بدلة Hazmat وإبر علاج ثم افتح غرف البطاقة الخضراء فالزرقاء.",
+        "coordinates": [
+          3850,
+          3120
+        ],
+        "mapId": "island",
+        "verified": true
+      }
+    }
+  ]
+}

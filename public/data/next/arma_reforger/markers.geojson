@@ -1,0 +1,1358 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "arma_reforger",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.469Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4775.64,
+          7086.95
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_montignac",
+        "title_ar": "مونتينياك",
+        "title_en": "Montignac",
+        "category": "capital",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (capital)",
+        "access_ar": "الإحداثيات التكتيكية: (4776, 7087)",
+        "coordinates": [
+          4775.64,
+          7086.95
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4500.87,
+          10776.05
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_st_phillipe",
+        "title_ar": "سان فيليب",
+        "title_en": "St Phillipe",
+        "category": "capital",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (capital)",
+        "access_ar": "الإحداثيات التكتيكية: (4501, 10776)",
+        "coordinates": [
+          4500.87,
+          10776.05
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          9689.43,
+          1558.17
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_st_pierre",
+        "title_ar": "سان بيير",
+        "title_en": "St Pierre",
+        "category": "town",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (town)",
+        "access_ar": "الإحداثيات التكتيكية: (9689, 1558)",
+        "coordinates": [
+          9689.43,
+          1558.17
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5137.25,
+          4009.94
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_morton",
+        "title_ar": "مورتون",
+        "title_en": "Morton",
+        "category": "town",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (town)",
+        "access_ar": "الإحداثيات التكتيكية: (5137, 4010)",
+        "coordinates": [
+          5137.25,
+          4009.94
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4517.52,
+          9467.67
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_meaux",
+        "title_ar": "مو",
+        "title_en": "Meaux",
+        "category": "town",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (town)",
+        "access_ar": "الإحداثيات التكتيكية: (4518, 9468)",
+        "coordinates": [
+          4517.52,
+          9467.67
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5488.17,
+          6083.41
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_provins",
+        "title_ar": "بروفان",
+        "title_en": "Provins",
+        "category": "town",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (town)",
+        "access_ar": "الإحداثيات التكتيكية: (5488, 6083)",
+        "coordinates": [
+          5488.17,
+          6083.41
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2847.01,
+          6339.85
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_villeneuve",
+        "title_ar": "فيلنوف",
+        "title_en": "Villeneuve",
+        "category": "town",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (town)",
+        "access_ar": "الإحداثيات التكتيكية: (2847, 6340)",
+        "coordinates": [
+          2847.01,
+          6339.85
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5760.57,
+          7061.82
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_entre_deux",
+        "title_ar": "أنتر دو",
+        "title_en": "Entre Deux",
+        "category": "town",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (town)",
+        "access_ar": "الإحداثيات التكتيكية: (5761, 7062)",
+        "coordinates": [
+          5760.57,
+          7061.82
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4893.46,
+          11800.71
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_airport",
+        "title_ar": "المطار",
+        "title_en": "Airport",
+        "category": "military",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (military)",
+        "access_ar": "الإحداثيات التكتيكية: (4893, 11801)",
+        "coordinates": [
+          4893.46,
+          11800.71
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          7444.07,
+          6697.6
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_coastal_base_chotain",
+        "title_ar": "قاعدة شوتان الساحلية",
+        "title_en": "Coastal Base Chotain",
+        "category": "military",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (military)",
+        "access_ar": "الإحداثيات التكتيكية: (7444, 6698)",
+        "coordinates": [
+          7444.07,
+          6697.6
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          7476.74,
+          4301.88
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_military_base_levie",
+        "title_ar": "قاعدة ليفي العسكرية",
+        "title_en": "Military Base Levie",
+        "category": "military",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (military)",
+        "access_ar": "الإحداثيات التكتيكية: (7477, 4302)",
+        "coordinates": [
+          7476.74,
+          4301.88
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3904.7,
+          8450.04
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_military_hospital",
+        "title_ar": "المستشفى العسكري",
+        "title_en": "Military Hospital",
+        "category": "military",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (military)",
+        "access_ar": "الإحداثيات التكتيكية: (3905, 8450)",
+        "coordinates": [
+          3904.7,
+          8450.04
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1062.89,
+          6047.85
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_coastal_base_lamentin",
+        "title_ar": "قاعدة لامنتان الساحلية",
+        "title_en": "Coastal Base Lamentin",
+        "category": "military",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (military)",
+        "access_ar": "الإحداثيات التكتيكية: (1063, 6048)",
+        "coordinates": [
+          1062.89,
+          6047.85
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4956.8,
+          3875.63
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_coastal_base_morton",
+        "title_ar": "قاعدة مورتون الساحلية",
+        "title_en": "Coastal Base Morton",
+        "category": "military",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (military)",
+        "access_ar": "الإحداثيات التكتيكية: (4957, 3876)",
+        "coordinates": [
+          4956.8,
+          3875.63
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4948.84,
+          9075.68
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_tyrone",
+        "title_ar": "تايرون",
+        "title_en": "Tyrone",
+        "category": "village",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (village)",
+        "access_ar": "الإحداثيات التكتيكية: (4949, 9076)",
+        "coordinates": [
+          4948.84,
+          9075.68
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4128.28,
+          7792.36
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_gravette",
+        "title_ar": "غرافيت",
+        "title_en": "Gravette",
+        "category": "village",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (village)",
+        "access_ar": "الإحداثيات التكتيكية: (4128, 7792)",
+        "coordinates": [
+          4128.28,
+          7792.36
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5256.37,
+          5341.26
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_figari",
+        "title_ar": "فيغاري",
+        "title_en": "Figari",
+        "category": "village",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (village)",
+        "access_ar": "الإحداثيات التكتيكية: (5256, 5341)",
+        "coordinates": [
+          5256.37,
+          5341.26
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          7087.74,
+          6011.9
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_chotain",
+        "title_ar": "شوتان",
+        "title_en": "Chotain",
+        "category": "village",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (village)",
+        "access_ar": "الإحداثيات التكتيكية: (7088, 6012)",
+        "coordinates": [
+          7087.74,
+          6011.9
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          7456.59,
+          4737.09
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_levie",
+        "title_ar": "ليفي",
+        "title_en": "Levie",
+        "category": "town",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (town)",
+        "access_ar": "الإحداثيات التكتيكية: (7457, 4737)",
+        "coordinates": [
+          7456.59,
+          4737.09
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          7188.38,
+          2312.38
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_regina",
+        "title_ar": "ريجينا",
+        "title_en": "Regina",
+        "category": "village",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (village)",
+        "access_ar": "الإحداثيات التكتيكية: (7188, 2312)",
+        "coordinates": [
+          7188.38,
+          2312.38
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6594.16,
+          3116.68
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_camurac",
+        "title_ar": "كاموراك",
+        "title_en": "Camurac",
+        "category": "village",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (village)",
+        "access_ar": "الإحداثيات التكتيكية: (6594, 3117)",
+        "coordinates": [
+          6594.16,
+          3116.68
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          8826.12,
+          2746.12
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_durras",
+        "title_ar": "دوراس",
+        "title_en": "Durras",
+        "category": "village",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (village)",
+        "access_ar": "الإحداثيات التكتيكية: (8826, 2746)",
+        "coordinates": [
+          8826.12,
+          2746.12
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1281.06,
+          5946.84
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_lamentin",
+        "title_ar": "لامنتان",
+        "title_en": "Lamentin",
+        "category": "town",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (town)",
+        "access_ar": "الإحداثيات التكتيكية: (1281, 5947)",
+        "coordinates": [
+          1281.06,
+          5946.84
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5826.64,
+          9786.74
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_power_plant",
+        "title_ar": "محطة الطاقة",
+        "title_en": "Power Plant",
+        "category": "landmark",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (landmark)",
+        "access_ar": "الإحداثيات التكتيكية: (5827, 9787)",
+        "coordinates": [
+          5826.64,
+          9786.74
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6843.83,
+          8191.22
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_andres_beacon",
+        "title_ar": "منارة أندريس",
+        "title_en": "Andres Beacon",
+        "category": "hill",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (hill)",
+        "access_ar": "الإحداثيات التكتيكية: (6844, 8191)",
+        "coordinates": [
+          6843.83,
+          8191.22
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6455.53,
+          6487.4
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_chotain_industrial",
+        "title_ar": "منطقة شوتان الصناعية",
+        "title_en": "Chotain Industrial",
+        "category": "landmark",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (landmark)",
+        "access_ar": "الإحداثيات التكتيكية: (6456, 6487)",
+        "coordinates": [
+          6455.53,
+          6487.4
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          8786.97,
+          3913.08
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_quarry",
+        "title_ar": "المحجر",
+        "title_en": "Quarry",
+        "category": "landmark",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (landmark)",
+        "access_ar": "الإحداثيات التكتيكية: (8787, 3913)",
+        "coordinates": [
+          8786.97,
+          3913.08
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3114.36,
+          5221.5
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_sawmill",
+        "title_ar": "المنشرة",
+        "title_en": "Sawmill",
+        "category": "landmark",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (landmark)",
+        "access_ar": "الإحداثيات التكتيكية: (3114, 5222)",
+        "coordinates": [
+          3114.36,
+          5221.5
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6359.38,
+          9668.68
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_kermovan",
+        "title_ar": "كيرموفان",
+        "title_en": "Kermovan",
+        "category": "village",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (village)",
+        "access_ar": "الإحداثيات التكتيكية: (6359, 9669)",
+        "coordinates": [
+          6359.38,
+          9668.68
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5009.54,
+          9964.42
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_farm",
+        "title_ar": "المزرعة",
+        "title_en": "Farm",
+        "category": "landmark",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (landmark)",
+        "access_ar": "الإحداثيات التكتيكية: (5010, 9964)",
+        "coordinates": [
+          5009.54,
+          9964.42
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4844.91,
+          8089
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_gorey",
+        "title_ar": "غوري",
+        "title_en": "Gorey",
+        "category": "village",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (village)",
+        "access_ar": "الإحداثيات التكتيكية: (4845, 8089)",
+        "coordinates": [
+          4844.91,
+          8089
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6918,
+          4450
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_hillside",
+        "title_ar": "سفح التل",
+        "title_en": "Hillside",
+        "category": "hill",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (hill)",
+        "access_ar": "الإحداثيات التكتيكية: (6918, 4450)",
+        "coordinates": [
+          6918,
+          4450
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3293.23,
+          4488.74
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_old_wood",
+        "title_ar": "الغابة القديمة",
+        "title_en": "Old Wood",
+        "category": "landmark",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (landmark)",
+        "access_ar": "الإحداثيات التكتيكية: (3293, 4489)",
+        "coordinates": [
+          3293.23,
+          4488.74
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4517.59,
+          4967.06
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_morton_valley",
+        "title_ar": "وادي مورتون",
+        "title_en": "Morton Valley",
+        "category": "landmark",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (landmark)",
+        "access_ar": "الإحداثيات التكتيكية: (4518, 4967)",
+        "coordinates": [
+          4517.59,
+          4967.06
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          7429.29,
+          5318.84
+        ]
+      },
+      "properties": {
+        "id": "arma_everon_laruns",
+        "title_ar": "لارون",
+        "title_en": "Laruns",
+        "category": "village",
+        "district": "Everon",
+        "description_ar": "موقع موثق في خريطة Everon (village)",
+        "access_ar": "الإحداثيات التكتيكية: (7429, 5319)",
+        "coordinates": [
+          7429.29,
+          5318.84
+        ],
+        "mapId": "everon",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2776,
+          1623
+        ]
+      },
+      "properties": {
+        "id": "arma_arland_arleville",
+        "title_ar": "أرليفيل",
+        "title_en": "Arleville",
+        "category": "capital",
+        "district": "Arland",
+        "description_ar": "موقع موثق في خريطة Arland (capital)",
+        "access_ar": "الإحداثيات التكتيكية: (2776, 1623)",
+        "coordinates": [
+          2776,
+          1623
+        ],
+        "mapId": "arland",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3166,
+          2800
+        ]
+      },
+      "properties": {
+        "id": "arma_arland_beauregard",
+        "title_ar": "بورغارد",
+        "title_en": "Beauregard",
+        "category": "town",
+        "district": "Arland",
+        "description_ar": "موقع موثق في خريطة Arland (town)",
+        "access_ar": "الإحداثيات التكتيكية: (3166, 2800)",
+        "coordinates": [
+          3166,
+          2800
+        ],
+        "mapId": "arland",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1650,
+          2450
+        ]
+      },
+      "properties": {
+        "id": "arma_arland_airfield",
+        "title_ar": "المطار العسكري",
+        "title_en": "Airfield",
+        "category": "military",
+        "district": "Arland",
+        "description_ar": "موقع موثق في خريطة Arland (military)",
+        "access_ar": "الإحداثيات التكتيكية: (1650, 2450)",
+        "coordinates": [
+          1650,
+          2450
+        ],
+        "mapId": "arland",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2900,
+          1400
+        ]
+      },
+      "properties": {
+        "id": "arma_arland_port_arleville",
+        "title_ar": "ميناء أرليفيل",
+        "title_en": "Port Arleville",
+        "category": "military",
+        "district": "Arland",
+        "description_ar": "موقع موثق في خريطة Arland (military)",
+        "access_ar": "الإحداثيات التكتيكية: (2900, 1400)",
+        "coordinates": [
+          2900,
+          1400
+        ],
+        "mapId": "arland",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2350,
+          3200
+        ]
+      },
+      "properties": {
+        "id": "arma_arland_radar_station",
+        "title_ar": "محطة الرادار",
+        "title_en": "Radar Station",
+        "category": "hill",
+        "district": "Arland",
+        "description_ar": "موقع موثق في خريطة Arland (hill)",
+        "access_ar": "الإحداثيات التكتيكية: (2350, 3200)",
+        "coordinates": [
+          2350,
+          3200
+        ],
+        "mapId": "arland",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1950,
+          1200
+        ]
+      },
+      "properties": {
+        "id": "arma_arland_camp_mort",
+        "title_ar": "معسكر مورت",
+        "title_en": "Camp Mort",
+        "category": "military",
+        "district": "Arland",
+        "description_ar": "موقع موثق في خريطة Arland (military)",
+        "access_ar": "الإحداثيات التكتيكية: (1950, 1200)",
+        "coordinates": [
+          1950,
+          1200
+        ],
+        "mapId": "arland",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1250,
+          1850
+        ]
+      },
+      "properties": {
+        "id": "arma_arland_old_quarry",
+        "title_ar": "المحجر القديم",
+        "title_en": "Old Quarry",
+        "category": "landmark",
+        "district": "Arland",
+        "description_ar": "موقع موثق في خريطة Arland (landmark)",
+        "access_ar": "الإحداثيات التكتيكية: (1250, 1850)",
+        "coordinates": [
+          1250,
+          1850
+        ],
+        "mapId": "arland",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3400,
+          2200
+        ]
+      },
+      "properties": {
+        "id": "arma_arland_hill_142",
+        "title_ar": "تل ١٤٢",
+        "title_en": "Hill 142",
+        "category": "hill",
+        "district": "Arland",
+        "description_ar": "موقع موثق في خريطة Arland (hill)",
+        "access_ar": "الإحداثيات التكتيكية: (3400, 2200)",
+        "coordinates": [
+          3400,
+          2200
+        ],
+        "mapId": "arland",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1050,
+          1550
+        ]
+      },
+      "properties": {
+        "id": "arma_arland_fisherman_bay",
+        "title_ar": "خليج الصيادين",
+        "title_en": "Fisherman Bay",
+        "category": "bay",
+        "district": "Arland",
+        "description_ar": "موقع موثق في خريطة Arland (bay)",
+        "access_ar": "الإحداثيات التكتيكية: (1050, 1550)",
+        "coordinates": [
+          1050,
+          1550
+        ],
+        "mapId": "arland",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5120,
+          4850
+        ]
+      },
+      "properties": {
+        "id": "arma_kolguyev_dolina",
+        "title_ar": "دولينا",
+        "title_en": "Dolina",
+        "category": "capital",
+        "district": "Kolguyev",
+        "description_ar": "موقع موثق في خريطة Kolguyev (capital)",
+        "access_ar": "الإحداثيات التكتيكية: (5120, 4850)",
+        "coordinates": [
+          5120,
+          4850
+        ],
+        "mapId": "kolguyev",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6200,
+          5600
+        ]
+      },
+      "properties": {
+        "id": "arma_kolguyev_lipany",
+        "title_ar": "ليباني",
+        "title_en": "Lipany",
+        "category": "town",
+        "district": "Kolguyev",
+        "description_ar": "موقع موثق في خريطة Kolguyev (town)",
+        "access_ar": "الإحداثيات التكتيكية: (6200, 5600)",
+        "coordinates": [
+          6200,
+          5600
+        ],
+        "mapId": "kolguyev",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4400,
+          8200
+        ]
+      },
+      "properties": {
+        "id": "arma_kolguyev_airbase",
+        "title_ar": "القاعدة الجوية",
+        "title_en": "Airbase",
+        "category": "military",
+        "district": "Kolguyev",
+        "description_ar": "موقع موثق في خريطة Kolguyev (military)",
+        "access_ar": "الإحداثيات التكتيكية: (4400, 8200)",
+        "coordinates": [
+          4400,
+          8200
+        ],
+        "mapId": "kolguyev",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          7800,
+          9100
+        ]
+      },
+      "properties": {
+        "id": "arma_kolguyev_northern_port",
+        "title_ar": "الميناء الشمالي",
+        "title_en": "Northern Port",
+        "category": "military",
+        "district": "Kolguyev",
+        "description_ar": "موقع موثق في خريطة Kolguyev (military)",
+        "access_ar": "الإحداثيات التكتيكية: (7800, 9100)",
+        "coordinates": [
+          7800,
+          9100
+        ],
+        "mapId": "kolguyev",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5600,
+          6700
+        ]
+      },
+      "properties": {
+        "id": "arma_kolguyev_command_bunker",
+        "title_ar": "ملجأ القيادة",
+        "title_en": "Command Bunker",
+        "category": "military",
+        "district": "Kolguyev",
+        "description_ar": "موقع موثق في خريطة Kolguyev (military)",
+        "access_ar": "الإحداثيات التكتيكية: (5600, 6700)",
+        "coordinates": [
+          5600,
+          6700
+        ],
+        "mapId": "kolguyev",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6800,
+          7400
+        ]
+      },
+      "properties": {
+        "id": "arma_kolguyev_granite_peak",
+        "title_ar": "قمة الغرانيت",
+        "title_en": "Granite Peak",
+        "category": "hill",
+        "district": "Kolguyev",
+        "description_ar": "موقع موثق في خريطة Kolguyev (hill)",
+        "access_ar": "الإحداثيات التكتيكية: (6800, 7400)",
+        "coordinates": [
+          6800,
+          7400
+        ],
+        "mapId": "kolguyev",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3900,
+          4200
+        ]
+      },
+      "properties": {
+        "id": "arma_kolguyev_geothermal_springs",
+        "title_ar": "الينابيع الحارة",
+        "title_en": "Geothermal Springs",
+        "category": "landmark",
+        "district": "Kolguyev",
+        "description_ar": "موقع موثق في خريطة Kolguyev (landmark)",
+        "access_ar": "الإحداثيات التكتيكية: (3900, 4200)",
+        "coordinates": [
+          3900,
+          4200
+        ],
+        "mapId": "kolguyev",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          8900,
+          4300
+        ]
+      },
+      "properties": {
+        "id": "arma_kolguyev_coastal_battery",
+        "title_ar": "المدفعية الساحلية",
+        "title_en": "Coastal Battery",
+        "category": "military",
+        "district": "Kolguyev",
+        "description_ar": "موقع موثق في خريطة Kolguyev (military)",
+        "access_ar": "الإحداثيات التكتيكية: (8900, 4300)",
+        "coordinates": [
+          8900,
+          4300
+        ],
+        "mapId": "kolguyev",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3200,
+          6100
+        ]
+      },
+      "properties": {
+        "id": "arma_kolguyev_old_mine",
+        "title_ar": "المنجم القديم",
+        "title_en": "Old Mine",
+        "category": "landmark",
+        "district": "Kolguyev",
+        "description_ar": "موقع موثق في خريطة Kolguyev (landmark)",
+        "access_ar": "الإحداثيات التكتيكية: (3200, 6100)",
+        "coordinates": [
+          3200,
+          6100
+        ],
+        "mapId": "kolguyev",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5200,
+          2400
+        ]
+      },
+      "properties": {
+        "id": "arma_kolguyev_south_watchtower",
+        "title_ar": "برج المراقبة الجنوبي",
+        "title_en": "South Watchtower",
+        "category": "military",
+        "district": "Kolguyev",
+        "description_ar": "موقع موثق في خريطة Kolguyev (military)",
+        "access_ar": "الإحداثيات التكتيكية: (5200, 2400)",
+        "coordinates": [
+          5200,
+          2400
+        ],
+        "mapId": "kolguyev",
+        "verified": true
+      }
+    }
+  ]
+}

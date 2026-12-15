@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "profile": "next",
+  "id": "dayz",
+  "name_ar": "DayZ · تشيرناروس وليفونيا",
+  "name_en": "DayZ Standalone",
+  "mode": "community_explore",
+  "defaultMapId": "chernarus",
+  "center": [
+    4000,
+    3000
+  ],
+  "zoom": {
+    "min": -3,
+    "default": 0,
+    "max": 3
+  },
+  "styles": [
+    {
+      "id": "primary",
+      "label_ar": "تشيرناروس وليفونيا",
+      "label_en": "Chernarus & Livonia",
+      "imageUrl": "./assets/maps/dayz_chernarus.svg"
+    },
+    {
+      "id": "mirror_1",
+      "label_ar": "Layer Mirror B",
+      "label_en": "Layer Mirror B",
+      "imageUrl": "./assets/maps/dayz_chernarus_topo.svg"
+    },
+    {
+      "id": "mirror_2",
+      "label_ar": "Layer Mirror C",
+      "label_en": "Layer Mirror C",
+      "imageUrl": "./assets/maps/dayz_chernarus_night.svg"
+    },
+    {
+      "id": "mirror_3",
+      "label_ar": "Layer Mirror D",
+      "label_en": "Layer Mirror D",
+      "imageUrl": "./assets/maps/dayz_chernarus_grid.svg"
+    }
+  ],
+  "attribution": "Atlas Games Explorer · Verified Local & Open Sources",
+  "sourceType": "image_url",
+  "markersFile": "./data/next/dayz/markers.geojson",
+  "hasDemElevation": false,
+  "verifiedSources": [
+    {
+      "name": "iZurvive SDK (iv-mexx/izurvive-sdk)",
+      "url": "https://api.github.com/repos/iv-mexx/izurvive-sdk/contents",
+      "extraUrls": [],
+      "license": "MIT",
+      "format": "SDK Specification",
+      "cors": true,
+      "httpStatus": 200,
+      "hasCoordinates": false,
+      "hasDemElevation": false,
+      "status": "sdk_only",
+      "notesAr": "مكتبة تحويل إحداثيات فقط ولا توفر ملف GeoJSON/DEM جاهزاً للتحميل المباشر."
+    }
+  ]
+}

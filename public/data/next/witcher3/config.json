@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "profile": "next",
+  "id": "witcher3",
+  "name_ar": "ذا ويتشر 3: وايلد هانت",
+  "name_en": "The Witcher 3: Wild Hunt",
+  "mode": "community_explore",
+  "defaultMapId": "continent",
+  "center": [
+    4000,
+    3000
+  ],
+  "zoom": {
+    "min": -3,
+    "default": 0,
+    "max": 3
+  },
+  "styles": [
+    {
+      "id": "primary",
+      "label_ar": "فيلين ونوفيغراد وتوسان",
+      "label_en": "Velen, Novigrad & Toussaint",
+      "imageUrl": "./assets/maps/witcher3_continent.svg"
+    },
+    {
+      "id": "mirror_1",
+      "label_ar": "Layer Mirror B",
+      "label_en": "Layer Mirror B",
+      "imageUrl": "./assets/maps/witcher3_continent_topo.svg"
+    },
+    {
+      "id": "mirror_2",
+      "label_ar": "Layer Mirror C",
+      "label_en": "Layer Mirror C",
+      "imageUrl": "./assets/maps/witcher3_continent_night.svg"
+    },
+    {
+      "id": "mirror_3",
+      "label_ar": "Layer Mirror D",
+      "label_en": "Layer Mirror D",
+      "imageUrl": "./assets/maps/witcher3_continent_grid.svg"
+    }
+  ],
+  "attribution": "Atlas Games Explorer · Verified Local & Open Sources",
+  "sourceType": "image_url",
+  "markersFile": "./data/next/witcher3/markers.geojson",
+  "hasDemElevation": false,
+  "verifiedSources": [
+    {
+      "name": "The Witcher 3 Interactive Map (witcher3map/witcher3map)",
+      "url": "https://raw.githubusercontent.com/witcher3map/witcher3map/master/assets/scripts/custom/mapdata-white_orchard.js",
+      "extraUrls": [
+        "https://raw.githubusercontent.com/witcher3map/witcher3map/master/assets/scripts/custom/mapdata-velen.js",
+        "https://raw.githubusercontent.com/witcher3map/witcher3map/master/assets/scripts/custom/mapdata-skellige.js",
+        "https://raw.githubusercontent.com/witcher3map/witcher3map/master/assets/scripts/custom/mapdata-toussaint.js"
+      ],
+      "license": "MIT",
+      "format": "JS Coordinate Modules",
+      "cors": true,
+      "httpStatus": 200,
+      "hasCoordinates": true,
+      "hasDemElevation": false,
+      "status": "verified_needs_transform",
+      "notesAr": "بيانات إحداثيات حقيقية بصيغة JS (تُحوّل لـ GeoJSON في المرحلة الثانية). لا يوجد خادم DEM مباشر."
+    }
+  ]
+}

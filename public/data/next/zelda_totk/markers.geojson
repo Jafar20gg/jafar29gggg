@@ -1,0 +1,183 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "zelda_totk",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.480Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3820,
+          4650
+        ]
+      },
+      "properties": {
+        "id": "totk_autobuild_mine",
+        "title_ar": "Great Abandoned Central Mine Autobuild Power",
+        "title_en": "Great Abandoned Central Mine Autobuild Power",
+        "category": "secret",
+        "district": "Hyrule, Sky & Depths",
+        "description_ar": "الموجود هنا: قدرة البناء التلقائي (Autobuild) السرية لبناء المركبات والآلات فوراً داخل عالم الأعماق.",
+        "access_ar": "كيف تحصله: اهبط عبر صدع Great Plateau North Chasm واتبع التماثيل الصامتة جنوباً حتى تفعيل Steward Construct.",
+        "coordinates": [
+          3820,
+          4650
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4560,
+          6480
+        ]
+      },
+      "properties": {
+        "id": "totk_giant_stallion",
+        "title_ar": "Malanya Spring Giant White Stallion",
+        "title_en": "Malanya Spring Giant White Stallion",
+        "category": "rare_vehicle",
+        "district": "Hyrule, Sky & Depths",
+        "description_ar": "الموجود هنا: الحصان الأبيض العملاق بأقصى طاقة تحمل وسرعة، متمركز في الوادي الجنوبي قرب Horse God Bridge.",
+        "access_ar": "كيف تحصله: ارتدِ عتاد التخفي (Stealth Set) واقترب من الخلف مع تفعيل طعام يعيد الطاقة (Stamina Elixir) لترويضه.",
+        "coordinates": [
+          4560,
+          6480
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3980,
+          2840
+        ]
+      },
+      "properties": {
+        "id": "totk_hyrule_castle_bow",
+        "title_ar": "Hyrule Castle Dusk Bow & Champion's Leathers",
+        "title_en": "Hyrule Castle Dusk Bow & Champion's Leathers",
+        "category": "treasure",
+        "district": "Hyrule, Sky & Depths",
+        "description_ar": "الموجود هنا: القوس الأسطوري Dusk Bow في أعلى البرج الرئيسي ودرع البطل داخل قاعة العرش.",
+        "access_ar": "كيف تحصله: طِر عبر برج Lookout Landing Skyview نحو أعلى قمة في قصر Hyrule لالتقاط القوس ثم أشعل المشعلين بقاعة العرش.",
+        "coordinates": [
+          3980,
+          2840
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5720,
+          4120
+        ]
+      },
+      "properties": {
+        "id": "totk_hoverbike_blueprint",
+        "title_ar": "Yiga Schematic Wing & Hovercraft Depot",
+        "title_en": "Yiga Schematic Wing & Hovercraft Depot",
+        "category": "mystery",
+        "district": "Hyrule, Sky & Depths",
+        "description_ar": "الموجود هنا: مخططات ييغا السرية لمركبة الطيران الفردية والدراجة الآلية بموارد قليلة من Zonaite.",
+        "access_ar": "كيف تحصله: حرر قواعد Yiga في عالم الأعماق شرق Lanayru Mine وافتح الصناديق الخضراء.",
+        "coordinates": [
+          5720,
+          4120
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3820,
+          4650
+        ]
+      },
+      "properties": {
+        "id": "totk_sec_autobuild",
+        "title_ar": "قدرة البناء التلقائي السرية في الأعماق",
+        "title_en": "Great Abandoned Central Mine Autobuild",
+        "category": "secret",
+        "district": "زيلدا: دموع المملكة · TOTK",
+        "description_ar": "القدرة الخامسة للبناء السريع أسفل معبد الزمن في عالم الأعماق.",
+        "access_ar": "اهبط عبر صدع الهضبة الكبرى الشمالي وفعّل الروبوت الحارس.",
+        "coordinates": [
+          3820,
+          4650
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4560,
+          6480
+        ]
+      },
+      "properties": {
+        "id": "totk_sec_giant_stallion",
+        "title_ar": "الحصان الأبيض العملاق الأسطوري",
+        "title_en": "Giant White Stallion Royal Mount",
+        "category": "rare_vehicle",
+        "district": "زيلدا: دموع المملكة · TOTK",
+        "description_ar": "الحصان الأبيض العملاق بأعلى قوة تحمل في جنوب هايرول قرب جسر الإله.",
+        "access_ar": "ارتدِ درع التخفي واقترب بهدوء مع إكسير الطاقة لترويضه.",
+        "coordinates": [
+          4560,
+          6480
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3980,
+          2840
+        ]
+      },
+      "properties": {
+        "id": "totk_sec_dusk_bow",
+        "title_ar": "القوس الأسطوري ودرع البطل في قصر هايرول",
+        "title_en": "Hyrule Castle Dusk Bow & Champion Tunic",
+        "category": "treasure",
+        "district": "زيلدا: دموع المملكة · TOTK",
+        "description_ar": "قوس Dusk Bow الأسطوري بعيد المدى فوق البرج العلوي ودرع البطل في القاعة.",
+        "access_ar": "طر من برج Lookout Landing نحو أعلى قمة في قصر هايرول.",
+        "coordinates": [
+          3980,
+          2840
+        ],
+        "mapId": "hyrule",
+        "verified": true
+      }
+    }
+  ]
+}

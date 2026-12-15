@@ -264,6 +264,7 @@ import { AgentMeetingRoomPanel, MeetingSeedInput } from './AgentMeetingRoomPanel
 import { AdminControlCenterPanel } from './AdminControlCenterPanel';
 import { LiveAgentChatPanel } from './LiveAgentChatPanel';
 import { SmartProbePanel } from './SmartProbePanel';
+import { AdminDataIsolationPanel } from './AdminDataIsolationPanel';
 import type { AutonomousSiteProbeReport, ProbeIssue } from '../services/siteProbeService';
 import { markErrorResolved } from '../services/multiKeyPoolManager';
 import { recordExternalAiActivity } from '../services/aiWorkspaceService';
@@ -276,6 +277,7 @@ import { AccountRole, isEffectiveAdminSession } from '../services/userRoleServic
 
 export type AdminModalTab =
   | 'controls'
+  | 'data_isolation'
   | 'live_agent_chat'
   | 'smart_probe'
   | 'analytics'
@@ -3708,6 +3710,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                 Icon: React.ComponentType<{ className?: string }>;
               }> = [
                 { id: 'controls', label: isAr ? 'غرفة التحكم والمفاتيح' : 'Control Switchboard', Icon: Sliders },
+                { id: 'data_isolation', label: isAr ? 'إدارة النسخ والعزل' : 'Version & Isolation', Icon: Database },
                 { id: 'live_agent_chat', label: isAr ? 'غرفة دردشة الوكلاء 24/7' : '24/7 Live Agent Chat', Icon: MessageSquare },
                 { id: 'smart_probe', label: isAr ? 'الفاحص الذكي الفعلي' : 'Real Smart Probe', Icon: Activity },
                 { id: 'maps', label: isAr ? 'إدارة الخرائط والمصادر' : 'Maps & Sources', Icon: Layers },
@@ -7517,6 +7520,19 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                     )}
                   </div>
                 </div>
+              )}
+
+              {tab === 'data_isolation' && (
+                <AdminDataIsolationPanel
+                  lang={lang}
+                  games={games}
+                  adsConfig={adsConfig}
+                  adSlots={adSlots}
+                  onNotice={setNotice}
+                  onProfileOrBackupApplied={() => {
+                    onLocalCatalogChange?.();
+                  }}
+                />
               )}
             </div>
           </>

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "profile": "next",
+  "id": "elden_ring",
+  "name_ar": "إيلدن رينغ · Elden Ring",
+  "name_en": "Elden Ring",
+  "mode": "community_explore",
+  "defaultMapId": "lands_between",
+  "center": [
+    4000,
+    4000
+  ],
+  "zoom": {
+    "min": -4,
+    "default": 0,
+    "max": 3
+  },
+  "styles": [
+    {
+      "id": "primary",
+      "label_ar": "الأراضي الوسطى",
+      "label_en": "The Lands Between",
+      "imageUrl": "./assets/maps/elden_lands_between.jpg"
+    },
+    {
+      "id": "mirror_1",
+      "label_ar": "Layer Mirror B",
+      "label_en": "Layer Mirror B",
+      "imageUrl": "./assets/maps/elden_lands_between_atlas.svg"
+    },
+    {
+      "id": "mirror_2",
+      "label_ar": "Layer Mirror C",
+      "label_en": "Layer Mirror C",
+      "imageUrl": "./assets/maps/elden_lands_between_topo.svg"
+    },
+    {
+      "id": "mirror_3",
+      "label_ar": "Layer Mirror D",
+      "label_en": "Layer Mirror D",
+      "imageUrl": "./assets/maps/elden_lands_between_night.svg"
+    }
+  ],
+  "attribution": "Atlas Games Explorer · Verified Local & Open Sources",
+  "sourceType": "image_url",
+  "markersFile": "./data/next/elden_ring/markers.geojson",
+  "hasDemElevation": false,
+  "verifiedSources": [
+    {
+      "name": "Elden Ring Fan API (deliton/eldenring-api)",
+      "url": "https://raw.githubusercontent.com/deliton/eldenring-api/main/api/public/data/locations.json",
+      "extraUrls": [
+        "https://raw.githubusercontent.com/deliton/eldenring-api/main/api/public/data/bosses.json"
+      ],
+      "license": "MIT",
+      "format": "JSON Metadata Only",
+      "cors": true,
+      "httpStatus": 200,
+      "hasCoordinates": false,
+      "hasDemElevation": false,
+      "status": "partial_no_coords",
+      "notesAr": "يحتوي أوصافاً وصوراً فقط بدون إحداثيات X/Y؛ تعتمد الخريطة على الإحداثيات المحلية المدققة حالياً."
+    }
+  ]
+}

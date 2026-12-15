@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "profile": "next",
+  "id": "skyrim",
+  "name_ar": "Skyrim · سكايرم",
+  "name_en": "The Elder Scrolls V: Skyrim",
+  "mode": "community_explore",
+  "defaultMapId": "tamriel_north",
+  "center": [
+    4000,
+    3000
+  ],
+  "zoom": {
+    "min": -3,
+    "default": 0,
+    "max": 3
+  },
+  "styles": [
+    {
+      "id": "primary",
+      "label_ar": "سكايرم وسولسثيم",
+      "label_en": "Skyrim & Solstheim",
+      "imageUrl": "./assets/maps/skyrim_tamriel.svg"
+    },
+    {
+      "id": "mirror_1",
+      "label_ar": "Layer Mirror B",
+      "label_en": "Layer Mirror B",
+      "imageUrl": "./assets/maps/skyrim_tamriel_topo.svg"
+    },
+    {
+      "id": "mirror_2",
+      "label_ar": "Layer Mirror C",
+      "label_en": "Layer Mirror C",
+      "imageUrl": "./assets/maps/skyrim_tamriel_night.svg"
+    },
+    {
+      "id": "mirror_3",
+      "label_ar": "Layer Mirror D",
+      "label_en": "Layer Mirror D",
+      "imageUrl": "./assets/maps/skyrim_tamriel_grid.svg"
+    }
+  ],
+  "attribution": "Atlas Games Explorer · Verified Local & Open Sources",
+  "sourceType": "image_url",
+  "markersFile": "./data/next/skyrim/markers.geojson",
+  "hasDemElevation": false,
+  "verifiedSources": [
+    {
+      "name": "UESP GameMap Engine (uesp/uesp-gamemap)",
+      "url": "https://api.github.com/repos/uesp/uesp-gamemap/contents",
+      "extraUrls": [],
+      "license": "Open Source Engine",
+      "format": "Engine Code",
+      "cors": true,
+      "httpStatus": 200,
+      "hasCoordinates": false,
+      "hasDemElevation": false,
+      "status": "engine_only",
+      "notesAr": "كود محرك الخريطة فقط؛ لا تتوفر بيانات GeoJSON عامة جاهزة عبر CORS في المستودع."
+    }
+  ]
+}

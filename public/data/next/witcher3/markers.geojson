@@ -1,0 +1,183 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "witcher3",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.479Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4800,
+          4900
+        ]
+      },
+      "properties": {
+        "id": "w3_aerondight_sword",
+        "title_ar": "Lac Celavy Aerondight Silver Sword",
+        "title_en": "Lac Celavy Aerondight Silver Sword",
+        "category": "treasure",
+        "district": "Velen, Novigrad & Toussaint",
+        "description_ar": "الموجود هنا: أقوى سيف فضي في اللعبة (Aerondight) يتطور ضرره مع مستواك للأبد في توسان.",
+        "access_ar": "كيف تحصله: أثبت الفضائل الخمس (Honor, Compassion, Valor, Wisdom, Generosity) ثم اسبح للناسك وسط بحيرة Lac Celavy.",
+        "coordinates": [
+          4800,
+          4900
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2900,
+          1650
+        ]
+      },
+      "properties": {
+        "id": "w3_wolf_gear_tower",
+        "title_ar": "Kaer Morhen Watchtower Wolf School Gear",
+        "title_en": "Kaer Morhen Watchtower Wolf School Gear",
+        "category": "secret",
+        "district": "Velen, Novigrad & Toussaint",
+        "description_ar": "الموجود هنا: مخططات عتاد مدرسة الذئب (Wolven School Gear) وبوابة النقل السرية في برج المراقبة.",
+        "access_ar": "كيف تحصله: ابحث عن بلورتين سحريتين قرب برج الإشارة المهدم لتشغيل البوابة والهبوط إلى الكهف السفلي.",
+        "coordinates": [
+          2900,
+          1650
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5420,
+          4380
+        ]
+      },
+      "properties": {
+        "id": "w3_roach_tourney_caparison",
+        "title_ar": "Beauclair Tourney Undvik & Demon Horse Gear",
+        "title_en": "Beauclair Tourney Undvik & Demon Horse Gear",
+        "category": "rare_vehicle",
+        "district": "Velen, Novigrad & Toussaint",
+        "description_ar": "الموجود هنا: سرج ومعدات الحصان النادرة (Caparison of Lament / Beauclair Saddle) أعلى قدرة تحمل (90–100 Stamina).",
+        "access_ar": "كيف تحصله: شارك في سباق وبطولة الفرسان في Toussaint أو احصل على العهد الخاص من Gaunter O'Dimm.",
+        "coordinates": [
+          5420,
+          4380
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3350,
+          3620
+        ]
+      },
+      "properties": {
+        "id": "w3_velen_place_power",
+        "title_ar": "Bald Mountain Place of Power & Mutation Cave",
+        "title_en": "Bald Mountain Place of Power & Mutation Cave",
+        "category": "mystery",
+        "district": "Velen, Novigrad & Toussaint",
+        "description_ar": "الموجود هنا: حجر قوة سحري (+1 نقطة مهارة مجانية) وطريق مخفي أسفل الجبل الأقرع في Velen.",
+        "access_ar": "كيف تحصله: افتح البوابة الحجرية خلال مهمة Bald Mountain أو تسلق المسار الصخري الغربي.",
+        "coordinates": [
+          3350,
+          3620
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4800,
+          4900
+        ]
+      },
+      "properties": {
+        "id": "w3_sec_aerondight",
+        "title_ar": "سيف إيروندايت الفضي الأسطوري",
+        "title_en": "Lac Celavy Aerondight Silver Sword",
+        "category": "treasure",
+        "district": "ذا ويتشر 3: وايلد هانت",
+        "description_ar": "أقوى سيف فضي يتطور مع مستواك عبر إثبات الفضائل الخمس في توسان.",
+        "access_ar": "أكمل مهام الفضائل الخمس وتحدث إلى الناسك وسط البحيرة لمبارزة السيدة.",
+        "coordinates": [
+          4800,
+          4900
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2900,
+          1650
+        ]
+      },
+      "properties": {
+        "id": "w3_sec_wolf_gear",
+        "title_ar": "مخططات مدرسة الذئب وبوابة النقل السرية",
+        "title_en": "Kaer Morhen Watchtower Wolf School Gear",
+        "category": "secret",
+        "district": "ذا ويتشر 3: وايلد هانت",
+        "description_ar": "مخططات عتاد مدرسة الذئب داخل الكهف المخفي خلف البوابة السحرية في كير مورين.",
+        "access_ar": "اعثر على البلورتين السحريتين على شرفة البرج لتشغيل البوابة بأمان.",
+        "coordinates": [
+          2900,
+          1650
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5420,
+          4380
+        ]
+      },
+      "properties": {
+        "id": "w3_sec_caparison",
+        "title_ar": "سرج ودرع الحصان الأسطوري في توسان",
+        "title_en": "Toussaint & Undvik Elite Horse Saddle",
+        "category": "rare_vehicle",
+        "district": "ذا ويتشر 3: وايلد هانت",
+        "description_ar": "يمنح الحصان أعلى قدرة تحمل في السباقات ومعارك الفرسان.",
+        "access_ar": "فُز بسباق الفرسان في Beauclair أو اختر مكافأة السرعة في Hearts of Stone.",
+        "coordinates": [
+          5420,
+          4380
+        ],
+        "mapId": "continent",
+        "verified": true
+      }
+    }
+  ]
+}

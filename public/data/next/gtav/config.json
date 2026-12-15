@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "profile": "next",
+  "id": "gtav",
+  "name_ar": "GTA V · لوس سانتوس",
+  "name_en": "Grand Theft Auto V",
+  "mode": "community_explore",
+  "defaultMapId": "los_santos",
+  "center": [
+    4000,
+    3000
+  ],
+  "zoom": {
+    "min": -3,
+    "default": 0,
+    "max": 3
+  },
+  "styles": [
+    {
+      "id": "primary",
+      "label_ar": "لوس سانتوس ومقاطعة بلين",
+      "label_en": "Los Santos & Blaine County",
+      "imageUrl": "./assets/maps/gtav_los_santos.svg"
+    },
+    {
+      "id": "mirror_1",
+      "label_ar": "Layer Mirror B",
+      "label_en": "Layer Mirror B",
+      "imageUrl": "./assets/maps/gtav_los_santos_topo.svg"
+    },
+    {
+      "id": "mirror_2",
+      "label_ar": "Layer Mirror C",
+      "label_en": "Layer Mirror C",
+      "imageUrl": "./assets/maps/gtav_los_santos_night.svg"
+    },
+    {
+      "id": "mirror_3",
+      "label_ar": "Layer Mirror D",
+      "label_en": "Layer Mirror D",
+      "imageUrl": "./assets/maps/gtav_los_santos_grid.svg"
+    }
+  ],
+  "attribution": "Atlas Games Explorer · Verified Local & Open Sources",
+  "sourceType": "image_url",
+  "markersFile": "./data/next/gtav/markers.geojson",
+  "hasDemElevation": false,
+  "verifiedSources": [
+    {
+      "name": "GTAV GeoJSON (Foxxite/GTAV-Geo-Json)",
+      "url": "https://raw.githubusercontent.com/Foxxite/GTAV-Geo-Json/master/area.geojson",
+      "extraUrls": [
+        "https://raw.githubusercontent.com/Foxxite/GTAV-Geo-Json/master/street.geojson"
+      ],
+      "license": "Open Source",
+      "format": "GeoJSON FeatureCollection",
+      "cors": true,
+      "httpStatus": 200,
+      "hasCoordinates": true,
+      "hasDemElevation": false,
+      "status": "verified",
+      "notesAr": "مضلعات مناطق وشوارع GeoJSON موثقة جاهزة. بدون مبانٍ فردية أو DEM."
+    }
+  ]
+}

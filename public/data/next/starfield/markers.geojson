@@ -1,0 +1,183 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "starfield",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.480Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4400,
+          3500
+        ]
+      },
+      "properties": {
+        "id": "sf_mantis_razorleaf",
+        "title_ar": "Denebola I-b Mantis Lair & Razorleaf Starship",
+        "title_en": "Denebola I-b Mantis Lair & Razorleaf Starship",
+        "category": "rare_vehicle",
+        "district": "Settled Systems Sector Map",
+        "description_ar": "الموجود هنا: مركبة الفضاء الأسطورية Razorleaf (تجعل القراصنة يهربون خوفاً) ودرع Mantis الذهبي.",
+        "access_ar": "كيف تحصله: خذ شريحة Secret Outpost من القراصنة، سافر إلى Denebola I-b ثم سر على بلاط الحروف لكلمة T-Y-R-A-N-N-I-S.",
+        "coordinates": [
+          4400,
+          3500
+        ],
+        "mapId": "settled_systems",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2450,
+          2880
+        ]
+      },
+      "properties": {
+        "id": "sf_new_atlantis_lodge",
+        "title_ar": "New Atlantis Lodge Mark I Basement Suit",
+        "title_en": "New Atlantis Lodge Mark I Basement Suit",
+        "category": "secret",
+        "district": "Settled Systems Sector Map",
+        "description_ar": "الموجود هنا: درع Mark I الفضائي بدفاع عالٍ جداً في البداية داخل خزانة قبو المقر في Alpha Centauri.",
+        "access_ar": "كيف تحصله: انزل لقبو Lodge واقف بزاوية مائلة قرب شق الزجاج المكسور للخزانة أو افتح قفل Master.",
+        "coordinates": [
+          2450,
+          2880
+        ],
+        "mapId": "settled_systems",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5980,
+          2250
+        ]
+      },
+      "properties": {
+        "id": "sf_vultures_roost",
+        "title_ar": "Jaffa IV Vulture's Roost Contraband Vault",
+        "title_en": "Jaffa IV Vulture's Roost Contraband Vault",
+        "category": "treasure",
+        "district": "Settled Systems Sector Map",
+        "description_ar": "الموجود هنا: أكبر مخزن مهربات وسبائك ذهب وأسلحة متطورة داخل قاعدة Ecliptic الحصينة.",
+        "access_ar": "كيف تحصله: هبط على Jaffa IV وطهّر الباحة الرئيسية واستخدم مفاتيح الحراس لفتح غرف البضائع السرية.",
+        "coordinates": [
+          5980,
+          2250
+        ],
+        "mapId": "settled_systems",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3620,
+          4760
+        ]
+      },
+      "properties": {
+        "id": "sf_temple_eta",
+        "title_ar": "Procyon III Temple Eta Gravity Anomaly",
+        "title_en": "Procyon III Temple Eta Gravity Anomaly",
+        "category": "mystery",
+        "district": "Settled Systems Sector Map",
+        "description_ar": "الموجود هنا: معبد Starborn يمنح أول قدرة جاذبية كونية خارقة (Anti-Gravity Field).",
+        "access_ar": "كيف تحصله: تتبع تشويش الماسح الضوئي Scanner حتى بوابة المعبد، وطر عبر الدوائر المضيئة بالداخل.",
+        "coordinates": [
+          3620,
+          4760
+        ],
+        "mapId": "settled_systems",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4400,
+          3500
+        ]
+      },
+      "properties": {
+        "id": "sf_sec_mantis",
+        "title_ar": "وكر مانتيس وسفينة Razorleaf السرية",
+        "title_en": "Mantis Lair & Razorleaf Stealth Starship",
+        "category": "rare_vehicle",
+        "district": "Starfield · ستارفيلد",
+        "description_ar": "درع مانتيس الأسطوري وسفينة Razorleaf المجانية عبر حل لغز البلاط.",
+        "access_ar": "اقرأ شريحة Secret Outpost وسافر إلى Denebola I-b ثم امشِ على حروف كلمة TYRANNIS.",
+        "coordinates": [
+          4400,
+          3500
+        ],
+        "mapId": "settled_systems",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2450,
+          2880
+        ]
+      },
+      "properties": {
+        "id": "sf_sec_lodge_suit",
+        "title_ar": "درع Mark I الفضائي في قبو المقر",
+        "title_en": "New Atlantis Lodge Mark I Basement Suit",
+        "category": "secret",
+        "district": "Starfield · ستارفيلد",
+        "description_ar": "درع فضائي قوي جداً متاح منذ الساعات الأولى داخل خزانة قبو مقر كونسليشن.",
+        "access_ar": "وجّه المؤشر على الشق الضيق بين زجاج الخزانة لالتقاط الدرع أو افتح القفل.",
+        "coordinates": [
+          2450,
+          2880
+        ],
+        "mapId": "settled_systems",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5980,
+          2250
+        ]
+      },
+      "properties": {
+        "id": "sf_sec_vulture",
+        "title_ar": "مخزن المهربات السري في Jaffa IV",
+        "title_en": "Vulture’s Roost Contraband Treasury",
+        "category": "treasure",
+        "district": "Starfield · ستارفيلد",
+        "description_ar": "أغنى موقع بضائع مهربة وسبائك نادرة في قطاع Jaffa.",
+        "access_ar": "طهّر ساحة Ecliptic واجمع بطاقات الغرف لفتح المخازن المقفلة.",
+        "coordinates": [
+          5980,
+          2250
+        ],
+        "mapId": "settled_systems",
+        "verified": true
+      }
+    }
+  ]
+}

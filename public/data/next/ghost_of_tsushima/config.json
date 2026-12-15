@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "profile": "next",
+  "id": "ghost_of_tsushima",
+  "name_ar": "Ghost of Tsushima · تسوشيما",
+  "name_en": "Ghost of Tsushima",
+  "mode": "community_explore",
+  "defaultMapId": "tsushima",
+  "center": [
+    4000,
+    3000
+  ],
+  "zoom": {
+    "min": -3,
+    "default": 0,
+    "max": 3
+  },
+  "styles": [
+    {
+      "id": "primary",
+      "label_ar": "تسوشيما وجزيرة إيكي",
+      "label_en": "Tsushima & Iki Island",
+      "imageUrl": "./assets/maps/tsushima_island.svg"
+    },
+    {
+      "id": "mirror_1",
+      "label_ar": "Layer Mirror B",
+      "label_en": "Layer Mirror B",
+      "imageUrl": "./assets/maps/tsushima_island_topo.svg"
+    },
+    {
+      "id": "mirror_2",
+      "label_ar": "Layer Mirror C",
+      "label_en": "Layer Mirror C",
+      "imageUrl": "./assets/maps/tsushima_island_night.svg"
+    },
+    {
+      "id": "mirror_3",
+      "label_ar": "Layer Mirror D",
+      "label_en": "Layer Mirror D",
+      "imageUrl": "./assets/maps/tsushima_island_grid.svg"
+    }
+  ],
+  "attribution": "Atlas Games Explorer · Verified Local & Open Sources",
+  "sourceType": "image_url",
+  "markersFile": "./data/next/ghost_of_tsushima/markers.geojson",
+  "hasDemElevation": false,
+  "verifiedSources": []
+}

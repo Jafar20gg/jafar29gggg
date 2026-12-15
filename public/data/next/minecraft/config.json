@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "profile": "next",
+  "id": "minecraft",
+  "name_ar": "Minecraft · ماينكرافت",
+  "name_en": "Minecraft",
+  "mode": "community_explore",
+  "defaultMapId": "overworld",
+  "center": [
+    4000,
+    3000
+  ],
+  "zoom": {
+    "min": -3,
+    "default": 0,
+    "max": 3
+  },
+  "styles": [
+    {
+      "id": "primary",
+      "label_ar": "العالم الرئيسي والأعماق",
+      "label_en": "Overworld & Ancient Depths",
+      "imageUrl": "./assets/maps/minecraft_overworld.svg"
+    },
+    {
+      "id": "mirror_1",
+      "label_ar": "Layer Mirror B",
+      "label_en": "Layer Mirror B",
+      "imageUrl": "./assets/maps/minecraft_overworld_topo.svg"
+    },
+    {
+      "id": "mirror_2",
+      "label_ar": "Layer Mirror C",
+      "label_en": "Layer Mirror C",
+      "imageUrl": "./assets/maps/minecraft_overworld_night.svg"
+    },
+    {
+      "id": "mirror_3",
+      "label_ar": "Layer Mirror D",
+      "label_en": "Layer Mirror D",
+      "imageUrl": "./assets/maps/minecraft_overworld_grid.svg"
+    }
+  ],
+  "attribution": "Atlas Games Explorer · Verified Local & Open Sources",
+  "sourceType": "image_url",
+  "markersFile": "./data/next/minecraft/markers.geojson",
+  "hasDemElevation": false,
+  "verifiedSources": []
+}

@@ -1,0 +1,183 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "ghost_of_tsushima",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.480Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3450,
+          4950
+        ]
+      },
+      "properties": {
+        "id": "got_shrine_shadow",
+        "title_ar": "Iki Island Shrine in Shadow Secret Armor",
+        "title_en": "Iki Island Shrine in Shadow Secret Armor",
+        "category": "secret",
+        "district": "Tsushima & Iki Island",
+        "description_ar": "الموجود هنا: زي الصياد السري (Yharnam Vestments) ومكافآت ضريح Bloodborne المخفي.",
+        "access_ar": "كيف تحصله: ارتدِ درع Kensei Armor وأصِب نفسك ثم فعّل الشفاء أمام تمثال الضريح غرب جزيرة إيكي.",
+        "coordinates": [
+          3450,
+          4950
+        ],
+        "mapId": "tsushima",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4680,
+          5120
+        ]
+      },
+      "properties": {
+        "id": "got_sarugami_horse",
+        "title_ar": "Sakai Armored Horse Saddle & Charge Ability",
+        "title_en": "Sakai Armored Horse Saddle & Charge Ability",
+        "category": "rare_vehicle",
+        "district": "Tsushima & Iki Island",
+        "description_ar": "الموجود هنا: درع الحصان الحربي لعشيرة Sakai الذي يمنحك هجوم الاندفاع الساحق ضد الأعداء.",
+        "access_ar": "كيف تحصله: أكمل مهمة The Legacy of Kazumasa Sakai عبر جمع رايات Sakai الخمس جنوب غابة Iki.",
+        "coordinates": [
+          4680,
+          5120
+        ],
+        "mapId": "tsushima",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2840,
+          3620
+        ]
+      },
+      "properties": {
+        "id": "got_tadayori_myth",
+        "title_ar": "Violet Crown Hill Tadayori Mythic Armor",
+        "title_en": "Violet Crown Hill Tadayori Mythic Armor",
+        "category": "treasure",
+        "district": "Tsushima & Iki Island",
+        "description_ar": "الموجود هنا: درع الرامي الأسطوري الذي يزيد سرعة الشد والتركيز بنسبة 30%.",
+        "access_ar": "كيف تحصله: تحدث للموسيقي في Rustling Bend في Azamo ثم تتبع الأزهار البنفسجية أعلى التل.",
+        "coordinates": [
+          2840,
+          3620
+        ],
+        "mapId": "tsushima",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4950,
+          2480
+        ]
+      },
+      "properties": {
+        "id": "got_gosaku_armor",
+        "title_ar": "Akashima Unbreakable Gosaku Vault",
+        "title_en": "Akashima Unbreakable Gosaku Vault",
+        "category": "mystery",
+        "district": "Tsushima & Iki Island",
+        "description_ar": "الموجود هنا: درع Gosaku الأسطوري لكسر دفاع الأعداء في الضربات القتالية الثقيلة.",
+        "access_ar": "كيف تحصله: حرر المزارع الست المحتلة في Toyotama ثم افتح البوابة الصخرية في Akashima.",
+        "coordinates": [
+          4950,
+          2480
+        ],
+        "mapId": "tsushima",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3450,
+          4950
+        ]
+      },
+      "properties": {
+        "id": "got_sec_shrine",
+        "title_ar": "ضريح الظل السري على جزيرة إيكي",
+        "title_en": "Iki Island Shrine in Shadow Armor",
+        "category": "secret",
+        "district": "Ghost of Tsushima · تسوشيما",
+        "description_ar": "ضريح مخفي على جزيرة إيكي يمنحك زي Yarnham السري.",
+        "access_ar": "ارتدِ درع Kensei واستخدم الشفاء أمام تمثال الضريح لحل اللغز.",
+        "coordinates": [
+          3450,
+          4950
+        ],
+        "mapId": "tsushima",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4680,
+          5120
+        ]
+      },
+      "properties": {
+        "id": "got_sec_horse_armor",
+        "title_ar": "درع الحصان الحربي لعشيرة Sakai",
+        "title_en": "Sakai Armored Horse Saddle & Charge",
+        "category": "rare_vehicle",
+        "district": "Ghost of Tsushima · تسوشيما",
+        "description_ar": "يمنح حصانك درعاً حديدياً ومهارة الاندفاع الساحق ضد الأعداء.",
+        "access_ar": "اجمع رايات Sakai الخمس في جزيرة إيكي وأكمل مهمة إرث كازوماسا.",
+        "coordinates": [
+          4680,
+          5120
+        ],
+        "mapId": "tsushima",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2840,
+          3620
+        ]
+      },
+      "properties": {
+        "id": "got_sec_tadayori",
+        "title_ar": "درع الرامي الأسطوري Tadayori",
+        "title_en": "Tadayori Mythic Archer Armor",
+        "category": "treasure",
+        "district": "Ghost of Tsushima · تسوشيما",
+        "description_ar": "يرفع سرعة إطلاق الأسهم والتركيز بنسبة عالية.",
+        "access_ar": "اتبع أزهار الأقحوان البنفسجية قرب Azamo بعد الاستماع للحكاية.",
+        "coordinates": [
+          2840,
+          3620
+        ],
+        "mapId": "tsushima",
+        "verified": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,208 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "cyberpunk2077",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.479Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6420,
+          3680
+        ]
+      },
+      "properties": {
+        "id": "cp_murkmobile_caliburn",
+        "title_ar": "Murkmobile Free Rayfield Caliburn Hypercar",
+        "title_en": "Murkmobile Free Rayfield Caliburn Hypercar",
+        "category": "rare_vehicle",
+        "district": "Night City & Dogtown",
+        "description_ar": "الموجود هنا: أسرع سيارة خارقة باللعبة (Rayfield Caliburn سوداء مجانية) داخل حاوية شحن مخبأة.",
+        "access_ar": "كيف تحصله: بعد إنهاء مهمة Ghost Town، انتظر 48 ساعة في اللعبة ثم ادخل نفق المنجم شرق Sunset Motel بالبادلاندز.",
+        "coordinates": [
+          6420,
+          3680
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2820,
+          4680
+        ]
+      },
+      "properties": {
+        "id": "cp_quadra_kenblock",
+        "title_ar": "Northside Type-66 Hoon Weaponized Car",
+        "title_en": "Northside Type-66 Hoon Weaponized Car",
+        "category": "rare_vehicle",
+        "district": "Night City & Dogtown",
+        "description_ar": "الموجود هنا: سيارة Type-66 Hoon المسلحة المجانية بمدافع أمامية في مستودع مهجور بشمال Watson.",
+        "access_ar": "كيف تحصله: اذهب لمستودعات Northside Industrial، ادخل العنبر المفتوح واعثر على المفاتيح داخل الصندوق الأخضر قرب الهيكل.",
+        "coordinates": [
+          2820,
+          4680
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2540,
+          3890
+        ]
+      },
+      "properties": {
+        "id": "cp_konpeki_satori",
+        "title_ar": "Konpeki Plaza Helipad Satori Katana & Iguana Egg",
+        "title_en": "Konpeki Plaza Helipad Satori Katana & Iguana Egg",
+        "category": "treasure",
+        "district": "Night City & Dogtown",
+        "description_ar": "الموجود هنا: سيف الساموراي الأسطوري Satori وبيضة الإغوانا السرية داخل مهبط المروحيات في برج أراساكا.",
+        "access_ar": "كيف تحصله: خلال مهمة The Heist وقبل النزول عبر النافذة، اصعد الدرج لسطح المبنى لالتقاط السيف من مركبة AV.",
+        "coordinates": [
+          2540,
+          3890
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3880,
+          2120
+        ]
+      },
+      "properties": {
+        "id": "cp_dogtown_relic",
+        "title_ar": "Dogtown Black Market Militech Relic Terminal",
+        "title_en": "Dogtown Black Market Militech Relic Terminal",
+        "category": "secret",
+        "district": "Night City & Dogtown",
+        "description_ar": "الموجود هنا: محطة بيانات سرية تمنح +1 نقطة Relic لتطوير مهارات الفانتوم في دوغتاون.",
+        "access_ar": "كيف تحصله: تسلل خلف برج المخزن العسكري في Dogtown واستخدم الكابل المباشر عند الشاشة المضيئة بالأزرق.",
+        "coordinates": [
+          3880,
+          2120
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1820,
+          1240
+        ]
+      },
+      "properties": {
+        "id": "cp_badlands_ff06b5",
+        "title_ar": "Badlands FF:06:B5 Church & Demiurge Truck",
+        "title_en": "Badlands FF:06:B5 Church & Demiurge Truck",
+        "category": "mystery",
+        "district": "Night City & Dogtown",
+        "description_ar": "الموجود هنا: سر FF:06:B5 الكامل ولغز الحاسوب الغامض الذي يمنح شاحنة Monster Truck سرية.",
+        "access_ar": "كيف تحصله: افحص حاسوب الكنيسة المنسية غرب صحراء Biotecnica Flats وحل لعبة الأركيد ثم انتظر في الفرشة.",
+        "coordinates": [
+          1820,
+          1240
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6420,
+          3680
+        ]
+      },
+      "properties": {
+        "id": "cp_sec_caliburn",
+        "title_ar": "سيارة رايفيلد كاليبورن السوداء المجانية",
+        "title_en": "Murkmobile Free Rayfield Caliburn Hypercar",
+        "category": "rare_vehicle",
+        "district": "Cyberpunk 2077 · نايت سيتي",
+        "description_ar": "أسرع سيارة خارقة في اللعبة مخبأة مجاناً داخل حاوية في نفق البادلاندز.",
+        "access_ar": "بعد إنهاء مهمة Ghost Town انتظر 48 ساعة وادخل نفق المنجم في البادلاندز.",
+        "coordinates": [
+          6420,
+          3680
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2820,
+          4680
+        ]
+      },
+      "properties": {
+        "id": "cp_sec_hoon",
+        "title_ar": "سيارة Type-66 Hoon المسلحة المجانية",
+        "title_en": "Northside Weaponized Type-66 Hoon Car",
+        "category": "rare_vehicle",
+        "district": "Cyberpunk 2077 · نايت سيتي",
+        "description_ar": "سيارة مسلحة بمدافع رشاشة أمامية مجاناً في مستودع مهجور في Northside.",
+        "access_ar": "ادخل المستودع المفتوح في شمال واتسون وخذ المفاتيح من صندوق الأدوات.",
+        "coordinates": [
+          2820,
+          4680
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3880,
+          2120
+        ]
+      },
+      "properties": {
+        "id": "cp_sec_dogtown_relic",
+        "title_ar": "محطة نقاط Relic السرية في دوغتاون",
+        "title_en": "Dogtown Militech Relic Terminal",
+        "category": "secret",
+        "district": "Cyberpunk 2077 · نايت سيتي",
+        "description_ar": "محطة بيانات سرية تمنح نقطة تطوير Relic إضافية في Phantom Liberty.",
+        "access_ar": "تسلل خلف الجدار العسكري في Dogtown واتصل بالمحطة الزرقاء.",
+        "coordinates": [
+          3880,
+          2120
+        ],
+        "mapId": "night_city",
+        "verified": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "profile": "next",
+  "id": "rdr2",
+  "name_ar": "ريد ديد ريدمبشن 2 · RDR2",
+  "name_en": "Red Dead Redemption 2",
+  "mode": "community_explore",
+  "defaultMapId": "world",
+  "center": [
+    4000,
+    3000
+  ],
+  "zoom": {
+    "min": -3,
+    "default": 0,
+    "max": 3
+  },
+  "styles": [
+    {
+      "id": "primary",
+      "label_ar": "الخريطة الكاملة",
+      "label_en": "World Map",
+      "imageUrl": "./assets/maps/rdr2_world.jpg"
+    },
+    {
+      "id": "mirror_1",
+      "label_ar": "Layer Mirror B",
+      "label_en": "Layer Mirror B",
+      "imageUrl": "./assets/maps/rdr2_world_atlas.svg"
+    },
+    {
+      "id": "mirror_2",
+      "label_ar": "Layer Mirror C",
+      "label_en": "Layer Mirror C",
+      "imageUrl": "./assets/maps/rdr2_world_topo.svg"
+    },
+    {
+      "id": "mirror_3",
+      "label_ar": "Layer Mirror D",
+      "label_en": "Layer Mirror D",
+      "imageUrl": "./assets/maps/rdr2_world_night.svg"
+    }
+  ],
+  "attribution": "Atlas Games Explorer · Verified Local & Open Sources",
+  "sourceType": "image_url",
+  "markersFile": "./data/next/rdr2/markers.geojson",
+  "hasDemElevation": false,
+  "verifiedSources": [
+    {
+      "name": "RDR2 Collectors Map (jeanropke/RDR2CollectorsMap)",
+      "url": "https://raw.githubusercontent.com/jeanropke/RDR2CollectorsMap/master/data/geojson/fasttravel.json",
+      "extraUrls": [
+        "https://raw.githubusercontent.com/jeanropke/RDR2CollectorsMap/master/data/geojson/lemoyne.json",
+        "https://raw.githubusercontent.com/jeanropke/RDR2CollectorsMap/master/data/geojson/railroads.json",
+        "https://raw.githubusercontent.com/jeanropke/RDR2CollectorsMap/master/data/fasttravels.json",
+        "https://raw.githubusercontent.com/jeanropke/RDR2CollectorsMap/master/data/items.json"
+      ],
+      "license": "MIT",
+      "format": "GeoJSON + JSON",
+      "cors": true,
+      "httpStatus": 200,
+      "hasCoordinates": true,
+      "hasDemElevation": false,
+      "status": "verified",
+      "notesAr": "مصدر مفتوح موثق بإحداثيات حقيقية وملفات GeoJSON جاهزة عبر CORS. لا تتوفر بيانات DEM."
+    }
+  ]
+}

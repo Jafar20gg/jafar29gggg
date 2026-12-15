@@ -1,0 +1,208 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "gtav",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.479Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4100,
+          1200
+        ]
+      },
+      "properties": {
+        "id": "gtav_chiliad_ufo",
+        "title_ar": "Mount Chiliad Mystery Glyph & UFO",
+        "title_en": "Mount Chiliad Mystery Glyph & UFO",
+        "category": "mystery",
+        "district": "Los Santos & Blaine County",
+        "description_ar": "الموجود هنا: جدارية جبل تشيلياد الشهيرة ونقطة ظهور الطبق الطائر FIB ليلاً فوق القمة.",
+        "access_ar": "كيف تحصله: أكمل اللعبة بنسبة 100% ثم اصعد منصة التلفريك على قمة Mount Chiliad الساعة 03:00 فجراً أثناء المطر.",
+        "coordinates": [
+          4100,
+          1200
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4650,
+          2700
+        ]
+      },
+      "properties": {
+        "id": "gtav_navy_revolver",
+        "title_ar": "Los Santos Slasher Navy Revolver",
+        "title_en": "Los Santos Slasher Navy Revolver",
+        "category": "treasure",
+        "district": "Los Santos & Blaine County",
+        "description_ar": "الموجود هنا: مسدس البحرية الفولاذي السري ومكافأة 250,000$ بعد تتبع دلائل القاتل الخمسة.",
+        "access_ar": "كيف تحصله: افحص الدلائل الخمسة في Blaine County (الرسالة، المنجل، بصمة الدم، السيارة المحترقة) ثم اهزم القاتل ليلاً.",
+        "coordinates": [
+          4650,
+          2700
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1650,
+          3100
+        ]
+      },
+      "properties": {
+        "id": "gtav_zancudo_lazer",
+        "title_ar": "Fort Zancudo P-996 Lazer Stealth Jet",
+        "title_en": "Fort Zancudo P-996 Lazer Stealth Jet",
+        "category": "rare_vehicle",
+        "district": "Los Santos & Blaine County",
+        "description_ar": "الموجود هنا: مقاتلة حربية نفاثة متمركزة في الحظيرة الوسطى داخل قاعدة Fort Zancudo.",
+        "access_ar": "كيف تحصله: اقفز فوق السياج الشمالي بسيارة سريعة واتجه للحظيرة المفتوحة، وفعّل درع مضاد أو اتصل بـ Lester فور الإقلاع.",
+        "coordinates": [
+          1650,
+          3100
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5120,
+          3080
+        ]
+      },
+      "properties": {
+        "id": "gtav_duke_odeath",
+        "title_ar": "Route 68 Armored Duke O'Death Car",
+        "title_en": "Route 68 Armored Duke O'Death Car",
+        "category": "rare_vehicle",
+        "district": "Los Santos & Blaine County",
+        "description_ar": "الموجود هنا: سيارة عضلية مصفحة ضد الرصاص نادرة الظهور في مرآب مقهى صحراوي.",
+        "access_ar": "كيف تحصله: بعد مهمتي Pull Favors وChasing the Truth، مرّ بمواقف الخردة شرق Harmony لتحفّز حدث استعادتها.",
+        "coordinates": [
+          5120,
+          3080
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          7450,
+          3950
+        ]
+      },
+      "properties": {
+        "id": "gtav_humane_hatch",
+        "title_ar": "Pacific Ocean Underwater Bunker Hatch",
+        "title_en": "Pacific Ocean Underwater Bunker Hatch",
+        "category": "secret",
+        "district": "Los Santos & Blaine County",
+        "description_ar": "الموجود هنا: بوابة غواصة غامضة في أعماق المحيط تبث رسائل شيفرة مورس صوتية.",
+        "access_ar": "كيف تحصله: استخدم الغواصة (Kraken/Submersible) من مرسى Sonar Collections وانزل لأقصى عمق شرق الخريطة.",
+        "coordinates": [
+          7450,
+          3950
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4100,
+          1200
+        ]
+      },
+      "properties": {
+        "id": "gtav_sec_ufo",
+        "title_ar": "لغز جبل تشيلياد والأطباق الطائرة",
+        "title_en": "Mount Chiliad Mystery Glyph & UFO",
+        "category": "mystery",
+        "district": "GTA V · لوس سانتوس",
+        "description_ar": "الجدارية الغامضة وظهور الطبق الطائر ليلاً فوق قمة جبل تشيلياد عند إكمال 100%.",
+        "access_ar": "اصعد إلى منصة التلفريك عند الساعة 3 فجراً أثناء المطر.",
+        "coordinates": [
+          4100,
+          1200
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1650,
+          3100
+        ]
+      },
+      "properties": {
+        "id": "gtav_sec_lazer",
+        "title_ar": "مقاتلة Lazer النفاثة السرية في قاعدة زانكودو",
+        "title_en": "Fort Zancudo P-996 Lazer Stealth Jet",
+        "category": "rare_vehicle",
+        "district": "GTA V · لوس سانتوس",
+        "description_ar": "مقاتلة حربية نفاثة متمركزة في الحظيرة الوسطى داخل قاعدة Fort Zancudo.",
+        "access_ar": "اقفز فوق السياج الشمالي واتجه للحظيرة المفتوحة ثم أقلع بارتفاع منخفض.",
+        "coordinates": [
+          1650,
+          3100
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4650,
+          2700
+        ]
+      },
+      "properties": {
+        "id": "gtav_sec_navy_revolver",
+        "title_ar": "مسدس البحرية السري في لوس سانتوس",
+        "title_en": "Los Santos Slasher Navy Revolver",
+        "category": "treasure",
+        "district": "GTA V · لوس سانتوس",
+        "description_ar": "خمسة دلائل تقودك لمسدس نادر ومكافأة مالية ضخمة.",
+        "access_ar": "افحص الدلائل الخمسة في مقاطعة بلين ثم واجه القاتل ليلاً في المنطقة المحددة.",
+        "coordinates": [
+          4650,
+          2700
+        ],
+        "mapId": "los_santos",
+        "verified": true
+      }
+    }
+  ]
+}

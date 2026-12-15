@@ -1,0 +1,183 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "skyrim",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.479Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4280,
+          1420
+        ]
+      },
+      "properties": {
+        "id": "sky_dawnstar_chest",
+        "title_ar": "Dawnstar Hidden Khajiit Chest",
+        "title_en": "Dawnstar Hidden Khajiit Chest",
+        "category": "treasure",
+        "district": "Skyrim & Solstheim",
+        "description_ar": "الموجود هنا: صندوق التجار السري تحت الأرض مليء بأحجار الروح والأسلحة المسحورة والذهب (يتجدد دورياً).",
+        "access_ar": "كيف تحصله: سر يسار مدخل منجم Iron-Breaker في Dawnstar، انحنِ بين الصخور الثلاث بجانب الشجرة لتصل للصندوق.",
+        "coordinates": [
+          4280,
+          1420
+        ],
+        "mapId": "tamriel_north",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2960,
+          4520
+        ]
+      },
+      "properties": {
+        "id": "sky_shadowmere_mount",
+        "title_ar": "Falkreath Sanctuary Shadowmere Demon Horse",
+        "title_en": "Falkreath Sanctuary Shadowmere Demon Horse",
+        "category": "rare_vehicle",
+        "district": "Skyrim & Solstheim",
+        "description_ar": "الموجود هنا: الحصان الشيطاني الخالد Shadowmere بعيون حمراء متوهجة وقدرة تحمل هائلة في القتال.",
+        "access_ar": "كيف تحصله: تقدم في مهام Dark Brotherhood حتى مهمة The Cure for Madness، يخرج من البركة السوداء قرب الملجأ.",
+        "coordinates": [
+          2960,
+          4520
+        ],
+        "mapId": "tamriel_north",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5120,
+          2180
+        ]
+      },
+      "properties": {
+        "id": "sky_blackreach_dragon",
+        "title_ar": "Blackreach Secret Sun & Vulthuryol Dragon",
+        "title_en": "Blackreach Secret Sun & Vulthuryol Dragon",
+        "category": "mystery",
+        "district": "Skyrim & Solstheim",
+        "description_ar": "الموجود هنا: تنين خفي داخل كهف Blackreach المضيء يتجول فور استخدام صرخة Unrelenting Force على الشمس الصفراء.",
+        "access_ar": "كيف تحصله: ادخل Blackreach من مصعد Tower of Mzark وأطلق صرخة Fus Ro Dah نحو الكرة الذهبية المعلقة بالسقف.",
+        "coordinates": [
+          5120,
+          2180
+        ],
+        "mapId": "tamriel_north",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1950,
+          1680
+        ]
+      },
+      "properties": {
+        "id": "sky_dawnbreaker_shrine",
+        "title_ar": "Mount Kilkreath Dawnbreaker Shrine",
+        "title_en": "Mount Kilkreath Dawnbreaker Shrine",
+        "category": "secret",
+        "district": "Skyrim & Solstheim",
+        "description_ar": "الموجود هنا: سيف Dawnbreaker الديدري المشتعل ضد الموتى الأحياء في معبد Meridia.",
+        "access_ar": "كيف تحصله: عُد ببلورة Meridia's Beacon لتمثالها غرب Solitude وطهّر الأروقة الداخلية.",
+        "coordinates": [
+          1950,
+          1680
+        ],
+        "mapId": "tamriel_north",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4280,
+          1420
+        ]
+      },
+      "properties": {
+        "id": "sky_sec_dawnstar",
+        "title_ar": "صندوق التجار المخفي في دونستار",
+        "title_en": "Dawnstar Hidden Khajiit Chest",
+        "category": "treasure",
+        "district": "Skyrim · سكايرم",
+        "description_ar": "صندوق مخفي تحت الصخور قرب المنجم يحتوي على جواهر أرواح ومعدات مسحورة.",
+        "access_ar": "توجه يسار مدخل منجم Iron-Breaker وانحنِ بين الصخور الثلاث لتفتح الصندوق المخفي.",
+        "coordinates": [
+          4280,
+          1420
+        ],
+        "mapId": "tamriel_north",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2960,
+          4520
+        ]
+      },
+      "properties": {
+        "id": "sky_sec_shadowmere",
+        "title_ar": "الحصان الشيطاني الخالد Shadowmere",
+        "title_en": "Shadowmere Immortal Demon Steed",
+        "category": "rare_vehicle",
+        "district": "Skyrim · سكايرم",
+        "description_ar": "حصان أسطوري خالد بعيون حمراء يقاتل معك التنانين ولا يموت في المعارك.",
+        "access_ar": "أكمل مهام Dark Brotherhood حتى مهمة The Cure for Madness ليظهر من البركة السوداء.",
+        "coordinates": [
+          2960,
+          4520
+        ],
+        "mapId": "tamriel_north",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5120,
+          2180
+        ]
+      },
+      "properties": {
+        "id": "sky_sec_blackreach",
+        "title_ar": "سر التنين الخفي في كهف Blackreach",
+        "title_en": "Blackreach Secret Sun Dragon Anomaly",
+        "category": "mystery",
+        "district": "Skyrim · سكايرم",
+        "description_ar": "استدعاء التنين الخفي داخل الكهف العميق عند الصراخ نحو الشمس الصفراء المعلقة.",
+        "access_ar": "ادخل Blackreach وأطلق صرخة Unrelenting Force نحو الكرة الذهبية بالسقف.",
+        "coordinates": [
+          5120,
+          2180
+        ],
+        "mapId": "tamriel_north",
+        "verified": true
+      }
+    }
+  ]
+}

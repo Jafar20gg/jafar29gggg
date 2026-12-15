@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "profile": "next",
+  "id": "gta_sa",
+  "name_ar": "GTA: San Andreas · سان أندرياس",
+  "name_en": "GTA: San Andreas",
+  "mode": "community_explore",
+  "defaultMapId": "san_andreas",
+  "center": [
+    4000,
+    3000
+  ],
+  "zoom": {
+    "min": -3,
+    "default": 0,
+    "max": 3
+  },
+  "styles": [
+    {
+      "id": "primary",
+      "label_ar": "ولاية سان أندرياس",
+      "label_en": "State of San Andreas",
+      "imageUrl": "./assets/maps/gta_sa_san_andreas.svg"
+    },
+    {
+      "id": "mirror_1",
+      "label_ar": "Layer Mirror B",
+      "label_en": "Layer Mirror B",
+      "imageUrl": "./assets/maps/gta_sa_san_andreas_topo.svg"
+    },
+    {
+      "id": "mirror_2",
+      "label_ar": "Layer Mirror C",
+      "label_en": "Layer Mirror C",
+      "imageUrl": "./assets/maps/gta_sa_san_andreas_night.svg"
+    },
+    {
+      "id": "mirror_3",
+      "label_ar": "Layer Mirror D",
+      "label_en": "Layer Mirror D",
+      "imageUrl": "./assets/maps/gta_sa_san_andreas_grid.svg"
+    }
+  ],
+  "attribution": "Atlas Games Explorer · Verified Local & Open Sources",
+  "sourceType": "image_url",
+  "markersFile": "./data/next/gta_sa/markers.geojson",
+  "hasDemElevation": false,
+  "verifiedSources": []
+}

@@ -1,0 +1,258 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "elden_ring",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.478Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3600,
+          2100
+        ]
+      },
+      "properties": {
+        "id": "er_fringe_hero_grave",
+        "title_ar": "Fringefolk Hero's Grave Secret Seal",
+        "title_en": "Fringefolk Hero's Grave Secret Seal",
+        "category": "secret",
+        "district": "The Lands Between",
+        "description_ar": "الموجود هنا: سرداب سري عند نقطة البداية يضم تميمة Erdtree's Favor وسهام متفجرة.",
+        "access_ar": "كيف تحصله: استخدم مفتاحين Stonesword Keys على الضباب الأبيض الأول في Stranded Graveyard واهبط متجنباً العربة الفولاذية.",
+        "coordinates": [
+          3600,
+          2100
+        ],
+        "mapId": "lands_between",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5400,
+          2700
+        ]
+      },
+      "properties": {
+        "id": "er_meteorite_staff",
+        "title_ar": "Street of Sages Ruins Meteorite Staff",
+        "title_en": "Street of Sages Ruins Meteorite Staff",
+        "category": "treasure",
+        "district": "The Lands Between",
+        "description_ar": "الموجود هنا: أقوى عصا سحر مبكرة (تصنيف S للذكاء) دون حاجة لترقية في مستنقع Caelid.",
+        "access_ar": "كيف تحصله: اركب حصان Torrent وسط مستنقع Aeonia في Caelid نحو برج الأطلال الصغير واجمع العصا من الجثة المعلقة.",
+        "coordinates": [
+          5400,
+          2700
+        ],
+        "mapId": "lands_between",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5950,
+          4920
+        ]
+      },
+      "properties": {
+        "id": "er_radagon_soreseal",
+        "title_ar": "Fort Faroth Radagon's Soreseal",
+        "title_en": "Fort Faroth Radagon's Soreseal",
+        "category": "container_poi",
+        "district": "The Lands Between",
+        "description_ar": "الموجود هنا: تعويذة Radagon's Soreseal (+5 لأربع خصائص أساسية) مخبأة في سقف قلعة Fort Faroth.",
+        "access_ar": "كيف تحصله: اركض متجاوزاً الخفافيش داخل القلعة، اصعد السلم ثم اقفز عبر الفتحة الخشبية للغرفة الخلفية.",
+        "coordinates": [
+          5950,
+          4920
+        ],
+        "mapId": "lands_between",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3840,
+          5850
+        ]
+      },
+      "properties": {
+        "id": "er_torrent_steed",
+        "title_ar": "Spectral Steed Ring (Torrent Mount)",
+        "title_en": "Spectral Steed Ring (Torrent Mount)",
+        "category": "rare_vehicle",
+        "district": "The Lands Between",
+        "description_ar": "الموجود هنا: خاتم استدعاء الحصان الطيفي السريع Torrent للقفز المزدوج عبر المنحدرات.",
+        "access_ar": "كيف تحصله: استرح عند 3 مواقع Site of Grace خارجية ثم استجب لدعوة Melina في Gatefront Ruins.",
+        "coordinates": [
+          3840,
+          5850
+        ],
+        "mapId": "lands_between",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3700,
+          2400
+        ]
+      },
+      "properties": {
+        "id": "er_dlc_first_scadu",
+        "title_ar": "Church of Consolation Scadutree Fragments",
+        "title_en": "Church of Consolation Scadutree Fragments",
+        "category": "treasure",
+        "district": "Shadow Realm (DLC)",
+        "description_ar": "الموجود هنا: شظيتان من Scadutree Blessing لرفع القوة والدفاع فور دخول توسعة أرض الظلال.",
+        "access_ar": "كيف تحصله: اتجه شرق نقطة البداية Gravesite Plain إلى الكنيسة المهدمة أمام تمثال Marika وتجنب الفارس الأسود.",
+        "coordinates": [
+          3700,
+          2400
+        ],
+        "mapId": "shadow_realm",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2850,
+          3150
+        ]
+      },
+      "properties": {
+        "id": "er_dlc_belurat_cross",
+        "title_ar": "Belurat Tower Hidden Vault & Miquella Cross",
+        "title_en": "Belurat Tower Hidden Vault & Miquella Cross",
+        "category": "secret",
+        "district": "Shadow Realm (DLC)",
+        "description_ar": "الموجود هنا: موقع صليب Miquella وممر سري يقود لدرع وشظايا ترقية في برج بيلورات.",
+        "access_ar": "كيف تحصله: بعد عبور البوابة الرئيسية في Belurat انعطف يساراً أسفل القوس الحجري المنهار.",
+        "coordinates": [
+          2850,
+          3150
+        ],
+        "mapId": "shadow_realm",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4720,
+          4650
+        ]
+      },
+      "properties": {
+        "id": "er_dlc_shadow_keep_back",
+        "title_ar": "Shadow Keep Secret Flooded Lift",
+        "title_en": "Shadow Keep Secret Flooded Lift",
+        "category": "mystery",
+        "district": "Shadow Realm (DLC)",
+        "description_ar": "الموجود هنا: ممر مخفي يقود لتجفيف المياه في قلعة Shadow Keep وكشف منطقة Scaduview السرية.",
+        "access_ar": "كيف تحصله: افتح البوابة الجانبية شرق Church District واقفز عبر أسطح الكنائس المغمورة نحو رافعة التصريف.",
+        "coordinates": [
+          4720,
+          4650
+        ],
+        "mapId": "shadow_realm",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5950,
+          4920
+        ]
+      },
+      "properties": {
+        "id": "er_sec_radagon",
+        "title_ar": "تميمة راداغون الأسطورية في قلعة فاروث",
+        "title_en": "Fort Faroth Radagon Soreseal Talisman",
+        "category": "treasure",
+        "district": "إيلدن رينغ · Elden Ring",
+        "description_ar": "تزيد 4 خصائص قتالية بمقدار +5 داخل قلعة فاروث في كيليد في بداية اللعبة.",
+        "access_ar": "تجاوز الخفافيش في Fort Faroth واصعد السلم ثم اهبط عبر الألواح الخشبية للصندوق.",
+        "coordinates": [
+          5950,
+          4920
+        ],
+        "mapId": "lands_between",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3840,
+          5850
+        ]
+      },
+      "properties": {
+        "id": "er_sec_torrent",
+        "title_ar": "خاتم استدعاء الحصان الطيفي السريع Torrent",
+        "title_en": "Spectral Steed Ring (Torrent Mount)",
+        "category": "rare_vehicle",
+        "district": "إيلدن رينغ · Elden Ring",
+        "description_ar": "يمنحك الحصان الطيفي السريع للقفز المزدوج واجتياز الوديان بسرعة عالية.",
+        "access_ar": "استرح عند 3 مواقع نعمة خارجية ثم تحاور مع Melina في أطلال Gatefront.",
+        "coordinates": [
+          3840,
+          5850
+        ],
+        "mapId": "lands_between",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4720,
+          1450
+        ]
+      },
+      "properties": {
+        "id": "er_sec_haligtree",
+        "title_ar": "ميدالية شجرة هاليجتري السرية",
+        "title_en": "Consecrated Snowfield Secret Medallion",
+        "category": "secret",
+        "district": "إيلدن رينغ · Elden Ring",
+        "description_ar": "تفتح الطريق السري نحو الحقل الثلجي المقدس ومواجهة مالينيا.",
+        "access_ar": "اجمع النصف الأيمن من قرية Albinaurics والنصف الأيسر من قلعة Sol ثم فعّلهما في المصعد.",
+        "coordinates": [
+          4720,
+          1450
+        ],
+        "mapId": "lands_between",
+        "verified": true
+      }
+    }
+  ]
+}

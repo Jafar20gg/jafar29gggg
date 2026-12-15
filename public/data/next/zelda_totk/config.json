@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "profile": "next",
+  "id": "zelda_totk",
+  "name_ar": "زيلدا: دموع المملكة · TOTK",
+  "name_en": "Zelda: Tears of the Kingdom",
+  "mode": "community_explore",
+  "defaultMapId": "hyrule",
+  "center": [
+    4000,
+    4000
+  ],
+  "zoom": {
+    "min": -3,
+    "default": 0,
+    "max": 3
+  },
+  "styles": [
+    {
+      "id": "primary",
+      "label_ar": "هايرول والسماء والأعماق",
+      "label_en": "Hyrule, Sky & Depths",
+      "imageUrl": "./assets/maps/zelda_hyrule.svg"
+    },
+    {
+      "id": "mirror_1",
+      "label_ar": "Layer Mirror B",
+      "label_en": "Layer Mirror B",
+      "imageUrl": "./assets/maps/zelda_hyrule_topo.svg"
+    },
+    {
+      "id": "mirror_2",
+      "label_ar": "Layer Mirror C",
+      "label_en": "Layer Mirror C",
+      "imageUrl": "./assets/maps/zelda_hyrule_night.svg"
+    },
+    {
+      "id": "mirror_3",
+      "label_ar": "Layer Mirror D",
+      "label_en": "Layer Mirror D",
+      "imageUrl": "./assets/maps/zelda_hyrule_grid.svg"
+    }
+  ],
+  "attribution": "Atlas Games Explorer · Verified Local & Open Sources",
+  "sourceType": "image_url",
+  "markersFile": "./data/next/zelda_totk/markers.geojson",
+  "hasDemElevation": false,
+  "verifiedSources": [
+    {
+      "name": "TotK Object Map (zeldamods/objmap-totk)",
+      "url": "https://raw.githubusercontent.com/zeldamods/objmap-totk/master/korok_ids.json",
+      "extraUrls": [
+        "https://raw.githubusercontent.com/zeldamods/objmap-totk/master/castle.json"
+      ],
+      "license": "GPL-3.0 / Open Data",
+      "format": "JSON X/Y/Z + GeoJSON",
+      "cors": true,
+      "httpStatus": 200,
+      "hasCoordinates": true,
+      "hasDemElevation": false,
+      "status": "verified",
+      "notesAr": "إحداثيات ثلاثية المحاور X/Y/Z حقيقية وملف قلعة Hyrule بصيغة GeoJSON. بدون خادم DEM عام."
+    }
+  ]
+}

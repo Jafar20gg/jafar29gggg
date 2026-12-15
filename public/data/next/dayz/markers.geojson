@@ -1,0 +1,183 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "dayz",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.481Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2450,
+          2150
+        ]
+      },
+      "properties": {
+        "id": "dayz_dambog_bunker",
+        "title_ar": "Livonia Dambog Secret Underground Bunker",
+        "title_en": "Livonia Dambog Secret Underground Bunker",
+        "category": "secret",
+        "district": "Chernarus & Livonia",
+        "description_ar": "الموجود هنا: أندر مستودع أسلحة Tier 4 (AUR AX, NVG, Grenade Launcher) خلف أبواب الفولاذ تحت الأرض.",
+        "access_ar": "كيف تحصله: احصل على البطاقة المثقوبة (Punched Card) من القوافل العسكرية، مررها بالبوابة، واستخدم شريكاً لتفريغ المياه بالداخل.",
+        "coordinates": [
+          2450,
+          2150
+        ],
+        "mapId": "chernarus",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4280,
+          1680
+        ]
+      },
+      "properties": {
+        "id": "dayz_humvee_convoy",
+        "title_ar": "M1025 Humvee & ADA 4x4 Military Convoy Spawn",
+        "title_en": "M1025 Humvee & ADA 4x4 Military Convoy Spawn",
+        "category": "rare_vehicle",
+        "district": "Chernarus & Livonia",
+        "description_ar": "الموجود هنا: نقطة ظهور شائعة لمركبة الهامفي العسكرية المصفحة M1025 وسيارة الدفع الرباعي ADA.",
+        "access_ar": "كيف تحصله: تفحص الطريق العسكري شمال شرق مطار NWAF، واحمل معك بطارية Glow Plug وشمعات شحن.",
+        "coordinates": [
+          4280,
+          1680
+        ],
+        "mapId": "chernarus",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1620,
+          4520
+        ]
+      },
+      "properties": {
+        "id": "dayz_pavlovo_nbc",
+        "title_ar": "Pavlovo Military Static Gas NBC Vault",
+        "title_en": "Pavlovo Military Static Gas NBC Vault",
+        "category": "container_poi",
+        "district": "Chernarus & Livonia",
+        "description_ar": "الموجود هنا: بنادق M4A1 و VSD الكاتمة داخل المستشفى المحاط بالغاز الكيميائي الدائم.",
+        "access_ar": "كيف تحصله: ارتدِ بدلة NBC الكاملة (قناع، قفازات، بدلة، حذاء، 3 فلاتر) وتفحص أسطح المستشفى والكنتين.",
+        "coordinates": [
+          1620,
+          4520
+        ],
+        "mapId": "chernarus",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2840,
+          3620
+        ]
+      },
+      "properties": {
+        "id": "dayz_green_mountain",
+        "title_ar": "Green Mountain Radio Tower Anomaly",
+        "title_en": "Green Mountain Radio Tower Anomaly",
+        "category": "mystery",
+        "district": "Chernarus & Livonia",
+        "description_ar": "الموجود هنا: برج البث الشهير وسط الغابة يضم عتاد اتصالات عسكري وأساطير إشارة الراديو.",
+        "access_ar": "كيف تحصله: ادخل البوابة الحديدية المحاطة بالضباب في التل المركزي وتفحص الخيام العسكرية حول البرج.",
+        "coordinates": [
+          2840,
+          3620
+        ],
+        "mapId": "chernarus",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2450,
+          2150
+        ]
+      },
+      "properties": {
+        "id": "dayz_sec_bunker",
+        "title_ar": "الملجأ العسكري السري في ليفونيا",
+        "title_en": "Livonia Dambog Underground Bunker",
+        "category": "secret",
+        "district": "DayZ · تشيرناروس وليفونيا",
+        "description_ar": "مخزن عتاد عسكري نادر يتطلب بطاقة مثقوبة وتعاون للتحكم بمنسوب المياه.",
+        "access_ar": "ابحث عن البطاقة المثقوبة في القوافل العسكرية أو مناطق الغاز ثم مررها عند البوابة.",
+        "coordinates": [
+          2450,
+          2150
+        ],
+        "mapId": "chernarus",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4280,
+          1680
+        ]
+      },
+      "properties": {
+        "id": "dayz_sec_humvee",
+        "title_ar": "نقطة ظهور الهامفي العسكرية M1025",
+        "title_en": "M1025 Humvee Military Convoy Spawn",
+        "category": "rare_vehicle",
+        "district": "DayZ · تشيرناروس وليفونيا",
+        "description_ar": "مركبة عسكرية مصفحة ذات دفع رباعي عالي التحمل على طرق القوافل الشمالية.",
+        "access_ar": "احمل معك Glow Plug وبطارية صالحة قبل تمشيط طريق القوافل شمال المطار.",
+        "coordinates": [
+          4280,
+          1680
+        ],
+        "mapId": "chernarus",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1620,
+          4520
+        ]
+      },
+      "properties": {
+        "id": "dayz_sec_pavlovo",
+        "title_ar": "مخزن أسلحة الغاز السام في Pavlovo",
+        "title_en": "Pavlovo Static Toxic Gas Vault",
+        "category": "container_poi",
+        "district": "DayZ · تشيرناروس وليفونيا",
+        "description_ar": "أسلحة كاتمة نادرة وعتاد قنص داخل المستشفى العسكري المحاط بالغاز الدائم.",
+        "access_ar": "ارتدِ بدلة NBC كاملة مع 3 فلاتر على الأقل قبل الدخول لمنطقة الغاز.",
+        "coordinates": [
+          1620,
+          4520
+        ],
+        "mapId": "chernarus",
+        "verified": true
+      }
+    }
+  ]
+}

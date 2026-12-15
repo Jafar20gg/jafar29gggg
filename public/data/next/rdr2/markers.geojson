@@ -1,0 +1,208 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "rdr2",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.478Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3820,
+          3100
+        ]
+      },
+      "properties": {
+        "id": "rdr2_limpany_gold",
+        "title_ar": "Limpany Burned Sheriff Gold Bar",
+        "title_en": "Limpany Burned Sheriff Gold Bar",
+        "category": "treasure",
+        "district": "World Map",
+        "description_ar": "الموجود هنا: سبيكة ذهب صافي بقيمة 500$ مخبأة داخل صندوق معدني في مكتب الشريف المحترق.",
+        "access_ar": "كيف تحصله: توجه لأطلال Limpany جنوب غرب معسكر Horseshoe Overlook، وافحص تحت المكتب المتفحم لفتح الصندوق.",
+        "coordinates": [
+          3820,
+          3100
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2210,
+          5120
+        ]
+      },
+      "properties": {
+        "id": "rdr2_white_arabian",
+        "title_ar": "Lake Isabella White Arabian Horse",
+        "title_en": "Lake Isabella White Arabian Horse",
+        "category": "rare_vehicle",
+        "district": "World Map",
+        "description_ar": "الموجود هنا: الحصان العربي الأبيض الأسطوري (أعلى سرعة وتسارع مجاني بالبرية) غرب البحيرة الثلجية.",
+        "access_ar": "كيف تحصله: اقترب من الضفة الغربية لبحيرة Lake Isabella ببطء مع الضغط المستمر على التهدئة (Calm) حتى تركبه وتروّضه.",
+        "coordinates": [
+          2210,
+          5120
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4920,
+          1850
+        ]
+      },
+      "properties": {
+        "id": "rdr2_strange_statues",
+        "title_ar": "Strange Statues Cave (3 Gold Bars)",
+        "title_en": "Strange Statues Cave (3 Gold Bars)",
+        "category": "secret",
+        "district": "World Map",
+        "description_ar": "الموجود هنا: 3 سبائك ذهب بقيمة 1,500$ داخل كهف التماثيل الحجرية السري شرق مزرعة Donner.",
+        "access_ar": "كيف تحصله: ادخل الشق الصخري الضيق واضغط أزرار التماثيل ذات 2 و3 و5 و7 أصابع بالترتيب الصحيح لفتح الخزنة المركزية.",
+        "coordinates": [
+          4920,
+          1850
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6180,
+          3820
+        ]
+      },
+      "properties": {
+        "id": "rdr2_saint_denis_vampire",
+        "title_ar": "Saint Denis Vampire & Ornate Dagger",
+        "title_en": "Saint Denis Vampire & Ornate Dagger",
+        "category": "mystery",
+        "district": "World Map",
+        "description_ar": "الموجود هنا: مواجهة مصاص الدماء السرية التي تمنحك الخنجر المزخرف النادر (Ornate Dagger).",
+        "access_ar": "كيف تحصله: افحص الكتابات الخمس على جدران أزقة Saint Denis ثم انتظر خلف الكنيسة بين الساعة 00:00 و01:00 ليلاً.",
+        "coordinates": [
+          6180,
+          3820
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5440,
+          1950
+        ]
+      },
+      "properties": {
+        "id": "rdr2_braithwaite_secret",
+        "title_ar": "Braithwaite Manor Hidden Gold & Brooch",
+        "title_en": "Braithwaite Manor Hidden Gold & Brooch",
+        "category": "container_poi",
+        "district": "World Map",
+        "description_ar": "الموجود هنا: سبيكة ذهب ومجوهرات مخفية وسط أنقاض قصر Braithwaite المحترق.",
+        "access_ar": "كيف تحصله: ادخل منتصف القصر المدمر بعد الفصل الثالث وانظر أسفل الألواح المتفحمة شرق الدرج الرئيسي.",
+        "coordinates": [
+          5440,
+          1950
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4920,
+          1850
+        ]
+      },
+      "properties": {
+        "id": "rdr2_sec_statues",
+        "title_ar": "كهف التماثيل الغريبة وسبائك الذهب",
+        "title_en": "Strange Statues Cave (3 Gold Bars)",
+        "category": "treasure",
+        "district": "ريد ديد ريدمبشن 2 · RDR2",
+        "description_ar": "ثلاث سبائك ذهبية مخبأة خلف لغز أزرار التماثيل الحجرية شرق مزرعة دونر.",
+        "access_ar": "اضغط على أزرار التماثيل ذات 2 و3 و5 و7 أصابع بالترتيب الصحيح لفتح الخزنة.",
+        "coordinates": [
+          4920,
+          1850
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2210,
+          5120
+        ]
+      },
+      "properties": {
+        "id": "rdr2_sec_arabian",
+        "title_ar": "الحصان العربي الأبيض النادر",
+        "title_en": "Lake Isabella White Arabian Horse",
+        "category": "rare_vehicle",
+        "district": "ريد ديد ريدمبشن 2 · RDR2",
+        "description_ar": "أفضل حصان بري في اللعبة على الضفة الغربية المتجمدة لبحيرة إيزابيلا.",
+        "access_ar": "اقترب ببطء مع استخدام التهدئة المتكررة حتى تتمكن من ركوبه وترويضه.",
+        "coordinates": [
+          2210,
+          5120
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6180,
+          3820
+        ]
+      },
+      "properties": {
+        "id": "rdr2_sec_vampire",
+        "title_ar": "لغز مصاص الدماء والخنجر المزخرف في سانت دينيس",
+        "title_en": "Saint Denis Vampire & Ornate Dagger",
+        "category": "mystery",
+        "district": "ريد ديد ريدمبشن 2 · RDR2",
+        "description_ar": "مواجهة سرية في أزقة سانت دينيس تمنحك الخنجر المزخرف بعد اكتشاف 5 نقوش.",
+        "access_ar": "افحص النقوش الخمسة في أزقة المدينة ثم توجه خلف الكنيسة بين 12 و1 ليلاً.",
+        "coordinates": [
+          6180,
+          3820
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    }
+  ]
+}

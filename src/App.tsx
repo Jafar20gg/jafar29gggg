@@ -139,6 +139,7 @@ import {
   SettingsGuideTabView,
 } from './components/GamePortalTabs';
 import { AdminModalTab, PlatformAdminModal } from './components/PlatformAdminModal';
+import { DATA_PROFILE_UPDATED_EVENT } from './services/dataProfileService';
 import { ArmaReforgerWorkspace } from './components/ArmaReforgerWorkspace';
 import { CommunityExploreMap, ExploreFocusRequest } from './components/CommunityExploreMap';
 import { IframeMapWorkspace } from './components/IframeMapWorkspace';
@@ -446,22 +447,31 @@ export default function App() {
     const visitInfo = recordLocalVisitIfNewSession();
     setLocalVisitsCount(visitInfo.count);
 
-    void fetchStaticGamesCatalog().then((catalog) => {
-      if (cancelled || !catalog) return;
-      setStaticGames(catalog.games);
-      if (catalog.gameOrder.length > 0 && loadLocalGameOrder().length === 0) {
-        setCatalogOrder(catalog.gameOrder);
-      }
-      if (loadLocalAdSlots().length === 0) {
-        if (catalog.ads && catalog.ads.length > 0) {
-          setAdSlots(catalog.ads);
-        } else if (catalog.adsConfig) {
-          const merged = { ...DEFAULT_ADS_CONFIG, ...catalog.adsConfig };
-          setAdsConfig(merged);
-          setAdSlots(adsConfigToSlotList(merged));
+    const loadActiveCatalog = () => {
+      void fetchStaticGamesCatalog().then((catalog) => {
+        if (cancelled || !catalog) return;
+        setStaticGames(catalog.games);
+        if (catalog.gameOrder.length > 0 && loadLocalGameOrder().length === 0) {
+          setCatalogOrder(catalog.gameOrder);
         }
-      }
-    });
+        if (loadLocalAdSlots().length === 0) {
+          if (catalog.ads && catalog.ads.length > 0) {
+            setAdSlots(catalog.ads);
+          } else if (catalog.adsConfig) {
+            const merged = { ...DEFAULT_ADS_CONFIG, ...catalog.adsConfig };
+            setAdsConfig(merged);
+            setAdSlots(adsConfigToSlotList(merged));
+          }
+        }
+      });
+    };
+
+    loadActiveCatalog();
+    const onProfileUpdated = () => {
+      loadActiveCatalog();
+      setExploreRefreshNonce((n) => n + 1);
+    };
+    window.addEventListener(DATA_PROFILE_UPDATED_EVENT, onProfileUpdated);
 
     void fetchStaticNewsFeed().then((items) => {
       if (!cancelled) setStaticNews(items);
@@ -529,6 +539,7 @@ export default function App() {
 
     return () => {
       cancelled = true;
+      window.removeEventListener(DATA_PROFILE_UPDATED_EVENT, onProfileUpdated);
       unsubAuth();
       unsubGames();
       unsubMaps();

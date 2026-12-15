@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "profile": "stable",
+  "version": "2.6.3",
+  "protected": true,
+  "createdAtIso": "2026-12-15T11:01:48.349Z",
+  "gamesCount": 16,
+  "gameIds": [
+    "arma_reforger",
+    "gta6",
+    "rdr2",
+    "elden_ring",
+    "gtav",
+    "witcher3",
+    "cyberpunk2077",
+    "skyrim",
+    "zelda_totk",
+    "starfield",
+    "ghost_of_tsushima",
+    "gta_sa",
+    "dayz",
+    "rust",
+    "minecraft",
+    "assassins_creed"
+  ],
+  "filesCount": 38,
+  "totalBytes": 10326171,
+  "noteAr": "نسخة مستقرة محمية كاملة من بيانات v2.6.2/v2.6.3 لجميع الألعاب الـ 16 — يمنع تعديلها."
+}

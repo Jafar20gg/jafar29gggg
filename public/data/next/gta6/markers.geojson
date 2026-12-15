@@ -1,0 +1,6608 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "gta6",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.474Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          458.4,
+          569.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-compound-001",
+        "title_ar": "PTT Youngin$ Compound",
+        "title_en": "PTT Youngin$ Compound",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "The compound of one of Southside Vice City's loudest gangs. Raid it and get away to score special items and contraband. Part of the Ultimate",
+        "access_ar": "Gang operations · Vice City · vice (458, 569)",
+        "coordinates": [
+          458.4,
+          569.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          559.2,
+          455.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-001",
+        "title_ar": "Fleeca - Washington Beach",
+        "title_en": "Fleeca - Washington Beach",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A Fleeca bank on SW 4th Street, Vice Beach. Teller robbery; Take value: $10,000 - $30,000",
+        "access_ar": "Banks and vaults · Vice Beach · vice (559, 455)",
+        "coordinates": [
+          559.2,
+          455.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          565,
+          510.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-002",
+        "title_ar": "Fleeca - Ocean Beach",
+        "title_en": "Fleeca - Ocean Beach",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Vault; Take value: $75,000 - $1",
+        "access_ar": "Banks and vaults · Vice Beach · vice (565, 510)",
+        "coordinates": [
+          565,
+          510.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          449.5,
+          679
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-002",
+        "title_ar": "247 - Key Lento",
+        "title_en": "247 - Key Lento",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A 24/7 supermarket in Key Lento.",
+        "access_ar": "Stores to stick up · Key Lento · keys (450, 679)",
+        "coordinates": [
+          449.5,
+          679
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          459.9,
+          580.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-003",
+        "title_ar": "Xero Food Mart - Southside",
+        "title_en": "Xero Food Mart - Southside",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A grocery store on El Joven Boulevard, Southside, Vice City.",
+        "access_ar": "Stores to stick up · Vice City · vice (460, 581)",
+        "coordinates": [
+          459.9,
+          580.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          313.1,
+          391.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-004",
+        "title_ar": "Uncle Jack’s Liquor - Port Gellhorn",
+        "title_en": "Uncle Jack’s Liquor - Port Gellhorn",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A liquor store in Port Gellhorn.",
+        "access_ar": "Stores to stick up · Port Gellhorn · gellhorn (313, 391)",
+        "coordinates": [
+          313.1,
+          391.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          480.5,
+          464
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-005",
+        "title_ar": "Vetiver Minimarket",
+        "title_en": "Vetiver Minimarket",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A minimarket in La Perle, Vice City.",
+        "access_ar": "Stores to stick up · Vice City · vice (481, 464)",
+        "coordinates": [
+          480.5,
+          464
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          491.3,
+          475.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_fence-001",
+        "title_ar": "Vice City Pawn",
+        "title_en": "Vice City Pawn",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A pawn shop in Crosstown, Vice City.",
+        "access_ar": "Fences and Pay n Spray · Vice City · vice (491, 475)",
+        "coordinates": [
+          491.3,
+          475.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          488,
+          497.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_nightclub-005",
+        "title_ar": "The Vault",
+        "title_en": "The Vault",
+        "category": "container_poi",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A nightclub in Downtown, Vice City.",
+        "access_ar": "Food, bars and clubs · Vice City · vice (488, 497)",
+        "coordinates": [
+          488,
+          497.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          424.5,
+          708.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-007",
+        "title_ar": "Leonida Key Lento Mini Mart",
+        "title_en": "Leonida Key Lento Mini Mart",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A convenience store in Key Lento.",
+        "access_ar": "Stores to stick up · Key Lento · keys (425, 709)",
+        "coordinates": [
+          424.5,
+          708.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          492.7,
+          460.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_fence-002",
+        "title_ar": "La Perle Pawn Shop",
+        "title_en": "La Perle Pawn Shop",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A pawn shop in La Perle, Vice City.",
+        "access_ar": "Fences and Pay n Spray · Vice City · vice (493, 460)",
+        "coordinates": [
+          492.7,
+          460.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          466.8,
+          530.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_fence-003",
+        "title_ar": "Salton Pawn Shop",
+        "title_en": "Salton Pawn Shop",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A pawn shop in Salton, Vice City.",
+        "access_ar": "Fences and Pay n Spray · Vice City · vice (467, 531)",
+        "coordinates": [
+          466.8,
+          530.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          432.4,
+          625.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_fence-004",
+        "title_ar": "Hamlet Pawn",
+        "title_en": "Hamlet Pawn",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A pawn shop in Hamlet.",
+        "access_ar": "Fences and Pay n Spray · Hamlet · hamlet (432, 625)",
+        "coordinates": [
+          432.4,
+          625.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          425.9,
+          616.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-008",
+        "title_ar": "Hamlet Convenience Store",
+        "title_en": "Hamlet Convenience Store",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A convenience store in Hamlet.",
+        "access_ar": "Stores to stick up · Hamlet · hamlet (426, 617)",
+        "coordinates": [
+          425.9,
+          616.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          477,
+          309.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-009",
+        "title_ar": "Trotman's Super Market",
+        "title_en": "Trotman's Super Market",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A convenience store in Millport.",
+        "access_ar": "Stores to stick up · Waning Sands · vice (477, 310)",
+        "coordinates": [
+          477,
+          309.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          502.7,
+          379.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-010",
+        "title_ar": "247 - Waning Sands",
+        "title_en": "247 - Waning Sands",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Waning Sands · Leonida (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Waning Sands · Leonida (503, 380)",
+        "coordinates": [
+          502.7,
+          379.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          448.5,
+          690.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_hidden-package-001",
+        "title_ar": "Los Santos Panic card: Marquise Bernard",
+        "title_en": "Los Santos Panic card: Marquise Bernard",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Collectible cards in Key Lento · keys (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Collectible cards · Key Lento · keys (449, 690)",
+        "coordinates": [
+          448.5,
+          690.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          509.9,
+          451.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-011",
+        "title_ar": "RON Stop'N'Snack - Bayside",
+        "title_en": "RON Stop'N'Snack - Bayside",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Convenience store located on the upper left corner of Bayside, on Coral Ave.",
+        "access_ar": "Stores to stick up · Vice City · vice (510, 452)",
+        "coordinates": [
+          509.9,
+          451.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          503.7,
+          674.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_hidden-package-002",
+        "title_ar": "Shipwreck",
+        "title_en": "Shipwreck",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Underwater shipwreck. Player directed here as a part of a side mission for Kenton",
+        "access_ar": "Hidden packages · Key Lento · vice (504, 674)",
+        "coordinates": [
+          503.7,
+          674.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          428.1,
+          704.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-006",
+        "title_ar": "Fleeca - Key Lento",
+        "title_en": "Fleeca - Key Lento",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Teller; Security: Medium; Take",
+        "access_ar": "Banks and vaults · Key Lento · keys (428, 704)",
+        "coordinates": [
+          428.1,
+          704.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          353.9,
+          614.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-007",
+        "title_ar": "Shorefront - Watson Bay",
+        "title_en": "Shorefront - Watson Bay",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Teller; Security: Medium; Take",
+        "access_ar": "Banks and vaults · Watson Bay · watson (354, 614)",
+        "coordinates": [
+          353.9,
+          614.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          295.3,
+          503.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-008",
+        "title_ar": "Gibson Brothers Bank",
+        "title_en": "Gibson Brothers Bank",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Teller; Security: High; Take va",
+        "access_ar": "Banks and vaults · Capri · capri (295, 504)",
+        "coordinates": [
+          295.3,
+          503.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          471,
+          568.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-009",
+        "title_ar": "Lombank - Peacock Bay",
+        "title_en": "Lombank - Peacock Bay",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Teller; Security: Medium; Take",
+        "access_ar": "Banks and vaults · Vice City · vice (471, 568)",
+        "coordinates": [
+          471,
+          568.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          472.6,
+          565.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-010",
+        "title_ar": "Fleeca - Peacock Bay",
+        "title_en": "Fleeca - Peacock Bay",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Teller; Security: High; Take va",
+        "access_ar": "Banks and vaults · Vice City · vice (473, 565)",
+        "coordinates": [
+          472.6,
+          565.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          488.4,
+          519.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-011",
+        "title_ar": "Shorefront - Downtown",
+        "title_en": "Shorefront - Downtown",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Teller; Security: Medium; Take",
+        "access_ar": "Banks and vaults · Vice City · vice (488, 519)",
+        "coordinates": [
+          488.4,
+          519.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          469.8,
+          486.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-012",
+        "title_ar": "Shorefront - Rockridge",
+        "title_en": "Shorefront - Rockridge",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Teller; Security: Medium; Take",
+        "access_ar": "Banks and vaults · Vice City · vice (470, 487)",
+        "coordinates": [
+          469.8,
+          486.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          501.2,
+          461.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-013",
+        "title_ar": "Lombank - Bayside",
+        "title_en": "Lombank - Bayside",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Teller; Security: Medium; Take",
+        "access_ar": "Banks and vaults · Vice City · vice (501, 462)",
+        "coordinates": [
+          501.2,
+          461.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          567,
+          470.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-014",
+        "title_ar": "Lombank - Ocean Beach",
+        "title_en": "Lombank - Ocean Beach",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Teller; Security: High; Take va",
+        "access_ar": "Banks and vaults · Vice Beach · vice (567, 471)",
+        "coordinates": [
+          567,
+          470.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          568.5,
+          496.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-015",
+        "title_ar": "Fleeca - Ocean Beach",
+        "title_en": "Fleeca - Ocean Beach",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Teller; Security: Medium; Take",
+        "access_ar": "Banks and vaults · Vice Beach · vice (569, 496)",
+        "coordinates": [
+          568.5,
+          496.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          562.8,
+          504.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-016",
+        "title_ar": "Shorefront - Ocean Beach",
+        "title_en": "Shorefront - Ocean Beach",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Teller; Security: Low; Take val",
+        "access_ar": "Banks and vaults · Vice Beach · vice (563, 505)",
+        "coordinates": [
+          562.8,
+          504.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          468.6,
+          424.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-017",
+        "title_ar": "Druthers State Bank",
+        "title_en": "Druthers State Bank",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Teller; Security: High; Take va",
+        "access_ar": "Banks and vaults · Waning Sands · vice (469, 424)",
+        "coordinates": [
+          468.6,
+          424.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          425.8,
+          375.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-018",
+        "title_ar": "Shorefront - Ambrosia",
+        "title_en": "Shorefront - Ambrosia",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Teller; Security: Medium; Take",
+        "access_ar": "Banks and vaults · Ambrosia · ambrosia (426, 375)",
+        "coordinates": [
+          425.8,
+          375.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          458.2,
+          527.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-019",
+        "title_ar": "Fleeca - VCIA",
+        "title_en": "Fleeca - VCIA",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Vault; Security: High; Take val",
+        "access_ar": "Banks and vaults · Vice City · vice (458, 527)",
+        "coordinates": [
+          458.2,
+          527.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          482.7,
+          546.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-020",
+        "title_ar": "Fleeca - Tequesta",
+        "title_en": "Fleeca - Tequesta",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Vault; Security: High; Take val",
+        "access_ar": "Banks and vaults · Vice City · vice (483, 546)",
+        "coordinates": [
+          482.7,
+          546.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          493.9,
+          521.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-021",
+        "title_ar": "Lombank - Downtown",
+        "title_en": "Lombank - Downtown",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Vault; Security: High; Take val",
+        "access_ar": "Banks and vaults · Vice City · vice (494, 522)",
+        "coordinates": [
+          493.9,
+          521.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          489.6,
+          517.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-022",
+        "title_ar": "Fleeca - Downtown",
+        "title_en": "Fleeca - Downtown",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Vault; Security: High; Take val",
+        "access_ar": "Banks and vaults · Vice City · vice (490, 518)",
+        "coordinates": [
+          489.6,
+          517.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          563.9,
+          511
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-023",
+        "title_ar": "Lombank - Ocean Beach",
+        "title_en": "Lombank - Ocean Beach",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Vault; Security: High; Take val",
+        "access_ar": "Banks and vaults · Vice Beach · vice (564, 511)",
+        "coordinates": [
+          563.9,
+          511
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          556.3,
+          500.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-024",
+        "title_ar": "Lombank - Ocean Beach",
+        "title_en": "Lombank - Ocean Beach",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Vault; Security: Medium; Take v",
+        "access_ar": "Banks and vaults · Vice Beach · vice (556, 501)",
+        "coordinates": [
+          556.3,
+          500.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          567.5,
+          476.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_bank-025",
+        "title_ar": "Shorefront - Ocean Beach",
+        "title_en": "Shorefront - Ocean Beach",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large bank with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Robbery: Vault; Security: High; Take val",
+        "access_ar": "Banks and vaults · Vice Beach · vice (568, 476)",
+        "coordinates": [
+          567.5,
+          476.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          410.4,
+          716.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_fence-005",
+        "title_ar": "Brian's Lockup",
+        "title_en": "Brian's Lockup",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Brian will pay for any narcotics, jewelry and marked bills dropped off at his lockup.; Unlocked: Chapter 1; Narcotics: Very low; Jewelry: Ve",
+        "access_ar": "Fences and Pay n Spray · Key Lento · keys (410, 717)",
+        "coordinates": [
+          410.4,
+          716.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          428.2,
+          701.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_fence-006",
+        "title_ar": "Donnie",
+        "title_en": "Donnie",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Chapter 1 fence.",
+        "access_ar": "Fences and Pay n Spray · Key Lento · keys (428, 701)",
+        "coordinates": [
+          428.2,
+          701.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          310.6,
+          409.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_fence-007",
+        "title_ar": "Moses",
+        "title_en": "Moses",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Moses will buy low-key untracked vehicles at his auto shop, and offers repairs and resprays. He'll also register them as personal vehicles,",
+        "access_ar": "Fences and Pay n Spray · Port Gellhorn · gellhorn (311, 409)",
+        "coordinates": [
+          310.6,
+          409.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          311,
+          396.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_fence-008",
+        "title_ar": "Dunk's Trailer",
+        "title_en": "Dunk's Trailer",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Dunk will pay what little he can for any stolen goods dropped off at his trailer.; Unlocked: Chapter 2; Narcotics: Low; Jewelry: Low; Marked",
+        "access_ar": "Fences and Pay n Spray · Port Gellhorn · gellhorn (311, 397)",
+        "coordinates": [
+          311,
+          396.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          429.7,
+          485.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_fence-009",
+        "title_ar": "Randy",
+        "title_en": "Randy",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Chapter 3 onward.",
+        "access_ar": "Fences and Pay n Spray · Vice City · vice (430, 485)",
+        "coordinates": [
+          429.7,
+          485.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          371.3,
+          650.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-001",
+        "title_ar": "Fishing Shacks",
+        "title_en": "Fishing Shacks",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "The Kingfishers traffic cocaine from the privacy of this remote fishing shack in Wetman Bay.; Gang: Kingfishers; Security: High; Take value:",
+        "access_ar": "Gang operations · Watson Bay · keys (371, 651)",
+        "coordinates": [
+          371.3,
+          650.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          403.3,
+          652.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-002",
+        "title_ar": "Sunrise RV Park",
+        "title_en": "Sunrise RV Park",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "The Kingfishers use the Sunrise RV Park to handle cocaine shipments and breed exotic animals.; Gang: Kingfishers; Security: High; Take value",
+        "access_ar": "Gang operations · Hamlet · vice (403, 652)",
+        "coordinates": [
+          403.3,
+          652.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          417.9,
+          640.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-003",
+        "title_ar": "Manatee Motel",
+        "title_en": "Manatee Motel",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "The Kingfishers use this run-down motel for their illegal exotic animal business.; Gang: Kingfishers; Security: High; Take value: $2,800 - $",
+        "access_ar": "Gang operations · Hamlet · vice (418, 641)",
+        "coordinates": [
+          417.9,
+          640.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          312.4,
+          411.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-004",
+        "title_ar": "Kingpin Bowling",
+        "title_en": "Kingpin Bowling",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Kolt & Associates have a pill operation hidden in the abandoned Kingpin Bowling alley.; Gang: Kolt & Associates; Security: High; Take value:",
+        "access_ar": "Gang operations · Port Gellhorn · gellhorn (312, 412)",
+        "coordinates": [
+          312.4,
+          411.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          308.9,
+          400.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-005",
+        "title_ar": "June Warehouse",
+        "title_en": "June Warehouse",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Kolt & Associates use the June Warehouse to store vans they use to move pills.; Gang: Kolt & Associates; Security: High; Take value: $5,800",
+        "access_ar": "Gang operations · Port Gellhorn · gellhorn (309, 401)",
+        "coordinates": [
+          308.9,
+          400.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          297.6,
+          388.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-006",
+        "title_ar": "La Cascara Motel",
+        "title_en": "La Cascara Motel",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Kolt & Associates use the abandoned La Cascara Motel as a base for a large pill dealing and weed farming operation.; Gang: Kolt & Associates",
+        "access_ar": "Gang operations · Port Gellhorn · gellhorn (298, 388)",
+        "coordinates": [
+          297.6,
+          388.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          307.1,
+          376.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-007",
+        "title_ar": "Brooks Boatworks",
+        "title_en": "Brooks Boatworks",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Kolt & Associates move prescription meds through the Brooks Boatworks docks.; Gang: Kolt & Associates; Security: High; Take value: $30,100 -",
+        "access_ar": "Gang operations · Port Gellhorn · gellhorn (307, 376)",
+        "coordinates": [
+          307.1,
+          376.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          313.2,
+          376.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-008",
+        "title_ar": "Robbery Opportunity - Kolts & Associates",
+        "title_en": "Robbery Opportunity - Kolts & Associates",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Vicki mentioned Kolt & Associates sell drugs here.; Gang: Kolt & Associates",
+        "access_ar": "Gang operations · Port Gellhorn · gellhorn (313, 377)",
+        "coordinates": [
+          313.2,
+          376.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          434.6,
+          618.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-009",
+        "title_ar": "M7: Nova Auto Junkyard",
+        "title_en": "M7: Nova Auto Junkyard",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Gang: M7",
+        "access_ar": "Gang operations · Hamlet · hamlet (435, 619)",
+        "coordinates": [
+          434.6,
+          618.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          469.6,
+          289.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-010",
+        "title_ar": "Robbery Opportunity - M7",
+        "title_en": "Robbery Opportunity - M7",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Tyrone mentioned that M7 has a drug operation in this compound.; Gang: M7",
+        "access_ar": "Gang operations · Waning Sands · gellhorn (470, 290)",
+        "coordinates": [
+          469.6,
+          289.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          344.6,
+          610
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-011",
+        "title_ar": "Palmer Fishing Warehouse",
+        "title_en": "Palmer Fishing Warehouse",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Gang: La Polilla Negra",
+        "access_ar": "Gang operations · Watson Bay · watson (345, 610)",
+        "coordinates": [
+          344.6,
+          610
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          474.6,
+          395.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-012",
+        "title_ar": "Farm Fix Meth Lab",
+        "title_en": "Farm Fix Meth Lab",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Unlocked in the final chapter.",
+        "access_ar": "Gang operations · Waning Sands · vice (475, 396)",
+        "coordinates": [
+          474.6,
+          395.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          449.1,
+          389.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-013",
+        "title_ar": "Robbery Opportunity",
+        "title_en": "Robbery Opportunity",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Unlocked in the final chapter.",
+        "access_ar": "Gang operations · Ambrosia · ambrosia (449, 390)",
+        "coordinates": [
+          449.1,
+          389.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          417.6,
+          388.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-014",
+        "title_ar": "Irons Building Supply",
+        "title_en": "Irons Building Supply",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "The Final Chapter use Irons Building Supply as a club house and hub for their cocaine distribution network.; Unlocked: Final chapter; Securi",
+        "access_ar": "Gang operations · Ambrosia · ambrosia (418, 388)",
+        "coordinates": [
+          417.6,
+          388.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          499.8,
+          452
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-015",
+        "title_ar": "Sound4Sound Studio",
+        "title_en": "Sound4Sound Studio",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "San4San use this studio to record tracks and move cocaine on the side.; Gang: San4San; Security: High; Take value: $8,000 - $18,900",
+        "access_ar": "Gang operations · Vice City · vice (500, 452)",
+        "coordinates": [
+          499.8,
+          452
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          487.5,
+          458.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-016",
+        "title_ar": "San4San: La Perle Trap House",
+        "title_en": "San4San: La Perle Trap House",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "You saw criminal activity here.; Gang: San4San",
+        "access_ar": "Gang operations · Vice City · vice (488, 459)",
+        "coordinates": [
+          487.5,
+          458.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          480.9,
+          465.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-017",
+        "title_ar": "Robbery Opportunity - San4San",
+        "title_en": "Robbery Opportunity - San4San",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A man slipped into the back room of this store.; Gang: San4San",
+        "access_ar": "Gang operations · Vice City · vice (481, 465)",
+        "coordinates": [
+          480.9,
+          465.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          472.5,
+          474.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-018",
+        "title_ar": "JanJak’s Garage",
+        "title_en": "JanJak’s Garage",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Gang: San4San",
+        "access_ar": "Gang operations · Vice City · vice (473, 474)",
+        "coordinates": [
+          472.5,
+          474.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          470.3,
+          490.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-019",
+        "title_ar": "Robbery Opportunity - San4San",
+        "title_en": "Robbery Opportunity - San4San",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A local said bodies keep turning up by this apartment building and San4San are rumored to be involved.; Gang: San4San",
+        "access_ar": "Gang operations · Vice City · vice (470, 490)",
+        "coordinates": [
+          470.3,
+          490.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          459.4,
+          573.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-020",
+        "title_ar": "PTT Youngin$: Kamar Devon Community Center",
+        "title_en": "PTT Youngin$: Kamar Devon Community Center",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Boobie mentioned PTT Youngin$ keep stolen goods at this community center.; Gang: PTT Youngin$",
+        "access_ar": "Gang operations · Vice City · vice (459, 574)",
+        "coordinates": [
+          459.4,
+          573.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          458.4,
+          579.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-021",
+        "title_ar": "PTT Youngin$: Southside Trap House",
+        "title_en": "PTT Youngin$: Southside Trap House",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Gang: PTT Youngin$",
+        "access_ar": "Gang operations · Vice City · vice (458, 580)",
+        "coordinates": [
+          458.4,
+          579.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          467.7,
+          506.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-022",
+        "title_ar": "Robbery Opportunity - The Guardia Brothers",
+        "title_en": "Robbery Opportunity - The Guardia Brothers",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Gang: The Guardia Brothers",
+        "access_ar": "Gang operations · Vice City · vice (468, 506)",
+        "coordinates": [
+          467.7,
+          506.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          476.7,
+          499.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-023",
+        "title_ar": "Casa Guardia",
+        "title_en": "Casa Guardia",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Gang: The Guardia Brothers",
+        "access_ar": "Gang operations · Vice City · vice (477, 500)",
+        "coordinates": [
+          476.7,
+          499.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          463.9,
+          493.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-024",
+        "title_ar": "Robbery Opportunity - The Guardia Brothers",
+        "title_en": "Robbery Opportunity - The Guardia Brothers",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Karim mentioned the Guardia Brothers store drugs at this shipping facility.; Gang: The Guardia Brothers",
+        "access_ar": "Gang operations · Vice City · vice (464, 494)",
+        "coordinates": [
+          463.9,
+          493.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          435.3,
+          699
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-025",
+        "title_ar": "Exotic Animals Front",
+        "title_en": "Exotic Animals Front",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "This liquor store has an illegal exotic animal operation hidden in the back.; Gang: Independent; Security: Medium; Take value: $5,000 - $7,0",
+        "access_ar": "Gang operations · Key Lento · keys (435, 699)",
+        "coordinates": [
+          435.3,
+          699
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          467.4,
+          554
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-026",
+        "title_ar": "Slator Towing Inc",
+        "title_en": "Slator Towing Inc",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "There's an illegal chop shop operating out of the Slator Towing Inc lot.; Gang: Independent; Security: High; Take value: $5,500 - $7,500",
+        "access_ar": "Gang operations · Vice City · vice (467, 554)",
+        "coordinates": [
+          467.4,
+          554
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          515.9,
+          500.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-027",
+        "title_ar": "Chatfield Storage & Logistics",
+        "title_en": "Chatfield Storage & Logistics",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A criminal group use the Chatfield Storage & Logistics dock to move high-end, stolen vehicles.; Gang: Independent; Security: High; Take valu",
+        "access_ar": "Gang operations · Vice City · vice (516, 501)",
+        "coordinates": [
+          515.9,
+          500.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          438.8,
+          490.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-028",
+        "title_ar": "Leonida Carrier Warehouse",
+        "title_en": "Leonida Carrier Warehouse",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "An ex-military group are using a Leonida Carrier warehouse to export illegal firearms.; Gang: Independent; Security: High; Take value: $12,0",
+        "access_ar": "Gang operations · Vice City · vice (439, 490)",
+        "coordinates": [
+          438.8,
+          490.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          478.8,
+          472.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-029",
+        "title_ar": "Cigar Import Front",
+        "title_en": "Cigar Import Front",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "This liquor store is a cover for an illegal cigar import operation.; Gang: Independent; Security: Low; Take value: $9,500 - $10,500",
+        "access_ar": "Gang operations · Vice City · vice (479, 473)",
+        "coordinates": [
+          478.8,
+          472.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          406.4,
+          423.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-030",
+        "title_ar": "Gas Station Meth Front",
+        "title_en": "Gas Station Meth Front",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Criminals are running a crystal meth operation in the back room of this convenience store.; Gang: Independent; Security: Low; Take value: $8",
+        "access_ar": "Gang operations · Ambrosia · vice (406, 424)",
+        "coordinates": [
+          406.4,
+          423.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          314,
+          409.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-031",
+        "title_ar": "Backroom Weed Front",
+        "title_en": "Backroom Weed Front",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Some criminals are using this salon as a front for their weed business.; Gang: Independent; Security: Low; Take value: $7,000 - $13,500",
+        "access_ar": "Gang operations · Port Gellhorn · gellhorn (314, 409)",
+        "coordinates": [
+          314,
+          409.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          390.4,
+          243.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-operation-032",
+        "title_ar": "Carter Mining Boathouse",
+        "title_en": "Carter Mining Boathouse",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Independent criminal operation.",
+        "access_ar": "Gang operations · Ambrosia · keys (390, 243)",
+        "coordinates": [
+          390.4,
+          243.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          415.4,
+          715.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_liquor-store-001",
+        "title_ar": "One Stop Liquor - Key Lento",
+        "title_en": "One Stop Liquor - Key Lento",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Liquor store selling beer, snacks, and smokes.; Security: Low; Take value: $100 - $1,000",
+        "access_ar": "Stores to stick up · Key Lento · keys (415, 716)",
+        "coordinates": [
+          415.4,
+          715.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          434.6,
+          698.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_liquor-store-002",
+        "title_ar": "Three Sheets Liquor",
+        "title_en": "Three Sheets Liquor",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pirate-themed liquor store selling beer, snacks, and smokes.; Security: Low; Take value: $100 - $1,000",
+        "access_ar": "Stores to stick up · Key Lento · keys (435, 699)",
+        "coordinates": [
+          434.6,
+          698.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          450.1,
+          579.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_liquor-store-003",
+        "title_ar": "Discount Liquors",
+        "title_en": "Discount Liquors",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Liquor store selling beer, snacks, and smokes.; Security: Low; Take value: $100 - $1,000",
+        "access_ar": "Stores to stick up · Vice City · vice (450, 580)",
+        "coordinates": [
+          450.1,
+          579.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          486.6,
+          542.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_liquor-store-004",
+        "title_ar": "Uncle Jack’s Liquor - Tequesta",
+        "title_en": "Uncle Jack’s Liquor - Tequesta",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Liquor store selling beer, snacks, and smokes.; Security: Low; Take value: $500 - $2,000",
+        "access_ar": "Stores to stick up · Vice City · vice (487, 542)",
+        "coordinates": [
+          486.6,
+          542.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          471.5,
+          524.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_liquor-store-005",
+        "title_ar": "Liquor Store",
+        "title_en": "Liquor Store",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Liquor store selling beer, snacks, and smokes.; Security: Low; Take value: $100 - $1,000",
+        "access_ar": "Stores to stick up · Vice City · vice (472, 524)",
+        "coordinates": [
+          471.5,
+          524.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          478.7,
+          472.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_liquor-store-006",
+        "title_ar": "Palmis Liquor",
+        "title_en": "Palmis Liquor",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Liquor store selling beer, snacks, and smokes.; Security: Low; Take value: $100 - $1,000",
+        "access_ar": "Stores to stick up · Vice City · vice (479, 472)",
+        "coordinates": [
+          478.7,
+          472.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          491.8,
+          474
+        ]
+      },
+      "properties": {
+        "id": "ogta6_liquor-store-007",
+        "title_ar": "Dutch Courage",
+        "title_en": "Dutch Courage",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Liquor store selling beer, snacks, and smokes.; Security: Low; Take value: $100 - $1,000",
+        "access_ar": "Stores to stick up · Vice City · vice (492, 474)",
+        "coordinates": [
+          491.8,
+          474
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          499.8,
+          472.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_liquor-store-008",
+        "title_ar": "Uncle Jack’s Liquor - Bayside",
+        "title_en": "Uncle Jack’s Liquor - Bayside",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Liquor store selling beer, snacks, and smokes.; Security: Low; Take value: $500 - $2,000",
+        "access_ar": "Stores to stick up · Vice City · vice (500, 473)",
+        "coordinates": [
+          499.8,
+          472.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          488.6,
+          456.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_liquor-store-009",
+        "title_ar": "Zak’s Liquor",
+        "title_en": "Zak’s Liquor",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Liquor store selling beer, snacks, and smokes.; Security: Low; Take value: $100 - $1,000",
+        "access_ar": "Stores to stick up · Vice City · vice (489, 456)",
+        "coordinates": [
+          488.6,
+          456.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          567.9,
+          468.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_liquor-store-010",
+        "title_ar": "One Stop Liquor - Ocean Beach",
+        "title_en": "One Stop Liquor - Ocean Beach",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Liquor store selling beer, snacks, and smokes.; Security: Low; Take value: $1,000 - $3,000",
+        "access_ar": "Stores to stick up · Vice Beach · vice (568, 468)",
+        "coordinates": [
+          567.9,
+          468.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          566.5,
+          480.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_liquor-store-011",
+        "title_ar": "Corked Wine Bank",
+        "title_en": "Corked Wine Bank",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Liquor store selling beer, snacks, and smokes.; Security: Low; Take value: $1,000 - $3,000",
+        "access_ar": "Stores to stick up · Vice Beach · vice (567, 480)",
+        "coordinates": [
+          566.5,
+          480.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          565,
+          499.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_liquor-store-012",
+        "title_ar": "Ocean Beach Liquor",
+        "title_en": "Ocean Beach Liquor",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Liquor store selling beer, snacks, and smokes.; Security: Low; Take value: $1,000 - $3,000",
+        "access_ar": "Stores to stick up · Vice Beach · vice (565, 500)",
+        "coordinates": [
+          565,
+          499.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          411.4,
+          378.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_liquor-store-013",
+        "title_ar": "Ambrosia Liquors",
+        "title_en": "Ambrosia Liquors",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Liquor store selling beer, snacks, and smokes.; Security: Low; Take value: $1,000 - $3,000",
+        "access_ar": "Stores to stick up · Ambrosia · ambrosia (411, 379)",
+        "coordinates": [
+          411.4,
+          378.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          311,
+          708.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-001",
+        "title_ar": "Pay 'n' Spray - Southwind",
+        "title_en": "Pay 'n' Spray - Southwind",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Watson Bay · hamlet (311, 708)",
+        "coordinates": [
+          311,
+          708.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          434.5,
+          700.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-002",
+        "title_ar": "Pay 'n' Spray - Key Lento",
+        "title_en": "Pay 'n' Spray - Key Lento",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Key Lento · keys (435, 701)",
+        "coordinates": [
+          434.5,
+          700.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          356.4,
+          619.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-003",
+        "title_ar": "Pay 'n' Spray - Watson Bay",
+        "title_en": "Pay 'n' Spray - Watson Bay",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Watson Bay · watson (356, 620)",
+        "coordinates": [
+          356.4,
+          619.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          315,
+          532.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-004",
+        "title_ar": "Pay 'n' Spray - Grassrivers",
+        "title_en": "Pay 'n' Spray - Grassrivers",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Capri · capri (315, 533)",
+        "coordinates": [
+          315,
+          532.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          419.6,
+          619.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-005",
+        "title_ar": "Pay 'n' Spray - Hamlet",
+        "title_en": "Pay 'n' Spray - Hamlet",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Hamlet · hamlet (420, 620)",
+        "coordinates": [
+          419.6,
+          619.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          462.9,
+          563
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-006",
+        "title_ar": "Pay 'n' Spray - Salton",
+        "title_en": "Pay 'n' Spray - Salton",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Vice City · vice (463, 563)",
+        "coordinates": [
+          462.9,
+          563
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          380.6,
+          520.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-007",
+        "title_ar": "Pay 'n' Spray - West Vice-Dale County",
+        "title_en": "Pay 'n' Spray - West Vice-Dale County",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Vice City · vice (381, 520)",
+        "coordinates": [
+          380.6,
+          520.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          492.4,
+          519.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-008",
+        "title_ar": "Pay 'n' Spray - Downtown",
+        "title_en": "Pay 'n' Spray - Downtown",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Vice City · vice (492, 520)",
+        "coordinates": [
+          492.4,
+          519.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          455,
+          500.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-009",
+        "title_ar": "Pay 'n' Spray - Balsero",
+        "title_en": "Pay 'n' Spray - Balsero",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Vice City · vice (455, 501)",
+        "coordinates": [
+          455,
+          500.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          476.8,
+          474.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-010",
+        "title_ar": "Pay 'n' Spray - La Perle",
+        "title_en": "Pay 'n' Spray - La Perle",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Vice City · vice (477, 474)",
+        "coordinates": [
+          476.8,
+          474.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          498.4,
+          457.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-011",
+        "title_ar": "Pay 'n' Spray - Stockyard",
+        "title_en": "Pay 'n' Spray - Stockyard",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Vice City · vice (498, 457)",
+        "coordinates": [
+          498.4,
+          457.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          516.3,
+          502.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-012",
+        "title_ar": "Pay 'n' Spray - Waxman Island",
+        "title_en": "Pay 'n' Spray - Waxman Island",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Vice City · vice (516, 503)",
+        "coordinates": [
+          516.3,
+          502.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          569.4,
+          483.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-013",
+        "title_ar": "Pay 'n' Spray - Ocean Beach",
+        "title_en": "Pay 'n' Spray - Ocean Beach",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Vice Beach · vice (569, 483)",
+        "coordinates": [
+          569.4,
+          483.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          558.7,
+          444.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-014",
+        "title_ar": "Pay 'n' Spray - Washington Beach",
+        "title_en": "Pay 'n' Spray - Washington Beach",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Vice Beach · vice (559, 445)",
+        "coordinates": [
+          558.7,
+          444.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          522,
+          394.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-015",
+        "title_ar": "Pay 'n' Spray - Waning Sands",
+        "title_en": "Pay 'n' Spray - Waning Sands",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Waning Sands · Leonida (522, 395)",
+        "coordinates": [
+          522,
+          394.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          306.3,
+          389.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-016",
+        "title_ar": "Pay 'n' Spray - Port Gellhorn",
+        "title_en": "Pay 'n' Spray - Port Gellhorn",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Port Gellhorn · gellhorn (306, 390)",
+        "coordinates": [
+          306.3,
+          389.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          427.6,
+          386.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-017",
+        "title_ar": "Pay 'n' Spray - Ambrosia",
+        "title_en": "Pay 'n' Spray - Ambrosia",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Ambrosia · ambrosia (428, 387)",
+        "coordinates": [
+          427.6,
+          386.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          332.4,
+          304.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-018",
+        "title_ar": "Pay 'n' Spray - Grayson",
+        "title_en": "Pay 'n' Spray - Grayson",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Port Gellhorn · hamlet (332, 305)",
+        "coordinates": [
+          332.4,
+          304.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          478.2,
+          308.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_pay-n-spray-019",
+        "title_ar": "Pay 'n' Spray - Millport",
+        "title_en": "Pay 'n' Spray - Millport",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Garage offering repairs and resprays to lower recognition. They also buy and register vehicles with standard trackers.",
+        "access_ar": "Fences and Pay n Spray · Waning Sands · gellhorn (478, 308)",
+        "coordinates": [
+          478.2,
+          308.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          432.6,
+          625.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_payday-loan-001",
+        "title_ar": "Quick Buck - Hamlet",
+        "title_en": "Quick Buck - Hamlet",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Loan store with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Security: Medium; Take value: $5,000 - $",
+        "access_ar": "Payday loans · Hamlet · hamlet (433, 626)",
+        "coordinates": [
+          432.6,
+          625.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          442.2,
+          613.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_payday-loan-002",
+        "title_ar": "Payline Loans 247",
+        "title_en": "Payline Loans 247",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Loan store with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Security: Medium; Take value: $5,000 - $",
+        "access_ar": "Payday loans · Hamlet · hamlet (442, 614)",
+        "coordinates": [
+          442.2,
+          613.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          460.3,
+          576
+        ]
+      },
+      "properties": {
+        "id": "ogta6_payday-loan-003",
+        "title_ar": "Payday Loans Store - Southside",
+        "title_en": "Payday Loans Store - Southside",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Loan store with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Security: Medium; Take value: $5,000 - $",
+        "access_ar": "Payday loans · Vice City · vice (460, 576)",
+        "coordinates": [
+          460.3,
+          576
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          471.6,
+          498.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_payday-loan-004",
+        "title_ar": "Payday Loans Store - Little Cuba",
+        "title_en": "Payday Loans Store - Little Cuba",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Loan store with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Security: High; Take value: $15,000 - $2",
+        "access_ar": "Payday loans · Vice City · vice (472, 498)",
+        "coordinates": [
+          471.6,
+          498.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          476,
+          480.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_payday-loan-005",
+        "title_ar": "Payday Loans Store - Rockridge",
+        "title_en": "Payday Loans Store - Rockridge",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Loan store with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Security: Medium; Take value: $5,000 - $",
+        "access_ar": "Payday loans · Vice City · vice (476, 480)",
+        "coordinates": [
+          476,
+          480.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          492.9,
+          460.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_payday-loan-006",
+        "title_ar": "Quick Buck - La Perle",
+        "title_en": "Quick Buck - La Perle",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Loan store with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Security: Medium; Take value: $5,000 - $",
+        "access_ar": "Payday loans · Vice City · vice (493, 461)",
+        "coordinates": [
+          492.9,
+          460.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          311.6,
+          389.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_payday-loan-007",
+        "title_ar": "Cash Flow",
+        "title_en": "Cash Flow",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Loan store with marked bills on site. A viable robbery target now that you have a dye pack jammer.; Security: Medium; Take value: $2,000 - $",
+        "access_ar": "Payday loans · Port Gellhorn · gellhorn (312, 390)",
+        "coordinates": [
+          311.6,
+          389.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          412.8,
+          720.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-001",
+        "title_ar": "The Siren’s Chest",
+        "title_en": "The Siren’s Chest",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small, low-end jewelry store with a range of merchandise.; Security: Low; Take value: $1,000 - $10,000",
+        "access_ar": "Smash 'n' Grabs · Key Lento · keys (413, 720)",
+        "coordinates": [
+          412.8,
+          720.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          359.5,
+          619.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-002",
+        "title_ar": "Timeless Peculiars",
+        "title_en": "Timeless Peculiars",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pawn shop that buys collectibles, like cards, doubloons and meteorites.; Security: Medium; Take value: $4,500 - $12,000",
+        "access_ar": "Smash 'n' Grabs · Watson Bay · watson (360, 619)",
+        "coordinates": [
+          359.5,
+          619.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          297.7,
+          504.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-003",
+        "title_ar": "Victoria Lee Jeweler",
+        "title_en": "Victoria Lee Jeweler",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small, high-end jewelry store with luxury pieces for wealthy clientele.; Security: Medium; Take value: $9,000 - $20,000",
+        "access_ar": "Smash 'n' Grabs · Capri · capri (298, 505)",
+        "coordinates": [
+          297.7,
+          504.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          432.4,
+          625.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-004",
+        "title_ar": "Hamlet Pawn",
+        "title_en": "Hamlet Pawn",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pawn shop that buys collectibles, like cards, doubloons and meteorites.; Security: Low; Take value: $4,500 - $12,000",
+        "access_ar": "Smash 'n' Grabs · Hamlet · hamlet (432, 625)",
+        "coordinates": [
+          432.4,
+          625.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          457.1,
+          581.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-005",
+        "title_ar": "Joyeria Empenos",
+        "title_en": "Joyeria Empenos",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pawn shop that buys collectibles, like cards, doubloons and meteorites.; Security: Low; Take value: $4,500 - $12,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (457, 581)",
+        "coordinates": [
+          457.1,
+          581.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          460.2,
+          577.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-006",
+        "title_ar": "Ernesto’s Pawn",
+        "title_en": "Ernesto’s Pawn",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pawn shop that buys collectibles, like cards, doubloons and meteorites.; Security: Low; Take value: $4,500 - $12,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (460, 577)",
+        "coordinates": [
+          460.2,
+          577.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          474.2,
+          565.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-007",
+        "title_ar": "Donovan Banks & Co.",
+        "title_en": "Donovan Banks & Co.",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small, high-end jewelry store with luxury pieces for wealthy clientele.; Security: Medium; Take value: $14,000 - $25,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (474, 566)",
+        "coordinates": [
+          474.2,
+          565.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          483.5,
+          544.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-008",
+        "title_ar": "Plush",
+        "title_en": "Plush",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small, high-end jewelry store with luxury pieces for wealthy clientele.; Security: Medium; Take value: $9,000 - $20,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (484, 545)",
+        "coordinates": [
+          483.5,
+          544.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          466.8,
+          530.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-009",
+        "title_ar": "Pawn City",
+        "title_en": "Pawn City",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pawn shop that buys collectibles, like cards, doubloons and meteorites.; Security: Low; Take value: $1,000 - $10,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (467, 531)",
+        "coordinates": [
+          466.8,
+          530.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          492.8,
+          517.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-010",
+        "title_ar": "Icegem Diamonds & Watches",
+        "title_en": "Icegem Diamonds & Watches",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large, low-end jewelry store with a range of merchandise.; Security: Medium; Take value: $14,000 - $25,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (493, 518)",
+        "coordinates": [
+          492.8,
+          517.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          490.9,
+          515.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-011",
+        "title_ar": "Richardson Jewelry & Diamonds",
+        "title_en": "Richardson Jewelry & Diamonds",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large, low-end jewelry store with a range of merchandise.; Security: Medium; Take value: $4,500 - $12,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (491, 515)",
+        "coordinates": [
+          490.9,
+          515.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          502.7,
+          509.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-012",
+        "title_ar": "All That Glitters",
+        "title_en": "All That Glitters",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small, low-end jewelry store with a range of merchandise.; Security: Medium; Take value: $9,000 - $20,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (503, 509)",
+        "coordinates": [
+          502.7,
+          509.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          502.7,
+          506.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-013",
+        "title_ar": "Peacock",
+        "title_en": "Peacock",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small, low-end jewelry store with a range of merchandise.; Security: Medium; Take value: $9,000 - $20,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (503, 507)",
+        "coordinates": [
+          502.7,
+          506.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          475,
+          505
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-014",
+        "title_ar": "Fast Cash",
+        "title_en": "Fast Cash",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pawn shop that buys collectibles, like cards, doubloons and meteorites.; Security: Low; Take value: $1,000 - $10,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (475, 505)",
+        "coordinates": [
+          475,
+          505
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          425,
+          488.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-015",
+        "title_ar": "The Jewelry Place",
+        "title_en": "The Jewelry Place",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small, low-end jewelry store with a range of merchandise.; Security: Low; Take value: $1,000 - $10,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (425, 488)",
+        "coordinates": [
+          425,
+          488.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          424,
+          489.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-016",
+        "title_ar": "Crown Jewels",
+        "title_en": "Crown Jewels",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small, low-end jewelry store with a range of merchandise.; Security: Low; Take value: $1,000 - $10,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (424, 490)",
+        "coordinates": [
+          424,
+          489.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          474.9,
+          489.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-017",
+        "title_ar": "Dorado Pawn Shop",
+        "title_en": "Dorado Pawn Shop",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pawn shop that buys collectibles, like cards, doubloons and meteorites.; Security: Low; Take value: $4,500 - $12,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (475, 490)",
+        "coordinates": [
+          474.9,
+          489.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          475.8,
+          477.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-018",
+        "title_ar": "White Sand Jewelry Pawn",
+        "title_en": "White Sand Jewelry Pawn",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pawn shop that buys collectibles, like cards, doubloons and meteorites.; Security: Medium; Take value: $4,500 - $12,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (476, 477)",
+        "coordinates": [
+          475.8,
+          477.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          488.1,
+          483.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-019",
+        "title_ar": "Down Town Pawn",
+        "title_en": "Down Town Pawn",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pawn shop that buys collectibles, like cards, doubloons and meteorites.; Security: Low; Take value: $1,000 - $10,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (488, 484)",
+        "coordinates": [
+          488.1,
+          483.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          491.3,
+          475.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-020",
+        "title_ar": "Vice City Pawn",
+        "title_en": "Vice City Pawn",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pawn shop that buys collectibles, like cards, doubloons and meteorites.; Security: Low; Take value: $4,500 - $12,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (491, 476)",
+        "coordinates": [
+          491.3,
+          475.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          492.6,
+          460.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-021",
+        "title_ar": "Pawn Stash",
+        "title_en": "Pawn Stash",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pawn shop that buys collectibles, like cards, doubloons and meteorites.; Security: Low; Take value: $4,500 - $12,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (493, 460)",
+        "coordinates": [
+          492.6,
+          460.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          503.2,
+          442.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-022",
+        "title_ar": "Blanc & Giroux",
+        "title_en": "Blanc & Giroux",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small, high-end jewelry store with luxury pieces for wealthy clientele.; Security: Medium; Take value: $14,000 - $25,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (503, 442)",
+        "coordinates": [
+          503.2,
+          442.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          501.8,
+          441.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-023",
+        "title_ar": "Roval Jewelry",
+        "title_en": "Roval Jewelry",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large, high-end jewelry store with luxury pieces for wealthy clientele.; Security: Medium; Take value: $14,000 - $25,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (502, 442)",
+        "coordinates": [
+          501.8,
+          441.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          502.6,
+          439.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-024",
+        "title_ar": "Covgari",
+        "title_en": "Covgari",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small, high-end jewelry store with luxury pieces for wealthy clientele.; Security: Medium; Take value: $14,000 - $25,000",
+        "access_ar": "Smash 'n' Grabs · Vice City · vice (503, 440)",
+        "coordinates": [
+          502.6,
+          439.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          564.2,
+          470
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-025",
+        "title_ar": "Ayoka Jewelers",
+        "title_en": "Ayoka Jewelers",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large, high-end jewelry store with luxury pieces for wealthy clientele.; Security: Medium; Take value: $14,000 - $25,000",
+        "access_ar": "Smash 'n' Grabs · Vice Beach · vice (564, 470)",
+        "coordinates": [
+          564.2,
+          470
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          573.5,
+          470.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-026",
+        "title_ar": "Marshal's",
+        "title_en": "Marshal's",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small, high-end jewelry store with luxury pieces for wealthy clientele.; Security: Medium; Take value: $9,000 - $20,000",
+        "access_ar": "Smash 'n' Grabs · Vice Beach · vice (574, 470)",
+        "coordinates": [
+          573.5,
+          470.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          567.8,
+          480.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-027",
+        "title_ar": "Casa De Empeno",
+        "title_en": "Casa De Empeno",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pawn shop that buys collectibles, like cards, doubloons and meteorites.; Security: Medium; Take value: $4,500 - $12,000",
+        "access_ar": "Smash 'n' Grabs · Vice Beach · vice (568, 480)",
+        "coordinates": [
+          567.8,
+          480.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          567.6,
+          491.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-028",
+        "title_ar": "Rococo Rich",
+        "title_en": "Rococo Rich",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large, low-end jewelry store with a range of merchandise.; Security: Medium; Take value: $14,000 - $25,000",
+        "access_ar": "Smash 'n' Grabs · Vice Beach · vice (568, 491)",
+        "coordinates": [
+          567.6,
+          491.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          561.3,
+          504.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-029",
+        "title_ar": "Legendary Custom Jewelry",
+        "title_en": "Legendary Custom Jewelry",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small, high-end jewelry store with luxury pieces for wealthy clientele.; Security: Medium; Take value: $14,000 - $25,000",
+        "access_ar": "Smash 'n' Grabs · Vice Beach · vice (561, 505)",
+        "coordinates": [
+          561.3,
+          504.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          473.9,
+          421.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-030",
+        "title_ar": "Brilliant Cuts",
+        "title_en": "Brilliant Cuts",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Small, high-end jewelry store with luxury pieces for wealthy clientele.; Security: Medium; Take value: $9,000 - $20,000",
+        "access_ar": "Smash 'n' Grabs · Waning Sands · vice (474, 421)",
+        "coordinates": [
+          473.9,
+          421.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          508.1,
+          388
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-031",
+        "title_ar": "Skala",
+        "title_en": "Skala",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large, low-end jewelry store with a range of merchandise.; Security: Medium; Take value: $14,000 - $25,000",
+        "access_ar": "Smash 'n' Grabs · Waning Sands · Leonida (508, 388)",
+        "coordinates": [
+          508.1,
+          388
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          505.9,
+          385
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-032",
+        "title_ar": "Kowalski",
+        "title_en": "Kowalski",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Large, high-end jewelry store with luxury pieces for wealthy clientele.; Security: Medium; Take value: $14,000 - $25,000",
+        "access_ar": "Smash 'n' Grabs · Waning Sands · Leonida (506, 385)",
+        "coordinates": [
+          505.9,
+          385
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          311.3,
+          416.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-033",
+        "title_ar": "Buck’s Jewelry & Pawn",
+        "title_en": "Buck’s Jewelry & Pawn",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pawn shop that buys collectibles, like cards, doubloons and meteorites.; Security: Low; Take value: $1,000 - $10,000",
+        "access_ar": "Smash 'n' Grabs · Port Gellhorn · gellhorn (311, 416)",
+        "coordinates": [
+          311.3,
+          416.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          312.9,
+          391.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-034",
+        "title_ar": "Avery Pawn",
+        "title_en": "Avery Pawn",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pawn shop that buys collectibles, like cards, doubloons and meteorites.; Security: Low; Take value: $1,000 - $10,000",
+        "access_ar": "Smash 'n' Grabs · Port Gellhorn · gellhorn (313, 392)",
+        "coordinates": [
+          312.9,
+          391.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          424.8,
+          369.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_smash-n-grab-035",
+        "title_ar": "Florence & Co.",
+        "title_en": "Florence & Co.",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Pawn shop that buys collectibles, like cards, doubloons and meteorites.; Security: Medium; Take value: $4,500 - $12,000",
+        "access_ar": "Smash 'n' Grabs · Ambrosia · ambrosia (425, 369)",
+        "coordinates": [
+          424.8,
+          369.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          458.8,
+          567.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-012",
+        "title_ar": "RON Stop'N'Snack - Southside",
+        "title_en": "RON Stop'N'Snack - Southside",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (459, 567)",
+        "coordinates": [
+          458.8,
+          567.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          472.5,
+          567.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-013",
+        "title_ar": "Wells Rosa",
+        "title_en": "Wells Rosa",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (473, 567)",
+        "coordinates": [
+          472.5,
+          567.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          384,
+          586.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-014",
+        "title_ar": "Xero Food Mart - Grassrivers",
+        "title_en": "Xero Food Mart - Grassrivers",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Watson Bay · watson (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Watson Bay · watson (384, 586)",
+        "coordinates": [
+          384,
+          586.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          409.7,
+          604.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-015",
+        "title_ar": "Leonida Truck Stop",
+        "title_en": "Leonida Truck Stop",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Hamlet · hamlet (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Hamlet · hamlet (410, 604)",
+        "coordinates": [
+          409.7,
+          604.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          431.4,
+          607.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-016",
+        "title_ar": "LTD Food Mart - Hamlet",
+        "title_en": "LTD Food Mart - Hamlet",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Hamlet · hamlet (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Hamlet · hamlet (431, 607)",
+        "coordinates": [
+          431.4,
+          607.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          351.4,
+          611.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-017",
+        "title_ar": "Jim's Mini Mart",
+        "title_en": "Jim's Mini Mart",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Watson Bay · watson (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Watson Bay · watson (351, 612)",
+        "coordinates": [
+          351.4,
+          611.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          442.4,
+          611.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-018",
+        "title_ar": "247 - Hamlet",
+        "title_en": "247 - Hamlet",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Hamlet · hamlet (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Hamlet · hamlet (442, 612)",
+        "coordinates": [
+          442.4,
+          611.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          431.4,
+          614.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-019",
+        "title_ar": "Ramon's Groceries",
+        "title_en": "Ramon's Groceries",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Hamlet · hamlet (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Hamlet · hamlet (431, 615)",
+        "coordinates": [
+          431.4,
+          614.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          424.1,
+          619
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-020",
+        "title_ar": "Globe Oil Food Center - Hamlet",
+        "title_en": "Globe Oil Food Center - Hamlet",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Hamlet · hamlet (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Hamlet · hamlet (424, 619)",
+        "coordinates": [
+          424.1,
+          619
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          358,
+          619
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-021",
+        "title_ar": "Poppers Convenience Store",
+        "title_en": "Poppers Convenience Store",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Watson Bay · watson (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Watson Bay · watson (358, 619)",
+        "coordinates": [
+          358,
+          619
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          360.7,
+          617.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-022",
+        "title_ar": "Randy's Big Gas Mart",
+        "title_en": "Randy's Big Gas Mart",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Watson Bay · watson (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Watson Bay · watson (361, 618)",
+        "coordinates": [
+          360.7,
+          617.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          312.5,
+          712.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-023",
+        "title_ar": "Xero Food Mart - Southwind",
+        "title_en": "Xero Food Mart - Southwind",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Watson Bay · hamlet (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Watson Bay · hamlet (313, 712)",
+        "coordinates": [
+          312.5,
+          712.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          498.8,
+          461
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-024",
+        "title_ar": "247 - Bayside",
+        "title_en": "247 - Bayside",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (499, 461)",
+        "coordinates": [
+          498.8,
+          461
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          447.5,
+          476.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-025",
+        "title_ar": "RON Stop'N'Snack - Balsero",
+        "title_en": "RON Stop'N'Snack - Balsero",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (448, 476)",
+        "coordinates": [
+          447.5,
+          476.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          346,
+          477.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-026",
+        "title_ar": "Xero Food Mart - South Kelly County",
+        "title_en": "Xero Food Mart - South Kelly County",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Capri · kelly (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Capri · kelly (346, 478)",
+        "coordinates": [
+          346,
+          477.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          426,
+          483.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-027",
+        "title_ar": "RON Stop'N'Snack - Balsero",
+        "title_en": "RON Stop'N'Snack - Balsero",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (426, 483)",
+        "coordinates": [
+          426,
+          483.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          398.7,
+          489
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-028",
+        "title_ar": "Xero Food Mart - Buckskin Swamp 1",
+        "title_en": "Xero Food Mart - Buckskin Swamp 1",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · grassrivers (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · grassrivers (399, 489)",
+        "coordinates": [
+          398.7,
+          489
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          297.9,
+          495
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-029",
+        "title_ar": "LTD Food Mart - Capri",
+        "title_en": "LTD Food Mart - Capri",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Capri · capri (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Capri · capri (298, 495)",
+        "coordinates": [
+          297.9,
+          495
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          454.8,
+          500.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-030",
+        "title_ar": "Delgado & Sons",
+        "title_en": "Delgado & Sons",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (455, 500)",
+        "coordinates": [
+          454.8,
+          500.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          371.9,
+          504.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-031",
+        "title_ar": "247 - West Vice-Dale County",
+        "title_en": "247 - West Vice-Dale County",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Capri · keys (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Capri · keys (372, 505)",
+        "coordinates": [
+          371.9,
+          504.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          483.9,
+          508.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-032",
+        "title_ar": "247 - Downtown",
+        "title_en": "247 - Downtown",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (484, 509)",
+        "coordinates": [
+          483.9,
+          508.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          479.2,
+          505.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-033",
+        "title_ar": "RON Stop'N'Snack - Little Cuba",
+        "title_en": "RON Stop'N'Snack - Little Cuba",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (479, 505)",
+        "coordinates": [
+          479.2,
+          505.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          450.3,
+          506.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-034",
+        "title_ar": "RON Stop'N'Snack - Salton",
+        "title_en": "RON Stop'N'Snack - Salton",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (450, 507)",
+        "coordinates": [
+          450.3,
+          506.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          463.2,
+          514.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-035",
+        "title_ar": "Xero Food Mart - Salton",
+        "title_en": "Xero Food Mart - Salton",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (463, 515)",
+        "coordinates": [
+          463.2,
+          514.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          307.8,
+          517.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-036",
+        "title_ar": "Xero Food Mart - Capri",
+        "title_en": "Xero Food Mart - Capri",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Capri · capri (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Capri · capri (308, 518)",
+        "coordinates": [
+          307.8,
+          517.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          487.3,
+          520.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-037",
+        "title_ar": "Quick Picks Mini Mart",
+        "title_en": "Quick Picks Mini Mart",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (487, 520)",
+        "coordinates": [
+          487.3,
+          520.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          317.2,
+          536.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-039",
+        "title_ar": "Xero Food Mart - Grassrivers",
+        "title_en": "Xero Food Mart - Grassrivers",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Capri · capri (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Capri · capri (317, 536)",
+        "coordinates": [
+          317.2,
+          536.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          477.6,
+          539.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-040",
+        "title_ar": "Xero Food Mart - Tequesta",
+        "title_en": "Xero Food Mart - Tequesta",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (478, 540)",
+        "coordinates": [
+          477.6,
+          539.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          492.6,
+          452.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-041",
+        "title_ar": "Xero Food Mart - La Perle",
+        "title_en": "Xero Food Mart - La Perle",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (493, 452)",
+        "coordinates": [
+          492.6,
+          452.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          563.7,
+          457.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-042",
+        "title_ar": "RON Stop'N'Snack - Washington Beach",
+        "title_en": "RON Stop'N'Snack - Washington Beach",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice Beach · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice Beach · vice (564, 458)",
+        "coordinates": [
+          563.7,
+          457.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          572.9,
+          471
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-043",
+        "title_ar": "A&L Surf Mart",
+        "title_en": "A&L Surf Mart",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice Beach · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice Beach · vice (573, 471)",
+        "coordinates": [
+          572.9,
+          471
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          484.6,
+          484.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-044",
+        "title_ar": "Hugo's Quick-Mart",
+        "title_en": "Hugo's Quick-Mart",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (485, 484)",
+        "coordinates": [
+          484.6,
+          484.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          487.7,
+          481
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-045",
+        "title_ar": "XYZ Market",
+        "title_en": "XYZ Market",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (488, 481)",
+        "coordinates": [
+          487.7,
+          481
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          471.8,
+          480.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-046",
+        "title_ar": "Xero Food Mart - Rockridge",
+        "title_en": "Xero Food Mart - Rockridge",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (472, 481)",
+        "coordinates": [
+          471.8,
+          480.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          472,
+          486.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-047",
+        "title_ar": "Rico's Convenience Store",
+        "title_en": "Rico's Convenience Store",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (472, 487)",
+        "coordinates": [
+          472,
+          486.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          478,
+          489.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-048",
+        "title_ar": "Emilio's Auto Center Food Store",
+        "title_en": "Emilio's Auto Center Food Store",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (478, 489)",
+        "coordinates": [
+          478,
+          489.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          488.2,
+          491.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-049",
+        "title_ar": "Globe Oil Food Center - Crosstown",
+        "title_en": "Globe Oil Food Center - Crosstown",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice City · vice (488, 491)",
+        "coordinates": [
+          488.2,
+          491.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          568.8,
+          502.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-050",
+        "title_ar": "247 - Ocean Beach",
+        "title_en": "247 - Ocean Beach",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "In the UV room there is a safe: a member reports the code 1739, with a collectible card and a rare revolver inside.",
+        "access_ar": "Stores to stick up · Vice Beach · vice (569, 502)",
+        "coordinates": [
+          568.8,
+          502.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          562.7,
+          508.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-051",
+        "title_ar": "LTD Food Mart - Ocean Beach",
+        "title_en": "LTD Food Mart - Ocean Beach",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice Beach · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice Beach · vice (563, 508)",
+        "coordinates": [
+          562.7,
+          508.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          568.3,
+          510.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-052",
+        "title_ar": "¡Superprecios! Market",
+        "title_en": "¡Superprecios! Market",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice Beach · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice Beach · vice (568, 511)",
+        "coordinates": [
+          568.3,
+          510.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          517.3,
+          385.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-053",
+        "title_ar": "Xero Food Mart - Waning Sands",
+        "title_en": "Xero Food Mart - Waning Sands",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Waning Sands · Leonida (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Waning Sands · Leonida (517, 386)",
+        "coordinates": [
+          517.3,
+          385.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          487.4,
+          420.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-054",
+        "title_ar": "Alpha Convenience Store - Belville",
+        "title_en": "Alpha Convenience Store - Belville",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Waning Sands · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Waning Sands · vice (487, 420)",
+        "coordinates": [
+          487.4,
+          420.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          541.6,
+          421.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-055",
+        "title_ar": "247 - Washington Beach",
+        "title_en": "247 - Washington Beach",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Vice Beach · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Vice Beach · vice (542, 421)",
+        "coordinates": [
+          541.6,
+          421.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          456,
+          427.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-056",
+        "title_ar": "247 - Belville",
+        "title_en": "247 - Belville",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Ambrosia · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Ambrosia · vice (456, 428)",
+        "coordinates": [
+          456,
+          427.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          467.7,
+          433.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-057",
+        "title_ar": "Xero Food Mart - Belville",
+        "title_en": "Xero Food Mart - Belville",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Waning Sands · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Waning Sands · vice (468, 433)",
+        "coordinates": [
+          467.7,
+          433.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          467.6,
+          313.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-058",
+        "title_ar": "247 - Millport",
+        "title_en": "247 - Millport",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Waning Sands · gellhorn (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Waning Sands · gellhorn (468, 313)",
+        "coordinates": [
+          467.6,
+          313.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          472.3,
+          313.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-059",
+        "title_ar": "Xero Food Mart - Millport",
+        "title_en": "Xero Food Mart - Millport",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Waning Sands · gellhorn (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Waning Sands · gellhorn (472, 314)",
+        "coordinates": [
+          472.3,
+          313.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          424.7,
+          375.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-060",
+        "title_ar": "Cane Grocery",
+        "title_en": "Cane Grocery",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Ambrosia · ambrosia (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Ambrosia · ambrosia (425, 375)",
+        "coordinates": [
+          424.7,
+          375.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          429,
+          382.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-061",
+        "title_ar": "Xero Food Mart - Ambrosia",
+        "title_en": "Xero Food Mart - Ambrosia",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Ambrosia · ambrosia (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Ambrosia · ambrosia (429, 382)",
+        "coordinates": [
+          429,
+          382.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          406.7,
+          424
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-062",
+        "title_ar": "247 - Emerald Springs",
+        "title_en": "247 - Emerald Springs",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Ambrosia · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Ambrosia · vice (407, 424)",
+        "coordinates": [
+          406.7,
+          424
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          387,
+          333.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-063",
+        "title_ar": "Bunch Farms Country Store",
+        "title_en": "Bunch Farms Country Store",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Ambrosia · keys (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Ambrosia · keys (387, 333)",
+        "coordinates": [
+          387,
+          333.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          347,
+          400.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-064",
+        "title_ar": "Alpha Convenience Store - Gellhorn",
+        "title_en": "Alpha Convenience Store - Gellhorn",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Port Gellhorn · gellhorn (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Port Gellhorn · gellhorn (347, 400)",
+        "coordinates": [
+          347,
+          400.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          307.6,
+          399.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-065",
+        "title_ar": "Sarena's Bargain Store",
+        "title_en": "Sarena's Bargain Store",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Port Gellhorn · gellhorn (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Port Gellhorn · gellhorn (308, 399)",
+        "coordinates": [
+          307.6,
+          399.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          313.3,
+          401.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-066",
+        "title_ar": "247 - Port Gellhorn",
+        "title_en": "247 - Port Gellhorn",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Port Gellhorn · gellhorn (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Port Gellhorn · gellhorn (313, 402)",
+        "coordinates": [
+          313.3,
+          401.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          314.3,
+          408.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-067",
+        "title_ar": "Dale's Shopwell",
+        "title_en": "Dale's Shopwell",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Port Gellhorn · gellhorn (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Port Gellhorn · gellhorn (314, 409)",
+        "coordinates": [
+          314.3,
+          408.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          394.7,
+          419.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-068",
+        "title_ar": "Tucker's Citrus Farms",
+        "title_en": "Tucker's Citrus Farms",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Ambrosia · keys (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Ambrosia · keys (395, 420)",
+        "coordinates": [
+          394.7,
+          419.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          314.1,
+          426.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-069",
+        "title_ar": "Eager Beaver Express",
+        "title_en": "Eager Beaver Express",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Port Gellhorn · gellhorn (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Port Gellhorn · gellhorn (314, 426)",
+        "coordinates": [
+          314.1,
+          426.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          413.4,
+          294
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-070",
+        "title_ar": "Redshaw's General Store",
+        "title_en": "Redshaw's General Store",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Ambrosia · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Ambrosia · vice (413, 294)",
+        "coordinates": [
+          413.4,
+          294
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          332.1,
+          305.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_convenience-store-071",
+        "title_ar": "Huck's Pump N Go",
+        "title_en": "Huck's Pump N Go",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Stores to stick up in Port Gellhorn · hamlet (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Stores to stick up · Port Gellhorn · hamlet (332, 305)",
+        "coordinates": [
+          332.1,
+          305.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          574.6,
+          499.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_hidden-package-004",
+        "title_ar": "Card basketball",
+        "title_en": "Card basketball",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Inside the container",
+        "access_ar": "Collectible cards · Vice Beach · vice (575, 500)",
+        "coordinates": [
+          574.6,
+          499.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          327.9,
+          306.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_hidden-package-005",
+        "title_ar": "Nine1Nine card: Serena (Silver)",
+        "title_en": "Nine1Nine card: Serena (Silver)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Located on the La-Z-Boy chair",
+        "access_ar": "Collectible cards · Port Gellhorn · hamlet (328, 307)",
+        "coordinates": [
+          327.9,
+          306.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          503.1,
+          544.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_hidden-package-006",
+        "title_ar": "Nine1Nine card: Lenora (Deep Red)",
+        "title_en": "Nine1Nine card: Lenora (Deep Red)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Collectible cards in Vice City · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Collectible cards · Vice City · vice (503, 545)",
+        "coordinates": [
+          503.1,
+          544.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          409.5,
+          315.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_hidden-package-007",
+        "title_ar": "Vice City Club De Fútbol card",
+        "title_en": "Vice City Club De Fútbol card",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "On the first floor (climb the ladder), on the floor at the back in the middle. A yellow box here holds a second (random) card.",
+        "access_ar": "Collectible cards · Ambrosia · vice (410, 315)",
+        "coordinates": [
+          409.5,
+          315.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          411.5,
+          310.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_hidden-package-008",
+        "title_ar": "Backyard Wrestling card: J.D. Wild",
+        "title_en": "Backyard Wrestling card: J.D. Wild",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Collectible cards in Ambrosia · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Collectible cards · Ambrosia · vice (412, 311)",
+        "coordinates": [
+          411.5,
+          310.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          425.1,
+          645.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_vehicle-spawn-001",
+        "title_ar": "Mammatus",
+        "title_en": "Mammatus",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Standout vehicles in Hamlet · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Standout vehicles · Hamlet · vice (425, 645)",
+        "coordinates": [
+          425.1,
+          645.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          298.6,
+          715.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_vehicle-spawn-002",
+        "title_ar": "Fighter Jets",
+        "title_en": "Fighter Jets",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "F-16 Hangar - Grab yourself a fighter jet",
+        "access_ar": "Standout vehicles · Watson Bay · hamlet (299, 715)",
+        "coordinates": [
+          298.6,
+          715.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          422,
+          307.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_hidden-package-010",
+        "title_ar": "Delights card: Cleo (Standard)",
+        "title_en": "Delights card: Cleo (Standard)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Found in a small warehouse besides a river in rural Leonida",
+        "access_ar": "Collectible cards · Ambrosia · vice (422, 307)",
+        "coordinates": [
+          422,
+          307.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          372.8,
+          728.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_weapon-spawn-001",
+        "title_ar": "Sniper Rifle",
+        "title_en": "Sniper Rifle",
+        "category": "weapon",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "On top of the tower there is an sniper rifle",
+        "access_ar": "Weapon pickups · Key Lento · keys (373, 729)",
+        "coordinates": [
+          372.8,
+          728.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          420.4,
+          712.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_hidden-package-013",
+        "title_ar": "The Legends of Ratface card: Wokester (Blue)",
+        "title_en": "The Legends of Ratface card: Wokester (Blue)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "On a bench on the patio at the side of the shop.",
+        "access_ar": "Collectible cards · Key Lento · keys (420, 713)",
+        "coordinates": [
+          420.4,
+          712.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          485.9,
+          425.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_gang-compound-002",
+        "title_ar": "Drumboyz",
+        "title_en": "Drumboyz",
+        "category": "secret",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Scouse gang",
+        "access_ar": "Gang operations · Waning Sands · vice (486, 425)",
+        "coordinates": [
+          485.9,
+          425.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          338.5,
+          722.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_weapon-spawn-002",
+        "title_ar": "Assassin Pistol",
+        "title_en": "Assassin Pistol",
+        "category": "weapon",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Check the middle of the ship wreck",
+        "access_ar": "Weapon pickups · Key Lento · hamlet (339, 722)",
+        "coordinates": [
+          338.5,
+          722.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          320.9,
+          697
+        ]
+      },
+      "properties": {
+        "id": "ogta6_weapon-spawn-003",
+        "title_ar": "Legendary Shotgun",
+        "title_en": "Legendary Shotgun",
+        "category": "weapon",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Next to a wrecked smuggler's boat",
+        "access_ar": "Weapon pickups · Watson Bay · hamlet (321, 697)",
+        "coordinates": [
+          320.9,
+          697
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          425,
+          715.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_weapon-spawn-004",
+        "title_ar": "Gun Nut House",
+        "title_en": "Gun Nut House",
+        "category": "weapon",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Hauners H-AT rocket launcher in the bathtub, a Goodwin LMG 6, and a shotgun behind a suitcase in a bedroom.",
+        "access_ar": "Weapon pickups · Key Lento · keys (425, 715)",
+        "coordinates": [
+          425,
+          715.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          387.9,
+          639.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_hidden-package-018",
+        "title_ar": "Easter Egg: Giant Grab",
+        "title_en": "Easter Egg: Giant Grab",
+        "category": "mystery",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Enter a dead spot and activate the power box, the same one you use when entering the house. Go to the left room, interact with the paper, an",
+        "access_ar": "Secrets and easter eggs · Watson Bay · keys (388, 640)",
+        "coordinates": [
+          387.9,
+          639.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          394.9,
+          695.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_message-bottle-001",
+        "title_ar": "Message in a Bottle 6",
+        "title_en": "Message in a Bottle 6",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "On the eastern side of the small hill, on the south part of the island.",
+        "access_ar": "Messages in a bottle · Key Lento · keys (395, 695)",
+        "coordinates": [
+          394.9,
+          695.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          413.8,
+          698.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_message-bottle-002",
+        "title_ar": "Message in a Bottle 1",
+        "title_en": "Message in a Bottle 1",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Messages in a bottle in Key Lento · keys (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Messages in a bottle · Key Lento · keys (414, 698)",
+        "coordinates": [
+          413.8,
+          698.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          321.1,
+          715.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_hidden-package-015",
+        "title_ar": "Jewellery Lockbox ($300)",
+        "title_en": "Jewellery Lockbox ($300)",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "$300 of Jewellery in a lockbox on the wrecked boat on the western side of this island",
+        "access_ar": "Hidden packages · Watson Bay · hamlet (321, 715)",
+        "coordinates": [
+          321.1,
+          715.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          422.4,
+          688.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_message-bottle-003",
+        "title_ar": "Message in a Bottle 2",
+        "title_en": "Message in a Bottle 2",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Messages in a bottle in Key Lento · keys (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Messages in a bottle · Key Lento · keys (422, 688)",
+        "coordinates": [
+          422.4,
+          688.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          423.4,
+          683
+        ]
+      },
+      "properties": {
+        "id": "ogta6_message-bottle-004",
+        "title_ar": "Message in a Bottle 3",
+        "title_en": "Message in a Bottle 3",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Messages in a bottle in Key Lento · keys (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Messages in a bottle · Key Lento · keys (423, 683)",
+        "coordinates": [
+          423.4,
+          683
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          327.6,
+          705.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_hidden-package-017",
+        "title_ar": "Scuba Gear",
+        "title_en": "Scuba Gear",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Scuba Gear on the small white boat next to the shack (not the black RIB boat).",
+        "access_ar": "Clothing pickups · Watson Bay · hamlet (328, 705)",
+        "coordinates": [
+          327.6,
+          705.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          563.8,
+          499.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_safe-042",
+        "title_ar": "Safe - Ocean Beach Liquor Store",
+        "title_en": "Safe - Ocean Beach Liquor Store",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Break into the back of the Liquor Shop and in the office is a safe box with $1000",
+        "access_ar": "Safes · Vice Beach · vice (564, 500)",
+        "coordinates": [
+          563.8,
+          499.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          429.5,
+          700.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_weapon-spawn-005",
+        "title_ar": "Sniper SM69 - Early game",
+        "title_en": "Sniper SM69 - Early game",
+        "category": "weapon",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Weapon pickups in Key Lento · keys (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Weapon pickups · Key Lento · keys (430, 701)",
+        "coordinates": [
+          429.5,
+          700.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          432.7,
+          671.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_message-bottle-005",
+        "title_ar": "Message in a Bottle 4",
+        "title_en": "Message in a Bottle 4",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Messages in a bottle in Key Lento · keys (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Messages in a bottle · Key Lento · keys (433, 671)",
+        "coordinates": [
+          432.7,
+          671.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          352.1,
+          378.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_collectible-card-093",
+        "title_ar": "Los Santos Corkers card: Anthony Herndon",
+        "title_en": "Los Santos Corkers card: Anthony Herndon",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Anthony Herndon",
+        "access_ar": "Collectible cards · Port Gellhorn · keys (352, 378)",
+        "coordinates": [
+          352.1,
+          378.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          422.9,
+          731.8
+        ]
+      },
+      "properties": {
+        "id": "ogta6_meteorite-001",
+        "title_ar": "Meteorite Fragment",
+        "title_en": "Meteorite Fragment",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Under The Dead Tree",
+        "access_ar": "Meteorites · Key Lento · keys (423, 732)",
+        "coordinates": [
+          422.9,
+          731.8
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          421,
+          736.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_meteorite-002",
+        "title_ar": "Meteorite Fragment",
+        "title_en": "Meteorite Fragment",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Between the rocks",
+        "access_ar": "Meteorites · Key Lento · keys (421, 737)",
+        "coordinates": [
+          421,
+          736.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          422.2,
+          733.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_meteorite-003",
+        "title_ar": "Meteorite Fragment",
+        "title_en": "Meteorite Fragment",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Hidden under the tree",
+        "access_ar": "Meteorites · Key Lento · keys (422, 733)",
+        "coordinates": [
+          422.2,
+          733.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          433.2,
+          719.2
+        ]
+      },
+      "properties": {
+        "id": "ogta6_meteorite-004",
+        "title_ar": "Meteorite Fragment",
+        "title_en": "Meteorite Fragment",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Next to a log",
+        "access_ar": "Meteorites · Key Lento · keys (433, 719)",
+        "coordinates": [
+          433.2,
+          719.2
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          426.4,
+          743.6
+        ]
+      },
+      "properties": {
+        "id": "ogta6_treasure-001",
+        "title_ar": "Nuestra Señora de la Noche Treasure 1/7",
+        "title_en": "Nuestra Señora de la Noche Treasure 1/7",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "treasures 1 of 7",
+        "access_ar": "Treasures · Key Lento · vice (426, 744)",
+        "coordinates": [
+          426.4,
+          743.6
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          455.7,
+          694.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_meteorite-005",
+        "title_ar": "Meteorite Fragment",
+        "title_en": "Meteorite Fragment",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Near a tree by the camp",
+        "access_ar": "Meteorites · Key Lento · keys (456, 695)",
+        "coordinates": [
+          455.7,
+          694.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          428.3,
+          374.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_book-swap-001",
+        "title_ar": "Book Swap 7",
+        "title_en": "Book Swap 7",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Book swaps in Ambrosia · ambrosia (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Book swaps · Ambrosia · ambrosia (428, 375)",
+        "coordinates": [
+          428.3,
+          374.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          514.2,
+          396.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_book-swap-002",
+        "title_ar": "Book Swap 6",
+        "title_en": "Book Swap 6",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Book swaps in Waning Sands · Leonida (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Book swaps · Waning Sands · Leonida (514, 397)",
+        "coordinates": [
+          514.2,
+          396.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          530.1,
+          472.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_book-swap-003",
+        "title_ar": "Book Swap 5",
+        "title_en": "Book Swap 5",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Book swaps in Vice Beach · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Book swaps · Vice Beach · vice (530, 473)",
+        "coordinates": [
+          530.1,
+          472.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          303.9,
+          510.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_book-swap-004",
+        "title_ar": "Book Swap 4",
+        "title_en": "Book Swap 4",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Book swaps in Capri · capri (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Book swaps · Capri · capri (304, 510)",
+        "coordinates": [
+          303.9,
+          510.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          450.6,
+          575.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_book-swap-005",
+        "title_ar": "Book Swap 2",
+        "title_en": "Book Swap 2",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "A member reports the book here is Thighlander: A Tale of Two Scotsmen.",
+        "access_ar": "Book swaps · Vice City · vice (451, 575)",
+        "coordinates": [
+          450.6,
+          575.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          354.8,
+          610.7
+        ]
+      },
+      "properties": {
+        "id": "ogta6_book-swap-006",
+        "title_ar": "Book Swap 3",
+        "title_en": "Book Swap 3",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Book swaps in Watson Bay · watson (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Book swaps · Watson Bay · watson (355, 611)",
+        "coordinates": [
+          354.8,
+          610.7
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          451.5,
+          683.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_book-swap-007",
+        "title_ar": "Book Swap 1",
+        "title_en": "Book Swap 1",
+        "category": "treasure",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "In a turtle bookcase by the road, in front of a house. Killer Prom by H.C. Griggs.",
+        "access_ar": "Book swaps · Key Lento · keys (452, 683)",
+        "coordinates": [
+          451.5,
+          683.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          390.3,
+          251.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_collectible-card-001",
+        "title_ar": "Delights card: Nevaeh (Standard)",
+        "title_en": "Delights card: Nevaeh (Standard)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Collectible cards in Ambrosia · keys (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Collectible cards · Ambrosia · keys (390, 251)",
+        "coordinates": [
+          390.3,
+          251.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          401.1,
+          257.3
+        ]
+      },
+      "properties": {
+        "id": "ogta6_collectible-card-002",
+        "title_ar": "Jack of Hearts card: Brianna Blue (Pink)",
+        "title_en": "Jack of Hearts card: Brianna Blue (Pink)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Collectible cards in Ambrosia · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Collectible cards · Ambrosia · vice (401, 257)",
+        "coordinates": [
+          401.1,
+          257.3
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          348.4,
+          257.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_collectible-card-003",
+        "title_ar": "Jack of Hearts card: MonaLi$a (Silver)",
+        "title_en": "Jack of Hearts card: MonaLi$a (Silver)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Go all the way to the top, above the cockpit.",
+        "access_ar": "Collectible cards · Port Gellhorn · keys (348, 258)",
+        "coordinates": [
+          348.4,
+          257.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          393.3,
+          270.4
+        ]
+      },
+      "properties": {
+        "id": "ogta6_collectible-card-004",
+        "title_ar": "Nine1Nine card: Chrissie (Deep Red)",
+        "title_en": "Nine1Nine card: Chrissie (Deep Red)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Inside the cave, near the radio by the water, on the red carpet.",
+        "access_ar": "Collectible cards · Ambrosia · keys (393, 270)",
+        "coordinates": [
+          393.3,
+          270.4
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          424.5,
+          278.5
+        ]
+      },
+      "properties": {
+        "id": "ogta6_collectible-card-005",
+        "title_ar": "Jack of Hearts card: Pricilla Pace (Bronze)",
+        "title_en": "Jack of Hearts card: Pricilla Pace (Bronze)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Collectible cards in Ambrosia · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Collectible cards · Ambrosia · vice (425, 279)",
+        "coordinates": [
+          424.5,
+          278.5
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          393.2,
+          279.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_collectible-card-006",
+        "title_ar": "Nine1Nine card: Lavinia (Purple)",
+        "title_en": "Nine1Nine card: Lavinia (Purple)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "In the red train car at the ecology shooting range; the way in is a hole on top.",
+        "access_ar": "Collectible cards · Ambrosia · keys (393, 279)",
+        "coordinates": [
+          393.2,
+          279.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          416.7,
+          290
+        ]
+      },
+      "properties": {
+        "id": "ogta6_collectible-card-007",
+        "title_ar": "Jack of Hearts card: Malena (Pink)",
+        "title_en": "Jack of Hearts card: Malena (Pink)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Collectible cards in Ambrosia · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Collectible cards · Ambrosia · vice (417, 290)",
+        "coordinates": [
+          416.7,
+          290
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          470.1,
+          308
+        ]
+      },
+      "properties": {
+        "id": "ogta6_collectible-card-008",
+        "title_ar": "Nine1Nine card: Braelynn (Purple)",
+        "title_en": "Nine1Nine card: Braelynn (Purple)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Climb onto the collapsed roof of the church.",
+        "access_ar": "Collectible cards · Waning Sands · vice (470, 308)",
+        "coordinates": [
+          470.1,
+          308
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          435.9,
+          309.9
+        ]
+      },
+      "properties": {
+        "id": "ogta6_collectible-card-009",
+        "title_ar": "Nine1Nine card: Serena (Bronze)",
+        "title_en": "Nine1Nine card: Serena (Bronze)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Left of the shed, by the sofa.",
+        "access_ar": "Collectible cards · Ambrosia · vice (436, 310)",
+        "coordinates": [
+          435.9,
+          309.9
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          477,
+          311.1
+        ]
+      },
+      "properties": {
+        "id": "ogta6_collectible-card-010",
+        "title_ar": "Nine1Nine card: Lavinia (Pink)",
+        "title_en": "Nine1Nine card: Lavinia (Pink)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Enter the building from the roof.",
+        "access_ar": "Collectible cards · Waning Sands · vice (477, 311)",
+        "coordinates": [
+          477,
+          311.1
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          483,
+          314
+        ]
+      },
+      "properties": {
+        "id": "ogta6_collectible-card-011",
+        "title_ar": "Nine1Nine card: Georgia (Deep Red)",
+        "title_en": "Nine1Nine card: Georgia (Deep Red)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Collectible cards in Waning Sands · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Collectible cards · Waning Sands · vice (483, 314)",
+        "coordinates": [
+          483,
+          314
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          444.7,
+          320
+        ]
+      },
+      "properties": {
+        "id": "ogta6_collectible-card-012",
+        "title_ar": "Jack of Hearts card: Lexi Campbell (Bronze)",
+        "title_en": "Jack of Hearts card: Lexi Campbell (Bronze)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "In an underground bunker next to the wooden treehouse/hunting stand: the door in the ground is on the north side, towards the water. The car",
+        "access_ar": "Collectible cards · Ambrosia · vice (445, 320)",
+        "coordinates": [
+          444.7,
+          320
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          440,
+          325
+        ]
+      },
+      "properties": {
+        "id": "ogta6_collectible-card-013",
+        "title_ar": "Jack of Hearts card: Vanessa (Bronze)",
+        "title_en": "Jack of Hearts card: Vanessa (Bronze)",
+        "category": "rare_vehicle",
+        "district": "Open GTA 6 Vector Map (9,640+ Locations)",
+        "description_ar": "Collectible cards in Ambrosia · vice (Open GTA 6 Map · CC BY 4.0).",
+        "access_ar": "Collectible cards · Ambrosia · vice (440, 325)",
+        "coordinates": [
+          440,
+          325
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          805,
+          458
+        ]
+      },
+      "properties": {
+        "id": "gta6_sec_vault",
+        "title_ar": "قبو شاطئ فايس سيتي السري",
+        "title_en": "Vice Beach Subterranean Vault",
+        "category": "treasure",
+        "district": "جراند ثفت أوتو 6 · GTA 6",
+        "description_ar": "مخبأ سري أسفل الرصيف الخشبي في أوشن درايف يحتوي على أموال ومقتنيات نادرة.",
+        "access_ar": "اغص أسفل الدعامة الثالثة للرصيف الشمالي وافتح بوابة الصيانة الصدئة.",
+        "coordinates": [
+          805,
+          458
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          846,
+          428
+        ]
+      },
+      "properties": {
+        "id": "gta6_sec_exotic_car",
+        "title_ar": "سيارة النيون النموذجية السرية في فايس سيتي",
+        "title_en": "Ocean Drive Midnight Prototype Hypercar",
+        "category": "rare_vehicle",
+        "district": "جراند ثفت أوتو 6 · GTA 6",
+        "description_ar": "نقطة ظهور متكررة لسيارة سوبر مصفحة نادرة في مرآب جانبي مضاء بالنيون وسط Vice City.",
+        "access_ar": "زر الموقف المفتوح ليلاً بين الساعة 23:00 و03:00 قرب الجسر الشرقي.",
+        "coordinates": [
+          846,
+          428
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          408,
+          280
+        ]
+      },
+      "properties": {
+        "id": "gta6_sec_hovercraft",
+        "title_ar": "قارب جراس ريفرز الهوائي النادر",
+        "title_en": "Grassrivers Silenced Swamp Airboat",
+        "category": "rare_vehicle",
+        "district": "جراند ثفت أوتو 6 · GTA 6",
+        "description_ar": "قارب مستنقعات معدل كاتم للصوت يظهر في الممرات الضبابية ليلاً في Grassrivers.",
+        "access_ar": "اقترب من مرفأ القوارب المهجور بين منتصف الليل والرابعة فجراً.",
+        "coordinates": [
+          408,
+          280
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          516,
+          870
+        ]
+      },
+      "properties": {
+        "id": "gta6_sec_kalaga",
+        "title_ar": "ملجأ الحراس وإشارة جبل كالاغا الغامضة",
+        "title_en": "Mount Kalaga Ranger Bunker & Firewatch Mystery",
+        "category": "secret",
+        "district": "جراند ثفت أوتو 6 · GTA 6",
+        "description_ar": "ملجأ قديم وإشارة لاسلكية غامضة بعد منتصف الليل خلف مسارات الصنوبر في Mount Kalaga.",
+        "access_ar": "احصل أولاً على بطاقة الدخول من برج المراقبة القريب ثم افتح الباب السفلي.",
+        "coordinates": [
+          516,
+          870
+        ],
+        "mapId": "open_gta6",
+        "verified": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+{
+  "type": "FeatureCollection",
+  "gameId": "assassins_creed",
+  "profile": "next",
+  "generatedAtIso": "2026-12-15T11:01:48.481Z",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4300,
+          2250
+        ]
+      },
+      "properties": {
+        "id": "ac_oasis_isu_chamber",
+        "title_ar": "Northern Oasis Submerged Isu Chamber",
+        "title_en": "Northern Oasis Submerged Isu Chamber",
+        "category": "secret",
+        "district": "Isu Vaults & Ancient Tombs",
+        "description_ar": "الموجود هنا: غرفة الإيسو المغمورة تحت الماء التي تحتوي على درع Milad المضيء وسيف Shamshir-e Zomorrodnegar.",
+        "access_ar": "كيف تحصله: اجمع 10 Mysterious Shards المنتشرة واغطس في نفق البحيرة بالواحة الشمالية وضع الشظايا بالمنصات.",
+        "coordinates": [
+          4300,
+          2250
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2840,
+          3180
+        ]
+      },
+      "properties": {
+        "id": "ac_isu_mount_lightning",
+        "title_ar": "Anbar Canyon Lightning Sand Mount",
+        "title_en": "Anbar Canyon Lightning Sand Mount",
+        "category": "rare_vehicle",
+        "district": "Isu Vaults & Ancient Tombs",
+        "description_ar": "الموجود هنا: مطية حصرية سريعة (Mysterious Sand Mount) محمية من أضرار السقوط في الصحراء.",
+        "access_ar": "كيف تحصله: افتح الصندوق الحجري الثالث في قاعة الإيسو السفلية أو أكمل عقود الصياد في السوق.",
+        "coordinates": [
+          2840,
+          3180
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5620,
+          1840
+        ]
+      },
+      "properties": {
+        "id": "ac_alamut_tomb",
+        "title_ar": "Alamut Hidden Library & Lost Books Vault",
+        "title_en": "Alamut Hidden Library & Lost Books Vault",
+        "category": "treasure",
+        "district": "Isu Vaults & Ancient Tombs",
+        "description_ar": "الموجود هنا: صندوق الكتب الضائعة ونقاط المهارة الإضافية في دهليز مكتبة ألموت السفلي.",
+        "access_ar": "كيف تحصله: فجّر الجدار الهش بجرة زيت حمراء أسفل الرفوف الجانبية لدخول الخزنة السرية.",
+        "coordinates": [
+          5620,
+          1840
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5120,
+          3980
+        ]
+      },
+      "properties": {
+        "id": "ac_observatory_codex",
+        "title_ar": "Baghdad House of Wisdom Astrolabe Enigma",
+        "title_en": "Baghdad House of Wisdom Astrolabe Enigma",
+        "category": "mystery",
+        "district": "Isu Vaults & Ancient Tombs",
+        "description_ar": "الموجود هنا: لغز المرصد الفلكي الممنوح لصبغة الدروع السوداء النادرة وطلسم التخفي.",
+        "access_ar": "كيف تحصله: التقط لفافة اللغز من قبة بيت الحكمة ثم ابحث عن النافورة المطابقة عند البوابة الشرقية.",
+        "coordinates": [
+          5120,
+          3980
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          4300,
+          2250
+        ]
+      },
+      "properties": {
+        "id": "ac_sec_isu",
+        "title_ar": "غرفة الإيسو السرية تحت الواحة الشمالية",
+        "title_en": "Hidden Northern Oasis Isu Chamber",
+        "category": "secret",
+        "district": "Assassin's Creed · الأسرار والمعابد",
+        "description_ar": "معبد قديم تحت الماء يحتوي على درع وسيف الإيسو المضيئين.",
+        "access_ar": "اجمع الشظايا الغامضة المنتشرة واغطس في الواحة لوضعها بالمنصات الحجرية.",
+        "coordinates": [
+          4300,
+          2250
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          2840,
+          3180
+        ]
+      },
+      "properties": {
+        "id": "ac_sec_mount",
+        "title_ar": "المطية المضيئة السرية في صحراء الأنبار",
+        "title_en": "Anbar Lightning Sand Special Mount",
+        "category": "rare_vehicle",
+        "district": "Assassin's Creed · الأسرار والمعابد",
+        "description_ar": "مطية حصرية سريعة محمية من أضرار السقوط في الكثبان والصحراء.",
+        "access_ar": "افتح الصندوق الحجري في قاعة الإيسو أو أكمل عقود التاجر الخفية.",
+        "coordinates": [
+          2840,
+          3180
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          5620,
+          1840
+        ]
+      },
+      "properties": {
+        "id": "ac_sec_alamut",
+        "title_ar": "خزنة مكتبة ألموت والكتب المفقودة",
+        "title_en": "Alamut Underground Library Treasure Vault",
+        "category": "treasure",
+        "district": "Assassin's Creed · الأسرار والمعابد",
+        "description_ar": "دهليز سري يحتوي على الكتب الضائعة ونقاط المهارة وصبغات نادرة.",
+        "access_ar": "فجّر الجدار الضعيف بجرة زيت حمراء من خلف الشبكة الحديدية.",
+        "coordinates": [
+          5620,
+          1840
+        ],
+        "mapId": "world",
+        "verified": true
+      }
+    }
+  ]
+}
