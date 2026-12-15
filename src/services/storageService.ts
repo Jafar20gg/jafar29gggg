@@ -37,7 +37,7 @@ export interface ArmaMissionState {
 }
 
 export const DEFAULT_VISIBILITY: InterfaceVisibilitySettings = {
-  showHeader: false,
+  showHeader: true,
   showTerrainTabs: false,
   showMobileTabs: false,
   showLiveSolutionPill: false,
