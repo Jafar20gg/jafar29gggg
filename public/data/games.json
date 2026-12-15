@@ -4115,6 +4115,10 @@
           "backupSources": [
             {
               "sourceType": "image_url",
+              "sourceUrl": "https://github.com/the0neWhoKnocks/red-dead-redemption-2-map?hl=ar-001"
+            },
+            {
+              "sourceType": "image_url",
               "sourceUrl": "./assets/maps/rdr2_world_atlas.svg",
               "label": "Layer Mirror B"
             },
@@ -4127,10 +4131,6 @@
               "sourceType": "image_url",
               "sourceUrl": "./assets/maps/rdr2_world_night.svg",
               "label": "Layer Mirror D"
-            },
-            {
-              "sourceType": "image_url",
-              "sourceUrl": "https://github.com/the0neWhoKnocks/red-dead-redemption-2-map?hl=ar-001"
             }
           ],
           "coordWidth": 8000,
