@@ -485,45 +485,66 @@ describe('v2.6.1 Audit Fixes & Open GTA 6 Integration', () => {
     expect(localStorage.getItem(GTA6_FOUND_PINS_STORAGE_KEY)).toContain('secret-1');
   });
 
-  it('supports 3-mode GTA 6 MapLibre style switcher (normal/night/terrain), preserves camera/sources on style.load, hides shields at overview zoom, and uses single-row mobile bar', async () => {
+  it('supports 4-mode GTA 6 MapLibre style switcher (normal/night/terrain/satellite), 3D building extrusions, preserves camera pitch/bearing on style.load, hides shields at overview zoom, and uses single-row mobile bar', async () => {
     const {
       loadGta6MapStyleMode,
       saveGta6MapStyleMode,
       GTA6_MAP_STYLE_STORAGE_KEY,
       convertRoutesToGeoJson,
       convertDistrictLabelsToGeoJson,
+      convertSurfaceToGeoJson,
       buildTerrainSatelliteStyle,
+      buildSatelliteStyle,
+      getLightSpecForMode,
     } = await import('./gta6MapLibreService');
 
-    // 1. Persists 3-mode style selection in localStorage
+    // 1. Persists 4-mode style selection in localStorage
     expect(loadGta6MapStyleMode()).toBe('night');
     saveGta6MapStyleMode('terrain');
     expect(loadGta6MapStyleMode()).toBe('terrain');
-    expect(localStorage.getItem(GTA6_MAP_STYLE_STORAGE_KEY)).toBe('terrain');
+    saveGta6MapStyleMode('satellite');
+    expect(loadGta6MapStyleMode()).toBe('satellite');
+    expect(localStorage.getItem(GTA6_MAP_STYLE_STORAGE_KEY)).toBe('satellite');
     saveGta6MapStyleMode('normal');
     expect(loadGta6MapStyleMode()).toBe('normal');
 
-    // 2. Validates style-night.json, style-day.json, and style-terrain.json with non-overlapping symbol layers
+    // 2. Validates all 4 styles with 3D buildings fill-extrusion + light + non-overlapping symbol layers
     const gta6Dir = path.resolve(process.cwd(), 'public', 'data', 'gta6');
     expect(fs.existsSync(path.join(gta6Dir, 'style-terrain.json'))).toBe(true);
+    expect(fs.existsSync(path.join(gta6Dir, 'style-satellite.json'))).toBe(true);
 
-    for (const styleFile of ['style-night.json', 'style-day.json', 'style-terrain.json']) {
+    for (const styleFile of [
+      'style-night.json',
+      'style-day.json',
+      'style-terrain.json',
+      'style-satellite.json',
+    ]) {
       const styleJson = JSON.parse(
         fs.readFileSync(path.join(gta6Dir, styleFile), 'utf8'),
       ) as {
         version: number;
+        light?: { anchor?: string; intensity?: number };
         sources: Record<string, { cluster?: boolean; type?: string }>;
         layers: Array<{
           id: string;
           type: string;
+          source?: string;
           minzoom?: number;
           layout?: Record<string, unknown>;
+          paint?: Record<string, unknown>;
         }>;
       };
       expect(styleJson.version).toBe(8);
+      expect(styleJson.light?.anchor).toBe('map');
+      expect(styleJson.light?.intensity).toBeGreaterThan(0.3);
       expect(styleJson.sources.locations?.cluster).toBe(true);
       expect(styleJson.sources['district-labels']?.type).toBe('geojson');
       expect(styleJson.sources.routes?.type).toBe('geojson');
+
+      const buildings3DLayer = styleJson.layers.find((l) => l.id === 'buildings-3d');
+      expect(buildings3DLayer?.type).toBe('fill-extrusion');
+      expect(buildings3DLayer?.source).toBe('surface');
+      expect(buildings3DLayer?.paint?.['fill-extrusion-height']).toBeTruthy();
 
       const districtLabelsLayer = styleJson.layers.find((l) => l.id === 'districts-labels');
       const interstateLayer = styleJson.layers.find((l) => l.id === 'routes-shields-interstate');
@@ -543,10 +564,29 @@ describe('v2.6.1 Audit Fixes & Open GTA 6 Integration', () => {
       expect(regionalLayer?.layout?.['text-allow-overlap']).toBe(false);
     }
 
-    // 3. Converts routes, district labels, and fallback terrain style cleanly
+    // 3. Converts surface.json (2,634 building polygons) with graduated 3D extrusion heights
+    const surfaceRaw = JSON.parse(
+      fs.readFileSync(path.join(gta6Dir, 'surface.json'), 'utf8'),
+    );
+    const surfaceGeo = convertSurfaceToGeoJson(surfaceRaw);
+    const buildingFeatures = surfaceGeo.features.filter(
+      (f) => f.properties?.layer === 'building',
+    );
+    expect(buildingFeatures.length).toBe(2634);
+    const heights = new Set(
+      buildingFeatures.map((f) => Number((f.properties as { height?: number })?.height || 0)),
+    );
+    expect(heights.size).toBeGreaterThan(20);
+    for (const f of buildingFeatures.slice(0, 50)) {
+      const h = Number((f.properties as { height?: number })?.height || 0);
+      expect(h).toBeGreaterThanOrEqual(1800);
+      expect(h).toBeLessThanOrEqual(18000);
+    }
+
+    // 4. Converts routes, district labels, and fallback terrain/satellite styles cleanly
     const routesRaw = JSON.parse(
       fs.readFileSync(path.join(gta6Dir, 'routes.json'), 'utf8'),
-    ) as Array<{ name: string; kind: string; x: number; y: number }>;
+    ) as Array<{ ref: string; kind: string; x: number; y: number }>;
     const routesGeo = convertRoutesToGeoJson(routesRaw);
     expect(routesGeo.type).toBe('FeatureCollection');
     expect(routesGeo.features.length).toBe(routesRaw.length);
@@ -569,23 +609,32 @@ describe('v2.6.1 Audit Fixes & Open GTA 6 Integration', () => {
     );
     const builtTerrain = buildTerrainSatelliteStyle(nightRaw);
     expect(builtTerrain.name).toContain('Terrain');
+    const builtSatellite = buildSatelliteStyle(nightRaw);
+    expect(builtSatellite.name).toContain('Satellite');
+    expect(getLightSpecForMode('satellite').intensity).toBeGreaterThan(0.5);
 
-    // 4. Verifies UI hooks in OpenGta6MapLibreWorkspace.tsx
+    // 5. Verifies 3D + 4-mode UI hooks in OpenGta6MapLibreWorkspace.tsx
     const mapLibreSrc = fs.readFileSync(
       path.resolve(process.cwd(), 'src', 'components', 'OpenGta6MapLibreWorkspace.tsx'),
       'utf8',
     );
     expect(mapLibreSrc).toContain('map.setStyle');
     expect(mapLibreSrc).toContain("map.on('style.load'");
+    expect(mapLibreSrc).toContain('map.setLight(');
+    expect(mapLibreSrc).toContain('dragRotate: true');
+    expect(mapLibreSrc).toContain('touchPitch: true');
+    expect(mapLibreSrc).toContain('gta6-3d-toggle-btn');
     expect(mapLibreSrc).toContain('gta6-layers-picker-btn');
     expect(mapLibreSrc).toContain('gta6-layers-picker-popover');
     expect(mapLibreSrc).toContain('gta6-style-card-${opt.id}');
     expect(mapLibreSrc).toContain('عادي');
     expect(mapLibreSrc).toContain('ليلي تكتيكي');
     expect(mapLibreSrc).toContain('تضاريس');
+    expect(mapLibreSrc).toContain('قمر صناعي');
     expect(mapLibreSrc).toContain('gta6-search-toggle');
     expect(mapLibreSrc).toContain('gta6-search-dropdown');
     expect(mapLibreSrc).toContain('flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar');
   });
 });
+
 

@@ -79,6 +79,7 @@ import {
   buildLocationsGeoJson,
   detectWebGL2Support,
   gameCoordsToLngLat,
+  getLightSpecForMode,
   getOpenGta6MaxBounds,
   GTA6_PROGRESS_UPDATED_EVENT,
   Gta6MapStyleMode,
@@ -187,6 +188,7 @@ const ATLAS_STYLE_OPTIONS: ReadonlyArray<{
   { id: 'normal', ar: 'عادي', en: 'Normal' },
   { id: 'night', ar: 'ليلي تكتيكي', en: 'Tactical Night' },
   { id: 'terrain', ar: 'تضاريس', en: 'Terrain' },
+  { id: 'satellite', ar: 'قمر صناعي', en: 'Satellite' },
 ];
 
 const GROUP_LABELS: Record<
@@ -230,6 +232,7 @@ function getStyleSpecForMode(
 ): Record<string, unknown> {
   if (mode === 'normal') return dataset.styleDay;
   if (mode === 'terrain') return dataset.styleTerrain;
+  if (mode === 'satellite') return dataset.styleSatellite;
   return dataset.styleNight;
 }
 
@@ -283,7 +286,12 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
   const lastHandledFocusSeqRef = useRef<number | null>(null);
   const layerPickerRef = useRef<HTMLDivElement | null>(null);
   const appliedStyleModeRef = useRef<Gta6MapStyleMode | null>(null);
-  const savedCameraRef = useRef<{ center: [number, number]; zoom: number } | null>(null);
+  const savedCameraRef = useRef<{
+    center: [number, number];
+    zoom: number;
+    pitch: number;
+    bearing: number;
+  } | null>(null);
   const styleSwapInProgressRef = useRef<boolean>(false);
 
   const [dataset, setDataset] = useState<Gta6VectorDataset | null>(null);
@@ -295,10 +303,11 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
   const [webglRuntimeFailed, setWebglRuntimeFailed] = useState<boolean>(false);
   const isWebglFallback = !webgl2Supported || webglRuntimeFailed;
 
-  // Persisted 3-Mode Map Style (normal / night / terrain) + Districts visible
+  // Persisted 4-Mode Map Style (normal / night / terrain / satellite) + 2D/3D Pitch Toggle
   const [atlasTheme, setAtlasTheme] = useState<Gta6MapStyleMode>(() =>
     loadGta6MapStyleMode(),
   );
+  const [is3DMode, setIs3DMode] = useState<boolean>(false);
   const [layerPickerOpen, setLayerPickerOpen] = useState<boolean>(false);
   const [searchDropdownOpen, setSearchDropdownOpen] = useState<boolean>(false);
   const [showDistricts, setShowDistricts] = useState<boolean>(true);
@@ -817,11 +826,22 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
         // ignore source hydration race
       }
 
+      try {
+        map.setLight(getLightSpecForMode(appliedStyleModeRef.current || atlasTheme));
+      } catch {
+        // ignore light setup race
+      }
+
       if (savedCameraRef.current) {
         const cam = savedCameraRef.current;
         savedCameraRef.current = null;
         try {
-          map.jumpTo({ center: cam.center, zoom: cam.zoom });
+          map.jumpTo({
+            center: cam.center,
+            zoom: cam.zoom,
+            pitch: cam.pitch,
+            bearing: cam.bearing,
+          });
         } catch {
           // ignore camera restore race
         }
@@ -831,7 +851,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
       setMapLoaded(true);
       scheduleClusterSync();
     },
-    [scheduleClusterSync],
+    [scheduleClusterSync, atlasTheme],
   );
 
   // Close Google Maps Layers popover on outside click
@@ -886,12 +906,17 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
         style: initialStyle as unknown as StyleSpecification,
         center: gameCoordsToLngLat(initialX, initialY),
         zoom: initialZoom,
+        pitch: 0,
+        bearing: 0,
         minZoom: 2.2,
         maxZoom: 11,
+        maxPitch: 68,
         maxBounds: getOpenGta6MaxBounds(),
         renderWorldCopies: false,
-        dragRotate: false,
-        pitchWithRotate: false,
+        dragRotate: true,
+        touchPitch: true,
+        touchZoomRotate: true,
+        pitchWithRotate: true,
         attributionControl: false,
       });
     } catch (err) {
@@ -969,11 +994,16 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
       const center = map.getCenter();
       const gameCoords = lngLatToGameCoords(center.lng, center.lat);
       const openZoom = libreZoomToOpenGta6(map.getZoom());
+      setIs3DMode(map.getPitch() >= 15);
       onViewportChange?.({
         centerX: gameCoords.x,
         centerZ: gameCoords.y,
         zoom: openZoom,
       });
+    });
+
+    map.on('pitchend', () => {
+      setIs3DMode(map.getPitch() >= 15);
     });
 
     return () => {
@@ -1093,6 +1123,8 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
     savedCameraRef.current = {
       center: [center.lng, center.lat],
       zoom: map.getZoom(),
+      pitch: map.getPitch(),
+      bearing: map.getBearing(),
     };
     appliedStyleModeRef.current = atlasTheme;
     styleSwapInProgressRef.current = true;
@@ -1301,12 +1333,40 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
     }
   }, [focusRequest?.seq, mapLoaded, isWebglFallback, mergedPins.length, flyToPinOrCoords]);
 
+  const toggle3DPerspective = useCallback(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    const entering3D = map.getPitch() < 15;
+    const currentBearing = map.getBearing();
+    const targetPitch = entering3D ? 55 : 0;
+    const targetBearing = entering3D
+      ? Math.abs(currentBearing) > 3
+        ? currentBearing
+        : -18
+      : 0;
+    const targetZoom = entering3D
+      ? Math.max(map.getZoom(), 4.8)
+      : map.getZoom();
+
+    setIs3DMode(entering3D);
+    map.easeTo({
+      pitch: targetPitch,
+      bearing: targetBearing,
+      zoom: targetZoom,
+      duration: 520,
+      essential: true,
+    });
+  }, []);
+
   const handleResetView = useCallback(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
+    setIs3DMode(false);
     map.flyTo({
       center: gameCoordsToLngLat(OPEN_GTA6_INITIAL_VIEW.x, OPEN_GTA6_INITIAL_VIEW.y),
       zoom: OPEN_GTA6_DEFAULT_LIBRE_ZOOM,
+      pitch: 0,
+      bearing: 0,
       speed: 1.4,
       essential: true,
     });
@@ -2255,7 +2315,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
 
           {/* Floating Sub-Kind Strip (only when a specific category group is active and search dropdown is closed) */}
           {!searchDropdownOpen && !pickPinMode && activeGroupKinds.length > 0 && (
-            <div className="absolute top-3 left-16 right-16 z-20 flex justify-center pointer-events-none">
+            <div className="absolute top-3 left-28 right-16 z-20 flex justify-center pointer-events-none">
               <div className="pointer-events-auto max-w-full flex flex-nowrap items-center gap-1 overflow-x-auto whitespace-nowrap no-scrollbar rounded-xl bg-slate-950/90 backdrop-blur-md border border-white/15 px-2 py-1 shadow-xl">
                 <button
                   type="button"
@@ -2295,11 +2355,11 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
             </div>
           )}
 
-          {/* Google Maps-Style Floating Layers Button + 3-Style Preview Picker */}
+          {/* Google Maps-Style Floating Layers Button (4 Styles) + Floating 3D Perspective Toggle */}
           {!isWebglFallback && (
             <div
               ref={layerPickerRef}
-              className="absolute top-3 left-3 z-20"
+              className="absolute top-3 left-3 z-20 flex items-center gap-2"
             >
               <button
                 type="button"
@@ -2317,10 +2377,26 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                 <Layers className="w-5 h-5" />
               </button>
 
+              <button
+                type="button"
+                data-testid="gta6-3d-toggle-btn"
+                onClick={toggle3DPerspective}
+                aria-pressed={is3DMode}
+                title={isAr ? 'تبديل المنظور ثلاثي الأبعاد 3D' : 'Toggle 3D Perspective'}
+                aria-label={isAr ? 'تبديل المنظور ثلاثي الأبعاد 3D' : 'Toggle 3D Perspective'}
+                className={`w-11 h-11 rounded-xl border font-mono text-xs font-extrabold tracking-tight flex items-center justify-center shadow-xl cursor-pointer transition-colors ${
+                  is3DMode
+                    ? 'bg-amber-400 text-slate-950 border-amber-300'
+                    : 'bg-slate-950/92 hover:bg-slate-900 text-white border-white/20'
+                }`}
+              >
+                3D
+              </button>
+
               {layerPickerOpen && (
                 <div
                   data-testid="gta6-layers-picker-popover"
-                  className="absolute top-12 left-0 w-[264px] max-w-[calc(100vw-24px)] rounded-2xl bg-slate-950/96 backdrop-blur-xl border border-white/15 p-2.5 shadow-2xl space-y-2"
+                  className="absolute top-12 left-0 w-[236px] max-w-[calc(100vw-24px)] rounded-2xl bg-slate-950/96 backdrop-blur-xl border border-white/15 p-2.5 shadow-2xl space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2 px-0.5">
                     <span className="text-xs font-bold text-white">
@@ -2336,7 +2412,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     {ATLAS_STYLE_OPTIONS.map((opt) => {
                       const active = atlasTheme === opt.id;
                       const previewBg =
@@ -2344,19 +2420,25 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                           ? 'bg-[#99c8e8]'
                           : opt.id === 'terrain'
                             ? 'bg-[#0b3d59]'
-                            : 'bg-[#06131f]';
+                            : opt.id === 'satellite'
+                              ? 'bg-[#06293d]'
+                              : 'bg-[#06131f]';
                       const landColor =
                         opt.id === 'normal'
                           ? '#f4f1ea'
                           : opt.id === 'terrain'
                             ? '#2d5133'
-                            : '#0f1b2b';
+                            : opt.id === 'satellite'
+                              ? '#1d4627'
+                              : '#0f1b2b';
                       const beachColor =
                         opt.id === 'normal'
                           ? '#f6e7c1'
                           : opt.id === 'terrain'
                             ? '#cfb07a'
-                            : '#262d28';
+                            : opt.id === 'satellite'
+                              ? '#d6ba82'
+                              : '#262d28';
                       const roadColor =
                         opt.id === 'normal' ? '#fbbf24' : '#f59e0b';
 
@@ -2384,6 +2466,13 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                                 d="M8,46 Q20,16 46,14 L74,10 L74,46 Z"
                                 fill={landColor}
                               />
+                              {opt.id === 'satellite' && (
+                                <g fill="#155225" opacity="0.88">
+                                  <circle cx="24" cy="30" r="6" />
+                                  <circle cx="38" cy="36" r="7" />
+                                  <circle cx="64" cy="24" r="5" />
+                                </g>
+                              )}
                               <path
                                 d="M46,14 Q52,24 58,46 L65,46 Q60,22 54,13 Z"
                                 fill={beachColor}

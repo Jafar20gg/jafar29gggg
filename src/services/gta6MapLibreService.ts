@@ -84,12 +84,13 @@ export interface Gta6DistrictMeta {
   rings?: number[][][];
 }
 
-export type Gta6MapStyleMode = 'normal' | 'night' | 'terrain';
+export type Gta6MapStyleMode = 'normal' | 'night' | 'terrain' | 'satellite';
 
 export interface Gta6VectorDataset {
   styleNight: Record<string, unknown>;
   styleDay: Record<string, unknown>;
   styleTerrain: Record<string, unknown>;
+  styleSatellite: Record<string, unknown>;
   landGeoJson: FeatureCollection<Polygon>;
   surfaceGeoJson: FeatureCollection<Polygon>;
   roadsGeoJson: FeatureCollection<LineString>;
@@ -222,7 +223,9 @@ export function loadGta6MapStyleMode(): Gta6MapStyleMode {
   if (!storage) return 'night';
   try {
     const raw = storage.getItem(GTA6_MAP_STYLE_STORAGE_KEY);
-    if (raw === 'normal' || raw === 'night' || raw === 'terrain') return raw;
+    if (raw === 'normal' || raw === 'night' || raw === 'terrain' || raw === 'satellite') {
+      return raw;
+    }
     if (raw === 'day') return 'normal';
     return 'night';
   } catch {
@@ -311,6 +314,47 @@ export function convertLandToGeoJson(rawLand: unknown): FeatureCollection<Polygo
   return { type: 'FeatureCollection', features };
 }
 
+function computeSurfaceExtrusionProps(
+  layerName: string,
+  rawOuterRing: number[][] | undefined,
+  featureIndex: number,
+): { layer: string; height?: number; baseHeight?: number } {
+  if (layerName !== 'building' && layerName !== 'structure') {
+    return { layer: layerName };
+  }
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  if (Array.isArray(rawOuterRing)) {
+    for (const pt of rawOuterRing) {
+      const px = Number(pt?.[0]);
+      const py = Number(pt?.[1]);
+      if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (py < minY) minY = py;
+      if (py > maxY) maxY = py;
+    }
+  }
+  const w = Number.isFinite(minX) ? Math.max(0.05, maxX - minX) : 0.6;
+  const h = Number.isFinite(minY) ? Math.max(0.05, maxY - minY) : 0.6;
+  const bboxArea = Math.max(0.04, w * h);
+  const detVariance = ((featureIndex * 7919) % 100) / 100;
+  const scaleFactor = Math.sqrt(bboxArea);
+  const computedHeight = Math.round(
+    Math.min(
+      18_000,
+      Math.max(1_800, 1_800 + scaleFactor * 3_200 + detVariance * (900 + scaleFactor * 1_400)),
+    ),
+  );
+  return {
+    layer: layerName,
+    height: computedHeight,
+    baseHeight: 0,
+  };
+}
+
 export function convertSurfaceToGeoJson(rawSurface: unknown): FeatureCollection<Polygon> {
   const fc = rawSurface as { features?: Array<{ properties?: Record<string, unknown>; geometry?: { type?: string; coordinates?: unknown } }> } | null;
   if (!fc || !Array.isArray(fc.features)) {
@@ -321,28 +365,30 @@ export function convertSurfaceToGeoJson(rawSurface: unknown): FeatureCollection<
     const f = fc.features[i];
     const geom = f?.geometry;
     if (!geom || !Array.isArray(geom.coordinates)) continue;
+    const layerName = String(f.properties?.layer || 'urban');
     if (geom.type === 'Polygon') {
-      const rings = (geom.coordinates as number[][][])
-        .filter((r) => Array.isArray(r) && r.length >= 3)
-        .map(transformRing);
+      const rawRings = (geom.coordinates as number[][][]).filter(
+        (r) => Array.isArray(r) && r.length >= 3,
+      );
+      const rings = rawRings.map(transformRing);
       if (rings.length > 0) {
         features.push({
           type: 'Feature',
           id: i,
-          properties: { layer: String(f.properties?.layer || 'urban') },
+          properties: computeSurfaceExtrusionProps(layerName, rawRings[0], i),
           geometry: { type: 'Polygon', coordinates: rings },
         });
       }
     } else if (geom.type === 'MultiPolygon') {
       const polys = geom.coordinates as number[][][][];
-      for (const poly of polys) {
-        const rings = poly
-          .filter((r) => Array.isArray(r) && r.length >= 3)
-          .map(transformRing);
+      for (let pIdx = 0; pIdx < polys.length; pIdx += 1) {
+        const poly = polys[pIdx];
+        const rawRings = poly.filter((r) => Array.isArray(r) && r.length >= 3);
+        const rings = rawRings.map(transformRing);
         if (rings.length > 0) {
           features.push({
             type: 'Feature',
-            properties: { layer: String(f.properties?.layer || 'urban') },
+            properties: computeSurfaceExtrusionProps(layerName, rawRings[0], i * 17 + pIdx),
             geometry: { type: 'Polygon', coordinates: rings },
           });
         }
@@ -537,6 +583,104 @@ export function buildTerrainSatelliteStyle(
     });
   }
   return cloned as unknown as Record<string, unknown>;
+}
+
+export function buildSatelliteStyle(
+  baseStyle: Record<string, unknown>,
+): Record<string, unknown> {
+  const cloned = JSON.parse(JSON.stringify(baseStyle)) as {
+    name?: string;
+    metadata?: Record<string, unknown>;
+    light?: Record<string, unknown>;
+    layers?: Array<{ id?: string; paint?: Record<string, unknown> }>;
+  };
+  cloned.name = 'Open GTA 6 Satellite Atlas';
+  cloned.metadata = {
+    ...(cloned.metadata || {}),
+    theme: 'satellite',
+  };
+  cloned.light = {
+    anchor: 'map',
+    color: '#fff7ed',
+    position: [1.4, 130, 34],
+    intensity: 0.62,
+  };
+  const satPaintById: Record<string, Record<string, unknown>> = {
+    'ocean-bg': { 'background-color': '#06293d' },
+    'surface-shallow': { 'fill-color': '#0e6b82', 'fill-opacity': 0.94 },
+    'land-fill': { 'fill-color': '#1d4627', 'fill-outline-color': '#38633d' },
+    'surface-sand': { 'fill-color': '#d6ba82', 'fill-opacity': 0.96 },
+    'surface-park': { 'fill-color': '#155225', 'fill-opacity': 0.96 },
+    'surface-urban': { 'fill-color': '#4c4f47', 'fill-opacity': 0.94 },
+    'surface-paved': { 'fill-color': '#3c4043', 'fill-opacity': 0.95 },
+    'surface-building': {
+      'fill-color': '#6c645a',
+      'fill-outline-color': '#26231f',
+      'fill-opacity': 0.92,
+    },
+    'buildings-3d': {
+      'fill-extrusion-color': [
+        'interpolate',
+        ['linear'],
+        ['coalesce', ['get', 'height'], 3200],
+        2400,
+        '#6d655b',
+        6500,
+        '#938b81',
+        13000,
+        '#c0bab0',
+      ],
+      'fill-extrusion-height': ['coalesce', ['get', 'height'], 3200],
+      'fill-extrusion-base': ['coalesce', ['get', 'baseHeight'], 0],
+      'fill-extrusion-opacity': 0.93,
+      'fill-extrusion-vertical-gradient': true,
+    },
+    'roads-street': { 'line-color': '#f5f5f4', 'line-opacity': 0.68 },
+    'roads-minor': { 'line-color': '#e7e5e4', 'line-opacity': 0.86 },
+    'roads-main': { 'line-color': '#fde68a' },
+    'roads-highway-casing': { 'line-color': '#451a03' },
+    'roads-highway': { 'line-color': '#fbbf24' },
+    'district-fill': { 'fill-color': '#fef08a', 'fill-opacity': 0.03 },
+    'district-line': { 'line-color': '#fef08a', 'line-opacity': 0.78 },
+    'districts-labels': {
+      'text-color': '#fef9c3',
+      'text-halo-color': '#051910',
+      'text-halo-width': 2.6,
+    },
+  };
+  if (Array.isArray(cloned.layers)) {
+    cloned.layers = cloned.layers.map((layer) => {
+      if (layer?.id && satPaintById[layer.id]) {
+        return {
+          ...layer,
+          paint: {
+            ...(layer.paint || {}),
+            ...satPaintById[layer.id],
+          },
+        };
+      }
+      return layer;
+    });
+  }
+  return cloned as unknown as Record<string, unknown>;
+}
+
+export function getLightSpecForMode(mode: Gta6MapStyleMode): {
+  anchor: 'map' | 'viewport';
+  color: string;
+  position: [number, number, number];
+  intensity: number;
+} {
+  if (mode === 'normal') {
+    return { anchor: 'map', color: '#fff7ed', position: [1.35, 135, 38], intensity: 0.52 };
+  }
+  if (mode === 'terrain') {
+    return { anchor: 'map', color: '#fef3c7', position: [1.35, 130, 36], intensity: 0.56 };
+  }
+  if (mode === 'satellite') {
+    return { anchor: 'map', color: '#fff7ed', position: [1.4, 130, 34], intensity: 0.62 };
+  }
+  return { anchor: 'map', color: '#cbd5e1', position: [1.35, 145, 42], intensity: 0.42 };
 }
 
 function pointInRing(x: number, y: number, ring: number[][]): boolean {
@@ -860,6 +1004,7 @@ export async function loadGta6VectorDataset(options?: {
       styleNight,
       styleDay,
       styleTerrainFetched,
+      styleSatelliteFetched,
       rawLand,
       rawSurface,
       rawRoads,
@@ -873,6 +1018,7 @@ export async function loadGta6VectorDataset(options?: {
       fetchJsonAsset<Record<string, unknown>>(`${base}/style-night.json`),
       fetchJsonAsset<Record<string, unknown>>(`${base}/style-day.json`),
       fetchJsonAsset<Record<string, unknown>>(`${base}/style-terrain.json`).catch(() => null),
+      fetchJsonAsset<Record<string, unknown>>(`${base}/style-satellite.json`).catch(() => null),
       fetchJsonAsset<unknown>(`${base}/land.json`),
       fetchJsonAsset<unknown>(`${base}/surface.json`),
       fetchJsonAsset<unknown>(`${base}/roads.json`),
@@ -885,6 +1031,7 @@ export async function loadGta6VectorDataset(options?: {
     ]);
 
     const styleTerrain = styleTerrainFetched || buildTerrainSatelliteStyle(styleNight);
+    const styleSatellite = styleSatelliteFetched || buildSatelliteStyle(styleNight);
     const landGeoJson = convertLandToGeoJson(rawLand);
     const surfaceGeoJson = convertSurfaceToGeoJson(rawSurface);
     const roadsGeoJson = convertLinesToGeoJson(rawRoads, 'street');
@@ -921,6 +1068,7 @@ export async function loadGta6VectorDataset(options?: {
       styleNight,
       styleDay,
       styleTerrain,
+      styleSatellite,
       landGeoJson,
       surfaceGeoJson,
       roadsGeoJson,

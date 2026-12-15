@@ -12,6 +12,12 @@
   },
   "center": [-27.2548828125, 22.589668743103914],
   "zoom": 3.61,
+  "light": {
+    "anchor": "map",
+    "color": "#fef3c7",
+    "position": [1.35, 130, 36],
+    "intensity": 0.56
+  },
   "sources": {
     "land": {
       "type": "geojson",
@@ -214,6 +220,30 @@
       "paint": {
         "line-color": "#f59e0b",
         "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1.5, 6, 3.2, 10, 6.5]
+      }
+    },
+    {
+      "id": "buildings-3d",
+      "type": "fill-extrusion",
+      "source": "surface",
+      "minzoom": 4.2,
+      "filter": ["==", ["get", "layer"], "building"],
+      "paint": {
+        "fill-extrusion-color": [
+          "interpolate",
+          ["linear"],
+          ["coalesce", ["get", "height"], 3200],
+          2400,
+          "#786c5d",
+          6500,
+          "#8f8272",
+          13000,
+          "#aba090"
+        ],
+        "fill-extrusion-height": ["coalesce", ["get", "height"], 3200],
+        "fill-extrusion-base": ["coalesce", ["get", "baseHeight"], 0],
+        "fill-extrusion-opacity": 0.92,
+        "fill-extrusion-vertical-gradient": true
       }
     },
     {
