@@ -290,7 +290,6 @@ export default function App() {
     const resolved = resolveRouteFromLocation();
     if (resolved !== 'home') return resolved;
     if (initialDeepLink.gameId) return 'maps';
-    if (initialSession?.mode === 'workspace' && initialSession.gameId) return 'maps';
     return 'home';
   });
   const showLanding = activeRoute === 'home';
