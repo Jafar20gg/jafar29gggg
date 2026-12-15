@@ -41,7 +41,7 @@
       "styleUrl": "./data/gta6/style-satellite.json"
     }
   ],
-  "attribution": "Open GTA 6 Map · CC BY 4.0",
+  "attribution": "Atlas Games Explorer · Verified Local & Open Sources",
   "sourceType": "maplibre_vector",
   "markersFile": "./data/next/gta6/markers.geojson",
   "hasDemElevation": false,
