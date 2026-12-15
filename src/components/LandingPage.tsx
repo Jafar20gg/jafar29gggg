@@ -156,7 +156,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <EnterArrow className="w-4 h-4 shrink-0" />
                 </button>
 
-                {lastGame && lastGame.id !== featuredPrimaryGame?.id && (
+                {lastGameName && lastGameName !== featuredPrimaryGame?.name && lastGameName !== featuredPrimaryGame?.nameAr && (
                   <button
                     type="button"
                     onClick={onResumeLastMap}
