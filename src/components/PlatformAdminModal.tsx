@@ -772,8 +772,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
       const data = await res.json();
       const text =
         data?.text ||
-        data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('
-').trim() ||
+        data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('\n').trim() ||
         (isAr ? 'تم تنفيذ الطلب بنجاح.' : 'Command completed.');
       const groundingChunks = data?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
       const webLinks = groundingChunks
@@ -781,11 +780,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
         .filter(Boolean)
         .slice(0, 5);
       const replyText = webLinks.length
-        ? `${text}
-
-${isAr ? 'مصادر الإنترنت المكتشفة:' : 'Web Sources:'}
-${webLinks.join('
-')}`
+        ? `${text}\n\n${isAr ? 'مصادر الإنترنت المكتشفة:' : 'Web Sources:'}\n${webLinks.join('\n')}`
         : String(text);
       const foundDirectImg = replyText.match(/https?:\/\/[^\s"'<>]+\.(?:png|jpg|jpeg|webp|json)/i);
       if (foundDirectImg) {
