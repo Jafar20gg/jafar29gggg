@@ -13,9 +13,9 @@ const OWN_PREFIXES = ['arma_reforger_fcs_', 'fcs_'];
 function readStored(): StorageConsent {
   try {
     const v = localStorage.getItem(CONSENT_KEY);
-    return v === 'granted' || v === 'denied' ? v : null;
+    return v === 'denied' ? 'denied' : 'granted';
   } catch {
-    return null;
+    return 'granted';
   }
 }
 
@@ -28,7 +28,7 @@ export function getStorageConsent(): StorageConsent {
 }
 
 export function isStorageAllowed(): boolean {
-  return consent === 'granted';
+  return consent !== 'denied';
 }
 
 function writeAnswer(v: 'granted' | 'denied') {

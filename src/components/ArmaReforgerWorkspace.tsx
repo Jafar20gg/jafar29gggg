@@ -27,7 +27,6 @@ import { TacticalMap } from './TacticalMap';
 import { FireControlPanel } from './FireControlPanel';
 import { DiagnosticsModal } from './DiagnosticsModal';
 import { HelpModal } from './HelpModal';
-import { StorageConsentBanner } from './StorageConsentBanner';
 import { SettingsModal } from './SettingsModal';
 import { CustomMarkerModal } from './CustomMarkerModal';
 import { WeatherWidget } from './WeatherWidget';
@@ -117,31 +116,96 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   const [fitMissionTrigger, setFitMissionTrigger] = useState<number>(0);
   const [isRulerActive, setIsRulerActive] = useState<boolean>(false);
 
-  // 3. Operational Map & Weapon State
-  const [activeTerrainId, setActiveTerrainId] = useState<TerrainId>('everon');
-  const [activeLayer, setActiveLayer] = useState<MapLayerType>('topo');
-  const [selectedWeapon, setSelectedWeapon] = useState<WeaponConfig>(WEAPONS[0]);
-  const [selectedAmmoId, setSelectedAmmoId] = useState<string>('M821_HE');
-  const [selectedCharge, setSelectedCharge] = useState<number>(-1);
+  // 3. Operational Map & Weapon State (auto-restored & silently persisted in localStorage)
+  const [savedMission] = useState(() => StorageService.loadMissionState());
+  const initialTerrainId: TerrainId = externalTerrainId || savedMission?.terrainId || 'everon';
+
+  const [activeTerrainId, setActiveTerrainId] = useState<TerrainId>(initialTerrainId);
+  const [activeLayer, setActiveLayer] = useState<MapLayerType>(() => {
+    const layer = savedMission?.activeLayer || 'topo';
+    return initialTerrainId === 'kolguyev' && layer === 'drawn' ? 'topo' : layer;
+  });
+
+  const [customMortarWeaponsSeed] = useState<WeaponConfig[]>(() => {
+    const customs: WeaponConfig[] = customMortars.map((cm) => {
+      const base = cm.milsPerCircle === 6000 ? WEAPONS[1] : WEAPONS[0];
+      return {
+        id: cm.id,
+        name: cm.name,
+        shortName: cm.shortName,
+        faction: cm.milsPerCircle === 6000 ? 'Soviet Army' : 'US Army',
+        caliber: cm.caliber,
+        milSystem: cm.milSystem,
+        milsPerCircle: cm.milsPerCircle,
+        minElevation: cm.minElevation,
+        maxElevation: cm.maxElevation,
+        minElevationDeg: cm.minElevationDeg,
+        maxElevationDeg: cm.maxElevationDeg,
+        verificationStatus: cm.verificationStatus,
+        sourceInfo: cm.sourceInfo,
+        description: cm.description,
+        charges: base.charges,
+        ammunition: base.ammunition,
+      };
+    });
+    return [...WEAPONS, ...customs];
+  });
+
+  const [selectedWeapon, setSelectedWeapon] = useState<WeaponConfig>(() => {
+    if (savedMission?.weaponId) {
+      const match = customMortarWeaponsSeed.find((w) => w.id === savedMission.weaponId);
+      if (match) return match;
+    }
+    return WEAPONS[0];
+  });
+  const [selectedAmmoId, setSelectedAmmoId] = useState<string>(() => {
+    if (savedMission?.ammoId) return savedMission.ammoId;
+    return WEAPONS[0].ammunition?.[0]?.id || 'M821_HE';
+  });
+  const [selectedCharge, setSelectedCharge] = useState<number>(() =>
+    savedMission ? savedMission.charge : -1,
+  );
   const [reloadTrigger, setReloadTrigger] = useState<number>(0);
   const [terrainNotice, setTerrainNotice] = useState<string | null>(null);
 
   const currentTerrain = TERRAINS[activeTerrainId];
 
-  const [gunPos, setGunPos] = useState<{ x: number; z: number; alt: number }>({
-    x: currentTerrain.defaultWeapon[0],
-    z: currentTerrain.defaultWeapon[1],
-    alt: 65,
+  const [gunPos, setGunPos] = useState<{ x: number; z: number; alt: number }>(() => {
+    if (
+      savedMission &&
+      savedMission.gunPos.x >= 0 &&
+      savedMission.gunPos.x <= TERRAINS[initialTerrainId].worldSize &&
+      savedMission.gunPos.z >= 0 &&
+      savedMission.gunPos.z <= TERRAINS[initialTerrainId].worldSize
+    ) {
+      return savedMission.gunPos;
+    }
+    return {
+      x: TERRAINS[initialTerrainId].defaultWeapon[0],
+      z: TERRAINS[initialTerrainId].defaultWeapon[1],
+      alt: 65,
+    };
   });
 
-  const [targetPos, setTargetPos] = useState<{ x: number; z: number; alt: number }>({
-    x: currentTerrain.defaultTarget[0],
-    z: currentTerrain.defaultTarget[1],
-    alt: 72,
+  const [targetPos, setTargetPos] = useState<{ x: number; z: number; alt: number }>(() => {
+    if (
+      savedMission &&
+      savedMission.targetPos.x >= 0 &&
+      savedMission.targetPos.x <= TERRAINS[initialTerrainId].worldSize &&
+      savedMission.targetPos.z >= 0 &&
+      savedMission.targetPos.z <= TERRAINS[initialTerrainId].worldSize
+    ) {
+      return savedMission.targetPos;
+    }
+    return {
+      x: TERRAINS[initialTerrainId].defaultTarget[0],
+      z: TERRAINS[initialTerrainId].defaultTarget[1],
+      alt: 72,
+    };
   });
 
   const [diagnostics, setDiagnostics] = useState<TileDiagnostics>({
-    terrainId: 'everon',
+    terrainId: initialTerrainId,
     urlTemplate: currentTerrain.layers.topo,
     currentZoom: 2,
     loadedCount: 0,
@@ -151,6 +215,29 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     pingMs: null,
     httpStatus: null,
   });
+
+  // Silent automatic persistence of Arma calculator & map positions in localStorage
+  useEffect(() => {
+    if (storageConsent === 'denied') return;
+    StorageService.saveMissionState({
+      terrainId: activeTerrainId,
+      activeLayer,
+      weaponId: selectedWeapon.id,
+      ammoId: selectedAmmoId,
+      charge: selectedCharge,
+      gunPos,
+      targetPos,
+    });
+  }, [
+    storageConsent,
+    activeTerrainId,
+    activeLayer,
+    selectedWeapon.id,
+    selectedAmmoId,
+    selectedCharge,
+    gunPos,
+    targetPos,
+  ]);
 
   const allWeapons: WeaponConfig[] = useMemo(() => {
     if (customMortars.length === 0) return WEAPONS;
@@ -581,14 +668,10 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         failedTiles={diagnostics.failedCount}
         overlays={overlays}
         onUpdateOverlays={handleUpdateOverlays}
-        storageAllowed={storageConsent === 'granted'}
+        storageAllowed={storageConsent !== 'denied'}
         onSetStorage={handleSetStorage}
         lang={settings.language}
       />
-
-      {storageConsent === null && (
-        <StorageConsentBanner lang={settings.language} onAllow={() => handleSetStorage(true)} onDeny={() => handleSetStorage(false)} />
-      )}
 
       <div
         className={`flex-1 flex min-h-0 overflow-hidden relative ${

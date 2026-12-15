@@ -60,6 +60,7 @@ export interface Gta6VectorPinFeatureProps {
   kindName: string;
   group: string;
   communityCategory: CommunityMarkerCategory;
+  district: string;
   area: string;
   region: string;
   description: string;
@@ -76,15 +77,27 @@ export interface Gta6VectorPinFeatureProps {
   rejectCount: number;
 }
 
+export interface Gta6DistrictMeta {
+  name: string;
+  x: number;
+  y: number;
+  rings?: number[][][];
+}
+
+export type Gta6MapStyleMode = 'normal' | 'night' | 'terrain';
+
 export interface Gta6VectorDataset {
   styleNight: Record<string, unknown>;
   styleDay: Record<string, unknown>;
+  styleTerrain: Record<string, unknown>;
   landGeoJson: FeatureCollection<Polygon>;
   surfaceGeoJson: FeatureCollection<Polygon>;
   roadsGeoJson: FeatureCollection<LineString>;
   railsGeoJson: FeatureCollection<LineString>;
   districtsGeoJson: FeatureCollection<Polygon>;
-  districts: Array<{ name: string; x: number; y: number }>;
+  districtLabelsGeoJson: FeatureCollection<Point, { name: string }>;
+  routesGeoJson: FeatureCollection<Point, { ref: string; kind: string }>;
+  districts: Gta6DistrictMeta[];
   routes: OpenGta6RouteItem[];
   categories: OpenGta6CategoriesFile;
   kindMetaByKey: Record<string, OpenGta6KindMeta>;
@@ -94,6 +107,137 @@ export interface Gta6VectorDataset {
   totalLocations: number;
   sourceMode: 'local' | 'live_refreshed';
   loadedAtMs: number;
+}
+
+export const GTA6_FOUND_PINS_STORAGE_KEY = 'gta6_found_pins_v1';
+export const GTA6_HIDE_FOUND_STORAGE_KEY = 'gta6_hide_found_v1';
+export const GTA6_MAP_STYLE_STORAGE_KEY = 'gta6_atlas_style_mode_v1';
+export const GTA6_PROGRESS_UPDATED_EVENT = 'atlas-gta6-progress-updated';
+
+export function detectWebGL2Support(): boolean {
+  if (typeof document === 'undefined') return true;
+  try {
+    const canvas = document.createElement('canvas');
+    if (!canvas || typeof canvas.getContext !== 'function') return false;
+    const gl = canvas.getContext('webgl2', {
+      failIfMajorPerformanceCaveat: false,
+    });
+    return Boolean(gl);
+  } catch {
+    return false;
+  }
+}
+
+function getGta6SafeStorage(): Storage | null {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
+    if (typeof localStorage !== 'undefined') return localStorage;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function loadGta6FoundPinIds(): string[] {
+  const storage = getGta6SafeStorage();
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(GTA6_FOUND_PINS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return Array.from(
+      new Set(
+        parsed
+          .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+          .map((item) => item.trim()),
+      ),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveGta6FoundPinIds(ids: string[]): void {
+  const clean = Array.from(
+    new Set(
+      ids
+        .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        .map((item) => item.trim()),
+    ),
+  );
+  const storage = getGta6SafeStorage();
+  if (storage) {
+    try {
+      storage.setItem(GTA6_FOUND_PINS_STORAGE_KEY, JSON.stringify(clean));
+    } catch {
+      // ignore quota failures
+    }
+  }
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.dispatchEvent === 'function' &&
+    typeof CustomEvent === 'function'
+  ) {
+    window.dispatchEvent(new CustomEvent(GTA6_PROGRESS_UPDATED_EVENT, { detail: clean }));
+  }
+}
+
+export function toggleGta6FoundPinId(pinId: string): string[] {
+  const cleanId = pinId.trim();
+  if (!cleanId) return loadGta6FoundPinIds();
+  const current = new Set(loadGta6FoundPinIds());
+  if (current.has(cleanId)) {
+    current.delete(cleanId);
+  } else {
+    current.add(cleanId);
+  }
+  const next = Array.from(current);
+  saveGta6FoundPinIds(next);
+  return next;
+}
+
+export function loadGta6HideFound(): boolean {
+  const storage = getGta6SafeStorage();
+  if (!storage) return false;
+  try {
+    return storage.getItem(GTA6_HIDE_FOUND_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveGta6HideFound(hide: boolean): void {
+  const storage = getGta6SafeStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(GTA6_HIDE_FOUND_STORAGE_KEY, hide ? '1' : '0');
+  } catch {
+    // ignore
+  }
+}
+
+export function loadGta6MapStyleMode(): Gta6MapStyleMode {
+  const storage = getGta6SafeStorage();
+  if (!storage) return 'night';
+  try {
+    const raw = storage.getItem(GTA6_MAP_STYLE_STORAGE_KEY);
+    if (raw === 'normal' || raw === 'night' || raw === 'terrain') return raw;
+    if (raw === 'day') return 'normal';
+    return 'night';
+  } catch {
+    return 'night';
+  }
+}
+
+export function saveGta6MapStyleMode(mode: Gta6MapStyleMode): void {
+  const storage = getGta6SafeStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(GTA6_MAP_STYLE_STORAGE_KEY, mode);
+  } catch {
+    // ignore
+  }
 }
 
 /**
@@ -249,13 +393,13 @@ export function convertLinesToGeoJson(
 
 export function convertDistrictsToGeoJson(rawDistricts: unknown): {
   geoJson: FeatureCollection<Polygon>;
-  labels: Array<{ name: string; x: number; y: number }>;
+  labels: Gta6DistrictMeta[];
 } {
   if (!Array.isArray(rawDistricts)) {
     return { geoJson: { type: 'FeatureCollection', features: [] }, labels: [] };
   }
   const features: Feature<Polygon>[] = [];
-  const labels: Array<{ name: string; x: number; y: number }> = [];
+  const labels: Gta6DistrictMeta[] = [];
   const seenNames = new Set<string>();
 
   for (const d of rawDistricts as OpenGta6DistrictItem[]) {
@@ -264,11 +408,16 @@ export function convertDistrictsToGeoJson(rawDistricts: unknown): {
     seenNames.add(name.toLowerCase());
     const cx = Number.isFinite(Number(d.x)) ? Number(d.x) : 500;
     const cy = Number.isFinite(Number(d.y)) ? Number(d.y) : 500;
-    labels.push({ name, x: cx, y: cy });
-
     const ringsRaw = Array.isArray(d.rings) ? d.rings : [];
-    for (const ring of ringsRaw) {
-      if (!Array.isArray(ring) || ring.length < 3) continue;
+    const validRings = ringsRaw.filter((r) => Array.isArray(r) && r.length >= 3);
+    labels.push({
+      name,
+      x: cx,
+      y: cy,
+      ...(validRings.length > 0 ? { rings: validRings } : {}),
+    });
+
+    for (const ring of validRings) {
       features.push({
         type: 'Feature',
         properties: { name, x: cx, y: cy },
@@ -285,6 +434,213 @@ export function convertDistrictsToGeoJson(rawDistricts: unknown): {
   };
 }
 
+export function convertDistrictLabelsToGeoJson(
+  labels: Gta6DistrictMeta[],
+): FeatureCollection<Point, { name: string }> {
+  const features: Feature<Point, { name: string }>[] = [];
+  for (let i = 0; i < labels.length; i += 1) {
+    const d = labels[i];
+    if (!d?.name) continue;
+    features.push({
+      type: 'Feature',
+      id: i,
+      properties: { name: d.name },
+      geometry: {
+        type: 'Point',
+        coordinates: gameCoordsToLngLat(d.x, d.y),
+      },
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+export function convertRoutesToGeoJson(
+  rawRoutes: unknown,
+): FeatureCollection<Point, { ref: string; kind: string }> {
+  if (!Array.isArray(rawRoutes)) {
+    return { type: 'FeatureCollection', features: [] };
+  }
+  const features: Feature<Point, { ref: string; kind: string }>[] = [];
+  for (let i = 0; i < rawRoutes.length; i += 1) {
+    const rt = rawRoutes[i] as OpenGta6RouteItem | undefined;
+    const ref = typeof rt?.ref === 'string' ? rt.ref.trim() : '';
+    const x = Number(rt?.x);
+    const y = Number(rt?.y);
+    if (!ref || !Number.isFinite(x) || !Number.isFinite(y)) continue;
+    features.push({
+      type: 'Feature',
+      id: i,
+      properties: {
+        ref,
+        kind: typeof rt?.kind === 'string' && rt.kind.trim() ? rt.kind.trim() : 'state',
+      },
+      geometry: {
+        type: 'Point',
+        coordinates: gameCoordsToLngLat(x, y),
+      },
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+export function buildTerrainSatelliteStyle(
+  baseStyle: Record<string, unknown>,
+): Record<string, unknown> {
+  const cloned = JSON.parse(JSON.stringify(baseStyle)) as {
+    name?: string;
+    metadata?: Record<string, unknown>;
+    layers?: Array<{ id?: string; paint?: Record<string, unknown> }>;
+  };
+  cloned.name = 'Open GTA 6 Terrain Satellite Atlas';
+  cloned.metadata = {
+    ...(cloned.metadata || {}),
+    theme: 'terrain',
+  };
+  const terrainPaintById: Record<string, Record<string, unknown>> = {
+    'ocean-bg': { 'background-color': '#0b3d59' },
+    'surface-shallow': { 'fill-color': '#1a6f87', 'fill-opacity': 0.94 },
+    'land-fill': { 'fill-color': '#2d5133', 'fill-outline-color': '#486e46' },
+    'surface-sand': { 'fill-color': '#cfb07a', 'fill-opacity': 0.94 },
+    'surface-park': { 'fill-color': '#1f5c2d', 'fill-opacity': 0.94 },
+    'surface-urban': { 'fill-color': '#5a5649', 'fill-opacity': 0.93 },
+    'surface-paved': { 'fill-color': '#45484a', 'fill-opacity': 0.94 },
+    'surface-building': {
+      'fill-color': '#807262',
+      'fill-outline-color': '#2f2923',
+      'fill-opacity': 0.93,
+    },
+    'roads-street': { 'line-color': '#e7e5e4', 'line-opacity': 0.65 },
+    'roads-minor': { 'line-color': '#e5e0d5', 'line-opacity': 0.84 },
+    'roads-main': { 'line-color': '#fde68a' },
+    'roads-highway-casing': { 'line-color': '#78350f' },
+    'roads-highway': { 'line-color': '#f59e0b' },
+    'district-fill': { 'fill-color': '#fef08a', 'fill-opacity': 0.04 },
+    'district-line': { 'line-color': '#fef08a', 'line-opacity': 0.72 },
+    'districts-labels': {
+      'text-color': '#fef9c3',
+      'text-halo-color': '#0b2216',
+      'text-halo-width': 2.5,
+    },
+  };
+  if (Array.isArray(cloned.layers)) {
+    cloned.layers = cloned.layers.map((layer) => {
+      if (layer?.id && terrainPaintById[layer.id]) {
+        return {
+          ...layer,
+          paint: {
+            ...(layer.paint || {}),
+            ...terrainPaintById[layer.id],
+          },
+        };
+      }
+      return layer;
+    });
+  }
+  return cloned as unknown as Record<string, unknown>;
+}
+
+function pointInRing(x: number, y: number, ring: number[][]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = Number(ring[i]?.[0]);
+    const yi = Number(ring[i]?.[1]);
+    const xj = Number(ring[j]?.[0]);
+    const yj = Number(ring[j]?.[1]);
+    if (!Number.isFinite(xi) || !Number.isFinite(yi) || !Number.isFinite(xj) || !Number.isFinite(yj)) {
+      continue;
+    }
+    const intersect =
+      yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+const REGION_TO_DISTRICT_ALIAS: Record<string, string> = {
+  vice: 'Vice City',
+  vice_beach: 'Vice Beach',
+  gellhorn: 'Port Gellhorn',
+  ambrosia: 'Ambrosia',
+  hamlet: 'Hamlet',
+  watson: 'Watson Bay',
+  capri: 'Capri',
+  gloriana: 'Gloriana Key',
+  keys: 'Key Lento',
+  waning: 'Waning Sands',
+};
+
+export function resolvePinDistrict(
+  x: number,
+  y: number,
+  area: string,
+  region: string,
+  districts?: Gta6DistrictMeta[],
+): string {
+  const cleanArea = (area || '').trim();
+  const cleanAreaLower = cleanArea.toLowerCase();
+  const cleanRegionLower = (region || '').trim().toLowerCase();
+  const distList = districts || [];
+
+  // 1. Exact or contained district name inside area (e.g. "Washington Beach, Vice Beach")
+  if (cleanAreaLower && distList.length > 0) {
+    for (const d of distList) {
+      if (cleanAreaLower === d.name.toLowerCase() || cleanAreaLower.includes(d.name.toLowerCase())) {
+        return d.name;
+      }
+    }
+  }
+
+  // 2. Ray-casting polygon containment against districts.json rings
+  for (const d of distList) {
+    if (!d.rings || d.rings.length === 0) continue;
+    for (const ring of d.rings) {
+      if (pointInRing(x, y, ring)) {
+        return d.name;
+      }
+    }
+  }
+
+  // 3. Explicit region alias or nearest district centroid
+  if (cleanRegionLower && REGION_TO_DISTRICT_ALIAS[cleanRegionLower]) {
+    const alias = REGION_TO_DISTRICT_ALIAS[cleanRegionLower];
+    if (cleanRegionLower === 'keys' && distList.length > 0) {
+      const keyCandidates = distList.filter(
+        (d) => d.name === 'Key Lento' || d.name === 'Gloriana Key',
+      );
+      if (keyCandidates.length > 0) {
+        let bestKey = keyCandidates[0];
+        let bestDist = Infinity;
+        for (const k of keyCandidates) {
+          const distSq = (k.x - x) * (k.x - x) + (k.y - y) * (k.y - y);
+          if (distSq < bestDist) {
+            bestDist = distSq;
+            bestKey = k;
+          }
+        }
+        return bestKey.name;
+      }
+    }
+    return alias;
+  }
+
+  if (distList.length > 0) {
+    let nearest = distList[0];
+    let bestDistSq = Infinity;
+    for (const d of distList) {
+      const distSq = (d.x - x) * (d.x - x) + (d.y - y) * (d.y - y);
+      if (distSq < bestDistSq) {
+        bestDistSq = distSq;
+        nearest = d;
+      }
+    }
+    if (bestDistSq <= 220 * 220) {
+      return nearest.name;
+    }
+  }
+
+  return cleanArea || (region || '').trim() || 'Leonida';
+}
+
 function resolvePinGroup(
   item: OpenGta6CompactLocation,
   kindMeta?: OpenGta6KindMeta,
@@ -299,6 +655,7 @@ export function mergeGta6AndCommunityPins(params: {
   compactLocations: OpenGta6CompactLocation[];
   communityMarkers: CommunityMarkerRecord[];
   kindMetaByKey: Record<string, OpenGta6KindMeta>;
+  districts?: Gta6DistrictMeta[];
 }): Gta6VectorPinFeatureProps[] {
   const out: Gta6VectorPinFeatureProps[] = [];
   const seenIds = new Set<string>();
@@ -324,6 +681,9 @@ export function mergeGta6AndCommunityPins(params: {
             : cm.category === 'rare_vehicle'
               ? 'Activities'
               : 'Places';
+    const px = Math.max(0, Math.min(1000, Number(cm.x) || 500));
+    const py = Math.max(0, Math.min(1000, Number(cm.z) || 500));
+    const resolvedDistrict = resolvePinDistrict(px, py, '', 'Leonida', params.districts);
 
     out.push({
       id,
@@ -332,15 +692,16 @@ export function mergeGta6AndCommunityPins(params: {
       kindName: catMeta?.labelAr || cm.category,
       group,
       communityCategory: cm.category,
-      area: cm.mapId === 'open_gta6' ? 'Leonida · مجتمع' : cm.mapId,
+      district: resolvedDistrict,
+      area: cm.mapId === 'open_gta6' ? `${resolvedDistrict} · مجتمع` : cm.mapId,
       region: 'Leonida',
       description: cm.localizedDescription?.ar || cm.description || '',
       accessGuide: cm.accessGuide || '',
       screenshot: cm.imageUrl || '',
       color: catMeta?.color || '#fbbf24',
       icon: '📌',
-      x: Math.max(0, Math.min(1000, Number(cm.x) || 500)),
-      y: Math.max(0, Math.min(1000, Number(cm.z) || 500)),
+      x: px,
+      y: py,
       isSecret: isSec,
       isCommunity: 1,
       authorName: cm.authorName || 'Explorer',
@@ -362,7 +723,14 @@ export function mergeGta6AndCommunityPins(params: {
       CATEGORY_META_BY_ID[item.c]?.color ||
       '#fbbf24';
     const icon = item.ico || meta?.icon || '📍';
-    const locCtx = [item.a, item.r].filter(Boolean).join(' · ') || 'Leonida';
+    const resolvedDistrict = resolvePinDistrict(
+      item.x,
+      item.y,
+      item.a,
+      item.r,
+      params.districts,
+    );
+    const locCtx = [item.a || resolvedDistrict, item.r].filter(Boolean).join(' · ') || 'Leonida';
 
     out.push({
       id: item.id,
@@ -371,7 +739,8 @@ export function mergeGta6AndCommunityPins(params: {
       kindName: item.kn,
       group,
       communityCategory: item.c,
-      area: item.a || 'Leonida',
+      district: resolvedDistrict,
+      area: item.a || resolvedDistrict || 'Leonida',
       region: item.r || 'Leonida',
       description:
         item.d || `${item.kn} — ${locCtx} (${OPEN_GTA6_ATTRIBUTION_EN}).`,
@@ -397,19 +766,26 @@ export function buildLocationsGeoJson(
   options?: {
     activeGroup?: OpenGta6GroupId;
     activeKind?: string | null;
+    activeDistrict?: string | null;
     communityOnly?: boolean;
+    hideFound?: boolean;
+    foundPinIds?: ReadonlySet<string>;
     searchQuery?: string;
   },
 ): FeatureCollection<Point, Gta6VectorPinFeatureProps> {
   const group = options?.activeGroup || 'all';
   const kind = (options?.activeKind || '').trim().toLowerCase();
+  const district = (options?.activeDistrict || '').trim().toLowerCase();
   const q = (options?.searchQuery || '').trim().toLowerCase();
   const communityOnly = Boolean(options?.communityOnly);
+  const hideFound = Boolean(options?.hideFound);
+  const foundPinIds = options?.foundPinIds;
 
   const features: Feature<Point, Gta6VectorPinFeatureProps>[] = [];
   for (let i = 0; i < pins.length; i += 1) {
     const p = pins[i];
     if (communityOnly && p.isCommunity !== 1) continue;
+    if (hideFound && foundPinIds?.has(p.id)) continue;
     if (group === 'secrets') {
       if (p.kind !== 'easteregg' && p.isSecret !== 1 && p.communityCategory !== 'secret') {
         continue;
@@ -418,8 +794,13 @@ export function buildLocationsGeoJson(
       if (p.group !== group && p.isCommunity !== 1) continue;
     }
     if (kind && p.kind.toLowerCase() !== kind) continue;
+    if (district && district !== 'all') {
+      const pinDist = (p.district || '').toLowerCase();
+      const pinArea = (p.area || '').toLowerCase();
+      if (pinDist !== district && !pinArea.includes(district)) continue;
+    }
     if (q) {
-      const hay = `${p.title} ${p.kindName} ${p.area} ${p.region} ${p.description}`.toLowerCase();
+      const hay = `${p.title} ${p.kindName} ${p.district} ${p.area} ${p.region} ${p.description}`.toLowerCase();
       if (!hay.includes(q)) continue;
     }
 
@@ -478,6 +859,7 @@ export async function loadGta6VectorDataset(options?: {
     const [
       styleNight,
       styleDay,
+      styleTerrainFetched,
       rawLand,
       rawSurface,
       rawRoads,
@@ -490,6 +872,7 @@ export async function loadGta6VectorDataset(options?: {
     ] = await Promise.all([
       fetchJsonAsset<Record<string, unknown>>(`${base}/style-night.json`),
       fetchJsonAsset<Record<string, unknown>>(`${base}/style-day.json`),
+      fetchJsonAsset<Record<string, unknown>>(`${base}/style-terrain.json`).catch(() => null),
       fetchJsonAsset<unknown>(`${base}/land.json`),
       fetchJsonAsset<unknown>(`${base}/surface.json`),
       fetchJsonAsset<unknown>(`${base}/roads.json`),
@@ -501,12 +884,15 @@ export async function loadGta6VectorDataset(options?: {
       fetchJsonAsset<OpenGta6RawLocation[]>(`${base}/places.json`),
     ]);
 
+    const styleTerrain = styleTerrainFetched || buildTerrainSatelliteStyle(styleNight);
     const landGeoJson = convertLandToGeoJson(rawLand);
     const surfaceGeoJson = convertSurfaceToGeoJson(rawSurface);
     const roadsGeoJson = convertLinesToGeoJson(rawRoads, 'street');
     const railsGeoJson = convertLinesToGeoJson(rawRails, 'rail');
     const { geoJson: districtsGeoJson, labels: districts } = convertDistrictsToGeoJson(rawDistricts);
+    const districtLabelsGeoJson = convertDistrictLabelsToGeoJson(districts);
     const routes = Array.isArray(rawRoutes) ? rawRoutes : [];
+    const routesGeoJson = convertRoutesToGeoJson(routes);
 
     const kindMetaByKey: Record<string, OpenGta6KindMeta> = {};
     for (const k of rawCategories?.kinds || []) {
@@ -528,16 +914,20 @@ export async function loadGta6VectorDataset(options?: {
       compactLocations: bundle.searchIndex,
       communityMarkers: [],
       kindMetaByKey,
+      districts,
     });
 
     const dataset: Gta6VectorDataset = {
       styleNight,
       styleDay,
+      styleTerrain,
       landGeoJson,
       surfaceGeoJson,
       roadsGeoJson,
       railsGeoJson,
       districtsGeoJson,
+      districtLabelsGeoJson,
+      routesGeoJson,
       districts,
       routes,
       categories: rawCategories || { groups: [], kinds: [] },
@@ -587,6 +977,7 @@ export async function loadGta6VectorDataset(options?: {
         const refreshedDataset: Gta6VectorDataset = {
           ...cachedDataset,
           districtsGeoJson: nextDistricts.geoJson,
+          districtLabelsGeoJson: convertDistrictLabelsToGeoJson(nextDistricts.labels),
           districts: nextDistricts.labels,
           categories: catsToUse,
           kindMetaByKey: nextKindMeta,
@@ -595,6 +986,7 @@ export async function loadGta6VectorDataset(options?: {
             compactLocations: nextBundle.searchIndex,
             communityMarkers: [],
             kindMetaByKey: nextKindMeta,
+            districts: nextDistricts.labels,
           }),
           secretsCount: nextBundle.secretsCount,
           totalLocations: nextBundle.totalLocations,

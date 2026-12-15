@@ -8,7 +8,9 @@ import {
   AppExportData,
   WeaponTuning,
   WeaponTunings,
-  AiSettings
+  AiSettings,
+  TerrainId,
+  MapLayerType,
 } from '../types';
 
 import { isStorageAllowed } from './storageConsent';
@@ -21,7 +23,18 @@ const STORAGE_KEYS = {
   MORTARS: 'arma_reforger_fcs_mortars_v1',
   TUNING: 'arma_reforger_fcs_tuning_v1',
   AI: 'arma_reforger_fcs_ai_v1',
+  MISSION: 'arma_reforger_fcs_mission_v1',
 };
+
+export interface ArmaMissionState {
+  terrainId: TerrainId;
+  activeLayer: MapLayerType;
+  weaponId: string;
+  ammoId: string;
+  charge: number;
+  gunPos: { x: number; z: number; alt: number };
+  targetPos: { x: number; z: number; alt: number };
+}
 
 export const DEFAULT_VISIBILITY: InterfaceVisibilitySettings = {
   showHeader: false,
@@ -378,6 +391,52 @@ export const StorageService = {
     safeSet(STORAGE_KEYS.MORTARS, mortars);
   },
 
+  loadMissionState(): ArmaMissionState | null {
+    const raw = readJson(STORAGE_KEYS.MISSION);
+    if (!isObj(raw)) return null;
+    const terrainId = oneOf(raw.terrainId, ['everon', 'arland', 'kolguyev'] as const, 'everon');
+    let activeLayer = oneOf(raw.activeLayer, ['topo', 'sat', 'drawn'] as const, 'topo');
+    if (terrainId === 'kolguyev' && activeLayer === 'drawn') {
+      activeLayer = 'topo';
+    }
+    const gRaw = isObj(raw.gunPos) ? raw.gunPos : null;
+    const tRaw = isObj(raw.targetPos) ? raw.targetPos : null;
+    if (!gRaw || !tRaw) return null;
+    if (
+      typeof gRaw.x !== 'number' ||
+      typeof gRaw.z !== 'number' ||
+      typeof tRaw.x !== 'number' ||
+      typeof tRaw.z !== 'number' ||
+      !Number.isFinite(gRaw.x) ||
+      !Number.isFinite(gRaw.z) ||
+      !Number.isFinite(tRaw.x) ||
+      !Number.isFinite(tRaw.z)
+    ) {
+      return null;
+    }
+    return {
+      terrainId,
+      activeLayer,
+      weaponId: str(raw.weaponId, '', 80),
+      ammoId: str(raw.ammoId, '', 80),
+      charge: Math.round(num(raw.charge, -1, 10, -1)),
+      gunPos: {
+        x: num(gRaw.x, 0, 20000, 4800),
+        z: num(gRaw.z, 0, 20000, 7100),
+        alt: num(gRaw.alt, -500, 5000, 65),
+      },
+      targetPos: {
+        x: num(tRaw.x, 0, 20000, 5200),
+        z: num(tRaw.z, 0, 20000, 8100),
+        alt: num(tRaw.alt, -500, 5000, 72),
+      },
+    };
+  },
+
+  saveMissionState(mission: ArmaMissionState) {
+    safeSet(STORAGE_KEYS.MISSION, mission);
+  },
+
   // Export to Portable JSON Backup
   exportBackupFile(
     settings: AppCustomizationSettings,
@@ -552,6 +611,7 @@ export const StorageService = {
       storage.removeItem(STORAGE_KEYS.MORTARS);
       storage.removeItem(STORAGE_KEYS.TUNING);
       storage.removeItem(STORAGE_KEYS.AI);
+      storage.removeItem(STORAGE_KEYS.MISSION);
     } catch (err) {
       console.warn('Factory reset localStorage error:', err);
     }

@@ -34,11 +34,20 @@
       "promoteId": "name",
       "data": { "type": "FeatureCollection", "features": [] }
     },
+    "district-labels": {
+      "type": "geojson",
+      "data": { "type": "FeatureCollection", "features": [] }
+    },
+    "routes": {
+      "type": "geojson",
+      "data": { "type": "FeatureCollection", "features": [] }
+    },
     "locations": {
       "type": "geojson",
       "cluster": true,
       "clusterMaxZoom": 8,
-      "clusterRadius": 44,
+      "clusterRadius": 50,
+      "clusterMinPoints": 2,
       "data": { "type": "FeatureCollection", "features": [] }
     }
   },
@@ -65,8 +74,8 @@
       "type": "fill",
       "source": "land",
       "paint": {
-        "fill-color": "#111a26",
-        "fill-outline-color": "#1e3248"
+        "fill-color": "#0f1b2b",
+        "fill-outline-color": "#1e344d"
       }
     },
     {
@@ -75,8 +84,8 @@
       "source": "surface",
       "filter": ["==", ["get", "layer"], "sand"],
       "paint": {
-        "fill-color": "#2b251c",
-        "fill-opacity": 0.95
+        "fill-color": "#262d28",
+        "fill-opacity": 0.9
       }
     },
     {
@@ -85,8 +94,8 @@
       "source": "surface",
       "filter": ["==", ["get", "layer"], "park"],
       "paint": {
-        "fill-color": "#102a22",
-        "fill-opacity": 0.92
+        "fill-color": "#112824",
+        "fill-opacity": 0.9
       }
     },
     {
@@ -95,8 +104,8 @@
       "source": "surface",
       "filter": ["==", ["get", "layer"], "urban"],
       "paint": {
-        "fill-color": "#182332",
-        "fill-opacity": 0.95
+        "fill-color": "#162336",
+        "fill-opacity": 0.92
       }
     },
     {
@@ -105,8 +114,8 @@
       "source": "surface",
       "filter": ["==", ["get", "layer"], "paved"],
       "paint": {
-        "fill-color": "#1e2b3d",
-        "fill-opacity": 0.95
+        "fill-color": "#1c2b40",
+        "fill-opacity": 0.92
       }
     },
     {
@@ -116,9 +125,9 @@
       "minzoom": 4.5,
       "filter": ["==", ["get", "layer"], "building"],
       "paint": {
-        "fill-color": "#26364d",
-        "fill-outline-color": "#344966",
-        "fill-opacity": 0.92
+        "fill-color": "#273a54",
+        "fill-outline-color": "#385070",
+        "fill-opacity": 0.88
       }
     },
     {
@@ -130,7 +139,7 @@
         "line-color": "#475569",
         "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.8, 8, 2.2],
         "line-dasharray": [3, 2],
-        "line-opacity": 0.85
+        "line-opacity": 0.75
       }
     },
     {
@@ -144,7 +153,8 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#28394f",
+        "line-color": "#26384d",
+        "line-opacity": 0.85,
         "line-width": ["interpolate", ["linear"], ["zoom"], 5.2, 0.6, 8, 2.2, 11, 5]
       }
     },
@@ -223,6 +233,67 @@
         "line-width": 1.6,
         "line-dasharray": [4, 3],
         "line-opacity": 0.55
+      }
+    },
+    {
+      "id": "districts-labels",
+      "type": "symbol",
+      "source": "district-labels",
+      "minzoom": 3.0,
+      "layout": {
+        "text-field": ["get", "name"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 3, 11, 6, 13.5, 9, 15.5],
+        "text-transform": "uppercase",
+        "text-letter-spacing": 0.08,
+        "text-allow-overlap": false,
+        "icon-allow-overlap": false,
+        "text-ignore-placement": false,
+        "text-padding": 12
+      },
+      "paint": {
+        "text-color": "#fde68a",
+        "text-halo-color": "#06131f",
+        "text-halo-width": 2.4
+      }
+    },
+    {
+      "id": "routes-shields-interstate",
+      "type": "symbol",
+      "source": "routes",
+      "minzoom": 5.2,
+      "filter": ["in", ["get", "kind"], ["literal", ["interstate", "us"]]],
+      "layout": {
+        "text-field": ["get", "ref"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 5.2, 9.5, 8, 11.5],
+        "text-allow-overlap": false,
+        "icon-allow-overlap": false,
+        "text-ignore-placement": false,
+        "text-padding": 10
+      },
+      "paint": {
+        "text-color": "#ffffff",
+        "text-halo-color": ["case", ["==", ["get", "kind"], "interstate"], "#1d4ed8", "#0f172a"],
+        "text-halo-width": 2.6
+      }
+    },
+    {
+      "id": "routes-shields-regional",
+      "type": "symbol",
+      "source": "routes",
+      "minzoom": 6.2,
+      "filter": ["!", ["in", ["get", "kind"], ["literal", ["interstate", "us"]]]],
+      "layout": {
+        "text-field": ["get", "ref"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 6.2, 9, 9, 11],
+        "text-allow-overlap": false,
+        "icon-allow-overlap": false,
+        "text-ignore-placement": false,
+        "text-padding": 10
+      },
+      "paint": {
+        "text-color": "#fef3c7",
+        "text-halo-color": "#090d14",
+        "text-halo-width": 2.4
       }
     },
     {

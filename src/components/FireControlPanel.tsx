@@ -188,9 +188,14 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
               {t.panelTitle}
             </h2>
           </div>
-          <span className="text-[10px] bg-slate-800 text-slate-400 font-mono px-2 py-0.5 rounded border border-slate-700 shrink-0">
-            {selectedWeapon.milSystem === 'SOVIET' ? '6000 MILS (RU)' : '6400 MILS (US)'}
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[10px] text-emerald-400/80 font-medium hidden sm:inline">
+              {isAr ? 'حفظ تلقائي' : 'Auto-saved'}
+            </span>
+            <span className="text-[10px] bg-slate-800 text-slate-400 font-mono px-2 py-0.5 rounded border border-slate-700">
+              {selectedWeapon.milSystem === 'SOVIET' ? '6000 MILS (RU)' : '6400 MILS (US)'}
+            </span>
+          </div>
         </div>
         <p className="text-[11px] text-slate-400 mt-1">
           {t.panelSubtitle}

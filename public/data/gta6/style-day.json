@@ -2,7 +2,7 @@
   "version": 8,
   "name": "Open GTA 6 Day Atlas",
   "metadata": {
-    "theme": "day",
+    "theme": "normal",
     "attribution": "Open GTA 6 Map · CC BY 4.0",
     "initialView": {
       "zoom": -0.39,
@@ -34,11 +34,20 @@
       "promoteId": "name",
       "data": { "type": "FeatureCollection", "features": [] }
     },
+    "district-labels": {
+      "type": "geojson",
+      "data": { "type": "FeatureCollection", "features": [] }
+    },
+    "routes": {
+      "type": "geojson",
+      "data": { "type": "FeatureCollection", "features": [] }
+    },
     "locations": {
       "type": "geojson",
       "cluster": true,
       "clusterMaxZoom": 8,
-      "clusterRadius": 44,
+      "clusterRadius": 50,
+      "clusterMinPoints": 2,
       "data": { "type": "FeatureCollection", "features": [] }
     }
   },
@@ -47,7 +56,7 @@
       "id": "ocean-bg",
       "type": "background",
       "paint": {
-        "background-color": "#6fb3d2"
+        "background-color": "#99c8e8"
       }
     },
     {
@@ -56,8 +65,8 @@
       "source": "surface",
       "filter": ["==", ["get", "layer"], "shallow"],
       "paint": {
-        "fill-color": "#91cde2",
-        "fill-opacity": 0.94
+        "fill-color": "#bce0f5",
+        "fill-opacity": 0.95
       }
     },
     {
@@ -65,8 +74,8 @@
       "type": "fill",
       "source": "land",
       "paint": {
-        "fill-color": "#ebe4d1",
-        "fill-outline-color": "#cbbda2"
+        "fill-color": "#f4f1ea",
+        "fill-outline-color": "#d8d1c3"
       }
     },
     {
@@ -75,7 +84,7 @@
       "source": "surface",
       "filter": ["==", ["get", "layer"], "sand"],
       "paint": {
-        "fill-color": "#f3e7c3",
+        "fill-color": "#f6e7c1",
         "fill-opacity": 0.96
       }
     },
@@ -85,8 +94,8 @@
       "source": "surface",
       "filter": ["==", ["get", "layer"], "park"],
       "paint": {
-        "fill-color": "#b7d9a8",
-        "fill-opacity": 0.92
+        "fill-color": "#c3e4b2",
+        "fill-opacity": 0.94
       }
     },
     {
@@ -95,8 +104,8 @@
       "source": "surface",
       "filter": ["==", ["get", "layer"], "urban"],
       "paint": {
-        "fill-color": "#ded8cb",
-        "fill-opacity": 0.95
+        "fill-color": "#e8e4dc",
+        "fill-opacity": 0.96
       }
     },
     {
@@ -105,8 +114,8 @@
       "source": "surface",
       "filter": ["==", ["get", "layer"], "paved"],
       "paint": {
-        "fill-color": "#cfcbc2",
-        "fill-opacity": 0.95
+        "fill-color": "#dad6cd",
+        "fill-opacity": 0.96
       }
     },
     {
@@ -116,9 +125,9 @@
       "minzoom": 4.5,
       "filter": ["==", ["get", "layer"], "building"],
       "paint": {
-        "fill-color": "#bfb9ae",
-        "fill-outline-color": "#a8a298",
-        "fill-opacity": 0.92
+        "fill-color": "#ccc7bc",
+        "fill-outline-color": "#b2aca0",
+        "fill-opacity": 0.94
       }
     },
     {
@@ -145,8 +154,8 @@
       },
       "paint": {
         "line-color": "#ffffff",
-        "line-opacity": 0.8,
-        "line-width": ["interpolate", ["linear"], ["zoom"], 5.2, 0.6, 8, 2.2, 11, 5]
+        "line-opacity": 0.9,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 5.2, 0.7, 8, 2.3, 11, 5.2]
       }
     },
     {
@@ -160,8 +169,8 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#fafaf9",
-        "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.7, 7, 2.2, 11, 5.5]
+        "line-color": "#ffffff",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.8, 7, 2.3, 11, 5.6]
       }
     },
     {
@@ -175,7 +184,7 @@
       },
       "paint": {
         "line-color": "#fde68a",
-        "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1, 6, 2.8, 10, 6.5]
+        "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1.1, 6, 2.9, 10, 6.6]
       }
     },
     {
@@ -188,7 +197,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#b45309",
+        "line-color": "#d97706",
         "line-width": ["interpolate", ["linear"], ["zoom"], 3, 2.6, 6, 5, 10, 9.5]
       }
     },
@@ -212,7 +221,7 @@
       "source": "districts",
       "paint": {
         "fill-color": "#0f172a",
-        "fill-opacity": 0.04
+        "fill-opacity": 0.03
       }
     },
     {
@@ -223,7 +232,68 @@
         "line-color": "#b45309",
         "line-width": 1.6,
         "line-dasharray": [4, 3],
-        "line-opacity": 0.65
+        "line-opacity": 0.68
+      }
+    },
+    {
+      "id": "districts-labels",
+      "type": "symbol",
+      "source": "district-labels",
+      "minzoom": 3.0,
+      "layout": {
+        "text-field": ["get", "name"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 3, 11, 6, 13.5, 9, 15.5],
+        "text-transform": "uppercase",
+        "text-letter-spacing": 0.08,
+        "text-allow-overlap": false,
+        "icon-allow-overlap": false,
+        "text-ignore-placement": false,
+        "text-padding": 12
+      },
+      "paint": {
+        "text-color": "#1e293b",
+        "text-halo-color": "#ffffff",
+        "text-halo-width": 2.3
+      }
+    },
+    {
+      "id": "routes-shields-interstate",
+      "type": "symbol",
+      "source": "routes",
+      "minzoom": 5.2,
+      "filter": ["in", ["get", "kind"], ["literal", ["interstate", "us"]]],
+      "layout": {
+        "text-field": ["get", "ref"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 5.2, 9.5, 8, 11.5],
+        "text-allow-overlap": false,
+        "icon-allow-overlap": false,
+        "text-ignore-placement": false,
+        "text-padding": 10
+      },
+      "paint": {
+        "text-color": "#ffffff",
+        "text-halo-color": ["case", ["==", ["get", "kind"], "interstate"], "#1d4ed8", "#334155"],
+        "text-halo-width": 2.6
+      }
+    },
+    {
+      "id": "routes-shields-regional",
+      "type": "symbol",
+      "source": "routes",
+      "minzoom": 6.2,
+      "filter": ["!", ["in", ["get", "kind"], ["literal", ["interstate", "us"]]]],
+      "layout": {
+        "text-field": ["get", "ref"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 6.2, 9, 9, 11],
+        "text-allow-overlap": false,
+        "icon-allow-overlap": false,
+        "text-ignore-placement": false,
+        "text-padding": 10
+      },
+      "paint": {
+        "text-color": "#0f172a",
+        "text-halo-color": "#fef3c7",
+        "text-halo-width": 2.4
       }
     },
     {
@@ -252,7 +322,7 @@
         ],
         "circle-stroke-width": 2,
         "circle-stroke-color": "#ffffff",
-        "circle-opacity": 0.92
+        "circle-opacity": 0.94
       }
     },
     {
@@ -263,7 +333,7 @@
       "paint": {
         "circle-color": "#16a34a",
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 7, 7, 11, 10, 14],
-        "circle-opacity": 0.22
+        "circle-opacity": 0.24
       }
     },
     {

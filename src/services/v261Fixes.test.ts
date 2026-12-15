@@ -199,7 +199,7 @@ describe('v2.6.1 Audit Fixes & Open GTA 6 Integration', () => {
     expect(adminSrc).not.toContain('#owner-panel-99');
   });
 
-  it('enforces v2.6.2 native MapLibre GTA 6 workspace, Night/Day & Districts toggles, CC BY 4.0 attribution, coordinate round-trip, and version bump', () => {
+  it('enforces v2.6.3 native MapLibre GTA 6 workspace, Night/Day & Districts toggles, CC BY 4.0 attribution, coordinate round-trip, and version bump', () => {
     const mapLibreSrc = fs.readFileSync(
       path.resolve(process.cwd(), 'src', 'components', 'OpenGta6MapLibreWorkspace.tsx'),
       'utf8',
@@ -226,7 +226,7 @@ describe('v2.6.1 Audit Fixes & Open GTA 6 Integration', () => {
     expect(mapLibreSrc).toContain('flyTo');
     expect(appSrc).toContain('<OpenGta6MapLibreWorkspace');
     expect(portalTabsSrc).toContain('نسخ رابط الموقع');
-    expect(landingSrc).toContain('v2.6.2');
+    expect(landingSrc).toContain('v2.6.3');
 
     // Legacy Leonida assets must stay deleted
     expect(fs.existsSync(path.resolve(process.cwd(), 'public', 'assets', 'leonida_map_web.jpg'))).toBe(false);
@@ -304,4 +304,288 @@ describe('v2.6.1 Audit Fixes & Open GTA 6 Integration', () => {
       clearProbeCache();
     }
   });
+
+  it('supports v2.6.3 GTA 6 WebGL2 fallback, MapLibre clustering, district filtering, local found progress tracking, and Arma silent auto-save', async () => {
+    const {
+      detectWebGL2Support,
+      resolvePinDistrict,
+      buildLocationsGeoJson,
+      loadGta6FoundPinIds,
+      toggleGta6FoundPinId,
+      loadGta6HideFound,
+      saveGta6HideFound,
+      GTA6_FOUND_PINS_STORAGE_KEY,
+      GTA6_HIDE_FOUND_STORAGE_KEY,
+    } = await import('./gta6MapLibreService');
+    const { StorageService } = await import('./storageService');
+    const { getStorageConsent, isStorageAllowed } = await import('./storageConsent');
+
+    // 1. WebGL2 detection handles unsupported environments cleanly
+    const origCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation(((tagName: string) => {
+      if (tagName === 'canvas') {
+        return { getContext: () => null } as unknown as HTMLCanvasElement;
+      }
+      return origCreateElement(tagName);
+    }) as typeof document.createElement);
+    expect(detectWebGL2Support()).toBe(false);
+    vi.restoreAllMocks();
+
+    vi.spyOn(document, 'createElement').mockImplementation(((tagName: string) => {
+      if (tagName === 'canvas') {
+        return { getContext: (type: string) => (type === 'webgl2' ? {} : null) } as unknown as HTMLCanvasElement;
+      }
+      return origCreateElement(tagName);
+    }) as typeof document.createElement);
+    expect(detectWebGL2Support()).toBe(true);
+    vi.restoreAllMocks();
+
+    // 2. District resolution & GeoJSON filtering (activeDistrict + hideFound)
+    const districtsJson = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'public', 'data', 'gta6', 'districts.json'), 'utf8'),
+    ) as Array<{ name: string; rings: number[][][]; center?: [number, number] }>;
+    const viceCity = districtsJson.find((d) => d.name === 'Vice City');
+    const viceBeach = districtsJson.find((d) => d.name === 'Vice Beach');
+    expect(viceCity?.rings?.length).toBeGreaterThan(0);
+    expect(viceBeach?.rings?.length).toBeGreaterThan(0);
+
+    const parsedDistricts = districtsJson.map((d) => ({
+      name: d.name,
+      x: d.center?.[0] ?? d.rings[0][0][0],
+      y: d.center?.[1] ?? d.rings[0][0][1],
+      rings: d.rings,
+    }));
+
+    expect(
+      resolvePinDistrict(500, 500, 'Washington Beach, Vice Beach', 'vice', parsedDistricts),
+    ).toBe('Vice Beach');
+    expect(
+      resolvePinDistrict(100, 500, '', 'gellhorn', parsedDistricts),
+    ).toBe('Port Gellhorn');
+
+    // 3. Isolated localStorage persistence for GTA 6 found pins & hide-found toggle
+    expect(loadGta6FoundPinIds()).toEqual([]);
+    const updatedFound = toggleGta6FoundPinId('secret-1');
+    expect(updatedFound).toEqual(['secret-1']);
+    expect(localStorage.getItem(GTA6_FOUND_PINS_STORAGE_KEY)).toContain('secret-1');
+
+    saveGta6HideFound(true);
+    expect(loadGta6HideFound()).toBe(true);
+    expect(localStorage.getItem(GTA6_HIDE_FOUND_STORAGE_KEY)).toBe('1');
+
+    const samplePins = [
+      {
+        id: 'secret-1',
+        title: 'Vice Beach Secret',
+        kind: 'easteregg',
+        kindName: 'Easter Egg',
+        group: 'Secrets and easter eggs',
+        communityCategory: 'secret' as const,
+        district: 'Vice Beach',
+        area: 'Vice Beach',
+        region: 'vice',
+        description: 'Hidden spot',
+        accessGuide: 'Boardwalk',
+        screenshot: '',
+        color: '#b5e48c',
+        icon: '🥚',
+        x: 600,
+        y: 500,
+        isSecret: 1 as const,
+        isCommunity: 0 as const,
+        authorName: 'Open GTA 6 Map',
+        confirmCount: 1,
+        rejectCount: 0,
+      },
+      {
+        id: 'secret-2',
+        title: 'Vice City Secret',
+        kind: 'easteregg',
+        kindName: 'Easter Egg',
+        group: 'Secrets and easter eggs',
+        communityCategory: 'secret' as const,
+        district: 'Vice City',
+        area: 'Vice City',
+        region: 'vice',
+        description: 'Another spot',
+        accessGuide: 'Downtown',
+        screenshot: '',
+        color: '#b5e48c',
+        icon: '🥚',
+        x: 520,
+        y: 480,
+        isSecret: 1 as const,
+        isCommunity: 0 as const,
+        authorName: 'Open GTA 6 Map',
+        confirmCount: 1,
+        rejectCount: 0,
+      },
+    ];
+
+    const filteredGeo = buildLocationsGeoJson(samplePins, {
+      activeDistrict: 'Vice Beach',
+      hideFound: false,
+      foundPinIds: new Set(updatedFound),
+    });
+    expect(filteredGeo.features).toHaveLength(1);
+    expect(filteredGeo.features[0].properties.id).toBe('secret-1');
+
+    const hiddenGeo = buildLocationsGeoJson(samplePins, {
+      activeDistrict: 'all',
+      hideFound: true,
+      foundPinIds: new Set(updatedFound),
+    });
+    expect(hiddenGeo.features).toHaveLength(1);
+    expect(hiddenGeo.features[0].properties.id).toBe('secret-2');
+
+    // 4. Clustering config in style-night.json & style-day.json + UI hooks
+    for (const styleFile of ['style-night.json', 'style-day.json']) {
+      const styleJson = JSON.parse(
+        fs.readFileSync(path.resolve(process.cwd(), 'public', 'data', 'gta6', styleFile), 'utf8'),
+      ) as {
+        sources: { locations: { cluster?: boolean; clusterMaxZoom?: number; clusterRadius?: number; clusterMinPoints?: number } };
+      };
+      expect(styleJson.sources.locations.cluster).toBe(true);
+      expect(styleJson.sources.locations.clusterMaxZoom).toBe(8);
+      expect(styleJson.sources.locations.clusterRadius).toBe(50);
+      expect(styleJson.sources.locations.clusterMinPoints).toBe(2);
+    }
+
+    const mapLibreSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src', 'components', 'OpenGta6MapLibreWorkspace.tsx'),
+      'utf8',
+    );
+    expect(mapLibreSrc).toContain('gta6-webgl2-fallback');
+    expect(mapLibreSrc).toContain('easeTo');
+    expect(mapLibreSrc).toContain('gta6-district-select');
+    expect(mapLibreSrc).toContain('تم العثور عليه');
+
+    // 5. Arma Reforger silent auto-save without bottom StorageConsentBanner
+    const armaSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src', 'components', 'ArmaReforgerWorkspace.tsx'),
+      'utf8',
+    );
+    expect(armaSrc).not.toContain('StorageConsentBanner');
+    expect(getStorageConsent()).toBe('granted');
+    expect(isStorageAllowed()).toBe(true);
+
+    StorageService.saveMissionState({
+      terrainId: 'everon',
+      activeLayer: 'topo',
+      weaponId: 'm252',
+      ammoId: 'm821',
+      charge: 2,
+      gunPos: { x: 4500, z: 5100, alt: 120 },
+      targetPos: { x: 5300, z: 5900, alt: 85 },
+    });
+    const savedMission = StorageService.loadMissionState();
+    expect(savedMission?.terrainId).toBe('everon');
+    expect(savedMission?.gunPos).toEqual({ x: 4500, z: 5100, alt: 120 });
+    expect(savedMission?.targetPos).toEqual({ x: 5300, z: 5900, alt: 85 });
+    expect(localStorage.getItem(GTA6_FOUND_PINS_STORAGE_KEY)).toContain('secret-1');
+  });
+
+  it('supports 3-mode GTA 6 MapLibre style switcher (normal/night/terrain), preserves camera/sources on style.load, hides shields at overview zoom, and uses single-row mobile bar', async () => {
+    const {
+      loadGta6MapStyleMode,
+      saveGta6MapStyleMode,
+      GTA6_MAP_STYLE_STORAGE_KEY,
+      convertRoutesToGeoJson,
+      convertDistrictLabelsToGeoJson,
+      buildTerrainSatelliteStyle,
+    } = await import('./gta6MapLibreService');
+
+    // 1. Persists 3-mode style selection in localStorage
+    expect(loadGta6MapStyleMode()).toBe('night');
+    saveGta6MapStyleMode('terrain');
+    expect(loadGta6MapStyleMode()).toBe('terrain');
+    expect(localStorage.getItem(GTA6_MAP_STYLE_STORAGE_KEY)).toBe('terrain');
+    saveGta6MapStyleMode('normal');
+    expect(loadGta6MapStyleMode()).toBe('normal');
+
+    // 2. Validates style-night.json, style-day.json, and style-terrain.json with non-overlapping symbol layers
+    const gta6Dir = path.resolve(process.cwd(), 'public', 'data', 'gta6');
+    expect(fs.existsSync(path.join(gta6Dir, 'style-terrain.json'))).toBe(true);
+
+    for (const styleFile of ['style-night.json', 'style-day.json', 'style-terrain.json']) {
+      const styleJson = JSON.parse(
+        fs.readFileSync(path.join(gta6Dir, styleFile), 'utf8'),
+      ) as {
+        version: number;
+        sources: Record<string, { cluster?: boolean; type?: string }>;
+        layers: Array<{
+          id: string;
+          type: string;
+          minzoom?: number;
+          layout?: Record<string, unknown>;
+        }>;
+      };
+      expect(styleJson.version).toBe(8);
+      expect(styleJson.sources.locations?.cluster).toBe(true);
+      expect(styleJson.sources['district-labels']?.type).toBe('geojson');
+      expect(styleJson.sources.routes?.type).toBe('geojson');
+
+      const districtLabelsLayer = styleJson.layers.find((l) => l.id === 'districts-labels');
+      const interstateLayer = styleJson.layers.find((l) => l.id === 'routes-shields-interstate');
+      const regionalLayer = styleJson.layers.find((l) => l.id === 'routes-shields-regional');
+
+      expect(districtLabelsLayer?.type).toBe('symbol');
+      expect(districtLabelsLayer?.minzoom).toBeGreaterThanOrEqual(3);
+      expect(districtLabelsLayer?.layout?.['text-allow-overlap']).toBe(false);
+
+      expect(interstateLayer?.type).toBe('symbol');
+      expect(interstateLayer?.minzoom).toBeGreaterThanOrEqual(5);
+      expect(interstateLayer?.layout?.['text-allow-overlap']).toBe(false);
+      expect(interstateLayer?.layout?.['icon-allow-overlap']).toBe(false);
+
+      expect(regionalLayer?.type).toBe('symbol');
+      expect(regionalLayer?.minzoom).toBeGreaterThanOrEqual(6);
+      expect(regionalLayer?.layout?.['text-allow-overlap']).toBe(false);
+    }
+
+    // 3. Converts routes, district labels, and fallback terrain style cleanly
+    const routesRaw = JSON.parse(
+      fs.readFileSync(path.join(gta6Dir, 'routes.json'), 'utf8'),
+    ) as Array<{ name: string; kind: string; x: number; y: number }>;
+    const routesGeo = convertRoutesToGeoJson(routesRaw);
+    expect(routesGeo.type).toBe('FeatureCollection');
+    expect(routesGeo.features.length).toBe(routesRaw.length);
+
+    const districtsRaw = JSON.parse(
+      fs.readFileSync(path.join(gta6Dir, 'districts.json'), 'utf8'),
+    ) as Array<{ name: string; rings: number[][][]; center?: [number, number] }>;
+    const districtLabelsGeo = convertDistrictLabelsToGeoJson(
+      districtsRaw.map((d) => ({
+        name: d.name,
+        x: d.center?.[0] ?? d.rings[0][0][0],
+        y: d.center?.[1] ?? d.rings[0][0][1],
+        rings: d.rings,
+      })),
+    );
+    expect(districtLabelsGeo.features.length).toBe(districtsRaw.length);
+
+    const nightRaw = JSON.parse(
+      fs.readFileSync(path.join(gta6Dir, 'style-night.json'), 'utf8'),
+    );
+    const builtTerrain = buildTerrainSatelliteStyle(nightRaw);
+    expect(builtTerrain.name).toContain('Terrain');
+
+    // 4. Verifies UI hooks in OpenGta6MapLibreWorkspace.tsx
+    const mapLibreSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src', 'components', 'OpenGta6MapLibreWorkspace.tsx'),
+      'utf8',
+    );
+    expect(mapLibreSrc).toContain('map.setStyle');
+    expect(mapLibreSrc).toContain("map.on('style.load'");
+    expect(mapLibreSrc).toContain('gta6-layers-picker-btn');
+    expect(mapLibreSrc).toContain('gta6-layers-picker-popover');
+    expect(mapLibreSrc).toContain('gta6-style-card-${opt.id}');
+    expect(mapLibreSrc).toContain('عادي');
+    expect(mapLibreSrc).toContain('ليلي تكتيكي');
+    expect(mapLibreSrc).toContain('تضاريس');
+    expect(mapLibreSrc).toContain('gta6-search-toggle');
+    expect(mapLibreSrc).toContain('gta6-search-dropdown');
+    expect(mapLibreSrc).toContain('flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar');
+  });
 });
+

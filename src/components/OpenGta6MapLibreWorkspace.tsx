@@ -20,12 +20,15 @@ import {
   Compass,
   Copy,
   Crosshair,
+  Eye,
+  EyeOff,
   Layers,
   List,
   Loader2,
   MapPin,
   Minus,
   Moon,
+  Mountain,
   Navigation,
   Pin,
   Plus,
@@ -74,18 +77,27 @@ import {
 } from '../services/gameThemeService';
 import {
   buildLocationsGeoJson,
+  detectWebGL2Support,
   gameCoordsToLngLat,
   getOpenGta6MaxBounds,
+  GTA6_PROGRESS_UPDATED_EVENT,
+  Gta6MapStyleMode,
   Gta6VectorDataset,
   Gta6VectorPinFeatureProps,
   libreZoomToOpenGta6,
   lngLatToGameCoords,
+  loadGta6FoundPinIds,
+  loadGta6HideFound,
+  loadGta6MapStyleMode,
   loadGta6VectorDataset,
   mergeGta6AndCommunityPins,
   OPEN_GTA6_DEFAULT_LIBRE_ZOOM,
   OPEN_GTA6_INITIAL_VIEW,
   OpenGta6GroupId,
   openGta6ZoomToLibre,
+  saveGta6HideFound,
+  saveGta6MapStyleMode,
+  toggleGta6FoundPinId,
 } from '../services/gta6MapLibreService';
 import {
   sanitizeVisitorMapTitle,
@@ -165,8 +177,17 @@ interface OpenGta6MapLibreWorkspaceProps {
   }) => void;
 }
 
-type CompanionTab = 'markers' | 'routes' | 'explorers';
-type AtlasThemeMode = 'night' | 'day';
+type CompanionTab = 'secrets' | 'markers' | 'routes' | 'explorers';
+
+const ATLAS_STYLE_OPTIONS: ReadonlyArray<{
+  id: Gta6MapStyleMode;
+  ar: string;
+  en: string;
+}> = [
+  { id: 'normal', ar: 'عادي', en: 'Normal' },
+  { id: 'night', ar: 'ليلي تكتيكي', en: 'Tactical Night' },
+  { id: 'terrain', ar: 'تضاريس', en: 'Terrain' },
+];
 
 const GROUP_LABELS: Record<
   OpenGta6GroupId,
@@ -203,15 +224,13 @@ function normalizeTargetPinId(rawId?: string): string {
   return id;
 }
 
-function getSafeCssStyleSpecPaintProps(
-  styleObj: Record<string, unknown>,
-  layerId: string,
-): Record<string, unknown> | null {
-  const layers = Array.isArray(styleObj?.layers)
-    ? (styleObj.layers as Array<{ id?: string; paint?: Record<string, unknown> }>)
-    : [];
-  const layer = layers.find((l) => l?.id === layerId);
-  return layer?.paint || null;
+function getStyleSpecForMode(
+  dataset: Gta6VectorDataset,
+  mode: Gta6MapStyleMode,
+): Record<string, unknown> {
+  if (mode === 'normal') return dataset.styleDay;
+  if (mode === 'terrain') return dataset.styleTerrain;
+  return dataset.styleNight;
 }
 
 export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps> = ({
@@ -258,27 +277,46 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
   // MapLibre Atlas State
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<MapLibreMap | null>(null);
-  const districtMarkersRef = useRef<Marker[]>([]);
-  const routeMarkersRef = useRef<Marker[]>([]);
   const clusterMarkersRef = useRef<Marker[]>([]);
+  const clusterSyncRafRef = useRef<number | null>(null);
   const pendingFocusRef = useRef<ExploreFocusRequest | null>(focusRequest || null);
   const lastHandledFocusSeqRef = useRef<number | null>(null);
+  const layerPickerRef = useRef<HTMLDivElement | null>(null);
+  const appliedStyleModeRef = useRef<Gta6MapStyleMode | null>(null);
+  const savedCameraRef = useRef<{ center: [number, number]; zoom: number } | null>(null);
+  const styleSwapInProgressRef = useRef<boolean>(false);
 
   const [dataset, setDataset] = useState<Gta6VectorDataset | null>(null);
   const [datasetError, setDatasetError] = useState<string | null>(null);
   const [mapLoaded, setMapLoaded] = useState<boolean>(false);
+  const [webgl2Supported, setWebgl2Supported] = useState<boolean>(() =>
+    detectWebGL2Support(),
+  );
+  const [webglRuntimeFailed, setWebglRuntimeFailed] = useState<boolean>(false);
+  const isWebglFallback = !webgl2Supported || webglRuntimeFailed;
 
-  // Confirmed User Defaults: Night mode + Districts visible
-  const [atlasTheme, setAtlasTheme] = useState<AtlasThemeMode>('night');
+  // Persisted 3-Mode Map Style (normal / night / terrain) + Districts visible
+  const [atlasTheme, setAtlasTheme] = useState<Gta6MapStyleMode>(() =>
+    loadGta6MapStyleMode(),
+  );
+  const [layerPickerOpen, setLayerPickerOpen] = useState<boolean>(false);
+  const [searchDropdownOpen, setSearchDropdownOpen] = useState<boolean>(false);
   const [showDistricts, setShowDistricts] = useState<boolean>(true);
   const [activeGroup, setActiveGroup] = useState<OpenGta6GroupId>('all');
   const [activeKind, setActiveKind] = useState<string | null>(null);
+  const [activeDistrict, setActiveDistrict] = useState<string | null>(null);
   const [communityOnly, setCommunityOnly] = useState<boolean>(false);
   const [mapFilterQuery, setMapFilterQuery] = useState<string>('');
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const [copiedPinId, setCopiedPinId] = useState<string | null>(null);
   const [brokenImgByPinId, setBrokenImgByPinId] = useState<Record<string, boolean>>({});
   const [bookmarkNonce, setBookmarkNonce] = useState<number>(0);
+
+  // Local Secrets Discovery Progress (isolated gta6_* keys)
+  const [foundPinIds, setFoundPinIds] = useState<string[]>(() => loadGta6FoundPinIds());
+  const [hideFound, setHideFound] = useState<boolean>(() => loadGta6HideFound());
+  const [secretsPageLimit, setSecretsPageLimit] = useState<number>(80);
+  const [fallbackPageLimit, setFallbackPageLimit] = useState<number>(60);
 
   // Add Pin Pick-on-Map Mode
   const [pickPinMode, setPickPinMode] = useState<boolean>(false);
@@ -289,7 +327,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
 
   // Companion Drawer & Community State
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
-  const [companionTab, setCompanionTab] = useState<CompanionTab>('markers');
+  const [companionTab, setCompanionTab] = useState<CompanionTab>('secrets');
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState<boolean>(false);
   const [isMyMarkersOnly, setIsMyMarkersOnly] = useState<boolean>(false);
   const [isRulerActive, setIsRulerActive] = useState<boolean>(false);
@@ -386,8 +424,52 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
       compactLocations: dataset.locations,
       communityMarkers: customCommunityMarkers,
       kindMetaByKey: dataset.kindMetaByKey,
+      districts: dataset.districts,
     });
   }, [dataset, customCommunityMarkers]);
+
+  const foundPinSet = useMemo(() => new Set(foundPinIds), [foundPinIds]);
+
+  const officialSecretPins = useMemo(
+    () => mergedPins.filter((p) => p.isSecret === 1 && p.isCommunity === 0),
+    [mergedPins],
+  );
+
+  const foundSecretsCount = useMemo(
+    () => officialSecretPins.filter((p) => foundPinSet.has(p.id)).length,
+    [officialSecretPins, foundPinSet],
+  );
+
+  const totalSecretsCount = officialSecretPins.length || dataset?.secretsCount || 238;
+
+  const handleToggleFoundPin = useCallback((pinId: string) => {
+    const next = toggleGta6FoundPinId(pinId);
+    setFoundPinIds(next);
+  }, []);
+
+  const handleToggleHideFound = useCallback(() => {
+    setHideFound((prev) => {
+      const next = !prev;
+      saveGta6HideFound(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+      return undefined;
+    }
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<string[]>).detail;
+      if (Array.isArray(detail)) {
+        setFoundPinIds(detail);
+      } else {
+        setFoundPinIds(loadGta6FoundPinIds());
+      }
+    };
+    window.addEventListener(GTA6_PROGRESS_UPDATED_EVENT, handler);
+    return () => window.removeEventListener(GTA6_PROGRESS_UPDATED_EVENT, handler);
+  }, []);
 
   const mergedPinById = useMemo(() => {
     const map = new Map<string, Gta6VectorPinFeatureProps>();
@@ -467,11 +549,66 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
       buildLocationsGeoJson(mergedPins, {
         activeGroup,
         activeKind,
+        activeDistrict,
         communityOnly: communityOnly || isMyMarkersOnly,
+        hideFound,
+        foundPinIds: foundPinSet,
         searchQuery: mapFilterQuery,
       }),
-    [mergedPins, activeGroup, activeKind, communityOnly, isMyMarkersOnly, mapFilterQuery],
+    [
+      mergedPins,
+      activeGroup,
+      activeKind,
+      activeDistrict,
+      communityOnly,
+      isMyMarkersOnly,
+      hideFound,
+      foundPinSet,
+      mapFilterQuery,
+    ],
   );
+
+  // Pins displayed inside the 238-Secrets & Districts sidebar explorer and WebGL2 fallback browser
+  const sidebarSecretsAndExplorerPins = useMemo(() => {
+    const dist = (activeDistrict || '').trim().toLowerCase();
+    const q = mapFilterQuery.trim().toLowerCase();
+    const showAllMode = activeGroup !== 'all' && activeGroup !== 'secrets';
+    const pool = showAllMode
+      ? filteredLocationsGeoJson.features.map((f) => f.properties)
+      : officialSecretPins;
+
+    return pool.filter((p) => {
+      if (!showAllMode && hideFound && foundPinSet.has(p.id)) return false;
+      if (!showAllMode && dist) {
+        const pd = (p.district || '').toLowerCase();
+        const pa = (p.area || '').toLowerCase();
+        if (pd !== dist && !pa.includes(dist)) return false;
+      }
+      if (!showAllMode && q) {
+        const hay = `${p.title} ${p.kindName} ${p.district} ${p.area} ${p.region} ${p.description}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [
+    activeDistrict,
+    activeGroup,
+    filteredLocationsGeoJson.features,
+    foundPinSet,
+    hideFound,
+    mapFilterQuery,
+    officialSecretPins,
+  ]);
+
+  const fallbackVisiblePins = useMemo(
+    () => filteredLocationsGeoJson.features.map((f) => f.properties),
+    [filteredLocationsGeoJson.features],
+  );
+
+  useEffect(() => {
+    setFallbackPageLimit(60);
+    setSecretsPageLimit(80);
+  }, [activeDistrict, activeGroup, activeKind, hideFound, mapFilterQuery]);
 
   useEffect(() => {
     onMarkersChange?.(communityAndHighlightMarkers);
@@ -583,7 +720,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
           continue;
         }
         seenClusterIds.add(clusterId);
-        if (seenClusterIds.size > 90) break;
+        if (seenClusterIds.size > 80) break;
 
         const geom = f.geometry as { type?: string; coordinates?: [number, number] };
         if (geom?.type !== 'Point' || !Array.isArray(geom.coordinates)) continue;
@@ -591,7 +728,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
         const el = document.createElement('button');
         el.type = 'button';
         el.className =
-          'text-[11px] font-mono font-extrabold text-white select-none cursor-pointer pointer-events-auto bg-transparent border-0 p-0 leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]';
+          'min-w-[32px] min-h-[32px] flex items-center justify-center text-[11px] font-mono font-extrabold tabular-nums text-white select-none cursor-pointer pointer-events-auto bg-transparent border-0 p-0 leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] touch-manipulation';
         el.textContent = String(count);
         el.title = isAr ? `${count} موقعاً في هذه المجموعة` : `${count} locations in cluster`;
         el.onclick = (ev) => {
@@ -599,10 +736,14 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
           const src = map.getSource('locations') as GeoJSONSource | undefined;
           if (!src || typeof src.getClusterExpansionZoom !== 'function') return;
           void src.getClusterExpansionZoom(clusterId).then((nextZoom: number) => {
+            const targetZoom = Math.max(
+              map.getZoom() + 1.25,
+              Math.min(10.5, nextZoom + 0.35),
+            );
             map.easeTo({
               center: geom.coordinates as [number, number],
-              zoom: Math.min(10.5, nextZoom + 0.3),
-              duration: 420,
+              zoom: targetZoom,
+              duration: 380,
             });
           });
         };
@@ -617,9 +758,104 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
     }
   }, [mapLoaded, isAr]);
 
-  // Initialize MapLibre Instance once dataset + container are ready
+  const scheduleClusterSync = useCallback(() => {
+    if (typeof requestAnimationFrame !== 'function') {
+      syncClusterCountMarkers();
+      return;
+    }
+    if (clusterSyncRafRef.current !== null) {
+      cancelAnimationFrame(clusterSyncRafRef.current);
+    }
+    clusterSyncRafRef.current = requestAnimationFrame(() => {
+      clusterSyncRafRef.current = null;
+      syncClusterCountMarkers();
+    });
+  }, [syncClusterCountMarkers]);
+
+  const datasetRef = useRef<Gta6VectorDataset | null>(dataset);
+  datasetRef.current = dataset;
+  const filteredLocationsGeoJsonRef = useRef(filteredLocationsGeoJson);
+  filteredLocationsGeoJsonRef.current = filteredLocationsGeoJson;
+  const selectedPinIdRef = useRef<string | null>(selectedPinId);
+  selectedPinIdRef.current = selectedPinId;
+  const showDistrictsRef = useRef<boolean>(showDistricts);
+  showDistrictsRef.current = showDistricts;
+
+  // Re-hydrate all GeoJSON sources & layers after initial load OR map.setStyle()
+  const hydrateStyleSourcesAndLayers = useCallback(
+    (map: MapLibreMap) => {
+      const ds = datasetRef.current;
+      if (!ds) return;
+      try {
+        (map.getSource('land') as GeoJSONSource | undefined)?.setData(ds.landGeoJson);
+        (map.getSource('surface') as GeoJSONSource | undefined)?.setData(ds.surfaceGeoJson);
+        (map.getSource('rails') as GeoJSONSource | undefined)?.setData(ds.railsGeoJson);
+        (map.getSource('roads') as GeoJSONSource | undefined)?.setData(ds.roadsGeoJson);
+        (map.getSource('districts') as GeoJSONSource | undefined)?.setData(ds.districtsGeoJson);
+        (map.getSource('district-labels') as GeoJSONSource | undefined)?.setData(
+          ds.districtLabelsGeoJson,
+        );
+        (map.getSource('routes') as GeoJSONSource | undefined)?.setData(ds.routesGeoJson);
+        (map.getSource('locations') as GeoJSONSource | undefined)?.setData(
+          filteredLocationsGeoJsonRef.current,
+        );
+
+        const visibility = showDistrictsRef.current ? 'visible' : 'none';
+        for (const layerId of ['district-fill', 'district-line', 'districts-labels']) {
+          if (map.getLayer(layerId)) {
+            map.setLayoutProperty(layerId, 'visibility', visibility);
+          }
+        }
+        if (map.getLayer('locations-selected-ring')) {
+          map.setFilter('locations-selected-ring', [
+            '==',
+            ['get', 'id'],
+            selectedPinIdRef.current || '__none__',
+          ]);
+        }
+      } catch {
+        // ignore source hydration race
+      }
+
+      if (savedCameraRef.current) {
+        const cam = savedCameraRef.current;
+        savedCameraRef.current = null;
+        try {
+          map.jumpTo({ center: cam.center, zoom: cam.zoom });
+        } catch {
+          // ignore camera restore race
+        }
+      }
+
+      styleSwapInProgressRef.current = false;
+      setMapLoaded(true);
+      scheduleClusterSync();
+    },
+    [scheduleClusterSync],
+  );
+
+  // Close Google Maps Layers popover on outside click
   useEffect(() => {
-    if (!dataset || !mapContainerRef.current || mapInstanceRef.current) return;
+    if (!layerPickerOpen) return undefined;
+    const onPointerDown = (e: MouseEvent) => {
+      if (layerPickerRef.current && !layerPickerRef.current.contains(e.target as Node)) {
+        setLayerPickerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [layerPickerOpen]);
+
+  // Initialize MapLibre Instance once dataset + container are ready (with proactive WebGL2 guard)
+  useEffect(() => {
+    if (!dataset || !mapContainerRef.current || mapInstanceRef.current || isWebglFallback) {
+      return;
+    }
+
+    if (!detectWebGL2Support()) {
+      setWebgl2Supported(false);
+      return;
+    }
 
     const urlParams = readUrlSessionParams();
     const initialX =
@@ -637,6 +873,9 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
           : openGta6ZoomToLibre(urlParams.zoom)
         : OPEN_GTA6_DEFAULT_LIBRE_ZOOM;
 
+    const initialStyleMode = atlasTheme;
+    const initialStyle = getStyleSpecForMode(dataset, initialStyleMode);
+
     let map: MapLibreMap;
     try {
       if (typeof window !== 'undefined' && typeof maplibreWorkerUrl === 'string' && maplibreWorkerUrl) {
@@ -644,7 +883,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
       }
       map = new MapLibreMap({
         container: mapContainerRef.current,
-        style: dataset.styleNight as unknown as StyleSpecification,
+        style: initialStyle as unknown as StyleSpecification,
         center: gameCoordsToLngLat(initialX, initialY),
         zoom: initialZoom,
         minZoom: 2.2,
@@ -656,39 +895,32 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
         attributionControl: false,
       });
     } catch (err) {
-      setDatasetError(
-        err instanceof Error
-          ? err.message
-          : isAr
-            ? 'تعذر تهيئة محرك MapLibre GL.'
-            : 'Unable to initialize MapLibre GL.',
-      );
+      const msg = err instanceof Error ? err.message : '';
+      if (/webgl|context|shader|graphics|initialize/i.test(msg)) {
+        setWebglRuntimeFailed(true);
+      } else {
+        setDatasetError(
+          msg ||
+            (isAr
+              ? 'تعذر تهيئة محرك MapLibre GL.'
+              : 'Unable to initialize MapLibre GL.'),
+        );
+      }
       return;
     }
 
+    appliedStyleModeRef.current = initialStyleMode;
     mapInstanceRef.current = map;
 
-    map.on('load', () => {
-      try {
-        (map.getSource('land') as GeoJSONSource | undefined)?.setData(
-          dataset.landGeoJson,
-        );
-        (map.getSource('surface') as GeoJSONSource | undefined)?.setData(
-          dataset.surfaceGeoJson,
-        );
-        (map.getSource('rails') as GeoJSONSource | undefined)?.setData(
-          dataset.railsGeoJson,
-        );
-        (map.getSource('roads') as GeoJSONSource | undefined)?.setData(
-          dataset.roadsGeoJson,
-        );
-        (map.getSource('districts') as GeoJSONSource | undefined)?.setData(
-          dataset.districtsGeoJson,
-        );
-      } catch {
-        // ignore source hydration race
+    map.on('error', (ev) => {
+      const msg = ev?.error instanceof Error ? ev.error.message : String(ev?.error || '');
+      if (/webgl|context|shader|program|failed to initialize/i.test(msg)) {
+        setWebglRuntimeFailed(true);
       }
-      setMapLoaded(true);
+    });
+
+    map.on('style.load', () => {
+      hydrateStyleSourcesAndLayers(map);
     });
 
     map.on('click', 'locations-clusters', (e: MapLayerMouseEvent) => {
@@ -699,10 +931,14 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
       const src = map.getSource('locations') as GeoJSONSource | undefined;
       if (!src || typeof src.getClusterExpansionZoom !== 'function') return;
       void src.getClusterExpansionZoom(clusterId).then((nextZoom: number) => {
+        const targetZoom = Math.max(
+          map.getZoom() + 1.25,
+          Math.min(10.5, nextZoom + 0.35),
+        );
         map.easeTo({
           center: geom.coordinates!,
-          zoom: Math.min(10.5, nextZoom + 0.3),
-          duration: 420,
+          zoom: targetZoom,
+          duration: 380,
         });
       });
     });
@@ -741,17 +977,20 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
     });
 
     return () => {
+      if (clusterSyncRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(clusterSyncRafRef.current);
+        clusterSyncRafRef.current = null;
+      }
       clusterMarkersRef.current.forEach((m) => m.remove());
       clusterMarkersRef.current = [];
-      districtMarkersRef.current.forEach((m) => m.remove());
-      districtMarkersRef.current = [];
-      routeMarkersRef.current.forEach((m) => m.remove());
-      routeMarkersRef.current = [];
+      appliedStyleModeRef.current = null;
+      savedCameraRef.current = null;
+      styleSwapInProgressRef.current = false;
       setMapLoaded(false);
       map.remove();
       mapInstanceRef.current = null;
     };
-  }, [dataset]);
+  }, [dataset, isWebglFallback]);
 
   // Handle Pick-on-Map click mode for dropping community markers directly on MapLibre
   useEffect(() => {
@@ -792,6 +1031,9 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
       (map.getSource('districts') as GeoJSONSource | undefined)?.setData(
         dataset.districtsGeoJson,
       );
+      (map.getSource('district-labels') as GeoJSONSource | undefined)?.setData(
+        dataset.districtLabelsGeoJson,
+      );
     } catch {
       // ignore
     }
@@ -807,85 +1049,68 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
         src.setData(filteredLocationsGeoJson);
       }
       const timer = setTimeout(() => {
-        syncClusterCountMarkers();
-      }, 60);
+        scheduleClusterSync();
+      }, 50);
       return () => clearTimeout(timer);
     } catch {
       return undefined;
     }
-  }, [filteredLocationsGeoJson, mapLoaded, syncClusterCountMarkers]);
+  }, [filteredLocationsGeoJson, mapLoaded, scheduleClusterSync]);
 
-  // Keep cluster count badges updated on pan/zoom
+  // Keep cluster count badges updated on pan/zoom without rebuilding on non-location sources
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || !mapLoaded) return;
-    const onMoveOrZoom = () => syncClusterCountMarkers();
+    const onMoveOrZoom = () => scheduleClusterSync();
+    const onSourceData = (ev: { sourceId?: string; isSourceLoaded?: boolean }) => {
+      if (ev.sourceId === 'locations' && ev.isSourceLoaded) {
+        scheduleClusterSync();
+      }
+    };
     map.on('moveend', onMoveOrZoom);
     map.on('zoomend', onMoveOrZoom);
-    map.on('sourcedata', onMoveOrZoom);
+    map.on('sourcedata', onSourceData);
     return () => {
       map.off('moveend', onMoveOrZoom);
       map.off('zoomend', onMoveOrZoom);
-      map.off('sourcedata', onMoveOrZoom);
+      map.off('sourcedata', onSourceData);
     };
-  }, [mapLoaded, syncClusterCountMarkers]);
+  }, [mapLoaded, scheduleClusterSync]);
 
-  // Apply Night / Day Theme without resetting GeoJSON sources or camera
+  // Switch Map Style (normal / night / terrain) via map.setStyle() preserving camera and re-hydrating all layers in style.load
+  const handleSelectAtlasTheme = useCallback((nextMode: Gta6MapStyleMode) => {
+    setAtlasTheme(nextMode);
+    saveGta6MapStyleMode(nextMode);
+    setLayerPickerOpen(false);
+  }, []);
+
   useEffect(() => {
     const map = mapInstanceRef.current;
-    if (!map || !mapLoaded || !dataset) return;
-    const targetStyle = atlasTheme === 'night' ? dataset.styleNight : dataset.styleDay;
-    const layers = Array.isArray(targetStyle.layers)
-      ? (targetStyle.layers as Array<{
-          id?: string;
-          paint?: Record<string, unknown>;
-        }>)
-      : [];
+    if (!map || !dataset || appliedStyleModeRef.current === atlasTheme) return;
+    if (!map.isStyleLoaded() && !mapLoaded) return;
 
-    for (const layerSpec of layers) {
-      if (!layerSpec?.id || !layerSpec.paint) continue;
-      if (!map.getLayer(layerSpec.id)) continue;
-      for (const [propKey, propVal] of Object.entries(layerSpec.paint)) {
-        try {
-          map.setPaintProperty(
-            layerSpec.id,
-            propKey as Parameters<MapLibreMap['setPaintProperty']>[1],
-            propVal as Parameters<MapLibreMap['setPaintProperty']>[2],
-          );
-        } catch {
-          // ignore unsupported paint transition
-        }
-      }
+    const center = map.getCenter();
+    savedCameraRef.current = {
+      center: [center.lng, center.lat],
+      zoom: map.getZoom(),
+    };
+    appliedStyleModeRef.current = atlasTheme;
+    styleSwapInProgressRef.current = true;
+    const targetStyle = getStyleSpecForMode(dataset, atlasTheme);
+    try {
+      map.setStyle(targetStyle as unknown as StyleSpecification, { diff: false });
+    } catch {
+      styleSwapInProgressRef.current = false;
     }
+  }, [atlasTheme, dataset, mapLoaded]);
 
-    // Re-assert selected ring visibility if a pin is selected
-    const ringPaint = getSafeCssStyleSpecPaintProps(targetStyle, 'locations-selected-ring');
-    if (ringPaint && map.getLayer('locations-selected-ring')) {
-      try {
-        const strokeColor =
-          typeof ringPaint['circle-stroke-color'] === 'string'
-            ? ringPaint['circle-stroke-color']
-            : atlasTheme === 'night'
-              ? '#ffffff'
-              : '#0f172a';
-        map.setPaintProperty(
-          'locations-selected-ring',
-          'circle-stroke-color',
-          strokeColor,
-        );
-      } catch {
-        // ignore
-      }
-    }
-  }, [atlasTheme, mapLoaded, dataset]);
-
-  // Toggle Districts Boundaries + District Labels & Route Shields
+  // Toggle Districts Boundaries & Native District Labels Visibility
   useEffect(() => {
     const map = mapInstanceRef.current;
-    if (!map || !mapLoaded || !dataset) return;
+    if (!map || !mapLoaded) return;
 
     const visibility = showDistricts ? 'visible' : 'none';
-    for (const layerId of ['district-fill', 'district-line']) {
+    for (const layerId of ['district-fill', 'district-line', 'districts-labels']) {
       if (map.getLayer(layerId)) {
         try {
           map.setLayoutProperty(layerId, 'visibility', visibility);
@@ -894,48 +1119,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
         }
       }
     }
-
-    districtMarkersRef.current.forEach((m) => m.remove());
-    districtMarkersRef.current = [];
-    if (showDistricts) {
-      for (const d of dataset.districts) {
-        const el = document.createElement('div');
-        el.className =
-          atlasTheme === 'night'
-            ? 'pointer-events-none select-none text-[11px] font-bold tracking-wider uppercase text-amber-200/85 bg-slate-950/60 px-2 py-0.5 rounded border border-amber-400/25 shadow-sm whitespace-nowrap'
-            : 'pointer-events-none select-none text-[11px] font-bold tracking-wider uppercase text-slate-900 bg-amber-50/85 px-2 py-0.5 rounded border border-amber-700/30 shadow-sm whitespace-nowrap';
-        el.textContent = d.name;
-        const marker = new Marker({ element: el, anchor: 'center' })
-          .setLngLat(gameCoordsToLngLat(d.x, d.y))
-          .addTo(map);
-        districtMarkersRef.current.push(marker);
-      }
-    }
-
-    routeMarkersRef.current.forEach((m) => m.remove());
-    routeMarkersRef.current = [];
-    for (const rt of dataset.routes) {
-      const el = document.createElement('div');
-      el.className =
-        rt.kind === 'interstate'
-          ? 'pointer-events-none select-none text-[9px] font-mono font-extrabold text-white bg-blue-700/90 border border-white/60 px-1.5 py-0.5 rounded shadow'
-          : rt.kind === 'us'
-            ? 'pointer-events-none select-none text-[9px] font-mono font-extrabold text-slate-950 bg-slate-100/95 border border-slate-700 px-1.5 py-0.5 rounded shadow'
-            : 'pointer-events-none select-none text-[9px] font-mono font-bold text-amber-100 bg-slate-900/85 border border-amber-400/40 px-1 py-0.5 rounded';
-      el.textContent = rt.ref;
-      const marker = new Marker({ element: el, anchor: 'center' })
-        .setLngLat(gameCoordsToLngLat(rt.x, rt.y))
-        .addTo(map);
-      routeMarkersRef.current.push(marker);
-    }
-
-    return () => {
-      districtMarkersRef.current.forEach((m) => m.remove());
-      districtMarkersRef.current = [];
-      routeMarkersRef.current.forEach((m) => m.remove());
-      routeMarkersRef.current = [];
-    };
-  }, [showDistricts, atlasTheme, mapLoaded, dataset]);
+  }, [showDistricts, mapLoaded]);
 
   // Sync Selected Ring Highlight
   useEffect(() => {
@@ -953,8 +1137,9 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
   // Unified flyTo helper for pin ID or raw (x, z) coordinates
   const flyToPinOrCoords = useCallback(
     (target: { markerId?: string; x: number; z: number; openDetails?: boolean }) => {
+      if (mergedPins.length === 0) return false;
       const map = mapInstanceRef.current;
-      if (!map || !mapLoaded || mergedPins.length === 0) return false;
+      if (!isWebglFallback && (!map || !mapLoaded)) return false;
 
       const normId = normalizeTargetPinId(target.markerId);
       let matched = normId ? mergedPinById.get(normId) || null : null;
@@ -985,11 +1170,17 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
         const hiddenByKind = Boolean(
           activeKind && matched.kind.toLowerCase() !== activeKind.toLowerCase(),
         );
+        const hiddenByDistrict = Boolean(
+          activeDistrict &&
+            matched.district.toLowerCase() !== activeDistrict.toLowerCase() &&
+            !matched.area.toLowerCase().includes(activeDistrict.toLowerCase()),
+        );
+        const hiddenByFound = Boolean(hideFound && foundPinSet.has(matched.id));
         const hiddenByCommunity =
           (communityOnly || isMyMarkersOnly) && matched.isCommunity !== 1;
         const hiddenByQuery = Boolean(
           mapFilterQuery.trim() &&
-            !`${matched.title} ${matched.kindName} ${matched.area} ${matched.region} ${matched.description}`
+            !`${matched.title} ${matched.kindName} ${matched.district} ${matched.area} ${matched.region} ${matched.description}`
               .toLowerCase()
               .includes(mapFilterQuery.trim().toLowerCase()),
         );
@@ -1000,26 +1191,35 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
           setIsMyMarkersOnly(false);
           setMapFilterQuery('');
         }
+        if (hiddenByDistrict) {
+          setActiveDistrict(null);
+        }
+        if (hiddenByFound) {
+          setHideFound(false);
+          saveGta6HideFound(false);
+        }
       }
 
-      const destX = matched ? matched.x : target.x;
-      const destY = matched ? matched.y : target.z;
-      const center = gameCoordsToLngLat(destX, destY);
-      const prefersReducedMotion =
-        typeof window !== 'undefined' &&
-        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (map && mapLoaded && !isWebglFallback) {
+        const destX = matched ? matched.x : target.x;
+        const destY = matched ? matched.y : target.z;
+        const center = gameCoordsToLngLat(destX, destY);
+        const prefersReducedMotion =
+          typeof window !== 'undefined' &&
+          window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-      const targetZoom = Math.max(map.getZoom(), 6.8);
-      if (prefersReducedMotion) {
-        map.jumpTo({ center, zoom: targetZoom });
-      } else {
-        map.flyTo({
-          center,
-          zoom: targetZoom,
-          speed: 1.35,
-          curve: 1.2,
-          essential: true,
-        });
+        const targetZoom = Math.max(map.getZoom(), 6.8);
+        if (prefersReducedMotion) {
+          map.jumpTo({ center, zoom: targetZoom });
+        } else {
+          map.flyTo({
+            center,
+            zoom: targetZoom,
+            speed: 1.35,
+            curve: 1.2,
+            essential: true,
+          });
+        }
       }
 
       if (matched && target.openDetails !== false) {
@@ -1040,11 +1240,15 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
       return true;
     },
     [
+      isWebglFallback,
       mapLoaded,
       mergedPins,
       mergedPinById,
       activeGroup,
       activeKind,
+      activeDistrict,
+      hideFound,
+      foundPinSet,
       communityOnly,
       isMyMarkersOnly,
       mapFilterQuery,
@@ -1055,7 +1259,26 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
     ],
   );
 
-  // Store latest focusRequest and execute as soon as MapLibre & dataset are ready
+  const handleSelectDistrictFilter = useCallback(
+    (districtName: string | null) => {
+      setActiveDistrict(districtName);
+      if (!districtName || !dataset || isWebglFallback) return;
+      const map = mapInstanceRef.current;
+      if (!map || !mapLoaded) return;
+      const match = dataset.districts.find(
+        (d) => d.name.toLowerCase() === districtName.toLowerCase(),
+      );
+      if (!match) return;
+      map.easeTo({
+        center: gameCoordsToLngLat(match.x, match.y),
+        zoom: Math.max(map.getZoom(), 5.1),
+        duration: 420,
+      });
+    },
+    [dataset, isWebglFallback, mapLoaded],
+  );
+
+  // Store latest focusRequest and execute as soon as MapLibre (or WebGL2 fallback) & dataset are ready
   useEffect(() => {
     if (focusRequest && focusRequest.seq !== lastHandledFocusSeqRef.current) {
       pendingFocusRef.current = focusRequest;
@@ -1065,7 +1288,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
   useEffect(() => {
     const req = pendingFocusRef.current;
     if (!req || req.seq === lastHandledFocusSeqRef.current) return;
-    if (!mapLoaded || mergedPins.length === 0) return;
+    if ((!mapLoaded && !isWebglFallback) || mergedPins.length === 0) return;
     const executed = flyToPinOrCoords({
       markerId: req.markerId,
       x: req.x,
@@ -1076,7 +1299,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
       lastHandledFocusSeqRef.current = req.seq;
       pendingFocusRef.current = null;
     }
-  }, [focusRequest?.seq, mapLoaded, mergedPins.length, flyToPinOrCoords]);
+  }, [focusRequest?.seq, mapLoaded, isWebglFallback, mergedPins.length, flyToPinOrCoords]);
 
   const handleResetView = useCallback(() => {
     const map = mapInstanceRef.current;
@@ -1358,6 +1581,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
           setRulerPinIds([]);
           setActiveGroup('all');
           setActiveKind(null);
+          setActiveDistrict(null);
           setMapFilterQuery('');
         }}
         onToggleRuler={() => {
@@ -1376,12 +1600,12 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
         onFitMission={handleResetView}
         exploreUi={ui}
         onUpdateExploreUi={onUpdateExploreUi}
-        isExploreFiltersOpen={drawerOpen && companionTab === 'markers'}
+        isExploreFiltersOpen={drawerOpen && companionTab === 'secrets'}
         onToggleExploreFilters={() => {
-          if (drawerOpen && companionTab === 'markers') {
+          if (drawerOpen && companionTab === 'secrets') {
             setDrawerOpen(false);
           } else {
-            setCompanionTab('markers');
+            setCompanionTab('secrets');
             setDrawerOpen(true);
           }
         }}
@@ -1411,126 +1635,76 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
         }}
       />
 
-      {/* Top Controls & Category Filters Bar */}
+      {/* Compact Single-Row Horizontal Scrollable Control Bar (~44px) */}
       {ui.showFilterBar && (
         <div
           className={`${
-            hasPortalTabs || !ui.showTopBar ? 'pt-2.5' : 'pt-[66px]'
-          } px-3 sm:px-4 pb-2.5 bg-slate-950/95 border-b border-white/10 space-y-2 shrink-0 z-20`}
+            hasPortalTabs || !ui.showTopBar ? 'pt-0' : 'pt-[58px]'
+          } bg-slate-950/95 border-b border-white/10 shrink-0 z-20`}
         >
-          {/* Row 1: Title, Stats, Night/Day, Districts, Reset, Add, Drawer */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-              <span
-                className="text-xs sm:text-sm font-bold truncate"
-                style={{ color: effectiveTheme.accent }}
-              >
-                {mapTitle}
+          <div className="h-[44px] px-2.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar">
+            {/* Search Dropdown Trigger */}
+            <button
+              type="button"
+              data-testid="gta6-search-toggle"
+              onClick={() => setSearchDropdownOpen((v) => !v)}
+              aria-expanded={searchDropdownOpen}
+              aria-label={isAr ? 'بحث وتصفية المواقع' : 'Search & filter spots'}
+              className={`h-[32px] px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors ${
+                searchDropdownOpen || mapFilterQuery.trim()
+                  ? 'bg-amber-400 text-slate-950 border-amber-300'
+                  : 'bg-white/5 hover:bg-white/10 text-slate-100 border-white/10'
+              }`}
+            >
+              <Search className="w-3.5 h-3.5 shrink-0" />
+              <span>{isAr ? 'بحث' : 'Search'}</span>
+            </button>
+
+            {/* Quick 3-Style Cycle Button (synced with Google Maps floating Layers button) */}
+            <button
+              type="button"
+              data-testid="gta6-theme-toggle"
+              onClick={() => {
+                const nextMode: Gta6MapStyleMode =
+                  atlasTheme === 'night'
+                    ? 'normal'
+                    : atlasTheme === 'normal'
+                      ? 'terrain'
+                      : 'night';
+                handleSelectAtlasTheme(nextMode);
+              }}
+              className="h-[32px] px-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-100 inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+            >
+              {atlasTheme === 'night' ? (
+                <Moon className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              ) : atlasTheme === 'normal' ? (
+                <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              ) : (
+                <Mountain className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              )}
+              <span>
+                {isAr
+                  ? ATLAS_STYLE_OPTIONS.find((o) => o.id === atlasTheme)?.ar || 'ليلي تكتيكي'
+                  : ATLAS_STYLE_OPTIONS.find((o) => o.id === atlasTheme)?.en || 'Tactical Night'}
               </span>
-              {dataset && (
-                <span className="text-[11px] text-slate-300 tabular-nums whitespace-nowrap">
-                  {isAr
-                    ? `${visiblePinCount.toLocaleString('en-US')} / ${dataset.totalLocations.toLocaleString('en-US')} موقع · ${dataset.secretsCount} سر`
-                    : `${visiblePinCount.toLocaleString('en-US')} / ${dataset.totalLocations.toLocaleString('en-US')} spots · ${dataset.secretsCount} secrets`}
-                </span>
-              )}
-              {dataset?.sourceMode === 'live_refreshed' && (
-                <span className="hidden md:inline-flex items-center gap-1 text-[10px] text-emerald-300 font-semibold whitespace-nowrap">
-                  <RefreshCw className="w-3 h-3" />
-                  {isAr ? 'محدّث مباشرة' : 'Live Synced'}
-                </span>
-              )}
-            </div>
+            </button>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap shrink-0">
-              {/* Night / Day Theme Toggle */}
-              <button
-                type="button"
-                data-testid="gta6-theme-toggle"
-                onClick={() => setAtlasTheme((m) => (m === 'night' ? 'day' : 'night'))}
-                className="min-h-[38px] px-2.5 sm:px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-100 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-              >
-                {atlasTheme === 'night' ? (
-                  <>
-                    <Moon className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                    <span>{isAr ? 'الوضع الليلي' : 'Night Mode'}</span>
-                  </>
-                ) : (
-                  <>
-                    <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>{isAr ? 'الوضع النهاري' : 'Day Mode'}</span>
-                  </>
-                )}
-              </button>
+            {/* Districts Boundaries Toggle */}
+            <button
+              type="button"
+              data-testid="gta6-districts-toggle"
+              onClick={() => setShowDistricts((v) => !v)}
+              className={`h-[32px] px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors ${
+                showDistricts
+                  ? 'bg-amber-400/15 border-amber-400/45 text-amber-200'
+                  : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-300'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5 shrink-0" />
+              <span>{isAr ? 'حدود المناطق' : 'Districts'}</span>
+            </button>
 
-              {/* Districts Boundaries Toggle */}
-              <button
-                type="button"
-                data-testid="gta6-districts-toggle"
-                onClick={() => setShowDistricts((v) => !v)}
-                className={`min-h-[38px] px-2.5 sm:px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  showDistricts
-                    ? 'bg-amber-400/15 border-amber-400/45 text-amber-200'
-                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-300'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5 shrink-0" />
-                <span>{isAr ? 'حدود المناطق' : 'Districts'}</span>
-              </button>
-
-              {/* Add Community Pin Toggle */}
-              <button
-                type="button"
-                onClick={() => {
-                  setPickPinMode((v) => !v);
-                }}
-                className={`min-h-[38px] px-2.5 sm:px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  pickPinMode
-                    ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-100'
-                }`}
-              >
-                <Plus className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">
-                  {pickPinMode
-                    ? isAr
-                      ? 'انقر على الخريطة...'
-                      : 'Click map...'
-                    : isAr
-                      ? 'إضافة علامة'
-                      : 'Add Pin'}
-                </span>
-              </button>
-
-              {/* Companion Drawer Button */}
-              <button
-                type="button"
-                onClick={() => setDrawerOpen((v) => !v)}
-                style={
-                  drawerOpen
-                    ? {
-                        backgroundColor: effectiveTheme.accent,
-                        color: '#090d14',
-                        borderColor: effectiveTheme.accent,
-                      }
-                    : undefined
-                }
-                className={`min-h-[38px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
-                  drawerOpen
-                    ? ''
-                    : 'bg-white/5 hover:bg-white/10 text-slate-100 border-white/10'
-                }`}
-              >
-                <List className="w-3.5 h-3.5 shrink-0" />
-                <span className="tabular-nums">
-                  {t.exploreCommunityPinsBtn} ({customCommunityMarkers.length})
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Row 2: Highlighted Secrets + 5 Category Groups + Quick Inline Search */}
-          <div className="flex flex-wrap items-center gap-1.5">
+            {/* All + Secrets + 5 Categories */}
             {GROUP_ORDER.map((groupId) => {
               const active = activeGroup === groupId && !communityOnly;
               const isSecretsGroup = groupId === 'secrets';
@@ -1545,11 +1719,11 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                     setActiveKind(null);
                     setCommunityOnly(false);
                   }}
-                  className={`min-h-[36px] px-2.5 sm:px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap ${
+                  className={`h-[32px] px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors ${
                     active
                       ? isSecretsGroup
-                        ? 'bg-emerald-400 text-slate-950 border-emerald-300 shadow-sm'
-                        : 'bg-amber-400 text-slate-950 border-amber-300 shadow-sm'
+                        ? 'bg-emerald-400 text-slate-950 border-emerald-300'
+                        : 'bg-amber-400 text-slate-950 border-amber-300'
                       : isSecretsGroup
                         ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border-emerald-400/40'
                         : 'bg-white/[0.04] hover:bg-white/10 text-slate-200 border-white/10'
@@ -1570,104 +1744,686 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
               );
             })}
 
-            {customCommunityMarkers.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setCommunityOnly((v) => !v);
-                  setActiveKind(null);
-                }}
-                className={`min-h-[36px] px-2.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-                  communityOnly
-                    ? 'bg-sky-400 text-slate-950 border-sky-300'
-                    : 'bg-white/[0.04] hover:bg-white/10 text-sky-200 border-sky-400/25'
-                }`}
-              >
-                <Pin className="w-3.5 h-3.5 shrink-0" />
-                <span className="tabular-nums">
-                  {isAr
+            {/* Community Filter */}
+            <button
+              type="button"
+              data-testid="gta6-filter-community"
+              onClick={() => {
+                setCommunityOnly((v) => !v);
+                setActiveKind(null);
+              }}
+              className={`h-[32px] px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors ${
+                communityOnly
+                  ? 'bg-sky-400 text-slate-950 border-sky-300'
+                  : 'bg-white/[0.04] hover:bg-white/10 text-sky-200 border-sky-400/25'
+              }`}
+            >
+              <Pin className="w-3.5 h-3.5 shrink-0" />
+              <span className="tabular-nums">
+                {isAr
+                  ? customCommunityMarkers.length > 0
                     ? `المجتمع (${customCommunityMarkers.length})`
-                    : `Community (${customCommunityMarkers.length})`}
-                </span>
-              </button>
+                    : 'المجتمع'
+                  : customCommunityMarkers.length > 0
+                    ? `Community (${customCommunityMarkers.length})`
+                    : 'Community'}
+              </span>
+            </button>
+
+            {/* District Select (from districts.json) */}
+            {dataset && dataset.districts.length > 0 && (
+              <select
+                data-testid="gta6-district-select"
+                aria-label={isAr ? 'تصفية حسب المنطقة' : 'Filter by district'}
+                value={activeDistrict || ''}
+                onChange={(e) => handleSelectDistrictFilter(e.target.value || null)}
+                className="h-[32px] px-2 rounded-lg bg-slate-900/90 border border-white/15 focus:border-amber-400/50 text-xs font-semibold text-slate-100 outline-none cursor-pointer shrink-0"
+              >
+                <option value="">
+                  {isAr ? 'كل المناطق' : 'All Districts'}
+                </option>
+                {dataset.districts.map((d) => (
+                  <option key={d.name} value={d.name}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
             )}
 
-            <div className="relative flex-1 min-w-[160px] max-w-xs ms-auto">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={mapFilterQuery}
-                onChange={(e) => setMapFilterQuery(e.target.value)}
-                placeholder={isAr ? 'تصفية مواقع GTA 6...' : 'Filter GTA 6 spots...'}
-                className="w-full min-h-[36px] ps-8 pe-7 rounded-xl bg-slate-900/90 border border-white/10 focus:border-amber-400/50 text-xs text-white placeholder:text-slate-400 outline-none"
-              />
-              {mapFilterQuery && (
-                <button
-                  type="button"
-                  onClick={() => setMapFilterQuery('')}
-                  aria-label={t.dismissLabel}
-                  className="absolute end-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+            {/* Hide Discovered Locations Toggle */}
+            <button
+              type="button"
+              data-testid="gta6-hide-found-toggle"
+              onClick={handleToggleHideFound}
+              className={`h-[32px] px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors ${
+                hideFound
+                  ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                  : 'bg-white/[0.04] hover:bg-white/10 border-white/10 text-slate-300'
+              }`}
+            >
+              {hideFound ? (
+                <EyeOff className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <Eye className="w-3.5 h-3.5 shrink-0" />
               )}
-            </div>
-          </div>
+              <span>{isAr ? 'إخفاء المكتشفة' : 'Hide Found'}</span>
+            </button>
 
-          {/* Sub-kind strip when a specific group (other than All / Secrets) is picked */}
-          {activeGroupKinds.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-              <button
-                type="button"
-                onClick={() => setActiveKind(null)}
-                className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-semibold border whitespace-nowrap cursor-pointer ${
-                  !activeKind
-                    ? 'bg-white/15 border-white/30 text-white'
-                    : 'bg-transparent border-white/10 text-slate-300 hover:bg-white/5'
-                }`}
-              >
-                {isAr ? 'كل الأنواع' : 'All kinds'}
-              </button>
-              {activeGroupKinds.map((kind) => {
-                const chosen = activeKind === kind.key;
-                return (
-                  <button
-                    key={kind.key}
-                    type="button"
-                    onClick={() => setActiveKind(chosen ? null : kind.key)}
-                    className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-semibold border whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
-                      chosen
-                        ? 'bg-amber-400/20 border-amber-400/60 text-amber-200'
-                        : 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/10'
-                    }`}
-                  >
-                    {kind.colour && (
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: kind.colour }}
-                      />
-                    )}
-                    <span>{kind.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+            {/* Secrets Sidebar & Progress */}
+            <button
+              type="button"
+              data-testid="gta6-secrets-sidebar-btn"
+              onClick={() => {
+                if (drawerOpen && companionTab === 'secrets') {
+                  setDrawerOpen(false);
+                } else {
+                  setCompanionTab('secrets');
+                  setDrawerOpen(true);
+                }
+              }}
+              className={`h-[32px] px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors ${
+                drawerOpen && companionTab === 'secrets'
+                  ? 'bg-emerald-400 text-slate-950 border-emerald-300'
+                  : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border-emerald-400/40'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span className="tabular-nums">
+                {isAr
+                  ? `الأسرار (${foundSecretsCount}/${totalSecretsCount})`
+                  : `Secrets (${foundSecretsCount}/${totalSecretsCount})`}
+              </span>
+            </button>
+
+            {/* Add Pin Mode */}
+            <button
+              type="button"
+              onClick={() => setPickPinMode((v) => !v)}
+              className={`h-[32px] px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors ${
+                pickPinMode
+                  ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                  : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-100'
+              }`}
+            >
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {pickPinMode
+                  ? isAr
+                    ? 'انقر على الخريطة...'
+                    : 'Click map...'
+                  : isAr
+                    ? 'إضافة علامة'
+                    : 'Add Pin'}
+              </span>
+            </button>
+
+            {/* Community Pins Drawer */}
+            <button
+              type="button"
+              onClick={() => {
+                if (!drawerOpen) {
+                  setCompanionTab('markers');
+                  setDrawerOpen(true);
+                } else if (companionTab !== 'markers') {
+                  setCompanionTab('markers');
+                } else {
+                  setDrawerOpen(false);
+                }
+              }}
+              style={
+                drawerOpen && companionTab !== 'secrets'
+                  ? {
+                      backgroundColor: effectiveTheme.accent,
+                      color: '#090d14',
+                      borderColor: effectiveTheme.accent,
+                    }
+                  : undefined
+              }
+              className={`h-[32px] px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors ${
+                drawerOpen && companionTab !== 'secrets'
+                  ? ''
+                  : 'bg-white/5 hover:bg-white/10 text-slate-100 border-white/10'
+              }`}
+            >
+              <List className="w-3.5 h-3.5 shrink-0" />
+              <span className="tabular-nums">
+                {t.exploreCommunityPinsBtn} ({customCommunityMarkers.length})
+              </span>
+            </button>
+          </div>
         </div>
       )}
 
       {/* Main MapLibre Viewport + Native Details Card + Companion Drawer */}
       <div className="relative flex-1 min-h-0 flex overflow-hidden">
         <div className="flex-1 min-w-0 min-h-[420px] h-full relative bg-[#06131f]">
-          {/* MapLibre Mount Container */}
-          <div
-            ref={mapContainerRef}
-            className="w-full h-full min-h-[420px]"
-            aria-label={mapTitle}
-          />
+          {/* MapLibre Mount Container (hidden when WebGL2 is unsupported) */}
+          {!isWebglFallback && (
+            <div
+              ref={mapContainerRef}
+              className="w-full h-full min-h-[420px]"
+              aria-label={mapTitle}
+            />
+          )}
 
-          {/* Loading Overlay */}
-          {(!dataset || !mapLoaded) && !datasetError && (
+          {/* Arabic WebGL2 Fallback Card + Instant Interactive 2D/List Explorer */}
+          {isWebglFallback && (
+            <div
+              data-testid="gta6-webgl2-fallback"
+              className="absolute inset-0 z-10 overflow-y-auto bg-[#06131f] p-3 sm:p-5 pb-20 space-y-4"
+            >
+              {/* Arabic Explanation Card */}
+              <div className="rounded-2xl bg-slate-900/95 border border-amber-400/35 p-4 sm:p-5 shadow-xl space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1 max-w-2xl">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>
+                        {isAr
+                          ? 'المتصفح الحالي لا يدعم WebGL2 لعرض الخريطة المتجهة'
+                          : 'WebGL2 is unavailable in this browser'}
+                      </span>
+                    </div>
+                    <h3 className="text-base sm:text-lg font-extrabold text-white">
+                      {isAr
+                        ? 'مستعرض الأسرار والمواقع التفاعلي الفوري — GTA 6'
+                        : 'Instant GTA 6 Secrets & Locations Explorer'}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                      {isAr
+                        ? `تعتمد الخريطة ثلاثية الأبعاد على WebGL2، ولتجنّب توقّف التجربة على هذا المتصفح أو الجهاز، يمكنك تصفّح جميع الأسرار (${totalSecretsCount}) والمواقع (${(dataset?.totalLocations || 9776).toLocaleString('en-US')}) بالكامل من هنا مع البحث الفوري، الفلترة حسب المنطقة، ونسخ روابط الإحداثيات.`
+                        : `Your current browser environment has WebGL2 disabled. Browse all ${totalSecretsCount} secrets and ${(dataset?.totalLocations || 9776).toLocaleString('en-US')} locations below with instant search, district filtering, and coordinate links.`}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (detectWebGL2Support()) {
+                        setWebgl2Supported(true);
+                        setWebglRuntimeFailed(false);
+                      }
+                    }}
+                    className="min-h-[38px] px-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'إعادة فحص WebGL2' : 'Retry WebGL2'}</span>
+                  </button>
+                </div>
+
+                {/* Progress + 2D Mini Coordinate Overview */}
+                {dataset && (
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-white/10">
+                    <div className="lg:col-span-5 rounded-xl bg-slate-950/90 border border-white/10 p-3 flex flex-col justify-between gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-emerald-300">
+                          {isAr ? 'تقدّم اكتشاف الأسرار' : 'Secrets Progress'}
+                        </span>
+                        <span className="text-xs font-mono font-bold text-white tabular-nums">
+                          {isAr
+                            ? `${foundSecretsCount} / ${totalSecretsCount} سر مكتشف`
+                            : `${foundSecretsCount} / ${totalSecretsCount} found`}
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full bg-emerald-400 transition-all duration-300"
+                          style={{
+                            width: `${Math.min(100, Math.round((foundSecretsCount / Math.max(1, totalSecretsCount)) * 100))}%`,
+                          }}
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveGroup(activeGroup === 'secrets' ? 'all' : 'secrets');
+                            setActiveKind(null);
+                          }}
+                          className={`min-h-[34px] px-3 rounded-lg text-xs font-bold border cursor-pointer ${
+                            activeGroup === 'secrets'
+                              ? 'bg-emerald-400 text-slate-950 border-emerald-300'
+                              : 'bg-emerald-500/15 text-emerald-200 border-emerald-400/35'
+                          }`}
+                        >
+                          {isAr ? `عرض الأسرار (${totalSecretsCount})` : `Show Secrets (${totalSecretsCount})`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleToggleHideFound}
+                          className={`min-h-[34px] px-3 rounded-lg text-xs font-bold border inline-flex items-center gap-1.5 cursor-pointer ${
+                            hideFound
+                              ? 'bg-amber-400/20 text-amber-200 border-amber-400/50'
+                              : 'bg-white/5 text-slate-300 border-white/10'
+                          }`}
+                        >
+                          {hideFound ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          <span>{isAr ? 'إخفاء المواقع المكتشفة' : 'Hide Discovered'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Lightweight Interactive 2D Radar Overview (Zero WebGL) */}
+                    <div className="lg:col-span-7 rounded-xl bg-slate-950/90 border border-white/10 p-2.5 flex items-center gap-3">
+                      <svg
+                        viewBox="180 220 620 560"
+                        className="w-36 sm:w-44 h-28 sm:h-32 rounded-lg bg-[#071929] border border-white/10 shrink-0"
+                        aria-label={isAr ? 'نظرة عامة ثنائية الأبعاد على ليونيدا' : '2D Leonida coordinate overview'}
+                      >
+                        {dataset.districts.map((d) => (
+                          <g key={d.name}>
+                            <circle cx={d.x} cy={d.y} r="7" fill="#fbbf24" fillOpacity="0.18" />
+                            <text
+                              x={d.x}
+                              y={d.y - 8}
+                              textAnchor="middle"
+                              fill="#fde68a"
+                              fontSize="15"
+                              fontWeight="bold"
+                            >
+                              {d.name}
+                            </text>
+                          </g>
+                        ))}
+                        {fallbackVisiblePins.slice(0, 320).map((pin) => (
+                          <circle
+                            key={pin.id}
+                            cx={pin.x}
+                            cy={pin.y}
+                            r={selectedPin?.id === pin.id ? 10 : pin.isSecret === 1 ? 5.5 : 3.5}
+                            fill={
+                              selectedPin?.id === pin.id
+                                ? '#ffffff'
+                                : pin.isSecret === 1
+                                  ? '#34d399'
+                                  : '#fbbf24'
+                            }
+                            fillOpacity={selectedPin?.id === pin.id ? 1 : 0.78}
+                            className="cursor-pointer"
+                            onClick={() => setSelectedPinId(pin.id)}
+                          />
+                        ))}
+                      </svg>
+                      <div className="min-w-0 space-y-1.5 text-xs">
+                        <div className="font-bold text-slate-100">
+                          {isAr ? 'تصفية سريعة حسب المنطقة' : 'Quick District Filter'}
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleSelectDistrictFilter(null)}
+                            className={`px-2 py-1 rounded-md text-[11px] font-bold border cursor-pointer ${
+                              !activeDistrict
+                                ? 'bg-amber-400 text-slate-950 border-amber-300'
+                                : 'bg-white/5 text-slate-300 border-white/10'
+                            }`}
+                          >
+                            {isAr ? 'الكل' : 'All'}
+                          </button>
+                          {dataset.districts.map((d) => (
+                            <button
+                              key={d.name}
+                              type="button"
+                              onClick={() =>
+                                handleSelectDistrictFilter(
+                                  activeDistrict === d.name ? null : d.name,
+                                )
+                              }
+                              className={`px-2 py-1 rounded-md text-[11px] font-bold border cursor-pointer ${
+                                activeDistrict === d.name
+                                  ? 'bg-amber-400 text-slate-950 border-amber-300'
+                                  : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
+                              }`}
+                            >
+                              {d.name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Paginated Interactive List of Secrets & Locations */}
+              {!dataset ? (
+                <div className="flex items-center justify-center py-12 gap-2 text-xs text-slate-300">
+                  <Loader2 className="w-4 h-4 text-amber-400 animate-spin" />
+                  <span>{t.exploreStatusLoadingMap}</span>
+                </div>
+              ) : fallbackVisiblePins.length === 0 ? (
+                <div className="rounded-2xl bg-slate-900/80 border border-white/10 p-8 text-center text-xs text-slate-300">
+                  {isAr
+                    ? 'لا توجد مواقع مطابقة للتصفية الحالية.'
+                    : 'No locations match the current filter.'}
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                    {fallbackVisiblePins.slice(0, fallbackPageLimit).map((pin) => {
+                      const isFound = foundPinSet.has(pin.id);
+                      const isSelected = selectedPin?.id === pin.id;
+                      return (
+                        <div
+                          key={pin.id}
+                          className={`rounded-xl border p-3 transition-colors space-y-2 ${
+                            isSelected
+                              ? 'bg-slate-900 border-amber-400/60'
+                              : isFound
+                                ? 'bg-emerald-950/25 border-emerald-500/30'
+                                : 'bg-slate-900/75 border-white/10 hover:border-white/25'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedPinId(pin.id)}
+                              className="text-start min-w-0 flex-1 space-y-1 cursor-pointer"
+                            >
+                              <div className="text-[11px] font-semibold text-amber-300 flex items-center gap-1.5 truncate">
+                                <span>{pin.kindName}</span>
+                                <span className="opacity-50">·</span>
+                                <span className="text-slate-300 truncate">{pin.district}</span>
+                              </div>
+                              <div className="text-xs sm:text-sm font-bold text-white leading-snug line-clamp-2">
+                                {pin.title}
+                              </div>
+                            </button>
+                            <span
+                              className="text-[11px] font-mono text-slate-300 tabular-nums shrink-0"
+                              dir="ltr"
+                            >
+                              {pin.x.toFixed(1)}, {pin.y.toFixed(1)}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleFoundPin(pin.id)}
+                              className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                                isFound
+                                  ? 'bg-emerald-400 text-slate-950 border-emerald-300'
+                                  : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5 shrink-0" />
+                              <span>{isFound ? (isAr ? 'تم الاكتشاف ✓' : 'Found ✓') : isAr ? 'تم العثور عليه' : 'Mark Found'}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleCopyLocationLink(pin)}
+                              className="min-h-[34px] px-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-bold text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              {copiedPinId === pin.id ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                  <span className="text-emerald-300">{isAr ? 'تم النسخ' : 'Copied'}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3.5 h-3.5" />
+                                  <span>{isAr ? 'نسخ رابط الموقع' : 'Copy Link'}</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {fallbackVisiblePins.length > fallbackPageLimit && (
+                    <div className="flex justify-center pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setFallbackPageLimit((n) => n + 60)}
+                        className="min-h-[40px] px-5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-xs font-bold text-slate-100 cursor-pointer tabular-nums"
+                      >
+                        {isAr
+                          ? `عرض المزيد (${(fallbackVisiblePins.length - fallbackPageLimit).toLocaleString('en-US')} متبقي)`
+                          : `Load more (${(fallbackVisiblePins.length - fallbackPageLimit).toLocaleString('en-US')} remaining)`}
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Floating Search Filter Dropdown Over Map (opens on Search icon tap, closes after search) */}
+          {searchDropdownOpen && (
+            <div
+              data-testid="gta6-search-dropdown"
+              className="absolute top-3 inset-x-3 z-30 flex justify-center pointer-events-none"
+            >
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setSearchDropdownOpen(false);
+                }}
+                className="pointer-events-auto w-full max-w-md rounded-2xl bg-slate-950/96 backdrop-blur-xl border border-amber-400/45 p-1.5 shadow-2xl flex items-center gap-1.5"
+              >
+                <div className="relative flex-1 min-w-0">
+                  <Search className="w-3.5 h-3.5 text-amber-300 absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    autoFocus
+                    data-testid="gta6-search-input"
+                    value={mapFilterQuery}
+                    onChange={(e) => setMapFilterQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        setSearchDropdownOpen(false);
+                      }
+                    }}
+                    placeholder={isAr ? 'ابحث في مواقع وأسرار GTA 6...' : 'Search GTA 6 spots & secrets...'}
+                    className="w-full h-[36px] ps-8 pe-7 rounded-xl bg-slate-900 border border-white/10 focus:border-amber-400/50 text-xs text-white placeholder:text-slate-400 outline-none"
+                  />
+                  {mapFilterQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setMapFilterQuery('')}
+                      aria-label={t.dismissLabel}
+                      className="absolute end-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                <span className="text-[11px] font-mono text-slate-300 tabular-nums px-1.5 shrink-0">
+                  {visiblePinCount.toLocaleString('en-US')}
+                </span>
+                <button
+                  type="submit"
+                  className="h-[36px] px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold cursor-pointer shrink-0"
+                >
+                  {isAr ? 'تطبيق' : 'Apply'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSearchDropdownOpen(false)}
+                  aria-label={t.dismissLabel}
+                  className="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* Floating Sub-Kind Strip (only when a specific category group is active and search dropdown is closed) */}
+          {!searchDropdownOpen && !pickPinMode && activeGroupKinds.length > 0 && (
+            <div className="absolute top-3 left-16 right-16 z-20 flex justify-center pointer-events-none">
+              <div className="pointer-events-auto max-w-full flex flex-nowrap items-center gap-1 overflow-x-auto whitespace-nowrap no-scrollbar rounded-xl bg-slate-950/90 backdrop-blur-md border border-white/15 px-2 py-1 shadow-xl">
+                <button
+                  type="button"
+                  onClick={() => setActiveKind(null)}
+                  className={`h-[26px] px-2 rounded-md text-[11px] font-semibold border whitespace-nowrap shrink-0 cursor-pointer ${
+                    !activeKind
+                      ? 'bg-white/15 border-white/30 text-white'
+                      : 'bg-transparent border-white/10 text-slate-300 hover:bg-white/5'
+                  }`}
+                >
+                  {isAr ? 'كل الأنواع' : 'All kinds'}
+                </button>
+                {activeGroupKinds.map((kind) => {
+                  const chosen = activeKind === kind.key;
+                  return (
+                    <button
+                      key={kind.key}
+                      type="button"
+                      onClick={() => setActiveKind(chosen ? null : kind.key)}
+                      className={`h-[26px] px-2 rounded-md text-[11px] font-semibold border whitespace-nowrap shrink-0 inline-flex items-center gap-1 cursor-pointer ${
+                        chosen
+                          ? 'bg-amber-400/20 border-amber-400/60 text-amber-200'
+                          : 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/10'
+                      }`}
+                    >
+                      {kind.colour && (
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: kind.colour }}
+                        />
+                      )}
+                      <span>{kind.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Google Maps-Style Floating Layers Button + 3-Style Preview Picker */}
+          {!isWebglFallback && (
+            <div
+              ref={layerPickerRef}
+              className="absolute top-3 left-3 z-20"
+            >
+              <button
+                type="button"
+                data-testid="gta6-layers-picker-btn"
+                onClick={() => setLayerPickerOpen((v) => !v)}
+                aria-expanded={layerPickerOpen}
+                title={isAr ? 'تبديل نمط الخريطة' : 'Switch Map Style'}
+                aria-label={isAr ? 'تبديل نمط الخريطة' : 'Switch Map Style'}
+                className={`w-11 h-11 rounded-xl border flex items-center justify-center shadow-xl cursor-pointer transition-colors ${
+                  layerPickerOpen
+                    ? 'bg-amber-400 text-slate-950 border-amber-300'
+                    : 'bg-slate-950/92 hover:bg-slate-900 text-white border-white/20'
+                }`}
+              >
+                <Layers className="w-5 h-5" />
+              </button>
+
+              {layerPickerOpen && (
+                <div
+                  data-testid="gta6-layers-picker-popover"
+                  className="absolute top-12 left-0 w-[264px] max-w-[calc(100vw-24px)] rounded-2xl bg-slate-950/96 backdrop-blur-xl border border-white/15 p-2.5 shadow-2xl space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 px-0.5">
+                    <span className="text-xs font-bold text-white">
+                      {isAr ? 'نمط الخريطة' : 'Map Style'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setLayerPickerOpen(false)}
+                      aria-label={t.dismissLabel}
+                      className="w-6 h-6 rounded-md bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    {ATLAS_STYLE_OPTIONS.map((opt) => {
+                      const active = atlasTheme === opt.id;
+                      const previewBg =
+                        opt.id === 'normal'
+                          ? 'bg-[#99c8e8]'
+                          : opt.id === 'terrain'
+                            ? 'bg-[#0b3d59]'
+                            : 'bg-[#06131f]';
+                      const landColor =
+                        opt.id === 'normal'
+                          ? '#f4f1ea'
+                          : opt.id === 'terrain'
+                            ? '#2d5133'
+                            : '#0f1b2b';
+                      const beachColor =
+                        opt.id === 'normal'
+                          ? '#f6e7c1'
+                          : opt.id === 'terrain'
+                            ? '#cfb07a'
+                            : '#262d28';
+                      const roadColor =
+                        opt.id === 'normal' ? '#fbbf24' : '#f59e0b';
+
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          data-testid={`gta6-style-card-${opt.id}`}
+                          onClick={() => handleSelectAtlasTheme(opt.id)}
+                          className={`rounded-xl border p-1.5 text-center space-y-1.5 cursor-pointer transition-all ${
+                            active
+                              ? 'border-amber-400 ring-2 ring-amber-400/50 bg-amber-400/10'
+                              : 'border-white/15 bg-slate-900/75 hover:border-white/35'
+                          }`}
+                        >
+                          <div
+                            className={`relative h-12 w-full rounded-lg overflow-hidden border border-white/10 ${previewBg}`}
+                          >
+                            <svg
+                              viewBox="0 0 80 50"
+                              className="w-full h-full"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M8,46 Q20,16 46,14 L74,10 L74,46 Z"
+                                fill={landColor}
+                              />
+                              <path
+                                d="M46,14 Q52,24 58,46 L65,46 Q60,22 54,13 Z"
+                                fill={beachColor}
+                              />
+                              <path
+                                d="M18,44 L44,22 L72,20"
+                                fill="none"
+                                stroke={roadColor}
+                                strokeWidth="2.4"
+                                strokeLinecap="round"
+                              />
+                              <circle cx="44" cy="22" r="3" fill="#38bdf8" />
+                            </svg>
+                            {active && (
+                              <span className="absolute top-1 end-1 w-4 h-4 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center shadow">
+                                <Check className="w-2.5 h-2.5 stroke-[3]" />
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            className={`text-[11px] font-bold leading-tight truncate ${
+                              active ? 'text-amber-300' : 'text-slate-200'
+                            }`}
+                          >
+                            {isAr ? opt.ar : opt.en}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Loading Overlay (Initial load only — style switches stay seamless without hiding map) */}
+          {!isWebglFallback &&
+            !styleSwapInProgressRef.current &&
+            (!dataset || !mapLoaded) &&
+            !datasetError && (
             <div
               role="status"
               aria-live="polite"
@@ -1682,7 +2438,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
             </div>
           )}
 
-          {/* Dataset Error Banner (if MapLibre or JSON failed) */}
+          {/* Dataset Error Banner (if JSON failed) */}
           {datasetError && (
             <div className="absolute inset-0 z-20 flex items-center justify-center p-6 bg-[#06131f]/90">
               <div className="max-w-md rounded-2xl bg-slate-900 border border-rose-500/40 p-5 text-center space-y-3">
@@ -1707,7 +2463,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
           )}
 
           {/* Pick-on-Map Banner */}
-          {pickPinMode && (
+          {!isWebglFallback && pickPinMode && (
             <div className="absolute top-3 inset-x-4 z-20 flex justify-center pointer-events-none">
               <div className="pointer-events-auto rounded-xl bg-emerald-950/95 border border-emerald-400/50 px-4 py-2 text-xs font-bold text-emerald-100 shadow-xl flex items-center gap-3">
                 <Crosshair className="w-4 h-4 text-emerald-300 shrink-0" />
@@ -1728,7 +2484,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
           )}
 
           {/* Map Zoom & Reset Camera Controls */}
-          {ui.showZoomControls && mapLoaded && (
+          {!isWebglFallback && ui.showZoomControls && mapLoaded && (
             <div className="absolute bottom-12 start-3 z-20 flex flex-col gap-1.5">
               <button
                 type="button"
@@ -1860,7 +2616,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                     {isAr ? 'المنطقة / الحي' : 'District / Area'}
                   </div>
                   <div className="font-semibold text-slate-100 truncate">
-                    {[selectedPin.area, selectedPin.region].filter(Boolean).join(' · ') || 'Leonida'}
+                    {selectedPin.district || [selectedPin.area, selectedPin.region].filter(Boolean).join(' · ') || 'Leonida'}
                   </div>
                 </div>
                 <div className="rounded-xl bg-slate-900/90 border border-white/10 px-2.5 py-2">
@@ -1879,29 +2635,53 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                 </p>
               )}
 
-              {/* Required Copy Location Link with Coordinates Button */}
-              <button
-                type="button"
-                data-testid="gta6-copy-location-link"
-                onClick={() => handleCopyLocationLink(selectedPin)}
-                className="w-full min-h-[40px] px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-              >
-                {copiedPinId === selectedPin.id ? (
-                  <>
-                    <Check className="w-4 h-4 shrink-0" />
-                    <span>
-                      {isAr ? 'تم نسخ رابط الموقع بالإحداثيات ✓' : 'Location Link Copied ✓'}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-4 h-4 shrink-0" />
-                    <span>
-                      {isAr ? 'نسخ رابط الموقع بالإحداثيات' : 'Copy Location Link with Coordinates'}
-                    </span>
-                  </>
-                )}
-              </button>
+              {/* Found Progress Toggle + Copy Location Link */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  data-testid="gta6-toggle-found-btn"
+                  onClick={() => handleToggleFoundPin(selectedPin.id)}
+                  className={`min-h-[40px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                    foundPinSet.has(selectedPin.id)
+                      ? 'bg-emerald-400 text-slate-950 border-emerald-300'
+                      : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border-emerald-400/40'
+                  }`}
+                >
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>
+                    {foundPinSet.has(selectedPin.id)
+                      ? isAr
+                        ? 'تم الاكتشاف ✓'
+                        : 'Discovered ✓'
+                      : isAr
+                        ? 'تم العثور عليه'
+                        : 'Mark Found'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="gta6-copy-location-link"
+                  onClick={() => handleCopyLocationLink(selectedPin)}
+                  className="min-h-[40px] px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  {copiedPinId === selectedPin.id ? (
+                    <>
+                      <Check className="w-4 h-4 shrink-0" />
+                      <span>
+                        {isAr ? 'تم النسخ ✓' : 'Copied ✓'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4 shrink-0" />
+                      <span>
+                        {isAr ? 'نسخ رابط الموقع بالإحداثيات' : 'Copy Location Link'}
+                      </span>
+                    </>
+                  )}
+                </button>
+              </div>
 
               {/* Community Voting & Tips */}
               {selectedCommunityRecord && (
@@ -2000,27 +2780,41 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5 bg-slate-900 p-1 rounded-xl border border-white/10">
+              <div className="grid grid-cols-4 gap-1 bg-slate-900 p-1 rounded-xl border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setCompanionTab('secrets')}
+                  className={`min-h-[36px] px-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
+                    companionTab === 'secrets'
+                      ? 'bg-emerald-400 text-slate-950'
+                      : 'text-emerald-200 hover:bg-white/5'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span className="tabular-nums">
+                    {isAr ? `الأسرار` : `Secrets`}
+                  </span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setCompanionTab('markers')}
-                  className={`min-h-[36px] rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
+                  className={`min-h-[36px] px-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
                     companionTab === 'markers' ? 'bg-amber-400 text-slate-950' : 'text-slate-300'
                   }`}
                 >
-                  <MapPin className="w-3.5 h-3.5" />
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
                   <span className="tabular-nums">
-                    {t.exploreTabPins} ({communityAndHighlightMarkers.length})
+                    {t.exploreTabPins}
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setCompanionTab('routes')}
-                  className={`min-h-[36px] rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
+                  className={`min-h-[36px] px-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
                     companionTab === 'routes' ? 'bg-amber-400 text-slate-950' : 'text-slate-300'
                   }`}
                 >
-                  <RouteIcon className="w-3.5 h-3.5" />
+                  <RouteIcon className="w-3.5 h-3.5 shrink-0" />
                   <span className="tabular-nums">
                     {t.exploreTabRoutes} ({routes.length})
                   </span>
@@ -2028,19 +2822,223 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                 <button
                   type="button"
                   onClick={() => setCompanionTab('explorers')}
-                  className={`min-h-[36px] rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
+                  className={`min-h-[36px] px-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
                     companionTab === 'explorers'
                       ? 'bg-amber-400 text-slate-950'
                       : 'text-slate-300'
                   }`}
                 >
-                  <Award className="w-3.5 h-3.5" />
+                  <Award className="w-3.5 h-3.5 shrink-0" />
                   <span>{t.exploreTabScores}</span>
                 </button>
               </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
+              {companionTab === 'secrets' && (
+                <div className="space-y-3" data-testid="gta6-secrets-sidebar">
+                  {/* Discovery Progress Card */}
+                  <div className="rounded-2xl bg-slate-900 border border-emerald-400/30 p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-emerald-300">
+                        {isAr ? 'تقدّم استكشاف الأسرار' : 'Secrets Discovery Progress'}
+                      </span>
+                      <span
+                        data-testid="gta6-secrets-progress-counter"
+                        className="text-xs font-mono font-bold text-white tabular-nums"
+                      >
+                        {isAr
+                          ? `${foundSecretsCount} / ${totalSecretsCount} سر مكتشف`
+                          : `${foundSecretsCount} / ${totalSecretsCount} found`}
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-950 overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-400 transition-all duration-300"
+                        style={{
+                          width: `${Math.min(100, Math.round((foundSecretsCount / Math.max(1, totalSecretsCount)) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={handleToggleHideFound}
+                        className={`min-h-[36px] flex-1 px-2.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                          hideFound
+                            ? 'bg-emerald-400 text-slate-950 border-emerald-300'
+                            : 'bg-slate-950 hover:bg-slate-800 text-slate-200 border-white/10'
+                        }`}
+                      >
+                        {hideFound ? (
+                          <EyeOff className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span>
+                          {isAr ? 'إخفاء المواقع المكتشفة' : 'Hide Discovered Locations'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Quick District Filter Chips (districts.json) */}
+                  {dataset && dataset.districts.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-bold text-slate-300">
+                        {isAr ? 'تصفية حسب المنطقة (districts):' : 'Filter by District:'}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleSelectDistrictFilter(null)}
+                          className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                            !activeDistrict
+                              ? 'bg-amber-400 text-slate-950 border-amber-300'
+                              : 'bg-slate-900 text-slate-300 border-white/10 hover:bg-white/10'
+                          }`}
+                        >
+                          {isAr ? 'الكل' : 'All'}
+                        </button>
+                        {dataset.districts.map((d) => {
+                          const selected = activeDistrict === d.name;
+                          return (
+                            <button
+                              key={d.name}
+                              type="button"
+                              onClick={() =>
+                                handleSelectDistrictFilter(selected ? null : d.name)
+                              }
+                              className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                                selected
+                                  ? 'bg-amber-400 text-slate-950 border-amber-300'
+                                  : 'bg-slate-900 text-slate-300 border-white/10 hover:bg-white/10'
+                              }`}
+                            >
+                              {d.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Paginated Secrets & Locations List */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
+                      <span>
+                        {isAr
+                          ? `النتائج المعروضة: ${sidebarSecretsAndExplorerPins.length.toLocaleString('en-US')}`
+                          : `Showing ${sidebarSecretsAndExplorerPins.length.toLocaleString('en-US')}`}
+                      </span>
+                      {activeDistrict && (
+                        <span className="text-amber-300 font-bold">{activeDistrict}</span>
+                      )}
+                    </div>
+
+                    {sidebarSecretsAndExplorerPins.slice(0, secretsPageLimit).map((pin) => {
+                      const isFound = foundPinSet.has(pin.id);
+                      const isSelected = selectedPinId === pin.id;
+                      return (
+                        <div
+                          key={pin.id}
+                          className={`rounded-xl p-3 border transition-colors space-y-2 ${
+                            isSelected
+                              ? 'bg-slate-900 border-amber-400/60'
+                              : isFound
+                                ? 'bg-emerald-950/25 border-emerald-500/35'
+                                : 'bg-slate-900/65 border-white/10 hover:border-white/25'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              flyToPinOrCoords({
+                                markerId: pin.id,
+                                x: pin.x,
+                                z: pin.y,
+                                openDetails: true,
+                              })
+                            }
+                            className="w-full text-start cursor-pointer space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-white truncate">
+                                {pin.title}
+                              </span>
+                              <span
+                                className="text-[11px] font-mono text-amber-300 tabular-nums shrink-0"
+                                dir="ltr"
+                              >
+                                {pin.x.toFixed(1)}, {pin.y.toFixed(1)}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-400 truncate">
+                              {pin.kindName} · {pin.district || pin.area || 'Leonida'}
+                            </div>
+                          </button>
+
+                          <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-white/10">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleFoundPin(pin.id)}
+                              className={`min-h-[32px] px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                                isFound
+                                  ? 'bg-emerald-400 text-slate-950 border-emerald-300'
+                                  : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                {isFound
+                                  ? isAr
+                                    ? 'تم الاكتشاف ✓'
+                                    : 'Found ✓'
+                                  : isAr
+                                    ? 'تم العثور عليه'
+                                    : 'Mark Found'}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleCopyLocationLink(pin)}
+                              className="min-h-[32px] px-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-bold text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              {copiedPinId === pin.id ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                  <span className="text-emerald-300">
+                                    {isAr ? 'تم النسخ' : 'Copied'}
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{isAr ? 'نسخ رابط الموقع' : 'Copy Link'}</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {sidebarSecretsAndExplorerPins.length > secretsPageLimit && (
+                      <button
+                        type="button"
+                        onClick={() => setSecretsPageLimit((n) => n + 80)}
+                        className="w-full min-h-[38px] rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-xs font-bold text-slate-100 cursor-pointer tabular-nums"
+                      >
+                        {isAr
+                          ? `عرض المزيد (${sidebarSecretsAndExplorerPins.length - secretsPageLimit} متبقي)`
+                          : `Show more (${sidebarSecretsAndExplorerPins.length - secretsPageLimit} left)`}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {companionTab === 'markers' && (
                 <>
                   <div className="flex gap-2">
