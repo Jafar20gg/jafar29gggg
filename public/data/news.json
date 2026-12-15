@@ -1,7 +1,99 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T11:04:12.171Z",
+  "updatedAt": "2026-12-15T18:20:19.465Z",
   "items": [
+    {
+      "id": "news_gta6_perf_update_2026",
+      "gameId": "gta6",
+      "category": "update",
+      "feedCategory": "updates",
+      "title": {
+        "en": "GTA 6 Update: Performance Optimization & Dynamic Lighting Improvements",
+        "ar": "تحديث GTA 6 الجديد: تحسين الأداء وثبات الإطارات والإضاءة في ليونيدا",
+        "fr": "Mise à jour GTA 6 : optimisation des performances et éclairage dynamique",
+        "es": "Actualización de GTA 6: mejoras de rendimiento e iluminación dinámica",
+        "tr": "GTA 6 Güncellemesi: Performans ve Dinamik Işık İyileştirmeleri",
+        "ru": "Обновление GTA 6: оптимизация производительности и динамическое освещение"
+      },
+      "summary": {
+        "en": "Latest update boosts frame pacing in dense Vice City districts and cuts loading times.",
+        "ar": "التحديث يرفع ثبات الإطارات في المناطق المزدحمة ويقلل أوقات الانتقال داخل ليونيدا.",
+        "fr": "La mise à jour stabilise les FPS à Vice City et accélère les temps de chargement.",
+        "es": "El parche estabiliza los FPS en Vice City y reduce los tiempos de carga.",
+        "tr": "Yama Vice City bölgelerinde kare hızını dengeler ve yükleme süresini kısaltır.",
+        "ru": "Патч стабилизирует FPS в плотных районах Вайс-Сити и ускоряет загрузки."
+      },
+      "publishedAt": "2026-12-11",
+      "pinned": true
+    },
+    {
+      "id": "news_general_gpu_drivers_fix",
+      "gameId": "general",
+      "category": "guide",
+      "feedCategory": "general",
+      "title": {
+        "en": "PC & Console Hardware: New GPU Driver Boosts Open-World Ray-Tracing FPS",
+        "ar": "أخبار المنصات والعتاد: تعريف جديد يرفع أداء الألعاب المفتوحة وتقليل التقطيع",
+        "fr": "Matériel PC & Console : nouveau pilote GPU pour plus de FPS en monde ouvert",
+        "es": "Hardware PC y Consola: nuevo driver GPU mejora FPS en mundos abiertos",
+        "tr": "PC ve Konsol Haberleri: Yeni GPU Sürücüsü Açık Dünya FPS Değerlerini Artırdı",
+        "ru": "ПК и консоли: новый драйвер GPU повышает FPS в играх с открытым миром"
+      },
+      "summary": {
+        "en": "Reduces shader stutter and improves latency across major open-world releases.",
+        "ar": "يقلل تقطيع الشيدر ويحسن سرعة الاستجابة في أحدث ألعاب العالم المفتوح.",
+        "fr": "Réduit les saccades de shaders et améliore la réactivité dans les jeux récents.",
+        "es": "Reduce tirones de shaders y mejora la latencia en lanzamientos recientes.",
+        "tr": "Gölgelendirici takılmalarını azaltır ve güncel oyunlarda tepki süresini iyileştirir.",
+        "ru": "Снижает статтеры шейдеров и улучшает отклик в современных играх."
+      },
+      "publishedAt": "2026-12-11",
+      "pinned": true
+    },
+    {
+      "id": "news_gta6_leonida_6regions",
+      "gameId": "gta6",
+      "category": "secret",
+      "title": {
+        "en": "GTA 6: Neon Hypercar Spawns & All 6 Leonida Region Vaults Live",
+        "ar": "GTA 6: أماكن السيارات الخارقة ومخابئ ليونيدا الست الآن على الخريطة",
+        "fr": "GTA 6 : Hypercars néon et coffres des 6 régions de Leonida en ligne",
+        "es": "GTA 6: Hiperdeportivos y bóvedas en las 6 regiones de Leonida",
+        "tr": "GTA 6: Neon Süper Araç Noktaları ve 6 Leonida Bölge Kasası Yayında"
+      },
+      "summary": {
+        "en": "Includes Vice City exotic spawn, Grassrivers airboat, Keys sunken yacht & Kalaga bunker.",
+        "ar": "نقطة السيارة المصفحة في Vice City، القارب الهوائي في Grassrivers، وملجأ جبل كالاغا.",
+        "fr": "Inclut le garage Vice City, l’hydroglisseur Grassrivers et le bunker du mont Kalaga.",
+        "es": "Incluye aparición nocturna en Vice City, hidrodeslizador y búnker del monte Kalaga.",
+        "tr": "Vice City gece garajı, Grassrivers teknesi ve Mount Kalaga sığınağı haritada."
+      },
+      "imageUrl": "./assets/items/item_rare_vehicle.jpg",
+      "publishedAt": "2026-12-07",
+      "pinned": true
+    },
+    {
+      "id": "news_cyberpunk_hypercars_dogtown",
+      "gameId": "cyberpunk2077",
+      "category": "update",
+      "title": {
+        "en": "Cyberpunk 2077: Free Caliburn & Type-66 Hoon Locations Mapped",
+        "ar": "Cyberpunk 2077: خريطة سيارات البادلاندز المجانية ونقاط Relic في دوغتاون",
+        "fr": "Cyberpunk 2077 : Voitures gratuites Caliburn et Type-66 Hoon cartographiées",
+        "es": "Cyberpunk 2077: Ubicación de los coches gratis Caliburn y Type-66 Hoon",
+        "tr": "Cyberpunk 2077: Ücretsiz Caliburn ve Type-66 Hoon Konumları Eklendi"
+      },
+      "summary": {
+        "en": "Badlands tunnel hypercar, Watson weaponized Hoon car, and Dogtown Relic terminals.",
+        "ar": "أسرع سيارة مجانية في النفق الصحراوي مع محطات Relic السرية داخل Dogtown.",
+        "fr": "Hypercar du tunnel des Badlands, Hoon armée à Watson et terminaux Relic à Dogtown.",
+        "es": "Hiperdeportivo del túnel, coche armado Type-66 Hoon y terminales Relic en Dogtown.",
+        "tr": "Badlands tünelindeki ücretsiz hiper araç ve Dogtown Relic terminalleri."
+      },
+      "imageUrl": "./assets/items/item_secret_bunker.jpg",
+      "publishedAt": "2026-12-07",
+      "pinned": true
+    },
     {
       "id": "hl_mxolge2z_2",
       "gameId": "rdr2",
@@ -97,98 +189,6 @@
       },
       "publishedAt": "2026-12-15",
       "aiGenerated": true
-    },
-    {
-      "id": "news_gta6_perf_update_2026",
-      "gameId": "gta6",
-      "category": "update",
-      "feedCategory": "updates",
-      "title": {
-        "en": "GTA 6 Update: Performance Optimization & Dynamic Lighting Improvements",
-        "ar": "تحديث GTA 6 الجديد: تحسين الأداء وثبات الإطارات والإضاءة في ليونيدا",
-        "fr": "Mise à jour GTA 6 : optimisation des performances et éclairage dynamique",
-        "es": "Actualización de GTA 6: mejoras de rendimiento e iluminación dinámica",
-        "tr": "GTA 6 Güncellemesi: Performans ve Dinamik Işık İyileştirmeleri",
-        "ru": "Обновление GTA 6: оптимизация производительности и динамическое освещение"
-      },
-      "summary": {
-        "en": "Latest update boosts frame pacing in dense Vice City districts and cuts loading times.",
-        "ar": "التحديث يرفع ثبات الإطارات في المناطق المزدحمة ويقلل أوقات الانتقال داخل ليونيدا.",
-        "fr": "La mise à jour stabilise les FPS à Vice City et accélère les temps de chargement.",
-        "es": "El parche estabiliza los FPS en Vice City y reduce los tiempos de carga.",
-        "tr": "Yama Vice City bölgelerinde kare hızını dengeler ve yükleme süresini kısaltır.",
-        "ru": "Патч стабилизирует FPS в плотных районах Вайс-Сити и ускоряет загрузки."
-      },
-      "publishedAt": "2026-12-11",
-      "pinned": true
-    },
-    {
-      "id": "news_general_gpu_drivers_fix",
-      "gameId": "general",
-      "category": "guide",
-      "feedCategory": "general",
-      "title": {
-        "en": "PC & Console Hardware: New GPU Driver Boosts Open-World Ray-Tracing FPS",
-        "ar": "أخبار المنصات والعتاد: تعريف جديد يرفع أداء الألعاب المفتوحة وتقليل التقطيع",
-        "fr": "Matériel PC & Console : nouveau pilote GPU pour plus de FPS en monde ouvert",
-        "es": "Hardware PC y Consola: nuevo driver GPU mejora FPS en mundos abiertos",
-        "tr": "PC ve Konsol Haberleri: Yeni GPU Sürücüsü Açık Dünya FPS Değerlerini Artırdı",
-        "ru": "ПК и консоли: новый драйвер GPU повышает FPS в играх с открытым миром"
-      },
-      "summary": {
-        "en": "Reduces shader stutter and improves latency across major open-world releases.",
-        "ar": "يقلل تقطيع الشيدر ويحسن سرعة الاستجابة في أحدث ألعاب العالم المفتوح.",
-        "fr": "Réduit les saccades de shaders et améliore la réactivité dans les jeux récents.",
-        "es": "Reduce tirones de shaders y mejora la latencia en lanzamientos recientes.",
-        "tr": "Gölgelendirici takılmalarını azaltır ve güncel oyunlarda tepki süresini iyileştirir.",
-        "ru": "Снижает статтеры шейдеров и улучшает отклик в современных играх."
-      },
-      "publishedAt": "2026-12-11",
-      "pinned": true
-    },
-    {
-      "id": "news_gta6_leonida_6regions",
-      "gameId": "gta6",
-      "category": "secret",
-      "title": {
-        "en": "GTA 6: Neon Hypercar Spawns & All 6 Leonida Region Vaults Live",
-        "ar": "GTA 6: أماكن السيارات الخارقة ومخابئ ليونيدا الست الآن على الخريطة",
-        "fr": "GTA 6 : Hypercars néon et coffres des 6 régions de Leonida en ligne",
-        "es": "GTA 6: Hiperdeportivos y bóvedas en las 6 regiones de Leonida",
-        "tr": "GTA 6: Neon Süper Araç Noktaları ve 6 Leonida Bölge Kasası Yayında"
-      },
-      "summary": {
-        "en": "Includes Vice City exotic spawn, Grassrivers airboat, Keys sunken yacht & Kalaga bunker.",
-        "ar": "نقطة السيارة المصفحة في Vice City، القارب الهوائي في Grassrivers، وملجأ جبل كالاغا.",
-        "fr": "Inclut le garage Vice City, l’hydroglisseur Grassrivers et le bunker du mont Kalaga.",
-        "es": "Incluye aparición nocturna en Vice City, hidrodeslizador y búnker del monte Kalaga.",
-        "tr": "Vice City gece garajı, Grassrivers teknesi ve Mount Kalaga sığınağı haritada."
-      },
-      "imageUrl": "./assets/items/item_rare_vehicle.jpg",
-      "publishedAt": "2026-12-07",
-      "pinned": true
-    },
-    {
-      "id": "news_cyberpunk_hypercars_dogtown",
-      "gameId": "cyberpunk2077",
-      "category": "update",
-      "title": {
-        "en": "Cyberpunk 2077: Free Caliburn & Type-66 Hoon Locations Mapped",
-        "ar": "Cyberpunk 2077: خريطة سيارات البادلاندز المجانية ونقاط Relic في دوغتاون",
-        "fr": "Cyberpunk 2077 : Voitures gratuites Caliburn et Type-66 Hoon cartographiées",
-        "es": "Cyberpunk 2077: Ubicación de los coches gratis Caliburn y Type-66 Hoon",
-        "tr": "Cyberpunk 2077: Ücretsiz Caliburn ve Type-66 Hoon Konumları Eklendi"
-      },
-      "summary": {
-        "en": "Badlands tunnel hypercar, Watson weaponized Hoon car, and Dogtown Relic terminals.",
-        "ar": "أسرع سيارة مجانية في النفق الصحراوي مع محطات Relic السرية داخل Dogtown.",
-        "fr": "Hypercar du tunnel des Badlands, Hoon armée à Watson et terminaux Relic à Dogtown.",
-        "es": "Hiperdeportivo del túnel, coche armado Type-66 Hoon y terminales Relic en Dogtown.",
-        "tr": "Badlands tünelindeki ücretsiz hiper araç ve Dogtown Relic terminalleri."
-      },
-      "imageUrl": "./assets/items/item_secret_bunker.jpg",
-      "publishedAt": "2026-12-07",
-      "pinned": true
     },
     {
       "id": "hl_mxn0xt0e_0",

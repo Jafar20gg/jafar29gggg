@@ -5376,16 +5376,5 @@
       ]
     }
   ],
-  "adsConfig": {
-    "enabled": false,
-    "mode": "banner",
-    "placement": "bottom_strip",
-    "title": "",
-    "imageUrl": "",
-    "linkUrl": "",
-    "adClient": "",
-    "adSlot": "",
-    "ads": []
-  },
   "ads": []
 }
