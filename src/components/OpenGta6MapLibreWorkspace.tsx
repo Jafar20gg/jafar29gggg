@@ -13,6 +13,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   Award,
   Bookmark,
   Check,
@@ -39,6 +41,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   X,
@@ -158,6 +161,19 @@ import {
 } from '../types';
 import { ExploreFocusRequest } from './CommunityExploreMap';
 import { ThreeDotMenu } from './ThreeDotMenu';
+import { MapFiltersBottomSheet } from './MapFiltersBottomSheet';
+import { loadVisitorDefaultMapStyle } from './VisitorSettingsView';
+import { getLuxuryPagesCopy } from '../i18n/navigationAndPagesI18n';
+
+function splitPinSteps(text: string | undefined, fallbackText: string): string[] {
+  const source = (text || '').trim() || fallbackText.trim();
+  if (!source) return [];
+  const parts = source
+    .split(/(?:\r?\n|[.;•]|(?:\s+-\s+)|(?:\b\d+\)\s*))/)
+    .map((s) => s.replace(/^\d+[.)\-:\s]+/, '').trim())
+    .filter((s) => s.length >= 6);
+  return parts.slice(0, 3);
+}
 
 interface OpenGta6MapLibreWorkspaceProps {
   mapConfig: ExploreMapConfig;
@@ -175,6 +191,9 @@ interface OpenGta6MapLibreWorkspaceProps {
   onQuickRestoreDefault?: () => void;
   onSelectPlatformLang?: (next: PlatformLocale) => void;
   hasPortalTabs?: boolean;
+  onBack?: () => void;
+  onOpenGameHub?: () => void;
+  onOpenCommandSearch?: () => void;
   onViewportChange?: (viewport: {
     centerX: number;
     centerZ: number;
@@ -276,10 +295,14 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
   onQuickRestoreDefault,
   onSelectPlatformLang,
   hasPortalTabs = false,
+  onBack,
+  onOpenGameHub,
+  onOpenCommandSearch,
   onViewportChange,
 }) => {
   const isAr = isRtlLocale(lang);
   const t = getPlatformText(lang);
+  const copy = getLuxuryPagesCopy(lang);
   const ui = exploreUi || DEFAULT_EXPLORE_QUICK_UI;
 
   const effectiveTheme = useMemo(
@@ -332,9 +355,13 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
   const { isNext: isNextProfile } = useDataProfile();
 
   // Persisted Map Style (stable: 4 modes | next: 3 unified modes) + 2D/3D Pitch Toggle
-  const [atlasTheme, setAtlasTheme] = useState<Gta6MapStyleMode>(() =>
-    loadGta6MapStyleMode(),
-  );
+  const [atlasTheme, setAtlasTheme] = useState<Gta6MapStyleMode>(() => {
+    const saved = loadGta6MapStyleMode();
+    if (typeof window !== 'undefined' && !window.localStorage.getItem('gta6_atlas_map_style_v1')) {
+      return loadVisitorDefaultMapStyle();
+    }
+    return saved;
+  });
   const effectiveAtlasTheme: Gta6MapStyleMode = useMemo(
     () => (isNextProfile ? normalizeNextGta6StyleMode(atlasTheme) : atlasTheme),
     [isNextProfile, atlasTheme],
@@ -345,6 +372,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
   );
   const [is3DMode, setIs3DMode] = useState<boolean>(false);
   const [layerPickerOpen, setLayerPickerOpen] = useState<boolean>(false);
+  const [filtersSheetOpen, setFiltersSheetOpen] = useState<boolean>(false);
   const [searchDropdownOpen, setSearchDropdownOpen] = useState<boolean>(false);
   const [showDistricts, setShowDistricts] = useState<boolean>(true);
   const [activeGroup, setActiveGroup] = useState<OpenGta6GroupId>('all');
@@ -1767,18 +1795,75 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
         }}
       />
 
-      {/* Compact Single-Row Horizontal Scrollable Control Bar (~44px) */}
+      {/* Single Slim 100dvh Map Header Bar (Back + Game Title + Filters + Search) */}
+      <div className="h-12 px-3 bg-[#0B1018]/94 backdrop-blur-xl border-b border-white/10 flex items-center justify-between gap-2 shrink-0 z-30">
+        <div className="flex items-center gap-2 min-w-0">
+          {onBack && (
+            <button
+              type="button"
+              data-testid="map-back-btn"
+              onClick={onBack}
+              aria-label={copy.mapBackBtn}
+              className="min-h-[38px] min-w-[38px] px-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-100 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+            >
+              {isAr ? <ArrowRight className="w-4 h-4 shrink-0" /> : <ArrowLeft className="w-4 h-4 shrink-0" />}
+              <span className="hidden sm:inline">{copy.mapBackBtn}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpenGameHub}
+            className="min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 cursor-pointer truncate"
+          >
+            <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+            <span className="text-xs sm:text-sm font-extrabold text-white truncate">
+              {gameDisplayName}
+            </span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            data-testid="gta6-search-toggle"
+            onClick={() => (onOpenCommandSearch ? onOpenCommandSearch() : setSearchDropdownOpen((v) => !v))}
+            aria-expanded={searchDropdownOpen}
+            aria-label={isAr ? 'بحث وتصفية المواقع' : 'Search & filter spots'}
+            className={`min-h-[38px] px-2.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              searchDropdownOpen || mapFilterQuery.trim()
+                ? 'bg-amber-400 text-[#0B1018] border-amber-300'
+                : 'bg-white/[0.05] hover:bg-white/[0.1] text-slate-100 border-white/10'
+            }`}
+          >
+            <Search className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">{isAr ? 'بحث' : 'Search'}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="map-filters-open-btn"
+            onClick={() => setFiltersSheetOpen(true)}
+            className={`min-h-[38px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              activeGroup !== 'all' || activeDistrict || hideFound || communityOnly
+                ? 'bg-amber-400 text-[#0B1018] border-amber-300'
+                : 'bg-white/[0.06] hover:bg-white/[0.12] text-white border-white/15'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+            <span>{copy.mapFiltersBtn}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Desktop Quick Filter Strip (hidden on mobile to preserve 100dvh zero bar stacking) */}
       {ui.showFilterBar && (
         <div
-          className={`${
-            hasPortalTabs || !ui.showTopBar ? 'pt-0' : 'pt-[58px]'
-          } bg-slate-950/95 border-b border-white/10 shrink-0 z-20`}
+          className="hidden md:block bg-[#0B1018]/92 border-b border-white/10 shrink-0 z-20"
         >
           <div className="h-[44px] px-2.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar">
             {/* Search Dropdown Trigger */}
             <button
               type="button"
-              data-testid="gta6-search-toggle"
               onClick={() => setSearchDropdownOpen((v) => !v)}
               aria-expanded={searchDropdownOpen}
               aria-label={isAr ? 'بحث وتصفية المواقع' : 'Search & filter spots'}
@@ -1915,7 +2000,6 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
             {/* District Select (from districts.json) */}
             {dataset && dataset.districts.length > 0 && (
               <select
-                data-testid="gta6-district-select"
                 aria-label={isAr ? 'تصفية حسب المنطقة' : 'Filter by district'}
                 value={activeDistrict || ''}
                 onChange={(e) => handleSelectDistrictFilter(e.target.value || null)}
@@ -2687,19 +2771,48 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
             </div>
           )}
 
+          {/* Desktop Bottom-Corner 3-Style Pill Switcher (Reference 3) */}
+          {!isWebglFallback && mapLoaded && !selectedPin && (
+            <div className="hidden md:flex items-center gap-1 absolute bottom-3 end-3 z-20 p-1 rounded-2xl bg-[#0B1018]/92 backdrop-blur-xl border border-white/15 shadow-2xl">
+              {ATLAS_NEXT_3_STYLE_OPTIONS.map((opt) => {
+                const active = effectiveAtlasTheme === opt.id;
+                const label =
+                  opt.id === 'normal'
+                    ? copy.mapStyleNormal
+                    : opt.id === 'satellite'
+                      ? copy.mapStyleSatellite
+                      : copy.mapStyleNight;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleSelectAtlasTheme(opt.id)}
+                    className={`min-h-[34px] px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-amber-400 text-[#0B1018]'
+                        : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Required Visible CC BY 4.0 Attribution Corner Badge */}
           <div
             data-testid="open-gta6-attribution"
-            className="pointer-events-auto absolute bottom-3 start-3 z-20 rounded-lg bg-slate-950/88 border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-slate-200 backdrop-blur-sm shadow"
+            className="pointer-events-auto absolute bottom-3 start-3 z-20 rounded-lg bg-[#0B1018]/90 border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-slate-200 backdrop-blur-sm shadow"
           >
             {OPEN_GTA6_ATTRIBUTION_EN || 'Open GTA 6 Map · CC BY 4.0'}
           </div>
 
-          {/* Native Arabic Details Card when a Secret / Location Pin is Clicked */}
+          {/* Luxury Glass Floating Pin Details Card (Image + Arabic Title + Numbered 1,2,3 Steps) */}
           {selectedPin && (
             <div
               data-testid="gta6-pin-details-card"
-              className="absolute bottom-3 end-3 z-30 w-[calc(100%-24px)] sm:w-[370px] max-h-[75%] overflow-y-auto rounded-2xl bg-slate-950/96 backdrop-blur-xl border border-amber-400/40 p-4 shadow-2xl space-y-3"
+              className="absolute bottom-3 end-3 z-30 w-[calc(100%-24px)] sm:w-[376px] max-h-[75%] overflow-y-auto rounded-2xl bg-[#0B1018]/96 backdrop-blur-xl border border-amber-400/40 p-4 shadow-2xl space-y-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 space-y-1">
@@ -2722,7 +2835,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                       </>
                     )}
                   </div>
-                  <h3 className="text-sm sm:text-base font-bold text-white leading-snug">
+                  <h3 className="text-sm sm:text-base font-extrabold text-white leading-snug">
                     {selectedPin.title}
                   </h3>
                 </div>
@@ -2765,12 +2878,13 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                 </div>
               </div>
 
-              {selectedPin.screenshot && !brokenImgByPinId[selectedPin.id] && (
-                <div className="overflow-hidden rounded-xl border border-white/10 bg-slate-900">
+              {selectedPin.screenshot && !brokenImgByPinId[selectedPin.id] ? (
+                <div className="overflow-hidden rounded-xl border border-white/10 bg-[#101826]">
                   <img
                     src={selectedPin.screenshot}
                     alt={selectedPin.title}
                     loading="lazy"
+                    referrerPolicy="no-referrer"
                     onError={() =>
                       setBrokenImgByPinId((prev) => ({
                         ...prev,
@@ -2780,11 +2894,21 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                     className="w-full h-36 object-cover"
                   />
                 </div>
+              ) : (
+                <div className="h-24 rounded-xl border border-white/10 bg-gradient-to-br from-amber-500/15 via-[#101826] to-emerald-500/10 flex items-center justify-between px-4">
+                  <div className="space-y-0.5">
+                    <span className="text-[10px] font-mono text-amber-300 uppercase">LEONIDA ATLAS</span>
+                    <div className="text-xs font-bold text-slate-200 truncate max-w-[220px]">
+                      {selectedPin.district || 'Leonida'}
+                    </div>
+                  </div>
+                  <Compass className="w-7 h-7 text-amber-300/70" />
+                </div>
               )}
 
               {/* Area / District + Tabular Coordinates */}
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-xl bg-slate-900/90 border border-white/10 px-2.5 py-2">
+                <div className="rounded-xl bg-[#101826] border border-white/10 px-2.5 py-2">
                   <div className="text-[10px] text-slate-400">
                     {isAr ? 'المنطقة / الحي' : 'District / Area'}
                   </div>
@@ -2792,7 +2916,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                     {selectedPin.district || [selectedPin.area, selectedPin.region].filter(Boolean).join(' · ') || 'Leonida'}
                   </div>
                 </div>
-                <div className="rounded-xl bg-slate-900/90 border border-white/10 px-2.5 py-2">
+                <div className="rounded-xl bg-[#101826] border border-white/10 px-2.5 py-2">
                   <div className="text-[10px] text-slate-400">
                     {isAr ? 'الإحداثيات' : 'Coordinates'}
                   </div>
@@ -2808,6 +2932,27 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                 </p>
               )}
 
+              {/* Numbered Access Steps (1, 2, 3) */}
+              {(() => {
+                const steps = splitPinSteps(selectedPin.accessGuide, selectedPin.description || '');
+                if (steps.length === 0) return null;
+                return (
+                  <div className="rounded-xl bg-[#101826]/90 border border-white/10 p-2.5 space-y-1.5">
+                    <div className="text-[11px] font-bold text-emerald-300">{copy.mapStepsTitle}</div>
+                    <ol className="space-y-1.5">
+                      {steps.map((step, i) => (
+                        <li key={i} className="flex items-start gap-2 text-xs text-slate-200 leading-relaxed">
+                          <span className="w-5 h-5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 text-[10px] font-mono font-bold flex items-center justify-center shrink-0 mt-0.5">
+                            {i + 1}
+                          </span>
+                          <span className="flex-1">{step}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                );
+              })()}
+
               {/* Found Progress Toggle + Copy Location Link */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
@@ -2816,7 +2961,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                   onClick={() => handleToggleFoundPin(selectedPin.id)}
                   className={`min-h-[40px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                     foundPinSet.has(selectedPin.id)
-                      ? 'bg-emerald-400 text-slate-950 border-emerald-300'
+                      ? 'bg-emerald-400 text-[#0B1018] border-emerald-300'
                       : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border-emerald-400/40'
                   }`}
                 >
@@ -2836,7 +2981,7 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
                   type="button"
                   data-testid="gta6-copy-location-link"
                   onClick={() => handleCopyLocationLink(selectedPin)}
-                  className="min-h-[40px] px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  className="min-h-[40px] px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0B1018] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
                   {copiedPinId === selectedPin.id ? (
                     <>
@@ -3594,6 +3739,47 @@ export const OpenGta6MapLibreWorkspace: React.FC<OpenGta6MapLibreWorkspaceProps>
           </aside>
         )}
       </div>
+
+      {/* Mobile & Desktop Map Filters Bottom Sheet */}
+      <MapFiltersBottomSheet
+        isOpen={filtersSheetOpen}
+        onClose={() => setFiltersSheetOpen(false)}
+        lang={lang}
+        activeStyle={effectiveAtlasTheme}
+        styleOptions={visibleStyleOptions.map((o) => ({
+          id: o.id,
+          labelAr: o.ar,
+          labelEn: o.en,
+        }))}
+        onSelectStyle={(styleId) => handleSelectAtlasTheme(styleId as Gta6MapStyleMode)}
+        districts={(dataset?.districts || []).map((d) => d.name)}
+        activeDistrict={activeDistrict}
+        onSelectDistrict={handleSelectDistrictFilter}
+        districtSelectTestId="gta6-district-select"
+        groups={GROUP_ORDER.map((gid) => ({
+          id: gid,
+          labelAr: GROUP_LABELS[gid].ar,
+          labelEn: GROUP_LABELS[gid].en,
+          count: gid === 'secrets' ? dataset?.secretsCount : undefined,
+        }))}
+        activeGroup={activeGroup}
+        onSelectGroup={(gid) => {
+          setActiveGroup(gid as OpenGta6GroupId);
+          setActiveKind(null);
+          setCommunityOnly(false);
+        }}
+        hideFound={hideFound}
+        onToggleHideFound={handleToggleHideFound}
+        onResetAll={() => {
+          setActiveGroup('all');
+          setActiveKind(null);
+          setActiveDistrict(null);
+          setCommunityOnly(false);
+          setMapFilterQuery('');
+          if (hideFound) handleToggleHideFound();
+        }}
+        resultCount={visiblePinCount}
+      />
     </div>
   );
 };

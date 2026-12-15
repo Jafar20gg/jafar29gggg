@@ -38,6 +38,7 @@ import {
   isRtlLocale,
   pickLocalizedText,
 } from '../i18n/platformI18n';
+import { getLuxuryPagesCopy } from '../i18n/navigationAndPagesI18n';
 import { checkBrowserSubmissionRateLimit } from '../services/aiModeratorService';
 import { getMarkerVerificationStatus } from '../services/gameIsolation';
 import { buildLocationShareUrl } from '../services/sessionResumeService';
@@ -265,6 +266,8 @@ export const GamePortalTabBar: React.FC<GamePortalTabBarProps> = ({
 
 interface SecretsTabViewProps {
   activeGame: GameDefinition;
+  allGames?: GameDefinition[];
+  onSelectGame?: (gameId: string) => void;
   markers: CommunityMarkerRecord[];
   lang: PlatformLocale;
   themeTokens: GameThemeTokens;
@@ -291,8 +294,33 @@ const SECRET_CATEGORIES: readonly CommunityMarkerCategory[] = [
   'container_poi',
 ];
 
+function splitIntoNumberedSteps(raw: string, fallbackDesc: string, rtl: boolean): string[] {
+  const cleaned = (raw || '').trim();
+  if (!cleaned) {
+    return rtl
+      ? [
+          'افتح الخريطة التفاعلية وانتقل إلى الإحداثيات المحددة.',
+          fallbackDesc ? `تحقق من المعلم: ${fallbackDesc.slice(0, 90)}` : 'ابحث حول المنطقة المحيطة بالعلامة الذهبية.',
+          'فعّل علامة «تم العثور عليه» لحفظ تقدمك.',
+        ]
+      : [
+          'Open the interactive map and navigate to the highlighted coordinates.',
+          fallbackDesc ? `Inspect the landmark: ${fallbackDesc.slice(0, 90)}` : 'Search the immediate perimeter around the gold pin.',
+          'Mark the location as discovered to track your progress.',
+        ];
+  }
+  const parts = cleaned
+    .split(/(?:\r?\n|(?:\s*[•·؛;]\s*)|(?:\s*\d+[\.\)]\s+)|(?:\.\s+(?=[^\d])))/)
+    .map((s) => s.replace(/^\d+[\.\)\-:\s]+/, '').trim())
+    .filter((s) => s.length >= 6);
+  if (parts.length >= 2) return parts.slice(0, 4);
+  return [cleaned];
+}
+
 export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
   activeGame,
+  allGames,
+  onSelectGame,
   markers,
   lang,
   themeTokens,
@@ -302,9 +330,11 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
 }) => {
   const rtl = isRtlLocale(lang);
   const t = getPlatformText(lang);
+  const copy = getLuxuryPagesCopy(lang);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | CommunityMarkerCategory>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<'all' | 'easy' | 'medium' | 'hard'>('all');
+  const [regionFilter, setRegionFilter] = useState<string>('all');
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [failedFallbacks, setFailedFallbacks] = useState<Record<string, boolean>>({});
   const [scanningSecrets, setScanningSecrets] = useState(false);
@@ -315,6 +345,7 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
 
   useEffect(() => {
     setVisibleCount(36);
+    setRegionFilter('all');
   }, [activeGame.id, searchQuery, categoryFilter, difficultyFilter]);
 
   const handleScanSecrets = async () => {
@@ -406,11 +437,26 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
 
   const combined = useMemo(() => [...curatedSecrets, ...liveSecrets], [curatedSecrets, liveSecrets]);
 
+  const availableRegions = useMemo(() => {
+    const mapNames = (activeGame.maps || []).map((m) => (rtl ? m.nameAr || m.name : m.name)).filter(Boolean);
+    const set = new Set<string>(mapNames);
+    for (const m of markers) {
+      if (m.authorName && m.authorName !== 'Verified Atlas' && m.authorName !== 'Open GTA 6') {
+        set.add(m.authorName);
+      }
+    }
+    return Array.from(set).slice(0, 8);
+  }, [activeGame.maps, markers, rtl]);
+
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return combined.filter((item) => {
       if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
       if (difficultyFilter !== 'all' && item.difficulty !== difficultyFilter) return false;
+      if (regionFilter !== 'all') {
+        const hay = `${item.mapId || ''} ${item.title} ${item.titleAr} ${item.description} ${item.descriptionAr}`.toLowerCase();
+        if (!hay.includes(regionFilter.toLowerCase())) return false;
+      }
       if (!q) return true;
       return (
         item.title.toLowerCase().includes(q) ||
@@ -419,7 +465,7 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
         item.descriptionAr.toLowerCase().includes(q)
       );
     });
-  }, [combined, categoryFilter, difficultyFilter, searchQuery]);
+  }, [combined, categoryFilter, difficultyFilter, regionFilter, searchQuery]);
 
   const uniqueFiltered = useMemo(() => {
     const seen = new Set<string>();
@@ -444,12 +490,42 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
       ? t.secretsDifficultyHard
       : t.secretsDifficultyMedium;
 
+  const selectableGames = useMemo(
+    () => (allGames || []).filter((g) => g.mode !== 'tactical_fcs'),
+    [allGames],
+  );
+
   return (
-    <div dir={rtl ? 'rtl' : 'ltr'} className="flex-1 overflow-y-auto bg-[#070b11] px-4 sm:px-6 py-6">
-      <div className="max-w-6xl mx-auto space-y-5">
+    <div dir={rtl ? 'rtl' : 'ltr'} className="flex-1 overflow-y-auto bg-[#0B1018] spatial-grid-2039 px-4 sm:px-6 py-6 pb-28 md:pb-12">
+      <div className="max-w-7xl mx-auto space-y-5">
+        {/* Independent Game Switcher Bar on /secrets */}
+        {selectableGames.length > 1 && onSelectGame && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+            {selectableGames.map((g) => {
+              const selected = g.id === activeGame.id;
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => onSelectGame(g.id)}
+                  className={`min-h-[36px] px-3.5 rounded-xl border text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    selected
+                      ? 'bg-amber-400 text-[#0B1018] border-amber-300'
+                      : 'bg-[#101826] text-slate-300 border-white/10 hover:border-white/25'
+                  }`}
+                >
+                  {rtl ? g.nameAr : g.shortName || g.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1">
-            <h2 className="text-lg sm:text-xl font-bold text-white">{t.secretsTitle}</h2>
+            <h2 className="text-lg sm:text-xl font-extrabold text-white">
+              {t.secretsTitle} · {rtl ? activeGame.nameAr : activeGame.name}
+            </h2>
             <p className="text-xs sm:text-sm text-slate-400">{t.secretsSubtitle}</p>
           </div>
 
@@ -559,8 +635,39 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
           })}
         </div>
 
+        {/* Optional Region Filter Row */}
+        {availableRegions.length > 1 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+            <button
+              type="button"
+              onClick={() => setRegionFilter('all')}
+              className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer ${
+                regionFilter === 'all'
+                  ? 'bg-emerald-400 text-[#0B1018] border-emerald-300'
+                  : 'bg-[#101826] text-slate-300 border-white/10 hover:border-white/25'
+              }`}
+            >
+              {copy.secretsAllRegions}
+            </button>
+            {availableRegions.map((reg) => (
+              <button
+                key={reg}
+                type="button"
+                onClick={() => setRegionFilter(reg)}
+                className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                  regionFilter === reg
+                    ? 'bg-emerald-400 text-[#0B1018] border-emerald-300'
+                    : 'bg-[#101826] text-slate-300 border-white/10 hover:border-white/25'
+                }`}
+              >
+                {reg}
+              </button>
+            ))}
+          </div>
+        )}
+
         {uniqueFiltered.length === 0 ? (
-          <div className="rounded-2xl bg-slate-900/60 border border-white/10 p-8 text-center text-sm text-slate-400">
+          <div className="rounded-2xl bg-[#101826]/80 border border-white/10 p-8 text-center text-sm text-slate-400">
             {t.secretsEmpty}
           </div>
         ) : (
@@ -569,7 +676,8 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
               {visibleFiltered.map((item) => {
               const title = rtl ? item.titleAr || item.title : item.title;
               const desc = rtl ? item.descriptionAr || item.description : item.description;
-              const steps = rtl ? item.unlockStepsAr || item.unlockSteps : item.unlockSteps;
+              const stepsText = rtl ? item.unlockStepsAr || item.unlockSteps : item.unlockSteps;
+              const numberedSteps = splitIntoNumberedSteps(stepsText || '', desc || '', rtl);
               const fallbackVisual = CATEGORY_FALLBACK_IMAGE[item.category] || './assets/items/item_secret_bunker.jpg';
               const rawImage = !failedImages[item.id] && item.imageUrl ? item.imageUrl : fallbackVisual;
               const resolvedImage = resolveRelativeAssetUrl(rawImage);
@@ -577,16 +685,11 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
               return (
                 <article
                   key={item.id}
-                  style={{
-                    backgroundColor: themeTokens.surface,
-                    borderColor: themeTokens.borderSubtle,
-                    borderRadius: themeTokens.radiusCard,
-                  }}
-                  className="border overflow-hidden flex flex-col justify-between"
+                  className="rounded-2xl bg-[#101826]/95 border border-white/10 hover:border-amber-400/35 overflow-hidden flex flex-col justify-between shadow-lg transition-colors"
                 >
                   <div className="aspect-video w-full bg-slate-950 border-b border-white/10 overflow-hidden relative">
                     {failedFallbacks[item.id] ? (
-                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 px-4 text-center">
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#131d2e] via-[#0B1018] to-[#0f241c] px-4 text-center">
                         <div
                           className="w-11 h-11 rounded-2xl border border-white/15 flex items-center justify-center"
                           style={{ backgroundColor: `${themeTokens.accent}18`, color: themeTokens.accent }}
@@ -617,6 +720,7 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
                         className="w-full h-full object-cover"
                       />
                     )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0B1018]/75 via-transparent to-transparent" />
                   </div>
 
                   <div className="p-4 flex-1 flex flex-col justify-between gap-3.5">
@@ -633,21 +737,32 @@ export const SecretsTabView: React.FC<SecretsTabViewProps> = ({
                         )}
                       </div>
 
-                      <h3 className="text-sm sm:text-base font-bold text-white leading-snug">{title}</h3>
+                      <h3 className="text-sm sm:text-base font-extrabold text-white leading-snug">{title}</h3>
 
                       {desc && (
-                        <div className="rounded-lg bg-slate-950/60 border border-white/10 p-2.5 space-y-1">
-                          <div className="text-[11px] font-bold text-amber-300">{t.secretsWhatsHere}</div>
+                        <div className="rounded-xl bg-[#0B1018]/80 border border-white/10 p-3 space-y-1">
+                          <div className="text-[11px] font-bold text-amber-300">
+                            {copy.secretsWhatIsPlace}
+                          </div>
                           <p className="text-xs text-slate-300 leading-relaxed">{desc}</p>
                         </div>
                       )}
 
-                      {steps && (
-                        <div className="rounded-lg bg-slate-950/80 border border-white/10 p-2.5 space-y-1">
-                          <div className="text-[11px] font-bold text-slate-200">{t.secretsUnlockSteps}</div>
-                          <p className="text-xs text-slate-400 leading-relaxed">{steps}</p>
+                      <div className="rounded-xl bg-[#0B1018]/90 border border-white/10 p-3 space-y-2">
+                        <div className="text-[11px] font-bold text-emerald-300">
+                          {copy.secretsAccessSteps}
                         </div>
-                      )}
+                        <ol className="space-y-1.5">
+                          {numberedSteps.map((step, sIdx) => (
+                            <li key={sIdx} className="flex items-start gap-2 text-xs text-slate-300 leading-relaxed">
+                              <span className="w-5 h-5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] font-mono font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                                {sIdx + 1}
+                              </span>
+                              <span>{step}</span>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
                     </div>
 
                     <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">

@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   Award,
   Check,
   CheckCircle2,
@@ -123,6 +125,8 @@ interface IframeMapWorkspaceProps {
   onSelectPlatformLang?: (next: PlatformLocale) => void;
   hasPortalTabs?: boolean;
   onFailoverToInteractive?: () => void;
+  onBack?: () => void;
+  onOpenGameHub?: () => void;
 }
 
 type CompanionTab = 'markers' | 'routes' | 'explorers';
@@ -143,8 +147,11 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
   onSelectPlatformLang,
   hasPortalTabs = false,
   onFailoverToInteractive,
+  onBack,
+  onOpenGameHub,
 }) => {
   const isAr = isRtlLocale(lang);
+  const BackIcon = isAr ? ArrowRight : ArrowLeft;
   const t = getPlatformText(lang);
   const ui = exploreUi || DEFAULT_EXPLORE_QUICK_UI;
   const effectiveTheme = useMemo(
@@ -728,17 +735,32 @@ export const IframeMapWorkspace: React.FC<IframeMapWorkspaceProps> = ({
         }}
       />
 
-      {/* Floating Control Ribbon Below GlassTopBar */}
+      {/* Floating Control Ribbon */}
       {ui.showFilterBar && (
         <div
           className={`${
             hasPortalTabs || !ui.showTopBar ? 'pt-3' : 'pt-[66px]'
-          } px-3 sm:px-4 pb-2 bg-slate-950/95 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20`}
+          } px-3 sm:px-4 pb-2 bg-[#0B1018]/95 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20`}
         >
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <span className="text-xs font-semibold truncate" style={{ color: effectiveTheme.accent }}>
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                aria-label={isAr ? 'العودة للرئيسية' : 'Back Home'}
+                className="w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <BackIcon className="w-4 h-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenGameHub}
+              className="text-xs font-extrabold truncate cursor-pointer hover:underline"
+              style={{ color: effectiveTheme.accent }}
+            >
               {mapTitle}
-            </span>
+            </button>
           </div>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap">

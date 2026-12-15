@@ -152,14 +152,14 @@ export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
 
       {/* 2. Floating Compact / Expandable Results Card (Phase 6 Requirement) */}
       <div className="pointer-events-auto mx-2 sm:mx-3 mb-1.5">
-        <div className={`bg-slate-950/95 backdrop-blur-md border ${statusColor} rounded-xl shadow-2xl p-2.5 transition-all text-slate-200 select-none`}>
+        <div className={`bg-[#0B1018]/95 backdrop-blur-xl border ${statusColor} rounded-2xl shadow-2xl p-2.5 transition-all text-slate-200 select-none`}>
           {/* Top Bar: Weapon Title, In-Range status, Copy & Expand Toggle */}
-          <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-slate-800/80">
+          <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-white/10">
             <div className="flex items-center gap-1.5 overflow-hidden">
-              <span className="text-[10px] font-bold text-sky-400 font-mono truncate">
+              <span className="text-[10px] font-bold text-amber-300 font-mono truncate">
                 {selectedWeapon.shortName || selectedWeapon.name}
               </span>
-              <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded font-bold uppercase tracking-wider ${
+              <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded font-bold uppercase tracking-wider ${
                 solution.inRange ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
               }`}>
                 {solution.inRange ? (isAr ? 'جاهز' : 'READY') : (isAr ? 'خارج المدى' : 'OUT RANGE')}
@@ -187,18 +187,18 @@ export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
           </div>
 
           {/* Core Numerical Firing Metrics */}
-          <div className="grid grid-cols-4 gap-1.5 pt-2 text-center font-mono">
+          <div className="grid grid-cols-4 gap-1.5 pt-2 text-center font-mono tabular-nums">
             {/* Azimuth */}
-            <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-1">
+            <div className="bg-[#101826]/90 border border-white/10 rounded-xl p-1">
               <span className="text-[9px] text-slate-400 uppercase font-sans block">{isAr ? 'السمت AZ' : 'AZIMUTH'}</span>
-              <span className="text-xs sm:text-sm font-bold text-sky-400 block tracking-tight">
+              <span className="text-xs sm:text-sm font-bold text-amber-300 block tracking-tight">
                 {formatMils(solution.azimuthMils)}
               </span>
               <span className="text-[9px] text-slate-400 block">{solution.azimuthDeg.toFixed(1)}°</span>
             </div>
 
             {/* Elevation */}
-            <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-1">
+            <div className="bg-[#101826]/90 border border-white/10 rounded-xl p-1">
               <span className="text-[9px] text-slate-400 uppercase font-sans block">{isAr ? 'الارتفاع EL' : 'ELEVATION'}</span>
               <span className="text-xs sm:text-sm font-bold text-emerald-400 block tracking-tight">
                 {formatMils(solution.elevationMils)}
@@ -209,9 +209,9 @@ export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
             </div>
 
             {/* Range */}
-            <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-1">
+            <div className="bg-[#101826]/90 border border-white/10 rounded-xl p-1">
               <span className="text-[9px] text-slate-400 uppercase font-sans block">{isAr ? 'المسافة RNG' : 'RANGE'}</span>
-              <span className="text-xs sm:text-sm font-bold text-amber-300 block tracking-tight">
+              <span className="text-xs sm:text-sm font-bold text-white block tracking-tight">
                 {solution.horizontalDistance}m
               </span>
               <span className="text-[9px] text-slate-400 block">
@@ -220,9 +220,9 @@ export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
             </div>
 
             {/* Flight Time / Charge Ring */}
-            <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-1">
+            <div className="bg-[#101826]/90 border border-white/10 rounded-xl p-1">
               <span className="text-[9px] text-slate-400 uppercase font-sans block">{isAr ? 'الشحنة / TOF' : 'RING / TOF'}</span>
-              <span className="text-xs sm:text-sm font-bold text-sky-300 block tracking-tight">
+              <span className="text-xs sm:text-sm font-bold text-emerald-300 block tracking-tight">
                 R{solution.charge}
               </span>
               <span className="text-[9px] text-slate-400 block">
@@ -328,8 +328,8 @@ export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
       </div>
 
       {/* 3. Mobile Bottom Action Toolbar (Phase 5 & Phase 6 Core Requirement) */}
-      <div 
-        className="pointer-events-auto bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-2 py-2 flex items-center justify-around gap-1 select-none shadow-2xl pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]"
+      <div
+        className="pointer-events-auto bg-[#0B1018]/95 backdrop-blur-xl border-t border-white/10 px-2 py-2 flex items-center justify-around gap-1 select-none shadow-2xl pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]"
         dir={isAr ? 'rtl' : 'ltr'}
       >
         {/* Set Gun Location Button */}
@@ -337,8 +337,8 @@ export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
           onClick={() => onSetPlacementMode(placementMode === 'gun' ? 'none' : 'gun')}
           className={`flex-1 py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all ${
             placementMode === 'gun'
-              ? 'bg-sky-500 text-slate-950 font-bold shadow-lg scale-105'
-              : 'text-sky-400 hover:bg-slate-900 active:scale-95'
+              ? 'bg-amber-400 text-[#0B1018] font-bold shadow-lg scale-105'
+              : 'text-amber-300 hover:bg-white/[0.06] active:scale-95'
           }`}
           title={isAr ? 'تثبيت موقع المدفع' : 'Set Gun Position'}
         >
@@ -351,8 +351,8 @@ export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
           onClick={() => onSetPlacementMode(placementMode === 'target' ? 'none' : 'target')}
           className={`flex-1 py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all ${
             placementMode === 'target'
-              ? 'bg-red-500 text-slate-950 font-bold shadow-lg scale-105'
-              : 'text-red-400 hover:bg-slate-900 active:scale-95'
+              ? 'bg-red-500 text-white font-bold shadow-lg scale-105'
+              : 'text-red-400 hover:bg-white/[0.06] active:scale-95'
           }`}
           title={isAr ? 'تثبيت موقع الهدف' : 'Set Target Position'}
         >
@@ -366,7 +366,7 @@ export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
           disabled={!canUndo}
           className={`flex-1 py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all ${
             canUndo
-              ? 'text-amber-400 hover:bg-slate-900 active:scale-95'
+              ? 'text-amber-400 hover:bg-white/[0.06] active:scale-95'
               : 'text-slate-600 opacity-40 cursor-not-allowed'
           }`}
           title={isAr ? 'تراجع عن آخر حركة' : 'Undo Last Movement'}
@@ -378,7 +378,7 @@ export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
         {/* Fit Mission View Button (Phase 5 Requirement) */}
         <button
           onClick={onFitMission}
-          className="flex-1 py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-300 hover:bg-slate-900 active:scale-95 transition-all"
+          className="flex-1 py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-300 hover:bg-white/[0.06] active:scale-95 transition-all"
           title={isAr ? 'عرض الهاون والهدف معاً' : 'Fit Gun & Target to Screen'}
         >
           <Maximize2 className="w-4 h-4" />
@@ -389,7 +389,7 @@ export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
         <button
           onClick={() => setShowLayerMenu((v) => !v)}
           className={`flex-1 py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all ${
-            showLayerMenu ? 'bg-slate-800 text-sky-400' : 'text-slate-300 hover:bg-slate-900 active:scale-95'
+            showLayerMenu ? 'bg-white/10 text-amber-300' : 'text-slate-300 hover:bg-white/[0.06] active:scale-95'
           }`}
           title={isAr ? 'طبقات الخريطة' : 'Map Layers'}
         >
@@ -402,8 +402,8 @@ export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
           onClick={onToggleFullPanel}
           className={`flex-1 py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all ${
             isFullPanelOpen
-              ? 'bg-sky-500 text-slate-950 font-bold shadow-lg'
-              : 'text-emerald-400 hover:bg-slate-900 active:scale-95'
+              ? 'bg-emerald-500 text-[#0B1018] font-bold shadow-lg'
+              : 'text-emerald-400 hover:bg-white/[0.06] active:scale-95'
           }`}
           title={isAr ? 'فتح الحاسبة الشاملة' : 'Toggle Full Calculator'}
         >

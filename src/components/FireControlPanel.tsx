@@ -174,14 +174,14 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
   };
 
   return (
-    <div className="w-full h-full flex flex-col bg-slate-900 border-l border-slate-800 text-slate-200 overflow-y-auto">
+    <div className="w-full h-full flex flex-col bg-[#0B1018] border-l border-white/10 text-slate-200 overflow-y-auto">
       {/* Panel Header */}
-      <div className="pt-5 pb-3.5 pl-4 pr-14 md:pl-4 md:pr-14 border-b border-slate-800 bg-slate-950/80 sticky top-0 z-10">
+      <div className="pt-5 pb-3.5 pl-4 pr-14 md:pl-4 md:pr-14 border-b border-white/10 bg-[#101826]/90 backdrop-blur-md sticky top-0 z-10">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></div>
+            <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></div>
             <h2
-              className={`text-sm font-bold text-sky-400 truncate ${
+              className={`text-sm font-bold text-amber-300 truncate ${
                 isAr ? 'font-sans' : 'font-mono tracking-wider uppercase'
               }`}
             >
@@ -189,10 +189,10 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
             </h2>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[10px] text-emerald-400/80 font-medium hidden sm:inline">
+            <span className="text-[10px] text-emerald-400/90 font-medium hidden sm:inline">
               {isAr ? 'حفظ تلقائي' : 'Auto-saved'}
             </span>
-            <span className="text-[10px] bg-slate-800 text-slate-400 font-mono px-2 py-0.5 rounded border border-slate-700">
+            <span className="text-[10px] bg-white/[0.05] text-slate-300 font-mono px-2 py-0.5 rounded border border-white/10">
               {selectedWeapon.milSystem === 'SOVIET' ? '6000 MILS (RU)' : '6400 MILS (US)'}
             </span>
           </div>
@@ -207,7 +207,7 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
         <div>
           <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5 flex items-center justify-between pr-12 sm:pr-14">
             <span>{t.ordnance}</span>
-            <span className="text-sky-400 font-mono text-[10px]">{selectedWeapon.caliber}</span>
+            <span className="text-amber-300 font-mono text-[10px]">{selectedWeapon.caliber}</span>
           </label>
           <div className="grid grid-cols-1 gap-2">
             {weapons.map((w) => {
@@ -221,10 +221,10 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
                   onClick={() => {
                     onSelectWeapon(w);
                   }}
-                  className={`text-left p-2.5 rounded-lg border transition-all ${
+                  className={`text-left p-2.5 rounded-xl border transition-all ${
                     isSelected
-                      ? 'bg-sky-950/50 border-sky-500 shadow-md ring-1 ring-sky-500/50'
-                      : 'bg-slate-950/40 border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
+                      ? 'bg-[#101826] border-amber-400/70 shadow-md ring-1 ring-amber-400/35'
+                      : 'bg-[#101826]/40 border-white/10 hover:border-white/20 hover:bg-[#101826]/80'
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -395,22 +395,22 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
         </div>
 
         {/* PRIMARY BALLISTIC SOLUTION CARD */}
-        <div className="bg-slate-950 border-2 border-sky-500/60 rounded-xl p-4 shadow-2xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 bg-sky-500/20 text-sky-400 text-[10px] font-mono px-2 py-0.5 rounded-bl font-bold border-b border-l border-sky-500/30">
+        <div className="bg-[#101826]/95 border-2 border-amber-400/50 rounded-2xl p-4 shadow-2xl relative overflow-hidden">
+          <div className="absolute top-0 right-0 bg-amber-400/15 text-amber-300 text-[10px] font-mono px-2.5 py-0.5 rounded-bl-lg font-bold border-b border-l border-amber-400/30">
             {selectedWeapon.milSystem === 'SOVIET' ? 'RUSSIAN SIGHT (60-00)' : 'US NATO SIGHT (6400)'}
           </div>
 
           <div className="flex items-center gap-2 mb-3">
             <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${
+              className={`text-[10px] font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider ${
                 solution.inRange
-                  ? 'bg-emerald-950 text-emerald-400 border border-emerald-700/60'
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'
                   : 'bg-red-950 text-red-400 border border-red-700/60'
               }`}
             >
               {solution.inRange ? t.readyToFire : t.outOfRange}
             </span>
-            <span className="text-[10px] text-sky-300 font-mono">
+            <span className="text-[10px] text-amber-300 font-mono">
               {t.ammo} <b>{solution.ammoType}</b>
             </span>
           </div>
@@ -455,34 +455,34 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
 
           <div className="grid grid-cols-2 gap-3 pt-1">
             {/* Azimuth Box: Both Degrees and Mils */}
-            <div className="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5">
+            <div className="bg-[#0B1018]/90 border border-amber-400/25 rounded-xl p-2.5">
               <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center justify-between">
                 <span className="inline-flex items-center">{t.azimuthDir}<InfoTip id="fcsAzimuth" isAr={lang === 'ar'} /></span>
-                <Compass className="w-3.5 h-3.5 text-sky-400" />
+                <Compass className="w-3.5 h-3.5 text-amber-400" />
               </div>
-              <div className="text-xl font-bold font-mono text-sky-400 mt-1">
+              <div className="text-xl font-bold font-mono tabular-nums text-amber-300 mt-1">
                 {selectedWeapon.milSystem === 'SOVIET'
                   ? `${String(Math.floor(solution.azimuthMils / 100)).padStart(2, '0')}-${String(
                       solution.azimuthMils % 100
                     ).padStart(2, '0')} mils`
                   : `${solution.azimuthMils} mils`}
               </div>
-              <div className="text-[11px] font-mono text-slate-300 mt-0.5 font-bold">
+              <div className="text-[11px] font-mono tabular-nums text-slate-300 mt-0.5 font-bold">
                 {solution.azimuthDeg.toFixed(1)}° {t.trueDeg}
               </div>
             </div>
 
             {/* Elevation Box: Both Degrees and Mils */}
-            <div className="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5">
+            <div className="bg-[#0B1018]/90 border border-emerald-500/25 rounded-xl p-2.5">
               <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center justify-between">
                 <span className="inline-flex items-center">{t.elevationTube}<InfoTip id="fcsElevation" isAr={lang === 'ar'} /></span>
                 <ArrowUpRight className="w-3.5 h-3.5 text-emerald-400" />
               </div>
               {/* PRIMARY GREEN DISPLAY: Degrees with mathematical degree symbol and 1 decimal place */}
-              <div className="text-xl font-bold font-mono text-emerald-400 mt-1">
+              <div className="text-xl font-bold font-mono tabular-nums text-emerald-400 mt-1">
                 {solution.elevationDeg !== null ? `${solution.elevationDeg.toFixed(1)}°` : '---'}
               </div>
-              <div className="text-[11px] font-mono text-slate-300 mt-0.5 font-bold flex items-center justify-between">
+              <div className="text-[11px] font-mono tabular-nums text-slate-300 mt-0.5 font-bold flex items-center justify-between">
                 <span>
                   {solution.elevationMils !== null
                     ? (selectedWeapon.milSystem === 'SOVIET'
@@ -492,13 +492,13 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
                         : `${solution.elevationMils} mils`)
                     : '---'}
                 </span>
-                <span className="text-[10px] text-sky-400">{isAr ? `حلقة ${solution.charge}` : `Ring ${solution.charge}`}</span>
+                <span className="text-[10px] text-amber-300">{isAr ? `حلقة ${solution.charge}` : `Ring ${solution.charge}`}</span>
               </div>
             </div>
           </div>
 
           {/* Secondary Ballistic Telemetry */}
-          <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-800/80 text-center font-mono">
+          <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-white/10 text-center font-mono tabular-nums">
             <div>
               <div className="text-[9px] text-slate-500 uppercase">{t.targetDist}</div>
               <div className="text-sm font-bold text-slate-200 mt-0.5">{solution.horizontalDistance} m</div>
@@ -514,7 +514,7 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
             </div>
             <div>
               <div className="text-[9px] text-slate-500 uppercase">{t.deltaAlt}</div>
-              <div className={`text-sm font-bold mt-0.5 ${solution.heightDifference >= 0 ? 'text-sky-300' : 'text-slate-400'}`}>
+              <div className={`text-sm font-bold mt-0.5 ${solution.heightDifference >= 0 ? 'text-emerald-300' : 'text-slate-400'}`}>
                 {solution.heightDifference >= 0 ? `+${solution.heightDifference}` : solution.heightDifference} m
               </div>
               <div className="text-[9px] text-slate-500">{t.tgtMinusGun}</div>
@@ -522,30 +522,30 @@ export const FireControlPanel: React.FC<FireControlPanelProps> = ({
           </div>
 
           {/* Tertiary Tactical Parameters: Peak Alt (Ys), Delta Hw, Impact Angle */}
-          <div className="grid grid-cols-3 gap-2 mt-2 pt-2 border-t border-slate-800/40 text-center font-mono text-[10px]">
-            <div className="bg-slate-900/50 p-1 rounded">
+          <div className="grid grid-cols-3 gap-2 mt-2 pt-2 border-t border-white/5 text-center font-mono tabular-nums text-[10px]">
+            <div className="bg-[#0B1018]/70 p-1.5 rounded-lg border border-white/5">
               <span className="text-[8px] text-slate-500 block uppercase">{t.peakAlt}</span>
-              <span className="font-bold text-sky-300">{solution.peakAlt ? `${solution.peakAlt}m` : '---'}</span>
+              <span className="font-bold text-amber-300">{solution.peakAlt ? `${solution.peakAlt}m` : '---'}</span>
             </div>
-            <div className="bg-slate-900/50 p-1 rounded">
+            <div className="bg-[#0B1018]/70 p-1.5 rounded-lg border border-white/5">
               <span className="text-[8px] text-slate-500 block uppercase">{t.deltaHw}</span>
               <span className="font-bold text-emerald-300">{solution.dElevPer100m ? `${solution.dElevPer100m} mil` : '---'}</span>
             </div>
-            <div className="bg-slate-900/50 p-1 rounded">
+            <div className="bg-[#0B1018]/70 p-1.5 rounded-lg border border-white/5">
               <span className="text-[8px] text-slate-500 block uppercase">{t.impactAngle}</span>
-              <span className="font-bold text-slate-300">{solution.angleImpact ? `${solution.angleImpact}°` : '---'}</span>
+              <span className="font-bold text-slate-200">{solution.angleImpact ? `${solution.angleImpact}°` : '---'}</span>
             </div>
           </div>
 
           {/* One-Click Copy Fire Mission */}
-          <div className="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between">
+          <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between gap-2">
             <span className="text-[10px] text-slate-400 font-mono">{t.radioCallout}</span>
             <button
               onClick={copyFireMission}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-mono font-extrabold transition-all cursor-pointer ${
                 copied
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-sky-600 hover:bg-sky-500 text-white shadow-md'
+                  ? 'bg-emerald-500 text-[#0B1018]'
+                  : 'bg-amber-400 hover:bg-amber-300 text-[#0B1018] shadow-md'
               }`}
             >
               {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}

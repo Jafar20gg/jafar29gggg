@@ -1,10 +1,12 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
-import { ChevronDown, X } from 'lucide-react';
+import { Compass, Home, Map as MapIcon, Newspaper, Settings, X } from 'lucide-react';
 import { GameThemeTokens, PlatformLocale, PlatformSearchResult } from '../types';
 import { getPlatformText, isRtlLocale } from '../i18n/platformI18n';
+import { getLuxuryPagesCopy } from '../i18n/navigationAndPagesI18n';
 import { CATEGORY_META_BY_ID } from '../data/games';
 import { getThemeCssVariables } from '../services/gameThemeService';
 import type { GlobalSearchEntry } from '../services/sessionResumeService';
+import type { AppRoute } from '../services/appRouter';
 import { queryOpenGta6SearchEntries } from '../services/openGta6MapService';
 import { LanguageSelector } from './LanguageSelector';
 import {
@@ -12,12 +14,12 @@ import {
   IconCrosshairCoords2039,
   IconFocusExit2039,
   IconFocusExpand2039,
-  IconHomePortal2039,
-  IconPortalGrid2039,
   IconShieldSentinel2039,
 } from './ExclusiveIcons';
 
 interface GlassTopBarProps {
+  activeRoute?: AppRoute;
+  onNavigateRoute?: (route: AppRoute) => void;
   gameName: string;
   mapName: string;
   accentColor?: string;
@@ -39,9 +41,10 @@ interface GlassTopBarProps {
 }
 
 export const GlassTopBar: React.FC<GlassTopBarProps> = ({
+  activeRoute = 'home',
+  onNavigateRoute,
   gameName,
-  mapName,
-  accentColor = '#38bdf8',
+  accentColor = '#fbbf24',
   themeTokens,
   lang,
   onSelectLang,
@@ -60,6 +63,7 @@ export const GlassTopBar: React.FC<GlassTopBarProps> = ({
 }) => {
   const isRtl = isRtlLocale(lang);
   const t = getPlatformText(lang);
+  const copy = getLuxuryPagesCopy(lang);
   const effectiveAccent = themeTokens?.accent || accentColor;
   const themeVars = useMemo(
     () => (themeTokens ? getThemeCssVariables(themeTokens) : undefined),
@@ -67,7 +71,6 @@ export const GlassTopBar: React.FC<GlassTopBarProps> = ({
   );
   const [queryText, setQueryText] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const usingGlobal = Boolean(globalSearchItems && globalSearchItems.length > 0 && onSelectGlobalResult);
@@ -95,7 +98,7 @@ export const GlassTopBar: React.FC<GlassTopBarProps> = ({
         merged.push(entry);
       }
     }
-    return merged.slice(0, 12);
+    return merged.slice(0, 10);
   }, [queryText, searchItems, globalSearchItems, usingGlobal, lang]);
 
   useEffect(() => {
@@ -116,240 +119,199 @@ export const GlassTopBar: React.FC<GlassTopBarProps> = ({
     }
     setQueryText('');
     setIsSearchFocused(false);
-    setMobileSearchOpen(false);
+  };
+
+  const navItems: Array<{
+    id: Exclude<AppRoute, 'settings'>;
+    label: string;
+    Icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'home', label: copy.navHome, Icon: Home },
+    { id: 'maps', label: copy.navMaps, Icon: MapIcon },
+    { id: 'secrets', label: copy.navSecrets, Icon: Compass },
+    { id: 'news', label: copy.navNews, Icon: Newspaper },
+  ];
+
+  const handleRouteClick = (id: AppRoute) => {
+    if (onNavigateRoute) {
+      onNavigateRoute(id);
+      return;
+    }
+    if (id === 'home') onOpenLanding?.();
+    if (id === 'maps') onOpenGameHub();
   };
 
   return (
     <header
       ref={containerRef}
       style={themeVars}
-      className="fixed top-2.5 inset-x-2.5 sm:top-3 sm:inset-x-4 z-[1060] pointer-events-none select-none"
+      className="sticky top-0 inset-x-0 z-[1060] bg-[#0B1018]/92 backdrop-blur-xl border-b border-white/10 select-none shrink-0"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      <div className="pointer-events-auto max-w-5xl mx-auto">
-        <div
-          data-double-frame={themeTokens?.isDoubleFrame ? 'true' : 'false'}
-          data-tactical-grid={themeTokens?.isTacticalGrid ? 'true' : 'false'}
-          style={
-            themeTokens
-              ? {
-                  borderRadius: themeTokens.radiusCard,
-                  borderColor: themeTokens.border,
-                }
-              : undefined
-          }
-          className="h-12 px-2 sm:px-3 rounded-2xl spatial-glass-2039 border border-white/12 flex items-center justify-between gap-2 sm:gap-3"
-        >
-          {/* 1. Home + Game Hub Triggers */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            {onOpenLanding && (
-              <button
-                type="button"
-                onClick={onOpenLanding}
-                aria-label={t.topHomeAria}
-                title={t.topHomeAria}
-                className="min-h-[38px] min-w-[38px] rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-slate-300 hover:text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-              >
-                <IconHomePortal2039 className="w-4 h-4" />
-              </button>
-            )}
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2 sm:gap-4">
+        {/* 1. Brand Emblem + Game Switcher */}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => handleRouteClick('home')}
+            className="flex items-center gap-2.5 cursor-pointer group shrink-0"
+          >
+            <span className="w-8 h-8 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300 flex items-center justify-center shadow-inner">
+              <Compass className="w-4 h-4" />
+            </span>
+            <span className="text-sm font-extrabold tracking-tight text-white group-hover:text-amber-300 transition-colors">
+              {copy.brandName}
+            </span>
+          </button>
+
+          {activeRoute === 'maps' && (
             <button
               type="button"
               onClick={onOpenGameHub}
-              aria-label={t.topGamesBtn}
-              className="min-h-[38px] min-w-[38px] px-2.5 sm:px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-white text-xs font-bold flex items-center gap-2 shrink-0 whitespace-nowrap transition-colors cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-bold text-slate-200 truncate max-w-[200px] cursor-pointer"
+              title={t.topSwitchHint}
             >
-              <IconPortalGrid2039 className="w-4 h-4 shrink-0" style={{ color: effectiveAccent }} />
-              <span className="hidden xs:inline sm:inline">
-                {t.topGamesBtn}
-              </span>
+              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: effectiveAccent }} />
+              <span className="truncate">{gameName}</span>
             </button>
-          </div>
-
-          {/* 2. Current Game & Active Map Title */}
-          <button
-            type="button"
-            onClick={onOpenGameHub}
-            className="min-w-0 flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 rounded-xl hover:bg-white/[0.06] transition-colors cursor-pointer"
-            title={t.topSwitchHint}
-          >
-            <span className="text-xs sm:text-sm font-bold text-white truncate">
-              {gameName}
-            </span>
-            <span className="text-slate-500 text-xs shrink-0" aria-hidden="true">
-              ·
-            </span>
-            <span
-              className="text-xs sm:text-sm font-bold truncate"
-              style={{ color: effectiveAccent }}
-            >
-              {mapName}
-            </span>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          </button>
-
-          {/* 3. Admin + Focus Mode + Language + Unified Quick Search */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            {onToggleFocusMode && (
-              <button
-                type="button"
-                onClick={onToggleFocusMode}
-                aria-label={
-                  focusMode
-                    ? lang === 'ar'
-                      ? 'إظهار القوائم'
-                      : 'Exit Focus Mode'
-                    : lang === 'ar'
-                      ? 'وضع التركيز الكامل للخريطة'
-                      : 'Fullscreen Map Focus'
-                }
-                title={
-                  focusMode
-                    ? lang === 'ar'
-                      ? 'إظهار القوائم'
-                      : 'Exit Focus Mode'
-                    : lang === 'ar'
-                      ? 'وضع التركيز الكامل للخريطة'
-                      : 'Fullscreen Map Focus'
-                }
-                className="min-h-[38px] min-w-[38px] px-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-slate-200 hover:text-white flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 cursor-pointer transition-colors"
-              >
-                {focusMode ? (
-                  <IconFocusExit2039 className="w-4 h-4 shrink-0" style={{ color: effectiveAccent }} />
-                ) : (
-                  <IconFocusExpand2039 className="w-4 h-4 shrink-0" style={{ color: effectiveAccent }} />
-                )}
-                <span className="hidden xl:inline">
-                  {lang === 'ar' ? 'تركيز' : 'Focus'}
-                </span>
-              </button>
-            )}
-
-            {isOwner && onOpenAdmin && (
-              <button
-                type="button"
-                onClick={onOpenAdmin}
-                aria-label={lang === 'ar' ? 'لوحة الإدارة' : 'Admin Panel'}
-                title={lang === 'ar' ? 'لوحة الإدارة' : 'Admin Panel'}
-                className="min-h-[38px] min-w-[38px] px-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-300 flex items-center justify-center gap-1.5 text-xs font-bold shrink-0 cursor-pointer transition-colors"
-              >
-                <IconShieldSentinel2039 className="w-4 h-4 shrink-0" />
-                <span className="hidden lg:inline">
-                  {lang === 'ar' ? 'الإدارة' : 'Admin'}
-                </span>
-              </button>
-            )}
-            {onSelectLang && (
-              <div className="hidden md:block">
-                <LanguageSelector locale={lang} onChange={onSelectLang} compact />
-              </div>
-            )}
-
-            {showSearchBar && (
-              <>
-                <div className="hidden sm:flex items-center relative w-44 md:w-56 lg:w-64 shrink-0">
-                  <IconCommandSearch2039 className="w-3.5 h-3.5 text-slate-400 absolute start-3 pointer-events-none" />
-                  <input
-                    type="search"
-                    value={queryText}
-                    onFocus={() => setIsSearchFocused(true)}
-                    onChange={(e) => {
-                      setQueryText(e.target.value);
-                      setIsSearchFocused(true);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') {
-                        setIsSearchFocused(false);
-                      }
-                    }}
-                    placeholder={
-                      usingGlobal
-                        ? lang === 'ar'
-                          ? 'ابحث في كل الألعاب والأسرار...'
-                          : 'Search all games & secrets...'
-                        : t.topSearchPlaceholder
-                    }
-                    aria-label={t.topSearchPlaceholder}
-                    className="w-full h-9 ps-8 pe-12 rounded-xl bg-slate-900/75 border border-white/10 focus:border-white/30 text-xs text-white placeholder:text-slate-400 focus:outline-none transition-colors"
-                  />
-                  {queryText ? (
-                    <button
-                      type="button"
-                      onClick={() => setQueryText('')}
-                      aria-label={t.dismissLabel}
-                      className="absolute end-2.5 text-slate-400 hover:text-white cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  ) : (
-                    onOpenCommandSearch && (
-                      <button
-                        type="button"
-                        onClick={onOpenCommandSearch}
-                        title="Ctrl + K"
-                        className="hidden md:inline-flex items-center absolute end-2 px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10 text-[10px] font-mono text-slate-400 hover:text-white cursor-pointer"
-                      >
-                        ⌘K
-                      </button>
-                    )
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileSearchOpen((v) => !v);
-                    setIsSearchFocused(true);
-                  }}
-                  aria-label={t.topSearchPlaceholder}
-                  className="sm:hidden min-h-[38px] min-w-[38px] rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-slate-200 flex items-center justify-center shrink-0 cursor-pointer"
-                >
-                  {mobileSearchOpen ? <X className="w-4 h-4" /> : <IconCommandSearch2039 className="w-4 h-4" />}
-                </button>
-              </>
-            )}
-          </div>
+          )}
         </div>
 
-        {/* Mobile Expanded Quick Search Input */}
-        {showSearchBar && mobileSearchOpen && (
-          <div className="sm:hidden mt-2 p-2 rounded-2xl spatial-glass-2039 border border-white/12">
-            <div className="relative flex items-center">
-              <IconCommandSearch2039 className="w-4 h-4 text-slate-400 absolute start-3 pointer-events-none" />
+        {/* 2. Desktop Single-Row 4-Section Navigation */}
+        <nav
+          aria-label={copy.brandName}
+          className="hidden md:flex items-center gap-1 bg-slate-900/70 border border-white/10 rounded-xl p-1"
+        >
+          {navItems.map(({ id, label, Icon }) => {
+            const isActive = activeRoute === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                data-testid={`desktop-nav-${id}`}
+                onClick={() => handleRouteClick(id)}
+                className={`min-h-[34px] px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'bg-amber-400 text-[#0B1018] shadow-sm'
+                    : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* 3. Quick Search (⌘K), Language, Visitor Settings, Owner Shield */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {showSearchBar && (
+            <div className="hidden lg:flex items-center relative w-52 xl:w-64 shrink-0">
+              <IconCommandSearch2039 className="w-3.5 h-3.5 text-slate-400 absolute start-3 pointer-events-none" />
               <input
                 type="search"
-                autoFocus
                 value={queryText}
                 onFocus={() => setIsSearchFocused(true)}
                 onChange={(e) => {
                   setQueryText(e.target.value);
                   setIsSearchFocused(true);
                 }}
-                placeholder={
-                  usingGlobal
-                    ? lang === 'ar'
-                      ? 'ابحث في كل الألعاب والخرائط...'
-                      : 'Search all games & maps...'
-                    : t.topSearchMobilePlaceholder
-                }
-                className="w-full min-h-[44px] ps-9 pe-8 rounded-xl bg-slate-900/90 border border-white/10 text-base text-white placeholder:text-slate-400 focus:outline-none"
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setIsSearchFocused(false);
+                  }
+                }}
+                placeholder={copy.navQuickSearch}
+                aria-label={copy.navQuickSearch}
+                className="w-full h-9 ps-8 pe-11 rounded-xl bg-slate-900/90 border border-white/10 focus:border-amber-400/50 text-xs text-white placeholder:text-slate-400 focus:outline-none transition-colors"
               />
-              {queryText && (
+              {queryText ? (
                 <button
                   type="button"
                   onClick={() => setQueryText('')}
+                  aria-label={t.dismissLabel}
                   className="absolute end-2.5 text-slate-400 hover:text-white cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
+              ) : (
+                onOpenCommandSearch && (
+                  <button
+                    type="button"
+                    onClick={onOpenCommandSearch}
+                    title="Ctrl + K"
+                    className="inline-flex items-center absolute end-2 px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10 text-[10px] font-mono text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    ⌘K
+                  </button>
+                )
               )}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Quick Search Results Dropdown */}
-        {isSearchFocused && (queryText.trim().length > 0 || mobileSearchOpen) && (
-          <div className="mt-2 rounded-2xl spatial-glass-2039 border border-white/12 overflow-hidden max-h-72 overflow-y-auto">
+          {showSearchBar && onOpenCommandSearch && (
+            <button
+              type="button"
+              onClick={onOpenCommandSearch}
+              aria-label={copy.navQuickSearch}
+              className="lg:hidden min-h-[38px] min-w-[38px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 flex items-center justify-center cursor-pointer"
+            >
+              <IconCommandSearch2039 className="w-4 h-4" />
+            </button>
+          )}
+
+          {onToggleFocusMode && activeRoute === 'maps' && (
+            <button
+              type="button"
+              onClick={onToggleFocusMode}
+              aria-label={focusMode ? 'Exit Focus Mode' : 'Fullscreen Focus'}
+              className="hidden sm:flex min-h-[38px] min-w-[38px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 items-center justify-center cursor-pointer"
+            >
+              {focusMode ? (
+                <IconFocusExit2039 className="w-4 h-4" style={{ color: effectiveAccent }} />
+              ) : (
+                <IconFocusExpand2039 className="w-4 h-4" style={{ color: effectiveAccent }} />
+              )}
+            </button>
+          )}
+
+          {onSelectLang && <LanguageSelector locale={lang} onChange={onSelectLang} compact />}
+
+          <button
+            type="button"
+            data-testid="topbar-settings-btn"
+            onClick={() => handleRouteClick('settings')}
+            aria-label={copy.navSettings}
+            title={copy.navSettings}
+            className={`min-h-[38px] min-w-[38px] rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${
+              activeRoute === 'settings'
+                ? 'bg-amber-400 text-[#0B1018] border-amber-300'
+                : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-slate-300 hover:text-white'
+            }`}
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+
+          {isOwner && onOpenAdmin && (
+            <button
+              type="button"
+              data-testid="topbar-owner-btn"
+              onClick={onOpenAdmin}
+              aria-label={copy.navOwner}
+              title={copy.navOwner}
+              className="min-h-[38px] min-w-[38px] px-2.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-300 flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer transition-colors"
+            >
+              <IconShieldSentinel2039 className="w-4 h-4 shrink-0" />
+              <span className="hidden xl:inline">{copy.navOwner}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Quick Search Dropdown */}
+      {isSearchFocused && queryText.trim().length > 0 && (
+        <div className="max-w-xl mx-auto px-3 pb-2">
+          <div className="rounded-2xl bg-[#0B1018]/98 border border-white/15 shadow-2xl overflow-hidden max-h-72 overflow-y-auto">
             {filteredResults.length === 0 ? (
               <div className="px-4 py-3 text-xs text-slate-400 text-center">
                 {t.topSearchNoResults}
@@ -377,12 +339,10 @@ export const GlassTopBar: React.FC<GlassTopBarProps> = ({
                         <div className="text-xs sm:text-sm font-semibold text-white truncate">
                           {item.title}
                         </div>
-                        <div className="text-[11px] text-slate-400 truncate">
-                          {item.subtitle}
-                        </div>
+                        <div className="text-[11px] text-slate-400 truncate">{item.subtitle}</div>
                       </div>
                     </div>
-                    <span className="text-[11px] font-mono tabular-nums text-slate-400 shrink-0">
+                    <span className="text-[11px] font-mono tabular-nums text-amber-300 shrink-0" dir="ltr">
                       {Math.round(item.x)}, {Math.round(item.z)}
                     </span>
                   </button>
@@ -390,8 +350,8 @@ export const GlassTopBar: React.FC<GlassTopBarProps> = ({
               })
             )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </header>
   );
 };

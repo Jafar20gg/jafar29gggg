@@ -3,10 +3,14 @@
 
 @layer base {
   :root {
-    --font-tactical: 'Chakra Petch', sans-serif;
+    --font-tactical: 'Cairo', 'Chakra Petch', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
+    --atlas-bg: #0B1018;
+    --atlas-surface: #111827;
+    --atlas-gold: #fbbf24;
+    --atlas-emerald: #10b981;
   }
-  
+
   html,
   body,
   #root {
@@ -14,10 +18,12 @@
     padding: 0;
     width: 100%;
     height: 100%;
-    background-color: #070b11;
+    background-color: #0B1018;
     color: #e2e8f0;
     font-family: var(--font-tactical), system-ui, -apple-system, sans-serif;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: hidden;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 

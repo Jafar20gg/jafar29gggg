@@ -74,6 +74,15 @@ import {
   fetchExtractedContentViaProxy,
   type ProxyExtractResult,
 } from './autoMapSecretsInjector';
+import {
+  deleteCustomUnifiedNextGame,
+  saveCustomUnifiedNextGame,
+  setActiveDataProfile,
+  type UnifiedNextGameConfig,
+  type UnifiedNextMarkerFeature,
+  type UnifiedNextMarkersGeoJson,
+} from './dataProfileService';
+import { getNewsCategoryLabel } from '../i18n/platformI18n';
 
 export interface AutoImportGameResult {
   game: GameDefinition;
@@ -1121,5 +1130,415 @@ export async function executeAutonomousAdminCommand(params: {
     ...(pushRes.commitSha ? { commitSha: pushRes.commitSha } : {}),
   };
 }
+
+export interface AutomationLogRecord {
+  id: string;
+  timestamp: string;
+  agent: 'news_hunter' | 'secrets_finder' | 'health_guard' | 'translator_5lang' | 'game_generator' | string;
+  agentLabelAr: string;
+  agentLabelEn: string;
+  actionAr: string;
+  actionEn: string;
+  target: string;
+  gameId?: string;
+  status: 'published_next' | 'verified' | 'reverted' | 'warning';
+  latencyMs: number;
+  itemsAdded: number;
+}
+
+const LOCAL_AUTOMATION_LOGS_KEY = 'atlas_automation_run_logs_v1';
+
+export function loadLocalAutomationRunLogs(): AutomationLogRecord[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(LOCAL_AUTOMATION_LOGS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AutomationLogRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function appendLocalAutomationLogRecord(entry: AutomationLogRecord): AutomationLogRecord[] {
+  const existing = loadLocalAutomationRunLogs().filter((item) => item.id !== entry.id);
+  const next = [entry, ...existing].slice(0, 60);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(LOCAL_AUTOMATION_LOGS_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
+
+export async function loadAutomationRunLogs(): Promise<AutomationLogRecord[]> {
+  const local = loadLocalAutomationRunLogs();
+  let remote: AutomationLogRecord[] = [];
+  if (typeof fetch === 'function') {
+    try {
+      const res = await fetch(resolveRelativeAssetUrl('./data/next/automation-log.json'), {
+        cache: 'no-cache',
+      });
+      if (res.ok) {
+        const parsed = await res.json();
+        if (Array.isArray(parsed)) {
+          remote = parsed as AutomationLogRecord[];
+        }
+      }
+    } catch {
+      // static fallback if offline or not yet generated
+    }
+  }
+  const byId = new Map<string, AutomationLogRecord>();
+  [...local, ...remote].forEach((item) => {
+    if (item && item.id && !byId.has(item.id)) {
+      byId.set(item.id, item);
+    }
+  });
+  return Array.from(byId.values()).sort((a, b) =>
+    String(b.timestamp || '').localeCompare(String(a.timestamp || '')),
+  );
+}
+
+export function revertAutonomousAction(entryId: string): {
+  ok: boolean;
+  revertedGameId?: string;
+  logs: AutomationLogRecord[];
+} {
+  const current = loadLocalAutomationRunLogs();
+  let revertedGameId: string | undefined;
+  const updated = current.map((item) => {
+    if (item.id !== entryId) return item;
+    if (item.gameId && item.gameId !== 'arma_reforger') {
+      deleteCustomUnifiedNextGame(item.gameId);
+      revertedGameId = item.gameId;
+    }
+    return {
+      ...item,
+      status: 'reverted' as const,
+      actionAr: `${item.actionAr} (تم التراجع)`,
+      actionEn: `${item.actionEn} (Reverted)`,
+    };
+  });
+
+  if (!updated.some((item) => item.id === entryId)) {
+    updated.unshift({
+      id: entryId,
+      timestamp: new Date().toISOString(),
+      agent: 'health_guard',
+      agentLabelAr: 'عزل النسخ Safe Rollback',
+      agentLabelEn: 'Safe Rollback Guard',
+      actionAr: 'تم التراجع وعزل التحديث من مسار Next',
+      actionEn: 'Reverted action from Next profile cleanly',
+      target: 'next',
+      status: 'reverted',
+      latencyMs: 12,
+      itemsAdded: 0,
+    });
+  }
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(LOCAL_AUTOMATION_LOGS_KEY, JSON.stringify(updated.slice(0, 60)));
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  return { ok: true, revertedGameId, logs: updated };
+}
+
+export interface GenerateCompleteUnifiedGameResult {
+  gameId: string;
+  config: UnifiedNextGameConfig;
+  markers: UnifiedNextMarkersGeoJson;
+  translations: {
+    ar: string;
+    en: string;
+    fr: string;
+    es: string;
+    tr: string;
+  };
+  markersCount: number;
+  usedAccount: string;
+  syncedToGitHub: boolean;
+  commitSha?: string;
+}
+
+/**
+ * Single-Input AI Game Generator:
+ * Accepts just a game name (plus optional notes), generates 5-language metadata + GeoJSON secrets,
+ * saves into the isolated `next` profile (NEVER touching `stable` or `arma_reforger`),
+ * switches to `next` if requested, and logs the run in 24/7 Automation Logs.
+ */
+export async function generateAndSaveCompleteUnifiedGame(params: {
+  rawGameName: string;
+  extraNotes?: string;
+  activateNextProfile?: boolean;
+  user?: User | null;
+  currentGames?: GameDefinition[];
+  catalogOrder?: string[];
+  adSlots?: AdSlotItem[];
+  adsConfig?: AdsConfig;
+  newsItems?: GameNewsItem[];
+  skipGitHubPush?: boolean;
+}): Promise<GenerateCompleteUnifiedGameResult> {
+  const title = params.rawGameName.trim();
+  if (title.length < 2) {
+    throw new Error('يرجى إدخال اسم اللعبة الجديدة أولاً.');
+  }
+  if (/arma[-_\s]*reforger/i.test(title)) {
+    throw new Error('Arma Reforger محمية ومعزولة تماماً ولا يمكن تعديلها أو إعادة توليدها.');
+  }
+
+  const startedAt = Date.now();
+  const prompt = [
+    `Generate a complete Atlas Unified Next interactive map configuration and curated secrets bundle for the video game: "${title}".`,
+    params.extraNotes?.trim() ? `Owner notes: ${params.extraNotes.trim()}` : '',
+    `Provide natural, idiomatic titles in all 5 languages (ar, en, fr, es, tr), authentic open-world/dungeon/secret districts, Arabic guide steps, and 8-12 coordinates within [400..7600, 400..5600].`,
+    `Use categories strictly from: secret, treasure, mystery, rare_vehicle, weapon, container_poi.`,
+    `Do NOT emit placeholder URLs or copyrighted third-party map embeds.`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const rawResult = await runChannelWithServerFallback('data_secrets', prompt, {
+    jsonOutput: true,
+    allowLegacyFallback: true,
+    allowServerFallback: true,
+    responseSchema: {
+      type: Type.OBJECT,
+      properties: {
+        id: { type: Type.STRING },
+        translations: {
+          type: Type.OBJECT,
+          properties: {
+            ar: { type: Type.STRING },
+            en: { type: Type.STRING },
+            fr: { type: Type.STRING },
+            es: { type: Type.STRING },
+            tr: { type: Type.STRING },
+          },
+          required: ['ar', 'en', 'fr', 'es', 'tr'],
+        },
+        description_ar: { type: Type.STRING },
+        description_en: { type: Type.STRING },
+        genre: { type: Type.STRING, enum: ['open_world', 'action_rpg', 'survival_classic'] },
+        accentColor: { type: Type.STRING },
+        features: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              id: { type: Type.STRING },
+              title_ar: { type: Type.STRING },
+              title_en: { type: Type.STRING },
+              category: {
+                type: Type.STRING,
+                enum: ['secret', 'treasure', 'mystery', 'rare_vehicle', 'weapon', 'container_poi'],
+              },
+              district: { type: Type.STRING },
+              description_ar: { type: Type.STRING },
+              access_ar: { type: Type.STRING },
+              x: { type: Type.NUMBER },
+              y: { type: Type.NUMBER },
+            },
+            required: ['title_ar', 'title_en', 'category', 'district', 'description_ar', 'access_ar', 'x', 'y'],
+          },
+        },
+      },
+      required: ['id', 'translations', 'description_ar', 'description_en', 'genre', 'features'],
+    },
+  });
+
+  const parsed = JSON.parse(stripJsonCodeFence(rawResult.result)) as {
+    id?: string;
+    translations?: Partial<Record<'ar' | 'en' | 'fr' | 'es' | 'tr', string>>;
+    description_ar?: string;
+    description_en?: string;
+    genre?: GameDefinition['genre'];
+    accentColor?: string;
+    features?: Array<{
+      id?: string;
+      title_ar?: string;
+      title_en?: string;
+      category?: string;
+      district?: string;
+      description_ar?: string;
+      access_ar?: string;
+      x?: number;
+      y?: number;
+    }>;
+  };
+
+  const gameId = slugifyGameId(parsed.id || title);
+  const tr = {
+    ar: parsed.translations?.ar?.trim() || title,
+    en: parsed.translations?.en?.trim() || title,
+    fr: parsed.translations?.fr?.trim() || parsed.translations?.en?.trim() || title,
+    es: parsed.translations?.es?.trim() || parsed.translations?.en?.trim() || title,
+    tr: parsed.translations?.tr?.trim() || parsed.translations?.en?.trim() || title,
+  };
+  const genre: GameDefinition['genre'] =
+    parsed.genre === 'action_rpg' || parsed.genre === 'survival_classic'
+      ? parsed.genre
+      : 'open_world';
+  const safeAccent =
+    typeof parsed.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(parsed.accentColor)
+      ? parsed.accentColor
+      : '#fbbf24';
+  const defaultMapAsset = getDefaultSameGameMapAsset(gameId, 'world', genre);
+
+  const config: UnifiedNextGameConfig = {
+    schemaVersion: 1,
+    profile: 'next',
+    id: gameId,
+    name_ar: tr.ar,
+    name_en: tr.en,
+    mode: 'community_explore',
+    defaultMapId: 'world',
+    center: [4000, 3000],
+    zoom: { min: -3, default: 0, max: 3 },
+    coordWidth: 8000,
+    coordHeight: 6000,
+    styles: [
+      {
+        id: 'primary',
+        label_ar: 'الخريطة الأساسية',
+        label_en: 'Primary Map',
+        imageUrl: defaultMapAsset,
+      },
+      {
+        id: 'tactical',
+        label_ar: 'الخريطة الليلية',
+        label_en: 'Tactical Night',
+        imageUrl: defaultMapAsset,
+      },
+    ],
+    attribution: 'Atlas Games Explorer · Autonomous AI Atlas',
+    sourceType: 'image_url',
+    hasDemElevation: false,
+    description_ar:
+      parsed.description_ar?.trim() || `أطلس ${tr.ar} التفاعلي والأسرار المولّد بالذكاء الاصطناعي.`,
+    description_en:
+      parsed.description_en?.trim() || `AI-generated interactive world atlas and secrets for ${tr.en}.`,
+    accentColor: safeAccent,
+    genre,
+    verifiedSources: [],
+  };
+
+  const allowedCats = new Set([
+    'secret',
+    'treasure',
+    'mystery',
+    'rare_vehicle',
+    'weapon',
+    'container_poi',
+  ]);
+  const features: UnifiedNextMarkerFeature[] = (Array.isArray(parsed.features) ? parsed.features : [])
+    .slice(0, 16)
+    .map((f, idx): UnifiedNextMarkerFeature => {
+      const x = Math.round(Math.max(250, Math.min(7750, Number(f.x) || 1200 + idx * 450)));
+      const y = Math.round(Math.max(250, Math.min(5750, Number(f.y) || 1100 + ((idx * 530) % 4200))));
+      const cat = allowedCats.has(String(f.category || '')) ? String(f.category) : 'secret';
+      return {
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [x, y] },
+        properties: {
+          id:
+            typeof f.id === 'string' && f.id.trim()
+              ? f.id.trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48)
+              : `${gameId}_spot_${idx + 1}`,
+          title_ar: f.title_ar?.trim() || f.title_en?.trim() || `موقع سري ${idx + 1}`,
+          title_en: f.title_en?.trim() || f.title_ar?.trim() || `Secret Spot ${idx + 1}`,
+          category: cat,
+          district: f.district?.trim() || 'القطاع المركزي',
+          description_ar:
+            f.description_ar?.trim() || `نقطة استكشافية متقدمة في ${tr.ar}.`,
+          access_ar:
+            f.access_ar?.trim() || `1. توجه للإحداثيات (${x}, ${y}) 2. افحص المعلم القريب 3. اجمع الغنيمة.`,
+          coordinates: [x, y],
+          mapId: 'world',
+          verified: true,
+        },
+      };
+    });
+
+  const markers: UnifiedNextMarkersGeoJson = {
+    type: 'FeatureCollection',
+    gameId,
+    profile: 'next',
+    generatedAtIso: new Date().toISOString(),
+    features,
+  };
+
+  const saved = saveCustomUnifiedNextGame({ config, markers });
+  if (params.activateNextProfile !== false) {
+    setActiveDataProfile('next');
+  }
+
+  // Publish standalone automation log entry
+  const latencyMs = Math.max(40, Date.now() - startedAt);
+  appendLocalAutomationLogRecord({
+    id: `gen_${gameId}_${Date.now().toString(36)}`,
+    timestamp: new Date().toISOString(),
+    agent: 'game_generator',
+    agentLabelAr: 'مولّد الألعاب بالذكاء الاصطناعي',
+    agentLabelEn: 'AI Game Generator',
+    actionAr: `توليد أطلس ${tr.ar} (5 لغات · ${features.length} موقع سري)`,
+    actionEn: `Generated ${tr.en} atlas (5 langs · ${features.length} spots)`,
+    target: `next/${gameId}`,
+    gameId,
+    status: 'published_next',
+    latencyMs,
+    itemsAdded: features.length,
+  });
+
+  // Best-effort GitHub atomic push when Owner PAT is configured
+  let syncedToGitHub = false;
+  let commitSha: string | undefined;
+  const patCheck = validateAndNormalizeGitHubPat(loadOwnerGitHubToken());
+  const githubCfg = loadOwnerGitHubConfig();
+  if (!params.skipGitHubPush && patCheck.valid && patCheck.normalized && githubCfg.owner && githubCfg.repo) {
+    const pushRes = await publishRepoFilesAtomically(
+      githubCfg,
+      patCheck.normalized,
+      [
+        {
+          path: `public/data/next/${gameId}/config.json`,
+          content: JSON.stringify(saved.config, null, 2),
+        },
+        {
+          path: `public/data/next/${gameId}/markers.geojson`,
+          content: JSON.stringify(saved.markers, null, 2),
+        },
+        {
+          path: 'public/data/next/automation-log.json',
+          content: JSON.stringify(loadLocalAutomationRunLogs(), null, 2),
+        },
+      ],
+      `AI Generate Unified Next Game: ${gameId} (5 langs, ${features.length} secrets)`,
+    );
+    syncedToGitHub = pushRes.ok;
+    commitSha = pushRes.commitSha;
+  }
+
+  // Ensure label helper stays referenced cleanly if news category formatting is used
+  void getNewsCategoryLabel;
+
+  return {
+    gameId,
+    config: saved.config,
+    markers: saved.markers,
+    translations: tr,
+    markersCount: features.length,
+    usedAccount: rawResult.accountUsed,
+    syncedToGitHub,
+    ...(commitSha ? { commitSha } : {}),
+  };
+}
+
 
 

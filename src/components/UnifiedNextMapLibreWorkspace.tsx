@@ -13,10 +13,13 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   Award,
   Bookmark,
   Check,
   CheckCircle2,
+  Compass,
   Copy,
   Crosshair,
   Eye,
@@ -35,6 +38,7 @@ import {
   Ruler,
   Search,
   ShieldAlert,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Trash2,
@@ -147,6 +151,19 @@ import {
 } from '../types';
 import { ExploreFocusRequest } from './CommunityExploreMap';
 import { ThreeDotMenu } from './ThreeDotMenu';
+import { MapFiltersBottomSheet } from './MapFiltersBottomSheet';
+import { loadVisitorDefaultMapStyle } from './VisitorSettingsView';
+import { getLuxuryPagesCopy } from '../i18n/navigationAndPagesI18n';
+
+function splitPinSteps(text: string | undefined, fallbackText: string): string[] {
+  const source = (text || '').trim() || fallbackText.trim();
+  if (!source) return [];
+  const parts = source
+    .split(/(?:\r?\n|[.;•]|(?:\s+-\s+)|(?:\b\d+\)\s*))/)
+    .map((s) => s.replace(/^\d+[.)\-:\s]+/, '').trim())
+    .filter((s) => s.length >= 6);
+  return parts.slice(0, 3);
+}
 
 function pickMarkerLoc(
   loc: Partial<Record<PlatformLocale | 'ru', string>> | undefined,
@@ -174,6 +191,9 @@ interface UnifiedNextMapLibreWorkspaceProps {
   hasPortalTabs?: boolean;
   focusMode?: boolean;
   onToggleFocusMode?: () => void;
+  onBack?: () => void;
+  onOpenGameHub?: () => void;
+  onOpenCommandSearch?: () => void;
   onViewportChange?: (viewport: {
     centerX: number;
     centerZ: number;
@@ -199,11 +219,15 @@ export const UnifiedNextMapLibreWorkspace: React.FC<UnifiedNextMapLibreWorkspace
   onQuickRestoreDefault,
   onSelectPlatformLang,
   hasPortalTabs = false,
+  onBack,
+  onOpenGameHub,
+  onOpenCommandSearch,
   onViewportChange,
   onFallbackToStable,
 }) => {
   const isAr = isRtlLocale(lang);
   const t = getPlatformText(lang);
+  const copy = getLuxuryPagesCopy(lang);
   const ui = exploreUi || DEFAULT_EXPLORE_QUICK_UI;
 
   const effectiveTheme = useMemo(
@@ -269,11 +293,16 @@ export const UnifiedNextMapLibreWorkspace: React.FC<UnifiedNextMapLibreWorkspace
   const isWebglFallback = !webgl2Supported || webglRuntimeFailed;
 
   // 3 Unified Map Styles + Safe 3D
-  const [atlasTheme, setAtlasTheme] = useState<UnifiedMapStyleMode>(() =>
-    loadUnifiedMapStyleMode(),
-  );
+  const [atlasTheme, setAtlasTheme] = useState<UnifiedMapStyleMode>(() => {
+    const saved = loadUnifiedMapStyleMode();
+    if (typeof window !== 'undefined' && !window.localStorage.getItem('atlas_unified_map_style_v1')) {
+      return loadVisitorDefaultMapStyle();
+    }
+    return saved;
+  });
   const [is3DMode, setIs3DMode] = useState<boolean>(false);
   const [layerPickerOpen, setLayerPickerOpen] = useState<boolean>(false);
+  const [filtersSheetOpen, setFiltersSheetOpen] = useState<boolean>(false);
   const [searchDropdownOpen, setSearchDropdownOpen] = useState<boolean>(false);
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [mapFilterQuery, setMapFilterQuery] = useState<string>('');
@@ -1465,18 +1494,75 @@ export const UnifiedNextMapLibreWorkspace: React.FC<UnifiedNextMapLibreWorkspace
         }}
       />
 
-      {/* Compact Single-Row Horizontal Scrollable Control Bar (~44px) */}
+      {/* Single Slim 100dvh Map Header Bar (Back + Game Title + Filters + Search) */}
+      <div className="h-12 px-3 bg-[#0B1018]/94 backdrop-blur-xl border-b border-white/10 flex items-center justify-between gap-2 shrink-0 z-30">
+        <div className="flex items-center gap-2 min-w-0">
+          {onBack && (
+            <button
+              type="button"
+              data-testid="map-back-btn"
+              onClick={onBack}
+              aria-label={copy.mapBackBtn}
+              className="min-h-[38px] min-w-[38px] px-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-100 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+            >
+              {isAr ? <ArrowRight className="w-4 h-4 shrink-0" /> : <ArrowLeft className="w-4 h-4 shrink-0" />}
+              <span className="hidden sm:inline">{copy.mapBackBtn}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpenGameHub}
+            className="min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 cursor-pointer truncate"
+          >
+            <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+            <span className="text-xs sm:text-sm font-extrabold text-white truncate">
+              {gameDisplayName}
+            </span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            data-testid="unified-search-toggle"
+            onClick={() => (onOpenCommandSearch ? onOpenCommandSearch() : setSearchDropdownOpen((v) => !v))}
+            aria-expanded={searchDropdownOpen}
+            aria-label={isAr ? 'بحث وتصفية المواقع' : 'Search & filter spots'}
+            className={`min-h-[38px] px-2.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              searchDropdownOpen || mapFilterQuery.trim()
+                ? 'bg-amber-400 text-[#0B1018] border-amber-300'
+                : 'bg-white/[0.05] hover:bg-white/[0.1] text-slate-100 border-white/10'
+            }`}
+          >
+            <Search className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">{isAr ? 'بحث' : 'Search'}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="map-filters-open-btn"
+            onClick={() => setFiltersSheetOpen(true)}
+            className={`min-h-[38px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              activeCategory !== 'all' || hideFound
+                ? 'bg-amber-400 text-[#0B1018] border-amber-300'
+                : 'bg-white/[0.06] hover:bg-white/[0.12] text-white border-white/15'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+            <span>{copy.mapFiltersBtn}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Desktop Quick Filter Strip (hidden on mobile to preserve clean 100dvh canvas) */}
       {ui.showFilterBar && (
         <div
-          className={`${
-            hasPortalTabs || !ui.showTopBar ? 'pt-0' : 'pt-[58px]'
-          } bg-slate-950/95 border-b border-white/10 shrink-0 z-20`}
+          className="hidden md:block bg-[#0B1018]/92 border-b border-white/10 shrink-0 z-20"
         >
           <div className="h-[44px] px-2.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar">
             {/* Search Dropdown Trigger */}
             <button
               type="button"
-              data-testid="unified-search-toggle"
               onClick={() => setSearchDropdownOpen((v) => !v)}
               aria-expanded={searchDropdownOpen}
               aria-label={isAr ? 'بحث وتصفية المواقع' : 'Search & filter spots'}
@@ -2000,19 +2086,48 @@ export const UnifiedNextMapLibreWorkspace: React.FC<UnifiedNextMapLibreWorkspace
             </div>
           )}
 
+          {/* Desktop Bottom-Corner 3-Style Pill Switcher (Reference 3) */}
+          {!isWebglFallback && mapLoaded && !selectedMarker && (
+            <div className="hidden md:flex items-center gap-1 absolute bottom-3 end-3 z-20 p-1 rounded-2xl bg-[#0B1018]/92 backdrop-blur-xl border border-white/15 shadow-2xl">
+              {UNIFIED_3_STYLE_OPTIONS.map((opt) => {
+                const active = atlasTheme === opt.id;
+                const label =
+                  opt.id === 'normal'
+                    ? copy.mapStyleNormal
+                    : opt.id === 'satellite'
+                      ? copy.mapStyleSatellite
+                      : copy.mapStyleNight;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleSelectAtlasTheme(opt.id)}
+                    className={`min-h-[34px] px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-amber-400 text-[#0B1018]'
+                        : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Source Attribution Badge */}
           <div
             data-testid="unified-next-attribution"
-            className="pointer-events-auto absolute bottom-3 start-3 z-20 rounded-lg bg-slate-950/88 border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-slate-200 backdrop-blur-sm shadow"
+            className="pointer-events-auto absolute bottom-3 start-3 z-20 rounded-lg bg-[#0B1018]/90 border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-slate-200 backdrop-blur-sm shadow"
           >
             {nextConfig?.attribution || 'Atlas Games Explorer · Unified MapLibre Engine'}
           </div>
 
-          {/* Native Arabic Marker Details Card */}
+          {/* Luxury Glass Marker Details Card (Numbered 1,2,3 Steps + Fallback Cover) */}
           {selectedMarker && (
             <div
               data-testid="unified-pin-details-card"
-              className="absolute bottom-3 end-3 z-30 w-[calc(100%-24px)] sm:w-[370px] max-h-[75%] overflow-y-auto rounded-2xl bg-slate-950/96 backdrop-blur-xl border border-amber-400/40 p-4 shadow-2xl space-y-3"
+              className="absolute bottom-3 end-3 z-30 w-[calc(100%-24px)] sm:w-[376px] max-h-[75%] overflow-y-auto rounded-2xl bg-[#0B1018]/96 backdrop-blur-xl border border-amber-400/40 p-4 shadow-2xl space-y-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 space-y-1">
@@ -2021,7 +2136,7 @@ export const UnifiedNextMapLibreWorkspace: React.FC<UnifiedNextMapLibreWorkspace
                     <span className="opacity-50">·</span>
                     <span className="text-slate-300 truncate">{selectedMarker.authorName}</span>
                   </div>
-                  <h3 className="text-sm sm:text-base font-bold text-white leading-snug">
+                  <h3 className="text-sm sm:text-base font-extrabold text-white leading-snug">
                     {selectedTitle}
                   </h3>
                 </div>
@@ -2064,14 +2179,36 @@ export const UnifiedNextMapLibreWorkspace: React.FC<UnifiedNextMapLibreWorkspace
                 </div>
               </div>
 
+              {selectedMarker.imageUrl ? (
+                <div className="overflow-hidden rounded-xl border border-white/10 bg-[#101826]">
+                  <img
+                    src={selectedMarker.imageUrl}
+                    alt={selectedTitle}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-36 object-cover"
+                  />
+                </div>
+              ) : (
+                <div className="h-24 rounded-xl border border-white/10 bg-gradient-to-br from-amber-500/15 via-[#101826] to-emerald-500/10 flex items-center justify-between px-4">
+                  <div className="space-y-0.5">
+                    <span className="text-[10px] font-mono text-amber-300 uppercase">{gameDisplayName}</span>
+                    <div className="text-xs font-bold text-slate-200 truncate max-w-[220px]">
+                      {mapTitle}
+                    </div>
+                  </div>
+                  <Compass className="w-7 h-7 text-amber-300/70" />
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-xl bg-slate-900/90 border border-white/10 px-2.5 py-2">
+                <div className="rounded-xl bg-[#101826] border border-white/10 px-2.5 py-2">
                   <div className="text-[10px] text-slate-400">
                     {isAr ? 'المنطقة / الخريطة' : 'Region / Map'}
                   </div>
                   <div className="font-semibold text-slate-100 truncate">{mapTitle}</div>
                 </div>
-                <div className="rounded-xl bg-slate-900/90 border border-white/10 px-2.5 py-2">
+                <div className="rounded-xl bg-[#101826] border border-white/10 px-2.5 py-2">
                   <div className="text-[10px] text-slate-400">
                     {isAr ? 'الإحداثيات' : 'Coordinates'}
                   </div>
@@ -2085,11 +2222,26 @@ export const UnifiedNextMapLibreWorkspace: React.FC<UnifiedNextMapLibreWorkspace
                 <p className="text-xs text-slate-200 leading-relaxed">{selectedDescription}</p>
               )}
 
-              {selectedMarker.accessGuide && (
-                <div className="rounded-xl bg-slate-900/75 border border-white/10 p-2.5 text-xs text-emerald-200 leading-relaxed">
-                  {selectedMarker.accessGuide}
-                </div>
-              )}
+              {/* Numbered Access Steps (1, 2, 3) */}
+              {(() => {
+                const steps = splitPinSteps(selectedMarker.accessGuide, selectedDescription);
+                if (steps.length === 0) return null;
+                return (
+                  <div className="rounded-xl bg-[#101826]/90 border border-white/10 p-2.5 space-y-1.5">
+                    <div className="text-[11px] font-bold text-emerald-300">{copy.mapStepsTitle}</div>
+                    <ol className="space-y-1.5">
+                      {steps.map((step, i) => (
+                        <li key={i} className="flex items-start gap-2 text-xs text-slate-200 leading-relaxed">
+                          <span className="w-5 h-5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 text-[10px] font-mono font-bold flex items-center justify-center shrink-0 mt-0.5">
+                            {i + 1}
+                          </span>
+                          <span className="flex-1">{step}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                );
+              })()}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
@@ -2577,6 +2729,41 @@ export const UnifiedNextMapLibreWorkspace: React.FC<UnifiedNextMapLibreWorkspace
           </aside>
         )}
       </div>
+
+      {/* Mobile & Desktop Map Filters Bottom Sheet */}
+      <MapFiltersBottomSheet
+        isOpen={filtersSheetOpen}
+        onClose={() => setFiltersSheetOpen(false)}
+        lang={lang}
+        activeStyle={atlasTheme}
+        styleOptions={UNIFIED_3_STYLE_OPTIONS.map((o) => ({
+          id: o.id,
+          labelAr: o.ar,
+          labelEn: o.en,
+        }))}
+        onSelectStyle={(styleId) => handleSelectAtlasTheme(styleId as UnifiedMapStyleMode)}
+        districts={[]}
+        activeDistrict={null}
+        onSelectDistrict={() => {}}
+        groups={[
+          { id: 'all', labelAr: 'الكل', labelEn: 'All', count: allMarkers.length },
+          ...COMMUNITY_CATEGORIES.map((c) => ({
+            id: c.id,
+            labelAr: c.labelAr,
+            labelEn: c.labelEn,
+          })),
+        ]}
+        activeGroup={activeCategory}
+        onSelectGroup={(gid) => setActiveCategory(gid)}
+        hideFound={hideFound}
+        onToggleHideFound={handleToggleHideFound}
+        onResetAll={() => {
+          setActiveCategory('all');
+          setMapFilterQuery('');
+          if (hideFound) handleToggleHideFound();
+        }}
+        resultCount={visiblePinCount}
+      />
     </div>
   );
 };

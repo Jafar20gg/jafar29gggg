@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Trash2, X } from 'lucide-react';
 import { GameDefinition, PlatformLocale, TerrainId } from '../types';
 import { isRtlLocale, pickLocalizedText } from '../i18n/platformI18n';
 import { TERRAINS } from '../data/maps';
@@ -13,6 +13,7 @@ import {
   toggleBookmarkSpot,
 } from '../services/sessionResumeService';
 import { queryOpenGta6SearchEntries } from '../services/openGta6MapService';
+import { resolveRelativeAssetUrl } from '../services/staticDataService';
 import {
   IconBookmarkBeacon2039,
   IconCommandSearch2039,
@@ -48,6 +49,17 @@ interface SpatialQuickDockProps {
   dockEnabled?: boolean;
 }
 
+const SEARCH_THUMB_BY_CATEGORY: Record<string, string> = {
+  secret: './assets/items/item_secret_bunker.jpg',
+  treasure: './assets/items/item_treasure_vault.jpg',
+  mystery: './assets/items/item_mystery_anomaly.jpg',
+  rare_vehicle: './assets/items/item_rare_vehicle.jpg',
+  weapon: './assets/items/item_rare_vehicle.jpg',
+  container_poi: './assets/items/item_treasure_vault.jpg',
+  game_hub: './assets/previews/hero_maps.jpg',
+  terrain: './assets/previews/hero_maps.jpg',
+};
+
 export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
   lang,
   games,
@@ -66,6 +78,7 @@ export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
   dockEnabled = false,
 }) => {
   const isAr = isRtlLocale(lang);
+  const JumpIcon = isAr ? ArrowLeft : ArrowRight;
   const [drawerOpen, setDrawerOpen] = useState<'none' | 'switcher' | 'bookmarks'>('none');
   const [recentSpots, setRecentSpots] = useState<RecentSpotEntry[]>(() => loadRecentSpots());
   const [bookmarkedSpots, setBookmarkedSpots] = useState<RecentSpotEntry[]>(() =>
@@ -73,6 +86,7 @@ export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
   );
   const [searchQuery, setSearchQuery] = useState('');
   const [searchGameFilter, setSearchGameFilter] = useState<string>('all');
+  const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const syncLists = () => {
@@ -84,7 +98,6 @@ export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
     return () => window.removeEventListener(SPOTS_UPDATED_EVENT, syncLists);
   }, []);
 
-  // Keyboard shortcut Ctrl+K / Cmd+K for Unified Instant Search
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -139,7 +152,179 @@ export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
 
   const totalSavedCount = bookmarkedSpots.length + recentSpots.length;
 
-  // Compact Focus-Mode Restore Pill when workspace is hidden
+  function renderSearchModal() {
+    if (!isSearchModalOpen) return null;
+    const jumpLabel =
+      lang === 'ar'
+        ? 'انتقال'
+        : lang === 'fr'
+          ? 'Aller'
+          : lang === 'es'
+            ? 'Ir'
+            : lang === 'tr'
+              ? 'Git'
+              : 'Jump';
+    return (
+      <div
+        dir={isAr ? 'rtl' : 'ltr'}
+        className="fixed inset-0 z-[1220] bg-[#060910]/82 backdrop-blur-md flex items-start justify-center p-3 sm:pt-16"
+        onClick={() => onSetSearchModalOpen(false)}
+      >
+        <div
+          className="w-full max-w-2xl rounded-2xl bg-[#0B1018]/98 border border-white/15 overflow-hidden shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="p-3 sm:p-4 border-b border-white/10 flex items-center gap-2.5">
+            <IconCommandSearch2039 className="w-5 h-5 text-amber-300 shrink-0" />
+            <input
+              type="search"
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={
+                isAr
+                  ? 'ابحث فوراً عن أي لعبة، خريطة، سر، أو مركبة نادرة...'
+                  : 'Instant search across all games, maps, secrets & vehicles...'
+              }
+              className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-slate-400 focus:outline-none min-h-[40px]"
+            />
+            <button
+              type="button"
+              onClick={() => onSetSearchModalOpen(false)}
+              aria-label={isAr ? 'إغلاق' : 'Close'}
+              className="min-w-[38px] min-h-[38px] rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="px-3 py-2 border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button
+              type="button"
+              onClick={() => setSearchGameFilter('all')}
+              className={`min-h-[30px] px-2.5 rounded-lg text-xs font-bold shrink-0 cursor-pointer ${
+                searchGameFilter === 'all'
+                  ? 'bg-amber-400 text-[#0B1018]'
+                  : 'bg-white/[0.05] text-slate-300 hover:bg-white/[0.1]'
+              }`}
+            >
+              {isAr ? 'كل الألعاب' : 'All Games'}
+            </button>
+            {games.slice(0, 8).map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => setSearchGameFilter(g.id)}
+                className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold shrink-0 cursor-pointer ${
+                  searchGameFilter === g.id
+                    ? 'bg-white text-[#0B1018]'
+                    : 'bg-white/[0.05] text-slate-300 hover:bg-white/[0.1]'
+                }`}
+              >
+                {isAr ? g.nameAr : g.name}
+              </button>
+            ))}
+          </div>
+
+          <div className="max-h-[62vh] overflow-y-auto divide-y divide-white/5">
+            {filteredSearchResults.length === 0 ? (
+              <div className="p-8 text-center text-xs sm:text-sm text-slate-400">
+                {isAr
+                  ? 'لا توجد نتائج مطابقة حالياً، جرّب كلمة أخرى.'
+                  : 'No matching results found. Try a different keyword.'}
+              </div>
+            ) : (
+              filteredSearchResults.map((item) => {
+                const key = `${item.gameId}:${item.kind}:${item.id}`;
+                const thumbRaw =
+                  SEARCH_THUMB_BY_CATEGORY[item.category || item.kind] ||
+                  './assets/items/item_secret_bunker.jpg';
+                const thumbUrl = resolveRelativeAssetUrl(thumbRaw);
+                const thumbFailed = Boolean(failedThumbIds[key]);
+
+                return (
+                  <div
+                    key={key}
+                    onClick={() => {
+                      onJumpToSpot({
+                        gameId: item.gameId,
+                        mapId: item.mapId,
+                        markerId: item.kind === 'community_marker' ? item.id : undefined,
+                        x: item.x,
+                        z: item.z,
+                        targetTab: item.targetTab || 'maps',
+                      });
+                      onSetSearchModalOpen(false);
+                    }}
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-white/[0.05] transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-900 border border-white/10 shrink-0 flex items-center justify-center">
+                        {!thumbFailed ? (
+                          <img
+                            src={thumbUrl}
+                            alt={item.title}
+                            loading="lazy"
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            onError={() =>
+                              setFailedThumbIds((prev) => ({ ...prev, [key]: true }))
+                            }
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <IconCrosshairCoords2039
+                            className="w-5 h-5"
+                            style={{ color: item.accentColor || accentColor }}
+                          />
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <div className="text-xs sm:text-sm font-bold text-white truncate">
+                          {item.title}
+                        </div>
+                        <div className="text-[11px] text-slate-400 truncate">
+                          {item.subtitle}
+                        </div>
+                        <div
+                          className="text-[10px] font-mono tabular-nums text-amber-300/90 mt-0.5"
+                          dir="ltr"
+                        >
+                          X: {Math.round(item.x)} · Z: {Math.round(item.z)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onJumpToSpot({
+                          gameId: item.gameId,
+                          mapId: item.mapId,
+                          markerId: item.kind === 'community_marker' ? item.id : undefined,
+                          x: item.x,
+                          z: item.z,
+                          targetTab: item.targetTab || 'maps',
+                        });
+                        onSetSearchModalOpen(false);
+                      }}
+                      className="min-h-[34px] px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0B1018] text-xs font-extrabold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                    >
+                      <span>{jumpLabel}</span>
+                      <JumpIcon className="w-3.5 h-3.5 shrink-0" />
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (inWorkspace && focusMode) {
     return (
       <>
@@ -182,121 +367,6 @@ export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
     );
   }
 
-  function renderSearchModal() {
-    if (!isSearchModalOpen) return null;
-    return (
-      <div
-        dir={isAr ? 'rtl' : 'ltr'}
-        className="fixed inset-0 z-[1220] bg-black/70 backdrop-blur-md flex items-start justify-center p-3 sm:pt-16"
-        onClick={() => onSetSearchModalOpen(false)}
-      >
-        <div
-          className="w-full max-w-2xl rounded-2xl spatial-glass-2039 border border-white/15 overflow-hidden shadow-2xl"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="p-3 sm:p-4 border-b border-white/10 flex items-center gap-2.5">
-            <IconCommandSearch2039 className="w-5 h-5 text-amber-300 shrink-0" />
-            <input
-              type="search"
-              autoFocus
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={
-                isAr
-                  ? 'ابحث فوراً عن أي لعبة، خريطة، سر، أو مركبة نادرة...'
-                  : 'Instant search across all games, maps, secrets & vehicles...'
-              }
-              className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-slate-400 focus:outline-none min-h-[40px]"
-            />
-            <button
-              type="button"
-              onClick={() => onSetSearchModalOpen(false)}
-              aria-label={isAr ? 'إغلاق' : 'Close'}
-              className="min-w-[38px] min-h-[38px] rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 flex items-center justify-center cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="px-3 py-2 border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            <button
-              type="button"
-              onClick={() => setSearchGameFilter('all')}
-              className={`min-h-[30px] px-2.5 rounded-lg text-xs font-bold shrink-0 cursor-pointer ${
-                searchGameFilter === 'all'
-                  ? 'bg-amber-400 text-slate-950'
-                  : 'bg-white/[0.05] text-slate-300 hover:bg-white/[0.1]'
-              }`}
-            >
-              {isAr ? 'كل الألعاب' : 'All Games'}
-            </button>
-            {games.slice(0, 8).map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                onClick={() => setSearchGameFilter(g.id)}
-                className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold shrink-0 cursor-pointer ${
-                  searchGameFilter === g.id
-                    ? 'bg-white text-slate-950'
-                    : 'bg-white/[0.05] text-slate-300 hover:bg-white/[0.1]'
-                }`}
-              >
-                {isAr ? g.nameAr : g.name}
-              </button>
-            ))}
-          </div>
-
-          <div className="max-h-[60vh] overflow-y-auto divide-y divide-white/5">
-            {filteredSearchResults.length === 0 ? (
-              <div className="p-8 text-center text-xs sm:text-sm text-slate-400">
-                {isAr
-                  ? 'لا توجد نتائج مطابقة حالياً، جرّب كلمة أخرى.'
-                  : 'No matching results found. Try a different keyword.'}
-              </div>
-            ) : (
-              filteredSearchResults.map((item) => (
-                <button
-                  key={`${item.gameId}:${item.kind}:${item.id}`}
-                  type="button"
-                  onClick={() => {
-                    onJumpToSpot({
-                      gameId: item.gameId,
-                      mapId: item.mapId,
-                      markerId: item.kind === 'community_marker' ? item.id : undefined,
-                      x: item.x,
-                      z: item.z,
-                      targetTab: item.targetTab || 'maps',
-                    });
-                    onSetSearchModalOpen(false);
-                  }}
-                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-white/[0.06] transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <IconCrosshairCoords2039
-                      className="w-4 h-4 shrink-0"
-                      style={{ color: item.accentColor || accentColor }}
-                    />
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-bold text-white truncate">
-                        {item.title}
-                      </div>
-                      <div className="text-[11px] text-slate-400 truncate">
-                        {item.subtitle}
-                      </div>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-mono tabular-nums text-slate-400 shrink-0">
-                    {Math.round(item.x)}, {Math.round(item.z)}
-                  </span>
-                </button>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   if (!dockEnabled) {
     return <>{renderSearchModal()}</>;
   }
@@ -305,9 +375,8 @@ export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
     <>
       <div
         dir={isAr ? 'rtl' : 'ltr'}
-        className="fixed bottom-3 sm:bottom-4 inset-x-0 z-[1055] flex flex-col items-center gap-2 pointer-events-none px-3"
+        className="hidden md:flex fixed bottom-4 inset-x-0 z-[1055] flex-col items-center gap-2 pointer-events-none px-3"
       >
-        {/* Popover 1: Quick Game & Map Switcher */}
         {drawerOpen === 'switcher' && (
           <div className="pointer-events-auto w-full max-w-xl rounded-2xl spatial-glass-2039 border border-white/15 p-3.5 space-y-3 shadow-2xl max-h-[60vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-2">
@@ -366,9 +435,7 @@ export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
             {activeGameObj && (
               <div className="pt-2 border-t border-white/10 space-y-1.5">
                 <div className="text-[11px] font-semibold text-slate-400">
-                  {isAr
-                    ? `خرائط ${activeGameObj.nameAr}:`
-                    : `${activeGameObj.name} Maps:`}
+                  {isAr ? `خرائط ${activeGameObj.nameAr}:` : `${activeGameObj.name} Maps:`}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {activeGameObj.mode === 'tactical_fcs'
@@ -395,7 +462,7 @@ export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
                           }}
                           className={`min-h-[34px] px-3 rounded-lg border text-xs font-bold cursor-pointer ${
                             m.mapId === activeMapId
-                              ? 'bg-amber-400 text-slate-950 border-amber-300'
+                              ? 'bg-amber-400 text-[#0B1018] border-amber-300'
                               : 'border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-200'
                           }`}
                         >
@@ -408,15 +475,12 @@ export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
           </div>
         )}
 
-        {/* Popover 2: Bookmarked & Recent Spots Quick Jump */}
         {drawerOpen === 'bookmarks' && (
           <div className="pointer-events-auto w-full max-w-lg rounded-2xl spatial-glass-2039 border border-white/15 p-3.5 space-y-3 shadow-2xl max-h-[60vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold text-white">
                 <IconBookmarkBeacon2039 className="w-4 h-4" style={{ color: accentColor }} />
-                <span>
-                  {isAr ? 'آخر النقاط المحفوظة والمستكشفة' : 'Saved & Recent Spots'}
-                </span>
+                <span>{isAr ? 'آخر النقاط المحفوظة والمستكشفة' : 'Saved & Recent Spots'}</span>
               </div>
               <button
                 type="button"
@@ -455,7 +519,8 @@ export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
                         {pickLocalizedText(spot.localizedTitle, lang, spot.title)}
                       </div>
                       <div className="text-[11px] text-slate-400 truncate font-mono tabular-nums">
-                        {isAr ? spot.gameNameAr : spot.gameName} · ({Math.round(spot.x)}, {Math.round(spot.z)})
+                        {isAr ? spot.gameNameAr : spot.gameName} · ({Math.round(spot.x)},{' '}
+                        {Math.round(spot.z)})
                       </div>
                     </button>
                     <button
@@ -516,7 +581,6 @@ export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
           </div>
         )}
 
-        {/* Main Compact Floating Quick-Access Dock */}
         <nav
           aria-label={isAr ? 'شريط الوصول السريع' : 'Quick Access Dock'}
           className="pointer-events-auto inline-flex items-center gap-1 p-1.5 rounded-2xl spatial-dock-2039 max-w-[96vw] overflow-x-auto no-scrollbar"
@@ -526,7 +590,7 @@ export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
             onClick={() => setDrawerOpen((v) => (v === 'switcher' ? 'none' : 'switcher'))}
             className={`min-h-[40px] px-3 rounded-xl text-xs font-bold flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors ${
               drawerOpen === 'switcher'
-                ? 'bg-amber-400 text-slate-950'
+                ? 'bg-amber-400 text-[#0B1018]'
                 : 'bg-white/[0.05] hover:bg-white/[0.11] text-slate-100'
             }`}
           >
@@ -536,12 +600,10 @@ export const SpatialQuickDock: React.FC<SpatialQuickDockProps> = ({
 
           <button
             type="button"
-            onClick={() => {
-              setDrawerOpen((v) => (v === 'bookmarks' ? 'none' : 'bookmarks'));
-            }}
+            onClick={() => setDrawerOpen((v) => (v === 'bookmarks' ? 'none' : 'bookmarks'))}
             className={`min-h-[40px] px-3 rounded-xl text-xs font-bold flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors ${
               drawerOpen === 'bookmarks'
-                ? 'bg-amber-400 text-slate-950'
+                ? 'bg-amber-400 text-[#0B1018]'
                 : 'bg-white/[0.05] hover:bg-white/[0.11] text-slate-100'
             }`}
           >

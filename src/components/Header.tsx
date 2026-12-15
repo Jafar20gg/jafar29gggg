@@ -1,8 +1,11 @@
 import React from 'react';
 import { TerrainId, TerrainConfig, WeaponConfig, BallisticSolution, InterfaceVisibilitySettings } from '../types';
-import { 
-  Crosshair, 
-  Map as MapIcon
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  Crosshair,
+  Map as MapIcon,
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -13,6 +16,8 @@ interface HeaderProps {
   selectedWeapon?: WeaponConfig;
   lang: 'en' | 'ar';
   visibility?: InterfaceVisibilitySettings;
+  onBack?: () => void;
+  onOpenGameHub?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -23,12 +28,16 @@ export const Header: React.FC<HeaderProps> = ({
   selectedWeapon,
   lang,
   visibility,
+  onBack,
+  onOpenGameHub,
 }) => {
   const isSoviet = selectedWeapon?.milSystem === 'SOVIET';
   const menuPos = visibility?.menuButtonPosition || 'top-right';
+  const isAr = lang === 'ar';
+  const BackIcon = isAr ? ArrowRight : ArrowLeft;
 
-  const azMilFormatted = solution 
-    ? (isSoviet 
+  const azMilFormatted = solution
+    ? (isSoviet
         ? `${String(Math.floor(solution.azimuthMils / 100)).padStart(2, '0')}-${String(solution.azimuthMils % 100).padStart(2, '0')}`
         : `${solution.azimuthMils}`)
     : '----';
@@ -41,29 +50,51 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header
-      className="h-14 bg-slate-950 border-b border-slate-800 px-3 sm:px-4 flex items-center justify-between z-10 shrink-0 gap-2"
+      className="h-14 bg-[#0B1018]/95 backdrop-blur-xl border-b border-white/10 px-2.5 sm:px-4 flex items-center justify-between z-10 shrink-0 gap-2"
       style={{
-        // keep the top bar content clear of the floating ⋮ button
-        paddingRight: menuPos === 'top-right' ? 64 : undefined,
-        paddingLeft: menuPos === 'top-left' ? 64 : undefined,
+        paddingRight: menuPos === 'top-right' ? 60 : undefined,
+        paddingLeft: menuPos === 'top-left' ? 60 : undefined,
       }}
     >
-      {/* Brand & Title */}
-      <div className="flex items-center gap-2.5 sm:gap-3">
-        <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
-          <Crosshair className="w-5 h-5" />
+      {/* Back + Brand & Title */}
+      <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label={isAr ? 'العودة للرئيسية' : 'Back Home'}
+            className="h-9 w-9 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+          >
+            <BackIcon className="w-4 h-4" />
+          </button>
+        )}
+        <div className="w-8 h-8 rounded-xl bg-amber-400/10 border border-amber-400/35 flex items-center justify-center text-amber-300 shrink-0">
+          <Crosshair className="w-4 h-4" />
         </div>
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xs sm:text-sm font-bold tracking-wider text-white font-mono uppercase">
-              Arma Reforger <span className="text-sky-400">FCS</span>
-            </h1>
-            <span className="text-[10px] bg-slate-800 text-sky-300 font-mono px-1.5 py-0.2 rounded border border-slate-700 hidden sm:inline-block">
-              Vanilla v1.2+
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {onOpenGameHub ? (
+              <button
+                type="button"
+                onClick={onOpenGameHub}
+                className="inline-flex items-center gap-1 text-xs sm:text-sm font-extrabold tracking-tight text-white hover:text-amber-300 transition-colors cursor-pointer truncate"
+              >
+                <span className="truncate font-mono uppercase">
+                  Arma Reforger <span className="text-amber-400">FCS</span>
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              </button>
+            ) : (
+              <h1 className="text-xs sm:text-sm font-bold tracking-wider text-white font-mono uppercase truncate">
+                Arma Reforger <span className="text-amber-400">FCS</span>
+              </h1>
+            )}
+            <span className="text-[10px] bg-emerald-500/10 text-emerald-300 font-mono px-1.5 py-0.5 rounded-md border border-emerald-500/30 hidden sm:inline-block shrink-0">
+              {isAr ? 'جاهز للإطلاق' : 'READY'}
             </span>
           </div>
-          <p className="text-[10px] text-slate-400 tracking-tight hidden md:block">
-            {lang === 'ar' 
+          <p className="text-[10px] text-slate-400 tracking-tight hidden md:block truncate">
+            {isAr
               ? 'منظومة إدارة النيران وحسابات الهاون التكتيكية'
               : 'Fire Control System & Tactical Artillery Planner'}
           </p>
@@ -72,13 +103,13 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Top Status Bar (Elevation in Degrees, Azimuth, and Ring) - Desktop & Tablet */}
       {(!visibility || visibility.showLiveSolutionPill) && solution && (
-        <div className="hidden md:flex items-center gap-2 font-mono text-[11px] bg-slate-900/90 border border-slate-800 px-3 py-1.5 rounded-lg shadow-inner">
-          <span className="text-sky-400 font-bold flex items-center gap-1">
+        <div className="hidden md:flex items-center gap-2 font-mono tabular-nums text-[11px] bg-[#101826]/95 border border-white/10 px-3 py-1.5 rounded-xl shadow-inner">
+          <span className="text-amber-400 font-bold flex items-center gap-1">
             <span>AZ:</span>
             <span>{azMilFormatted}</span>
             <span className="text-slate-400 text-[10px] font-normal">({solution.azimuthDeg.toFixed(1)}°)</span>
           </span>
-          <span className="text-slate-600">|</span>
+          <span className="text-slate-700">|</span>
           <span className="text-emerald-400 font-bold flex items-center gap-1">
             <span>EL:</span>
             <span>{solution.elevationDeg !== null ? `${solution.elevationDeg.toFixed(1)}°` : '---'}</span>
@@ -86,16 +117,16 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="text-slate-400 text-[10px] font-normal">({elMilFormatted} mil)</span>
             )}
           </span>
-          <span className="text-slate-600">|</span>
-          <span className={`text-slate-300 font-semibold ${lang === 'ar' ? 'font-sans' : 'font-mono'}`}>
-            {lang === 'ar' ? `حلقة ${solution.charge}` : `Ring ${solution.charge}`}
+          <span className="text-slate-700">|</span>
+          <span className={`text-slate-200 font-semibold ${isAr ? 'font-sans' : 'font-mono'}`}>
+            {isAr ? `حلقة ${solution.charge}` : `Ring ${solution.charge}`}
           </span>
         </div>
       )}
 
       {/* Terrain Selector Tabs */}
       {(!visibility || visibility.showTerrainTabs) && (
-        <div className="flex items-center bg-slate-900 border border-slate-800 rounded-lg p-0.5 sm:p-1">
+        <div className="flex items-center bg-[#101826] border border-white/10 rounded-xl p-0.5 sm:p-1 shrink-0">
           {(Object.keys(terrains) as TerrainId[]).map((id) => {
             const terrain = terrains[id];
             const isActive = id === activeTerrainId;
@@ -103,10 +134,10 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 key={id}
                 onClick={() => onSelectTerrain(id)}
-                className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-mono font-bold rounded-md transition-all flex items-center gap-1 sm:gap-1.5 ${
+                className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-mono font-bold rounded-lg transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer ${
                   isActive
-                    ? 'bg-sky-500 text-slate-950 shadow-md font-extrabold'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                    ? 'bg-amber-400 text-[#0B1018] shadow-md font-extrabold'
+                    : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
                 <MapIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
@@ -119,8 +150,6 @@ export const Header: React.FC<HeaderProps> = ({
           })}
         </div>
       )}
-
-      {/* Calculator, Settings, Language, Diagnostics and Help now live in the floating ⋮ menu */}
     </header>
   );
 };

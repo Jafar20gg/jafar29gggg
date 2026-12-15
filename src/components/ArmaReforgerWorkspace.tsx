@@ -44,6 +44,8 @@ interface ArmaReforgerWorkspaceProps {
   onTerrainChange?: (id: TerrainId) => void;
   focusRequest?: { x: number; z: number; seq: number } | null;
   onSearchItemsChange?: (items: PlatformSearchResult[]) => void;
+  onBack?: () => void;
+  onOpenGameHub?: () => void;
 }
 
 export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
@@ -56,6 +58,8 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   onTerrainChange,
   focusRequest,
   onSearchItemsChange,
+  onBack,
+  onOpenGameHub,
 }) => {
   // 1. Persistent Storage State (Isolated strictly to arma_reforger_fcs_* keys)
   const [settings, setSettings] = useState<AppCustomizationSettings>(() => StorageService.loadSettings());
@@ -578,7 +582,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   return (
     <div
       style={armaThemeVars}
-      className={`flex flex-col flex-1 min-h-0 w-full overflow-hidden bg-slate-950 font-sans pt-[64px] sm:pt-[68px] ${themeClass}`}
+      className={`flex flex-col flex-1 min-h-0 h-full w-full overflow-hidden bg-[#0B1018] font-sans ${themeClass}`}
       dir={isAr ? 'rtl' : 'ltr'}
     >
       {settings.visibility.showHeader && (
@@ -590,19 +594,21 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
           selectedWeapon={selectedWeapon}
           lang={settings.language}
           visibility={settings.visibility}
+          onBack={onBack}
+          onOpenGameHub={onOpenGameHub}
         />
       )}
 
       {settings.visibility.showMobileTabs && (
-        <div className="lg:hidden flex items-center justify-between bg-slate-900 border-b border-slate-800 px-3 py-1.5 shrink-0 z-20">
-          <div className="flex bg-slate-950 p-0.5 rounded-lg border border-slate-800">
+        <div className="lg:hidden flex items-center justify-between bg-[#101826] border-b border-white/10 px-3 py-1.5 shrink-0 z-20">
+          <div className="flex bg-[#0B1018] p-0.5 rounded-lg border border-white/10">
             <button
               onClick={() => setMobileTab('map')}
               className={`px-3 py-1 text-xs font-bold rounded transition-all ${
                 isAr ? 'font-sans' : 'font-mono'
               } ${
                 mobileTab === 'map'
-                  ? 'bg-sky-500 text-slate-950 shadow'
+                  ? 'bg-amber-400 text-[#0B1018] shadow'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -614,7 +620,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                 isAr ? 'font-sans' : 'font-mono'
               } ${
                 mobileTab === 'calc'
-                  ? 'bg-sky-500 text-slate-950 shadow'
+                  ? 'bg-amber-400 text-[#0B1018] shadow'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -625,9 +631,9 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
           {settings.visibility.showLiveSolutionPill && (
             <div
               onClick={() => setMobileTab('calc')}
-              className="flex items-center gap-2 cursor-pointer font-mono text-[11px] bg-slate-950/80 px-2.5 py-1 rounded-md border border-slate-800 hover:border-sky-500"
+              className="flex items-center gap-2 cursor-pointer font-mono tabular-nums text-[11px] bg-[#0B1018]/90 px-2.5 py-1 rounded-md border border-white/10 hover:border-amber-400/50"
             >
-              <span className="text-sky-400 font-bold">AZ: {solution.azimuthMils}</span>
+              <span className="text-amber-400 font-bold">AZ: {solution.azimuthMils}</span>
               <span className="text-slate-600">|</span>
               <span className="text-emerald-400 font-bold">
                 EL: {solution.elevationDeg !== null ? `${solution.elevationDeg.toFixed(1)}°` : '---'}
@@ -794,9 +800,9 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         )}
 
         {mobileTab === 'calc' && (
-          <div className="lg:hidden fixed inset-0 z-[1050] bg-slate-950/80 backdrop-blur-sm flex flex-col justify-end animate-in fade-in duration-200">
-            <div className="bg-slate-950 border-t border-slate-700 h-[88vh] max-h-[88vh] flex flex-col rounded-t-2xl shadow-2xl overflow-hidden pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]">
-              <div className="h-12 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between shrink-0">
+          <div className="lg:hidden fixed inset-0 z-[1050] bg-[#0B1018]/85 backdrop-blur-sm flex flex-col justify-end animate-in fade-in duration-200">
+            <div className="bg-[#0B1018] border-t border-white/15 h-[88vh] max-h-[88vh] flex flex-col rounded-t-2xl shadow-2xl overflow-hidden pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]">
+              <div className="h-12 bg-[#101826] border-b border-white/10 px-4 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
                   <h3
@@ -809,7 +815,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                 </div>
                 <button
                   onClick={() => setMobileTab('map')}
-                  className="px-3 py-1 rounded-lg bg-sky-500 text-slate-950 font-bold text-xs hover:bg-sky-400 transition-all flex items-center gap-1"
+                  className="px-3 py-1 rounded-lg bg-amber-400 text-[#0B1018] font-bold text-xs hover:bg-amber-300 transition-all flex items-center gap-1 cursor-pointer"
                 >
                   <span>{isAr ? 'العودة للخريطة' : 'Back to Map'}</span>
                 </button>

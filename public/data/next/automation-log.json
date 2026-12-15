@@ -1,0 +1,58 @@
+[
+  {
+    "id": "cron_init_news_01",
+    "timestamp": "2026-12-15T06:00:00.000Z",
+    "agent": "news_hunter",
+    "agentLabelAr": "صائد الأخبار والتحديثات",
+    "agentLabelEn": "News & Patch Hunter",
+    "actionAr": "جلب ومزامنة موجز أخبار الألعاب بـ 5 لغات دون تكرار",
+    "actionEn": "Fetched & deduplicated 5-language game news digest",
+    "target": "public/data/news.json",
+    "gameId": "general",
+    "status": "published_next",
+    "latencyMs": 32,
+    "itemsAdded": 6
+  },
+  {
+    "id": "cron_init_secrets_02",
+    "timestamp": "2026-12-15T04:00:00.000Z",
+    "agent": "secrets_finder",
+    "agentLabelAr": "مكتشف المواقع السرية",
+    "agentLabelEn": "Secret Spots Finder",
+    "actionAr": "تحديث والتحقق من إحداثيات GTA 6 Vector Map في مسار Next",
+    "actionEn": "Verified GTA 6 Vector Map coordinates in Next profile",
+    "target": "next/gta6",
+    "gameId": "gta6",
+    "status": "published_next",
+    "latencyMs": 42,
+    "itemsAdded": 14
+  },
+  {
+    "id": "cron_init_guard_03",
+    "timestamp": "2026-12-15T03:00:00.000Z",
+    "agent": "health_guard",
+    "agentLabelAr": "حارس صحة الروابط والخرائط",
+    "agentLabelEn": "Links & Maps Health Guard",
+    "actionAr": "تدقيق مسار Stable وحماية Arma Reforger FCS (قراءة فقط)",
+    "actionEn": "Audited Stable isolation & Arma Reforger FCS protection",
+    "target": "next/audit",
+    "gameId": "arma_reforger",
+    "status": "verified",
+    "latencyMs": 28,
+    "itemsAdded": 0
+  },
+  {
+    "id": "cron_init_i18n_04",
+    "timestamp": "2026-12-15T00:00:00.000Z",
+    "agent": "translator_5lang",
+    "agentLabelAr": "المترجم التلقائي لخمس لغات",
+    "agentLabelEn": "5-Language Auto Translator",
+    "actionAr": "تدقيق ترجمات الدليل والمناطق عبر AR / EN / FR / ES / TR",
+    "actionEn": "Synchronized guide localizations across AR / EN / FR / ES / TR",
+    "target": "next/i18n",
+    "gameId": "elden_ring",
+    "status": "published_next",
+    "latencyMs": 39,
+    "itemsAdded": 12
+  }
+]

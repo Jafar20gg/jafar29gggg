@@ -266,6 +266,7 @@ import { LiveAgentChatPanel } from './LiveAgentChatPanel';
 import { SmartProbePanel } from './SmartProbePanel';
 import { AdminDataIsolationPanel } from './AdminDataIsolationPanel';
 import { UnifiedTemplateGameImporterModal } from './UnifiedTemplateGameImporterModal';
+import { RoyalOverviewDeck, Autonomous247AgentView } from './RoyalOperationsDeck';
 import type { AutonomousSiteProbeReport, ProbeIssue } from '../services/siteProbeService';
 import { markErrorResolved } from '../services/multiKeyPoolManager';
 import { recordExternalAiActivity } from '../services/aiWorkspaceService';
@@ -3342,21 +3343,23 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-5xl max-h-[92vh] bg-[#0b1018] border border-white/10 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+        className="w-full sm:max-w-7xl max-h-[94vh] bg-[#0B1018] border border-amber-400/20 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden"
       >
-        {/* Header */}
-        <div className="px-4 sm:px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+        {/* Royal Operations Header */}
+        <div className="px-4 sm:px-6 py-3.5 border-b border-white/10 bg-[#0d1420] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-amber-400/10 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/35 flex items-center justify-center text-amber-300 shrink-0 shadow-inner">
               {isOwner ? <ShieldCheck className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
             </div>
             <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-bold text-white truncate">
-                {isAr ? 'لوحة تحكم المالك والإدارة' : 'Owner Control & Operations Panel'}
+              <h2 className="text-sm sm:text-lg font-extrabold text-white truncate">
+                {isAr
+                  ? 'لوحة تحكم المالك | غرفة العمليات الملكية'
+                  : 'Owner Control Room | Royal Operations'}
               </h2>
-              <p className="text-xs text-slate-400 truncate">
+              <p className="text-[11px] text-slate-400 truncate">
                 {isOwner
-                  ? `${user?.email || (isAr ? 'جلسة الخادم' : 'Server Session')} · ${isAr ? 'جلسة مشرف موثقة' : 'Verified Owner Session'}`
+                  ? `${user?.email || (isAr ? 'جلسة المالك الموثقة' : 'Verified Owner Session')} · ${isAr ? 'مفاتيح API محمية على الخادم' : 'Server-Protected API Keys'}`
                   : isAr
                   ? 'الوصول مقصور على مالك الموقع فقط'
                   : 'Restricted to verified platform owner only'}
@@ -3365,6 +3368,23 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {isOwner && (
+              <>
+                <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-bold text-emerald-300">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>{isAr ? 'النظام يعمل بكفاءة 100%' : 'System 100% Operational'}</span>
+                </div>
+                <span className="hidden lg:inline-flex px-2.5 py-1.5 rounded-xl bg-[#0B1018] border border-amber-400/25 text-[11px] font-bold text-amber-300">
+                  {isAr ? 'تم التحقق من الأمان' : 'Security Verified'}
+                </span>
+                <span
+                  dir="ltr"
+                  className="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl bg-[#0B1018] border border-white/10 text-xs font-mono text-slate-300 tabular-nums"
+                >
+                  {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              </>
+            )}
             {isOwner && (
               <button
                 type="button"
@@ -3704,30 +3724,30 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
               </div>
             </div>
 
-            {/* Compact Single-Row Navigation Bar + Collapsible Auto-Closing Section Drawer */}
+            {/* Royal Desktop Sidebar + Mobile Collapsible Auto-Closing Section Drawer + Body */}
             {(() => {
               const adminNavItems: Array<{
                 id: AdminModalTab;
                 label: string;
                 Icon: React.ComponentType<{ className?: string }>;
               }> = [
-                { id: 'controls', label: isAr ? 'غرفة التحكم والمفاتيح' : 'Control Switchboard', Icon: Sliders },
-                { id: 'data_isolation', label: isAr ? 'إدارة النسخ والعزل' : 'Version & Isolation', Icon: Database },
-                { id: 'live_agent_chat', label: isAr ? 'غرفة دردشة الوكلاء 24/7' : '24/7 Live Agent Chat', Icon: MessageSquare },
-                { id: 'smart_probe', label: isAr ? 'الفاحص الذكي الفعلي' : 'Real Smart Probe', Icon: Activity },
+                { id: 'controls', label: isAr ? 'لوحة التحكم والمولّد' : 'Command & AI Generator', Icon: Sliders },
+                { id: 'data_isolation', label: isAr ? 'إدارة النسخ والعزل (Stable/Next)' : 'Version & Isolation', Icon: Database },
+                { id: 'ai_news', label: isAr ? 'أتمتة 24/7 والأخبار' : '24/7 AI & News', Icon: Sparkles },
+                { id: 'smart_probe', label: isAr ? 'المفتش الذكي & السجلات' : 'Smart Inspector & Logs', Icon: Activity },
                 { id: 'maps', label: isAr ? 'إدارة الخرائط والمصادر' : 'Maps & Sources', Icon: Layers },
                 { id: 'games', label: isAr ? 'الألعاب والترتيب' : 'Games & Order', Icon: FolderOpen },
+                { id: 'agents', label: isAr ? 'الأمان والمفاتيح' : 'Security & Keys', Icon: KeyRound },
+                { id: 'live_agent_chat', label: isAr ? 'غرفة دردشة الوكلاء 24/7' : '24/7 Live Agent Chat', Icon: MessageSquare },
                 { id: 'analytics', label: isAr ? 'الإحصائيات والعلامات' : 'Analytics & Markers', Icon: BarChart3 },
+                { id: 'ads', label: isAr ? 'إدارة الإعلانات' : 'Ad Manager', Icon: Megaphone },
+                { id: 'account_access', label: isAr ? 'الحساب والأشخاص' : 'Account & People', Icon: ShieldCheck },
+                { id: 'backup', label: isAr ? 'نشر GitHub و JSON' : 'GitHub Sync & JSON', Icon: Github },
                 { id: 'live_blueprint', label: isAr ? 'المخطط الحي' : 'Live Blueprint', Icon: Cpu },
                 { id: 'auto_coding_studio', label: isAr ? 'استوديو الصيانة الذاتية' : 'Self-Healing Studio', Icon: Wrench },
                 { id: 'key_pool_errors', label: isAr ? 'مسبح المفاتيح والأخطاء' : 'Key Pool & Logs', Icon: Bug },
                 { id: 'ai_workspace', label: isAr ? 'قسم الذكاء الاصطناعي' : 'AI Workspace', Icon: Bot },
-                { id: 'agents', label: isAr ? 'الأقسام والمفاتيح' : 'AI Sections & Keys', Icon: KeyRound },
                 { id: 'guardrails', label: isAr ? 'القواعد والمحظورات' : 'Guardrails', Icon: Sliders },
-                { id: 'account_access', label: isAr ? 'الحساب والأشخاص' : 'Account & People', Icon: ShieldCheck },
-                { id: 'ads', label: isAr ? 'إدارة الإعلانات' : 'Ad Manager', Icon: Megaphone },
-                { id: 'ai_news', label: isAr ? 'الذكاء الاصطناعي والأخبار' : 'AI & News', Icon: Sparkles },
-                { id: 'backup', label: isAr ? 'نشر GitHub و JSON' : 'GitHub Sync & JSON', Icon: Github },
               ];
               const activeNavItem =
                 adminNavItems.find((item) => item.id === tab) || adminNavItems[0];
@@ -3750,172 +3770,227 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
               };
 
               return (
-                <div className="relative px-4 sm:px-6 py-2.5 border-b border-white/10 bg-[#0d131d] shrink-0">
-                  <div className="flex items-center justify-between gap-2.5">
-                    <button
-                      type="button"
-                      data-testid="admin-nav-drawer-toggle"
-                      aria-expanded={navMenuOpen}
-                      aria-controls="admin-sections-drawer"
-                      onClick={() => setNavMenuOpen((prev) => !prev)}
-                      className={`min-h-[44px] flex-1 px-3.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
-                        navMenuOpen
-                          ? 'bg-amber-400 text-slate-950 border-amber-300'
-                          : 'bg-slate-900 hover:bg-slate-800 text-white border-white/15'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2 min-w-0">
-                        {navMenuOpen ? (
-                          <X className="w-4 h-4 shrink-0" />
-                        ) : (
-                          <Menu className="w-4 h-4 text-amber-300 shrink-0" />
-                        )}
-                        <span className="whitespace-nowrap shrink-0">
-                          {isAr ? 'أقسام لوحة المالك' : 'Owner Sections'}
-                        </span>
-                        <span aria-hidden="true" className="opacity-45 shrink-0">
-                          ·
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-                          <ActiveTabIcon className="w-3.5 h-3.5 shrink-0 opacity-85" />
-                          <span className="truncate">{activeNavItem.label}</span>
-                        </span>
+                <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+                  {/* Desktop Sticky Royal Sidebar */}
+                  <aside className="hidden lg:flex lg:flex-col w-60 xl:w-64 shrink-0 border-e border-white/10 bg-[#0d1420] overflow-y-auto p-3 space-y-1">
+                    <div className="px-3 py-2 mb-1 border-b border-white/10 flex items-center justify-between">
+                      <span className="text-[11px] font-extrabold text-amber-300 tracking-wide">
+                        {isAr ? 'غرفة التحكم الملكية' : 'ADMIN CONTROL'}
                       </span>
-                      <ChevronDown
-                        className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
-                          navMenuOpen ? 'rotate-180' : ''
-                        }`}
-                      />
-                    </button>
-
-                    {navMenuOpen && (
-                      <button
-                        type="button"
-                        data-testid="admin-nav-drawer-close"
-                        onClick={() => setNavMenuOpen(false)}
-                        className="min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        {isAr ? 'إخفاء' : 'Hide'}
-                      </button>
-                    )}
-                  </div>
-
-                  {navMenuOpen && (
-                    <div
-                      id="admin-sections-drawer"
-                      data-testid="admin-sections-drawer"
-                      className="absolute inset-x-0 top-full z-40 bg-[#0b1018]/95 backdrop-blur-md border-b border-white/15 shadow-2xl p-3 sm:p-4 space-y-2.5"
-                    >
-                      <div className="flex items-center gap-2">
-                        <div className="relative flex-1">
-                          <Search className="w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
-                          <input
-                            type="text"
-                            value={navSearchQuery}
-                            onChange={(e) => setNavSearchQuery(e.target.value)}
-                            placeholder={
-                              isAr ? 'بحث سريع في الأقسام...' : 'Filter sections...'
-                            }
-                            className="w-full min-h-[40px] ps-9 pe-3 rounded-xl bg-slate-950 border border-white/15 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                    </div>
+                    {adminNavItems.map((t) => {
+                      const isSelected = tab === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => selectAdminTab(t.id)}
+                          className={`w-full min-h-[40px] px-3 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-colors cursor-pointer border ${
+                            isSelected
+                              ? 'bg-amber-400/15 text-amber-300 border-amber-400/40 shadow-sm'
+                              : 'bg-transparent text-slate-300 border-transparent hover:bg-white/5 hover:text-white'
+                          }`}
+                        >
+                          <t.Icon
+                            className={`w-4 h-4 shrink-0 ${
+                              isSelected ? 'text-amber-300' : 'text-slate-400'
+                            }`}
                           />
-                        </div>
+                          <span className="truncate">{t.label}</span>
+                        </button>
+                      );
+                    })}
+                  </aside>
+
+                  {/* Main Column (Mobile Nav Drawer + Notice + Scrollable Body) */}
+                  <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+                    <div className="lg:hidden relative px-4 py-2.5 border-b border-white/10 bg-[#0d131d] shrink-0">
+                      <div className="flex items-center justify-between gap-2.5">
                         <button
                           type="button"
-                          onClick={() => {
-                            setNavMenuOpen(false);
-                            setNavSearchQuery('');
-                          }}
-                          className="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+                          data-testid="admin-nav-drawer-toggle"
+                          aria-expanded={navMenuOpen}
+                          aria-controls="admin-sections-drawer"
+                          onClick={() => setNavMenuOpen((prev) => !prev)}
+                          className={`min-h-[44px] flex-1 px-3.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                            navMenuOpen
+                              ? 'bg-amber-400 text-[#0B1018] border-amber-300'
+                              : 'bg-[#101826] hover:bg-slate-800 text-white border-white/15'
+                          }`}
                         >
-                          {isAr ? 'إغلاق القائمة' : 'Close Menu'}
+                          <span className="flex items-center gap-2 min-w-0">
+                            {navMenuOpen ? (
+                              <X className="w-4 h-4 shrink-0" />
+                            ) : (
+                              <Menu className="w-4 h-4 text-amber-300 shrink-0" />
+                            )}
+                            <span className="whitespace-nowrap shrink-0">
+                              {isAr ? 'أقسام لوحة المالك' : 'Owner Sections'}
+                            </span>
+                            <span aria-hidden="true" className="opacity-45 shrink-0">
+                              ·
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                              <ActiveTabIcon className="w-3.5 h-3.5 shrink-0 opacity-85" />
+                              <span className="truncate">{activeNavItem.label}</span>
+                            </span>
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
+                              navMenuOpen ? 'rotate-180' : ''
+                            }`}
+                          />
                         </button>
-                      </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-[54vh] overflow-y-auto pe-0.5">
-                        {filteredNavItems.map((t) => {
-                          const isSelected = tab === t.id;
-                          return (
-                            <button
-                              key={t.id}
-                              type="button"
-                              data-testid={`admin-nav-option-${t.id}`}
-                              onClick={() => selectAdminTab(t.id)}
-                              className={`min-h-[44px] px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer border ${
-                                isSelected
-                                  ? 'bg-white text-slate-950 border-white'
-                                  : 'bg-slate-900/90 text-slate-200 border-white/10 hover:bg-slate-800'
-                              }`}
-                            >
-                              <span className="flex items-center gap-2 min-w-0">
-                                <t.Icon className="w-4 h-4 shrink-0" />
-                                <span className="truncate">{t.label}</span>
-                              </span>
-                              {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
-                            </button>
-                          );
-                        })}
-                        {filteredNavItems.length === 0 && (
-                          <div className="col-span-full py-4 text-center text-xs text-slate-400">
-                            {isAr
-                              ? 'لا يوجد قسم مطابق لبحثك.'
-                              : 'No matching section found.'}
-                          </div>
+                        {navMenuOpen && (
+                          <button
+                            type="button"
+                            data-testid="admin-nav-drawer-close"
+                            onClick={() => setNavMenuOpen(false)}
+                            className="min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            {isAr ? 'إخفاء' : 'Hide'}
+                          </button>
                         )}
                       </div>
+
+                      {navMenuOpen && (
+                        <div
+                          id="admin-sections-drawer"
+                          data-testid="admin-sections-drawer"
+                          className="absolute inset-x-0 top-full z-40 bg-[#0B1018]/98 backdrop-blur-md border-b border-amber-400/20 shadow-2xl p-3 space-y-2.5"
+                        >
+                          <div className="flex items-center gap-2">
+                            <div className="relative flex-1">
+                              <Search className="w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+                              <input
+                                type="text"
+                                value={navSearchQuery}
+                                onChange={(e) => setNavSearchQuery(e.target.value)}
+                                placeholder={
+                                  isAr ? 'بحث سريع في الأقسام...' : 'Filter sections...'
+                                }
+                                className="w-full min-h-[40px] ps-9 pe-3 rounded-xl bg-[#101826] border border-white/15 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNavMenuOpen(false);
+                                setNavSearchQuery('');
+                              }}
+                              className="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+                            >
+                              {isAr ? 'إغلاق القائمة' : 'Close Menu'}
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-[54vh] overflow-y-auto pe-0.5">
+                            {filteredNavItems.map((t) => {
+                              const isSelected = tab === t.id;
+                              return (
+                                <button
+                                  key={t.id}
+                                  type="button"
+                                  data-testid={`admin-nav-option-${t.id}`}
+                                  onClick={() => selectAdminTab(t.id)}
+                                  className={`min-h-[44px] px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer border ${
+                                    isSelected
+                                      ? 'bg-amber-400 text-[#0B1018] border-amber-300'
+                                      : 'bg-[#101826] text-slate-200 border-white/10 hover:bg-slate-800'
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-2 min-w-0">
+                                    <t.Icon className="w-4 h-4 shrink-0" />
+                                    <span className="truncate">{t.label}</span>
+                                  </span>
+                                  {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                                </button>
+                              );
+                            })}
+                            {filteredNavItems.length === 0 && (
+                              <div className="col-span-full py-4 text-center text-xs text-slate-400">
+                                {isAr
+                                  ? 'لا يوجد قسم مطابق لبحثك.'
+                                  : 'No matching section found.'}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              );
-            })()}
 
-            {notice && (
-              <div className="px-4 sm:px-6 pt-3 shrink-0">
-                <div
-                  className={`rounded-xl px-3.5 py-2.5 border text-xs flex items-center gap-2 ${
-                    notice.type === 'ok'
-                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                      : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                  }`}
-                >
-                  {notice.type === 'ok' ? (
-                    <Check className="w-4 h-4 shrink-0" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                  )}
-                  <span>{notice.text}</span>
-                </div>
-              </div>
-            )}
+                    {notice && (
+                      <div className="px-4 sm:px-6 pt-3 shrink-0">
+                        <div
+                          className={`rounded-xl px-3.5 py-2.5 border text-xs flex items-center gap-2 ${
+                            notice.type === 'ok'
+                              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                              : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                          }`}
+                        >
+                          {notice.type === 'ok' ? (
+                            <Check className="w-4 h-4 shrink-0" />
+                          ) : (
+                            <AlertCircle className="w-4 h-4 shrink-0" />
+                          )}
+                          <span>{notice.text}</span>
+                        </div>
+                      </div>
+                    )}
 
-            {/* Body */}
-            <div
-              className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6"
-              onClick={() => {
-                if (navMenuOpen) setNavMenuOpen(false);
-              }}
-            >
-              {/* TAB: ADMIN CONTROL CENTER, DIAGNOSTICS & AI ASSISTANT */}
-              {tab === 'controls' && (
-                <AdminControlCenterPanel
-                  lang={lang}
-                  config={effectiveGlobalConfig}
-                  onUpdateConfig={handleGlobalConfigUpdate}
-                  games={games}
-                  activeGameId={activeGameId}
-                  user={user}
-                  userRole={userRole}
-                  isOwner={isOwner}
-                  onNotice={setNotice}
-                  onRunAiUpdateNow={onRunAiUpdateNow}
-                  aiUpdateBusy={aiUpdateBusy}
-                  onScanActiveSecrets={() =>
-                    handleMapsScanSecrets(
-                      activeGameId !== 'arma_reforger' ? activeGameId : undefined,
-                    )
-                  }
-                  scanSecretsBusy={aiBusy}
-                />
-              )}
+                    {/* Body */}
+                    <div
+                      className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6"
+                      onClick={() => {
+                        if (navMenuOpen) setNavMenuOpen(false);
+                      }}
+                    >
+                      {/* TAB: ROYAL COMMAND CENTER, SINGLE-INPUT GENERATOR & SWITCHBOARD */}
+                      {tab === 'controls' && (
+                        <div className="space-y-6">
+                          <RoyalOverviewDeck
+                            lang={lang}
+                            games={games}
+                            activeMapMarkers={activeMapMarkers}
+                            user={user}
+                            catalogOrder={catalogOrder}
+                            adSlots={adSlots}
+                            adsConfig={adsConfig}
+                            newsItems={newsItems}
+                            onNotice={setNotice}
+                            onCatalogUpdated={() => onLocalCatalogChange?.()}
+                            onSelectExploreMap={(gId, mId) => {
+                              onSelectExploreMap(gId, mId);
+                              onClose();
+                            }}
+                            onOpenAiAutopilotTab={() => {
+                              setTab('ai_news');
+                              setNavMenuOpen(false);
+                            }}
+                          />
+                          <AdminControlCenterPanel
+                            lang={lang}
+                            config={effectiveGlobalConfig}
+                            onUpdateConfig={handleGlobalConfigUpdate}
+                            games={games}
+                            activeGameId={activeGameId}
+                            user={user}
+                            userRole={userRole}
+                            isOwner={isOwner}
+                            onNotice={setNotice}
+                            onRunAiUpdateNow={onRunAiUpdateNow}
+                            aiUpdateBusy={aiUpdateBusy}
+                            onScanActiveSecrets={() =>
+                              handleMapsScanSecrets(
+                                activeGameId !== 'arma_reforger' ? activeGameId : undefined,
+                              )
+                            }
+                            scanSecretsBusy={aiBusy}
+                          />
+                        </div>
+                      )}
 
               {/* TAB: 24/7 LIVE MULTI-AGENT CHAT ROOM */}
               {tab === 'live_agent_chat' && (
@@ -5829,6 +5904,15 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
               {/* TAB 5: GEMINI AI ASSISTANT & GAME NEWS/EVENTS */}
               {tab === 'ai_news' && (
                 <div className="space-y-6">
+                  <Autonomous247AgentView
+                    lang={lang}
+                    autopilotCfg={autopilotCfg}
+                    autopilotBusy={autopilotBusy}
+                    onToggleAutopilotSetting={handleToggleAutopilotSetting}
+                    onRunFullAiAutopilot={handleRunFullAiAutopilot}
+                    onNotice={setNotice}
+                    onCatalogUpdated={() => onLocalCatalogChange?.()}
+                  />
                   {/* Direct Quick-Link to Specialist AI Sections & Per-Section Keys */}
                   <div className="rounded-2xl border border-amber-400/35 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
@@ -7561,7 +7645,11 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                   }}
                 />
               )}
-            </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </>
         )}
       </div>

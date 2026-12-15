@@ -34,6 +34,9 @@ import {
   LayoutGrid,
   Link2,
   BookmarkCheck,
+  ArrowLeft,
+  ArrowRight,
+  Search,
 } from 'lucide-react';
 import {
   CommunityMarkerCategory,
@@ -202,6 +205,9 @@ interface CommunityExploreMapProps {
   onEscalateToEmbed?: (embedUrl: string) => void;
   globalAppConfig?: GlobalAppConfig;
   isOwner?: boolean;
+  onBack?: () => void;
+  onOpenGameHub?: () => void;
+  onOpenCommandSearch?: () => void;
 }
 
 interface ExploreFilters {
@@ -297,8 +303,12 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
   onEscalateToEmbed,
   globalAppConfig,
   isOwner = false,
+  onBack,
+  onOpenGameHub,
+  onOpenCommandSearch,
 }) => {
   const isAr = isRtlLocale(lang);
+  const BackIcon = isAr ? ArrowRight : ArrowLeft;
   const t = getPlatformText(lang);
   const ui = exploreUi || DEFAULT_EXPLORE_QUICK_UI;
   const appCfg = globalAppConfig || DEFAULT_GLOBAL_APP_CONFIG;
@@ -2034,9 +2044,50 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
   return (
     <div
       style={themeVars}
-      className="relative flex-1 min-h-0 h-full w-full bg-[#070b11] overflow-hidden select-none"
+      className="relative flex-1 min-h-0 h-full w-full bg-[#0B1018] overflow-hidden select-none"
       dir={isAr ? 'rtl' : 'ltr'}
     >
+      {/* Slim Single Top Bar in Full-Screen /maps Mode */}
+      {(onBack || onOpenGameHub) && (
+        <div className="absolute top-3 inset-x-3 z-[850] pointer-events-none flex items-center justify-between gap-2">
+          <div className="pointer-events-auto flex items-center gap-2 rounded-2xl bg-[#0B1018]/92 backdrop-blur-xl border border-white/10 px-2.5 py-1.5 shadow-2xl max-w-[calc(100%-64px)]">
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                aria-label={isAr ? 'العودة للرئيسية' : 'Back Home'}
+                className="w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <BackIcon className="w-4 h-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenGameHub}
+              className="flex items-center gap-2 min-w-0 px-1.5 cursor-pointer"
+            >
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: effectiveTheme.accent }}
+              />
+              <span className="text-xs sm:text-sm font-extrabold text-white truncate">
+                {gameDisplayName}
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            </button>
+          </div>
+          {onOpenCommandSearch && (
+            <button
+              type="button"
+              onClick={onOpenCommandSearch}
+              aria-label={t.qaSearchPlaceholder || 'Search'}
+              className="pointer-events-auto h-10 w-10 rounded-xl bg-[#0B1018]/92 backdrop-blur-xl border border-white/10 text-slate-200 hover:text-white flex items-center justify-center shadow-2xl shrink-0 cursor-pointer me-12"
+            >
+              <Search className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      )}
       {/* Unified Quick Control Menu (Controlled from Admin Room) */}
       {effectiveShowQuickMenu && (
         <ThreeDotMenu
@@ -2194,10 +2245,14 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
         </div>
       )}
 
-      {/* Collapsible Floating Filter, Routes & Explorer Leaderboard below GlassTopBar */}
+      {/* Collapsible Floating Filter, Routes & Explorer Leaderboard below Slim Top Bar */}
       <div
         className={`absolute ${
-          hasPortalTabs || !ui.showTopBar ? 'top-3 sm:top-4' : 'top-[68px] sm:top-[72px]'
+          onBack || onOpenGameHub
+            ? 'top-16 sm:top-[68px]'
+            : hasPortalTabs || !ui.showTopBar
+              ? 'top-3 sm:top-4'
+              : 'top-[68px] sm:top-[72px]'
         } inset-x-2.5 sm:inset-x-4 z-[800] flex flex-col items-start gap-2 pointer-events-none max-w-5xl mx-auto`}
       >
         {(effectiveShowFilterBar || effectiveShowRoutesBar || isMyMarkersOnly) && (

@@ -53,11 +53,8 @@ import {
 } from './services/gameThemeService';
 import { StorageService } from './services/storageService';
 import {
-  addCloudGameAnswer,
-  createCloudGameQuestion,
   incrementCloudVisitCount,
   loadLocalGameOrder,
-  saveNewsFeedToCloud,
   subscribeToAdsConfig,
   subscribeToCatalogOrder,
   subscribeToCustomGames,
@@ -65,11 +62,8 @@ import {
   subscribeToGameQuestions,
   subscribeToNewsFeed,
   subscribeToPlatformStats,
-  upvoteCloudGameQuestion,
 } from './services/platformCatalogService';
 import {
-  addAnswerToLocalQuestion,
-  addVisitorQuestion,
   adsConfigToSlotList,
   DEFAULT_ADS_CONFIG,
   fetchStaticGamesCatalog,
@@ -98,11 +92,8 @@ import {
 } from './services/staticDataService';
 import { clearProbeCache } from './services/siteProbeService';
 import { subscribeCircuitFailover } from './services/multiSourceService';
-import { generateGameNewsWithGemini } from './services/geminiAdminService';
-import { draftQuestionAnswerWithGemini } from './services/aiModeratorService';
 import {
   autoHealMapFailureWithGemini,
-  autoReplyToQuestionWithGemini,
   isAiAutopilotReady,
   probeServerAiConfigured,
   runFullSiteAutopilotCycle,
@@ -131,13 +122,17 @@ import {
 import { GlassTopBar } from './components/GlassTopBar';
 import { GameHubModal } from './components/GameHubModal';
 import {
-  GameNewsTabView,
-  GamePortalTabBar,
   GamePortalTabId,
-  GameQaTabView,
   SecretsTabView,
-  SettingsGuideTabView,
 } from './components/GamePortalTabs';
+import { MobileNavBar } from './components/MobileNavBar';
+import { NewsFeedSection } from './components/NewsFeedSection';
+import { VisitorSettingsView } from './components/VisitorSettingsView';
+import {
+  AppRoute,
+  pushAppRoute,
+  resolveRouteFromLocation,
+} from './services/appRouter';
 import { AdminModalTab, PlatformAdminModal } from './components/PlatformAdminModal';
 import {
   convertNextConfigToGameDefinition,
@@ -290,12 +285,18 @@ export default function App() {
   const initialDeepLink = useMemo(() => readUrlSessionParams(), []);
   const initialSession = useMemo(() => loadLastSessionSnapshot(), []);
 
-  const [showLanding, setShowLanding] = useState<boolean>(() => {
-    if (hasOwnerAdminEntryInLocation()) return false;
-    if (initialDeepLink.gameId) return false;
-    if (initialSession?.mode === 'workspace' && initialSession.gameId) return false;
-    return true;
+  const [activeRoute, setActiveRoute] = useState<AppRoute>(() => {
+    if (hasOwnerAdminEntryInLocation()) return 'maps';
+    const resolved = resolveRouteFromLocation();
+    if (resolved !== 'home') return resolved;
+    if (initialDeepLink.gameId) return 'maps';
+    if (initialSession?.mode === 'workspace' && initialSession.gameId) return 'maps';
+    return 'home';
   });
+  const showLanding = activeRoute === 'home';
+  const setShowLanding = useCallback((show: boolean) => {
+    setActiveRoute(show ? 'home' : 'maps');
+  }, []);
   const [activeGameId, setActiveGameId] = useState<GameId>(
     () =>
       initialDeepLink.gameId ||
@@ -416,9 +417,6 @@ export default function App() {
   const [failoverToast, setFailoverToast] = useState<string | null>(null);
   const [cloudQuestions, setCloudQuestions] = useState<GameQuestionRecord[]>([]);
   const [localQuestions, setLocalQuestions] = useState<GameQuestionRecord[]>([]);
-  const [helpfulQuestionIds, setHelpfulQuestionIds] = useState<string[]>([]);
-  const [portalNewsAiBusy, setPortalNewsAiBusy] = useState<boolean>(false);
-  const [portalQaAiBusyId, setPortalQaAiBusyId] = useState<string | null>(null);
   const [gameAiUpdateBusy, setGameAiUpdateBusy] = useState<boolean>(false);
   const [gameUrlImportBusy, setGameUrlImportBusy] = useState<boolean>(false);
   const [iframeBypassedByMapKey, setIframeBypassedByMapKey] = useState<Record<string, boolean>>({});
@@ -433,21 +431,28 @@ export default function App() {
 
   const hasManuallySwitchedRef = useRef<boolean>(false);
 
-  // Discreet owner-only URL entry listener (supports #owner-panel-99, ?admin=owner, /admin, /owner-panel-99)
+  // Discreet owner-only URL entry listener + 5-route browser history sync
   useEffect(() => {
     const syncAdminEntry = () => {
       if (hasOwnerAdminEntryInLocation()) {
-        setShowLanding(false);
+        setActiveRoute('maps');
         setIsHubOpen(false);
         setAdminModal((prev) => (prev.open ? prev : { open: true, tab: 'controls' }));
       }
     };
+    const handlePopState = () => {
+      if (hasOwnerAdminEntryInLocation()) {
+        syncAdminEntry();
+        return;
+      }
+      setActiveRoute(resolveRouteFromLocation());
+    };
     syncAdminEntry();
     window.addEventListener('hashchange', syncAdminEntry);
-    window.addEventListener('popstate', syncAdminEntry);
+    window.addEventListener('popstate', handlePopState);
     return () => {
       window.removeEventListener('hashchange', syncAdminEntry);
-      window.removeEventListener('popstate', syncAdminEntry);
+      window.removeEventListener('popstate', handlePopState);
     };
   }, []);
 
@@ -1053,7 +1058,6 @@ export default function App() {
       return;
     }
     setLocalQuestions(loadLocalGameQuestions(activeGame.id));
-    setHelpfulQuestionIds(loadScopedJson<string[]>(activeGame.id, 'portal', 'qa_helpful', []));
 
     if (resolveActiveBackendProvider() !== 'firebase' || !isFirestoreCloudEnabled()) {
       setCloudQuestions([]);
@@ -1078,26 +1082,55 @@ export default function App() {
     return mergeGameQuestions(starter, cloudQuestions, localQuestions);
   }, [activeGame.id, cloudQuestions, localQuestions]);
 
-  const handleSelectArmaTerrain = useCallback((terrainId: TerrainId) => {
-    hasManuallySwitchedRef.current = true;
-    setActiveGameId('arma_reforger');
-    saveActiveGameId('arma_reforger');
-    setActiveArmaTerrainId(terrainId);
-    setPortalTab('maps');
-    setShowLanding(false);
-    setAuthError(null);
-  }, []);
+  const navigateToRoute = useCallback(
+    (
+      nextRoute: AppRoute,
+      opts?: { gameId?: string; mapId?: string; markerId?: string; replace?: boolean },
+    ) => {
+      setActiveRoute(nextRoute);
+      setIsHubOpen(false);
+      if (nextRoute === 'maps') setPortalTab('maps');
+      else if (nextRoute === 'secrets') setPortalTab('secrets');
+      else if (nextRoute === 'news') setPortalTab('news');
+      else if (nextRoute === 'settings') setPortalTab('settings');
 
-  const handleSelectExploreMap = useCallback((gameId: string, mapId: string) => {
-    hasManuallySwitchedRef.current = true;
-    setActiveGameId(gameId);
-    saveActiveGameId(gameId);
-    setSelectedMapByGame((prev) => ({ ...prev, [gameId]: mapId }));
-    saveScopedJson(gameId, 'shell', 'active_map', mapId);
-    setPortalTab('maps');
-    setShowLanding(false);
-    setAuthError(null);
-  }, []);
+      pushAppRoute(nextRoute, {
+        gameId: opts?.gameId || activeGameId,
+        mapId: opts?.mapId,
+        lang: uiLang,
+        markerId: opts?.markerId,
+        replace: opts?.replace,
+      });
+    },
+    [activeGameId, uiLang],
+  );
+
+  const handleSelectArmaTerrain = useCallback(
+    (terrainId: TerrainId) => {
+      hasManuallySwitchedRef.current = true;
+      setActiveGameId('arma_reforger');
+      saveActiveGameId('arma_reforger');
+      setActiveArmaTerrainId(terrainId);
+      setPortalTab('maps');
+      setAuthError(null);
+      navigateToRoute('maps', { gameId: 'arma_reforger', mapId: terrainId });
+    },
+    [navigateToRoute],
+  );
+
+  const handleSelectExploreMap = useCallback(
+    (gameId: string, mapId: string) => {
+      hasManuallySwitchedRef.current = true;
+      setActiveGameId(gameId);
+      saveActiveGameId(gameId);
+      setSelectedMapByGame((prev) => ({ ...prev, [gameId]: mapId }));
+      saveScopedJson(gameId, 'shell', 'active_map', mapId);
+      setPortalTab('maps');
+      setAuthError(null);
+      navigateToRoute('maps', { gameId, mapId });
+    },
+    [navigateToRoute],
+  );
 
   const handleQuickJumpFromLanding = useCallback(
     (gameId: string, targetTab: 'maps' | 'secrets' = 'maps') => {
@@ -1106,17 +1139,18 @@ export default function App() {
       hasManuallySwitchedRef.current = true;
       setActiveGameId(target.id);
       saveActiveGameId(target.id);
+      let chosenMapId: string | undefined;
       if (target.mode === 'community_explore' && target.maps?.[0]) {
-        const chosenMapId =
+        chosenMapId =
           selectedMapByGame[target.id] ||
           loadScopedJson<string>(target.id, 'shell', 'active_map', target.maps[0].mapId);
-        setSelectedMapByGame((prev) => ({ ...prev, [target.id]: chosenMapId }));
+        setSelectedMapByGame((prev) => ({ ...prev, [target.id]: chosenMapId! }));
       }
-      setPortalTab(target.mode === 'tactical_fcs' ? 'maps' : targetTab);
-      setShowLanding(false);
-      setIsHubOpen(false);
+      const nextRoute: AppRoute =
+        target.mode === 'tactical_fcs' ? 'maps' : targetTab === 'secrets' ? 'secrets' : 'maps';
+      navigateToRoute(nextRoute, { gameId: target.id, mapId: chosenMapId });
     },
-    [mergedGames, selectedMapByGame],
+    [mergedGames, selectedMapByGame, navigateToRoute],
   );
 
   const handleSelectLang = useCallback((next: PlatformLocale) => {
@@ -1251,14 +1285,14 @@ export default function App() {
       hasManuallySwitchedRef.current = true;
       setActiveGameId(target.id);
       saveActiveGameId(target.id);
-      setShowLanding(false);
-      setIsHubOpen(false);
       const seq = Date.now() + Math.random();
       if (target.mode === 'tactical_fcs') {
-        if (spot.mapId === 'everon' || spot.mapId === 'arland' || spot.mapId === 'kolguyev') {
-          setActiveArmaTerrainId(spot.mapId);
-        }
-        setPortalTab('maps');
+        const nextTerrain =
+          spot.mapId === 'everon' || spot.mapId === 'arland' || spot.mapId === 'kolguyev'
+            ? spot.mapId
+            : activeArmaTerrainId;
+        setActiveArmaTerrainId(nextTerrain);
+        navigateToRoute('maps', { gameId: target.id, mapId: nextTerrain });
         setTimeout(() => {
           setArmaFocusRequest({ x: spot.x, z: spot.z, seq });
         }, 80);
@@ -1268,7 +1302,19 @@ export default function App() {
           setSelectedMapByGame((prev) => ({ ...prev, [target.id]: chosenMapId }));
           saveScopedJson(target.id, 'shell', 'active_map', chosenMapId);
         }
-        setPortalTab(spot.targetTab || 'maps');
+        const nextRoute: AppRoute =
+          spot.targetTab === 'secrets'
+            ? 'secrets'
+            : spot.targetTab === 'news'
+              ? 'news'
+              : spot.targetTab === 'settings'
+                ? 'settings'
+                : 'maps';
+        navigateToRoute(nextRoute, {
+          gameId: target.id,
+          mapId: chosenMapId,
+          markerId: spot.markerId,
+        });
         setTimeout(() => {
           setExploreFocusRequest({
             markerId: spot.markerId,
@@ -1279,7 +1325,7 @@ export default function App() {
         }, 120);
       }
     },
-    [mergedGames],
+    [mergedGames, activeArmaTerrainId, navigateToRoute],
   );
 
   const activeGameName = pickLocalizedText(
@@ -1541,121 +1587,149 @@ export default function App() {
 
   const totalVisitsCount = Math.max(localVisitsCount, cloudVisitsCount);
 
-  const showTopBarForWorkspace =
-    !focusMode && (activeGame.mode === 'tactical_fcs' || activeExploreUi.showTopBar);
-
   return (
     <div
       style={activeThemeVars}
-      className="relative flex flex-col h-dvh w-screen overflow-hidden bg-[#060911] font-sans"
+      className="relative flex flex-col h-dvh w-screen overflow-hidden bg-[#0B1018] font-sans"
       dir={isRtlLocale(uiLang) ? 'rtl' : 'ltr'}
     >
       <FirebaseErrorBoundary lang={uiLang} onFullReset={handleSafePlatformReset}>
-        {showLanding ? (
-          <LandingPage
+        {/* Single Slim Top Nav Bar on Non-Map Routes (/, /secrets, /news, /settings) */}
+        {activeRoute !== 'maps' && (
+          <GlassTopBar
+            activeRoute={activeRoute}
+            onNavigateRoute={(r) => navigateToRoute(r)}
+            gameName={activeGameName}
+            mapName={activeMapName}
+            accentColor={activeTheme.accent}
+            themeTokens={activeTheme}
             lang={uiLang}
             onSelectLang={handleSelectLang}
-            games={visibleCatalogGames}
-            newsItems={newsItems}
-            lastGameName={activeGameName}
-            lastMapName={activeMapName}
-            lastAccentColor={activeAccent}
-            savedCoords={savedLandingCoords}
-            adSlots={adSlots}
-            dismissedAdIds={dismissedAdIds}
-            onDismissAd={handleDismissAd}
-            onEnterHub={() => {
-              setShowLanding(false);
-              setIsHubOpen(true);
-            }}
-            onResumeLastMap={() => {
-              setShowLanding(false);
-              setIsHubOpen(false);
-            }}
-            onQuickJumpGame={handleQuickJumpFromLanding}
-            onOpenGlobalSearch={() => setIsGlobalSearchOpen(true)}
+            onOpenGameHub={() => setIsHubOpen(true)}
+            onOpenLanding={() => navigateToRoute('home')}
+            isOwner={isOwner}
             onOpenAdmin={() => setAdminModal({ open: true, tab: 'controls' })}
-            user={user}
-            globalAppConfig={globalAppConfig}
-            hideAdminGate={isNonAdminUser}
+            searchItems={searchItems}
+            onSelectSearchResult={handleSelectSearchResult}
+            globalSearchItems={globalSearchItems}
+            onSelectGlobalResult={handleJumpToSpot}
+            onOpenCommandSearch={() => setIsGlobalSearchOpen(true)}
+            focusMode={focusMode}
+            onToggleFocusMode={handleToggleFocusMode}
+            showSearchBar={globalAppConfig.topSearchBarEnabled}
           />
+        )}
+
+        {authError && !isHubOpen && !adminModal.open && (
+          <div className="fixed top-16 inset-x-3 sm:inset-x-auto sm:end-4 sm:max-w-sm z-[1150] rounded-xl bg-rose-950/95 backdrop-blur-md border border-rose-500/40 px-3.5 py-2 text-xs text-rose-200 flex items-center justify-between gap-3 shadow-xl">
+            <span>{authError}</span>
+            <button
+              type="button"
+              onClick={() => setAuthError(null)}
+              className="underline text-rose-300 shrink-0 cursor-pointer"
+            >
+              {t.dismissLabel}
+            </button>
+          </div>
+        )}
+
+        {failoverToast && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[1065] rounded-xl bg-[#101826]/95 border border-amber-400/50 text-amber-200 px-4 py-2 text-xs font-semibold shadow-xl max-w-[92vw] text-center backdrop-blur-md animate-fade-in"
+          >
+            {failoverToast}
+          </div>
+        )}
+
+        {activeRoute === 'home' ? (
+          <div className="flex-1 min-h-0 overflow-y-auto pb-20 md:pb-0">
+            <LandingPage
+              lang={uiLang}
+              onSelectLang={handleSelectLang}
+              games={visibleCatalogGames}
+              newsItems={newsItems}
+              lastGameName={activeGameName}
+              lastMapName={activeMapName}
+              lastAccentColor={activeAccent}
+              savedCoords={savedLandingCoords}
+              adSlots={adSlots}
+              dismissedAdIds={dismissedAdIds}
+              onDismissAd={handleDismissAd}
+              onEnterHub={() => setIsHubOpen(true)}
+              onResumeLastMap={() => navigateToRoute('maps')}
+              onQuickJumpGame={handleQuickJumpFromLanding}
+              onOpenGlobalSearch={() => setIsGlobalSearchOpen(true)}
+              onOpenAllNews={() => navigateToRoute('news')}
+              onOpenAdmin={() => setAdminModal({ open: true, tab: 'controls' })}
+              user={user}
+              globalAppConfig={globalAppConfig}
+              hideAdminGate={isNonAdminUser}
+            />
+          </div>
+        ) : activeRoute === 'secrets' ? (
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden pb-16 md:pb-0">
+            <SecretsTabView
+              activeGame={activeGame}
+              allGames={visibleCatalogGames}
+              onSelectGame={(gid) => {
+                hasManuallySwitchedRef.current = true;
+                setActiveGameId(gid);
+                saveActiveGameId(gid);
+                pushAppRoute('secrets', { gameId: gid, lang: uiLang, replace: true });
+              }}
+              markers={activeExploreMarkers}
+              lang={uiLang}
+              themeTokens={activeTheme}
+              onSecretsUpdated={refreshLocalCatalog}
+              canUseAiTools={isOwner && globalAppConfig.aiToolsEnabled}
+              onViewOnMap={(target) => {
+                const chosenMapId =
+                  target.mapId && activeGame.maps?.some((m) => m.mapId === target.mapId)
+                    ? target.mapId
+                    : activeExploreMap?.mapId;
+                if (chosenMapId) {
+                  setSelectedMapByGame((prev) => ({ ...prev, [activeGame.id]: chosenMapId }));
+                  saveScopedJson(activeGame.id, 'shell', 'active_map', chosenMapId);
+                }
+                navigateToRoute('maps', {
+                  gameId: activeGame.id,
+                  mapId: chosenMapId,
+                  markerId: target.markerId,
+                });
+                setExploreFocusRequest({
+                  markerId: target.markerId,
+                  x: target.x,
+                  z: target.z,
+                  seq: Date.now() + Math.random(),
+                });
+              }}
+            />
+          </div>
+        ) : activeRoute === 'news' ? (
+          <div className="flex-1 min-h-0 overflow-y-auto bg-[#0B1018] pb-20 md:pb-8">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+              <NewsFeedSection
+                items={newsItems}
+                games={visibleCatalogGames}
+                locale={uiLang}
+                variant="magazine"
+                onOpenGame={(gameId, targetTab) => handleQuickJumpFromLanding(gameId, targetTab || 'maps')}
+              />
+            </div>
+          </div>
+        ) : activeRoute === 'settings' ? (
+          <div className="flex-1 min-h-0 overflow-y-auto pb-20 md:pb-8">
+            <VisitorSettingsView
+              lang={uiLang}
+              onSelectLang={handleSelectLang}
+              games={visibleCatalogGames}
+            />
+          </div>
         ) : (
-          <>
-            {/* Persistent Minimal 2039 Spatial Glass Top Bar */}
-            {showTopBarForWorkspace && (
-              <GlassTopBar
-                gameName={activeGameName}
-                mapName={activeMapName}
-                accentColor={activeTheme.accent}
-                themeTokens={activeTheme}
-                lang={uiLang}
-                onSelectLang={handleSelectLang}
-                onOpenGameHub={() => setIsHubOpen(true)}
-                onOpenLanding={() => setShowLanding(true)}
-                isOwner={isOwner}
-                onOpenAdmin={() => setAdminModal({ open: true, tab: 'controls' })}
-                searchItems={searchItems}
-                onSelectSearchResult={handleSelectSearchResult}
-                globalSearchItems={globalSearchItems}
-                onSelectGlobalResult={handleJumpToSpot}
-                onOpenCommandSearch={() => setIsGlobalSearchOpen(true)}
-                focusMode={focusMode}
-                onToggleFocusMode={handleToggleFocusMode}
-                showSearchBar={globalAppConfig.topSearchBarEnabled}
-              />
-            )}
-
-            {/* Optional Slim Top Ad Strip (Never covers map canvas) */}
-            {!focusMode && (
-              <AdBannerBar
-                ads={adSlots}
-                config={adsConfig}
-                variant="top_strip"
-                lang={uiLang}
-                dismissedIds={dismissedAdIds}
-                onDismiss={handleDismissAd}
-              />
-            )}
-
-            {authError && !isHubOpen && !adminModal.open && (
-              <div className="fixed top-16 inset-x-3 sm:inset-x-auto sm:end-4 sm:max-w-sm z-[1150] rounded-xl bg-rose-950/95 backdrop-blur-md border border-rose-500/40 px-3.5 py-2 text-xs text-rose-200 flex items-center justify-between gap-3 shadow-xl">
-                <span>{authError}</span>
-                <button
-                  type="button"
-                  onClick={() => setAuthError(null)}
-                  className="underline text-rose-300 shrink-0 cursor-pointer"
-                >
-                  {t.dismissLabel}
-                </button>
-              </div>
-            )}
-
-            {/* Slim 5-Tab Portal Navigation for Non-Arma Games */}
-            {!focusMode && activeGame.mode === 'community_explore' && (
-              <GamePortalTabBar
-                activeTab={portalTab}
-                onSelectTab={setPortalTab}
-                lang={uiLang}
-                themeTokens={activeTheme}
-                showTopBar={showTopBarForWorkspace}
-                secretsCount={(activeGame.secrets?.length || 0) + activeExploreMarkers.length}
-                qaCount={activePortalQuestions.length}
-                sectionsConfig={globalAppConfig.sections}
-              />
-            )}
-
-            {failoverToast && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="fixed bottom-16 left-1/2 -translate-x-1/2 z-[1065] rounded-xl bg-slate-900/95 border border-amber-400/50 text-amber-200 px-4 py-2 text-xs font-semibold shadow-xl max-w-[92vw] text-center backdrop-blur-md animate-fade-in"
-              >
-                {failoverToast}
-              </div>
-            )}
-
-            {/* Full-Screen Isolated Game Workspaces */}
-            <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+          /* Full-Screen 100dvh Isolated Game Map Workspaces (/maps) */
+          <div className="relative flex-1 min-h-0 h-full flex flex-col overflow-hidden">
               {activeGame.mode === 'tactical_fcs' ? (
                 <ArmaReforgerWorkspace
                   langOverride={uiLang === 'ar' ? 'ar' : 'en'}
@@ -1667,206 +1741,8 @@ export default function App() {
                   onTerrainChange={setActiveArmaTerrainId}
                   focusRequest={armaFocusRequest}
                   onSearchItemsChange={setArmaSearchItems}
-                />
-              ) : portalTab === 'secrets' ? (
-                <SecretsTabView
-                  activeGame={activeGame}
-                  markers={activeExploreMarkers}
-                  lang={uiLang}
-                  themeTokens={activeTheme}
-                  onSecretsUpdated={refreshLocalCatalog}
-                  canUseAiTools={isOwner && globalAppConfig.aiToolsEnabled}
-                  onViewOnMap={(target) => {
-                    if (target.mapId && activeGame.maps?.some((m) => m.mapId === target.mapId)) {
-                      setSelectedMapByGame((prev) => ({ ...prev, [activeGame.id]: target.mapId }));
-                      saveScopedJson(activeGame.id, 'shell', 'active_map', target.mapId);
-                    }
-                    setPortalTab('maps');
-                    setExploreFocusRequest({
-                      markerId: target.markerId,
-                      x: target.x,
-                      z: target.z,
-                      seq: Date.now() + Math.random(),
-                    });
-                  }}
-                />
-              ) : portalTab === 'settings' ? (
-                <SettingsGuideTabView
-                  activeGame={activeGame}
-                  lang={uiLang}
-                  themeTokens={activeTheme}
-                />
-              ) : portalTab === 'news' ? (
-                <GameNewsTabView
-                  activeGame={activeGame}
-                  newsItems={newsItems}
-                  games={visibleCatalogGames}
-                  lang={uiLang}
-                  onOpenMaps={() => setPortalTab('maps')}
-                  onOpenSecrets={() => setPortalTab('secrets')}
-                  isOwner={isOwner && globalAppConfig.aiToolsEnabled}
-                  aiRefreshing={portalNewsAiBusy}
-                  onAiRefreshNews={async () => {
-                    if (portalNewsAiBusy || activeGame.id === 'arma_reforger') return;
-                    setPortalNewsAiBusy(true);
-                    try {
-                      const items = await generateGameNewsWithGemini({
-                        gameId: activeGame.id,
-                        gameName: activeGameName,
-                        topicPrompt: 'Latest secret spots, rare vehicles, and map discoveries',
-                        count: 2,
-                      });
-                      const saved = saveLocalNewsItems([...items, ...loadLocalNewsItems()]);
-                      setLocalNews(saved);
-                      if (user && isFirestoreCloudEnabled()) {
-                        await saveNewsFeedToCloud(saved, user).catch(() => {});
-                      }
-                      setFailoverToast(
-                        uiLang === 'ar'
-                          ? `نشر وكيل الأخبار ${items.length} تحديثاً جديداً.`
-                          : `News AI published ${items.length} fresh updates.`,
-                      );
-                      setTimeout(() => setFailoverToast(null), 3500);
-                    } catch (err) {
-                      setFailoverToast(
-                        err instanceof Error ? err.message : 'News refresh failed.',
-                      );
-                      setTimeout(() => setFailoverToast(null), 4000);
-                    } finally {
-                      setPortalNewsAiBusy(false);
-                    }
-                  }}
-                />
-              ) : portalTab === 'qa' ? (
-                <GameQaTabView
-                  activeGame={activeGame}
-                  questions={activePortalQuestions}
-                  lang={uiLang}
-                  themeTokens={activeTheme}
-                  user={user}
-                  helpfulVotedIds={helpfulQuestionIds}
-                  isOwner={isOwner && globalAppConfig.aiToolsEnabled}
-                  aiDraftingId={portalQaAiBusyId}
-                  onAiDraftAnswer={async (q) => {
-                    if (portalQaAiBusyId || activeGame.id === 'arma_reforger') return;
-                    setPortalQaAiBusyId(q.id);
-                    try {
-                      const answerText = await draftQuestionAnswerWithGemini({
-                        gameName: activeGameName,
-                        question: q.question,
-                        locale: uiLang,
-                      });
-                      if (
-                        q.sourceScope === 'cloud' &&
-                        resolveActiveBackendProvider() === 'firebase' &&
-                        isFirestoreCloudEnabled() &&
-                        user
-                      ) {
-                        await addCloudGameAnswer(q.id, answerText, user, {
-                          isVerified: true,
-                          isAiAssisted: true,
-                        });
-                      } else {
-                        const next = addAnswerToLocalQuestion({
-                          gameId: activeGame.id,
-                          questionId: q.id,
-                          text: answerText,
-                          authorName: uiLang === 'ar' ? 'المساعد التكتيكي (AI)' : 'Atlas AI Guide',
-                          authorUid: user?.uid || 'owner_ai',
-                          isVerified: true,
-                          isAiAssisted: true,
-                        });
-                        setLocalQuestions(next);
-                      }
-                    } catch (err) {
-                      setFailoverToast(
-                        err instanceof Error ? err.message : 'AI answer generation failed.',
-                      );
-                      setTimeout(() => setFailoverToast(null), 4000);
-                    } finally {
-                      setPortalQaAiBusyId(null);
-                    }
-                  }}
-                  onAskQuestion={async (questionText) => {
-                    let targetQuestion: GameQuestionRecord;
-                    if (resolveActiveBackendProvider() === 'firebase' && isFirestoreCloudEnabled() && user) {
-                      const createdId = await createCloudGameQuestion(activeGame.id, questionText, user);
-                      targetQuestion = {
-                        id: createdId,
-                        gameId: activeGame.id,
-                        question: questionText,
-                        authorUid: user.uid,
-                        authorName: user.displayName || 'Explorer',
-                        answers: [],
-                        helpfulCount: 0,
-                        createdAtMs: Date.now(),
-                        updatedAtMs: Date.now(),
-                        sourceScope: 'cloud',
-                      };
-                    } else {
-                      targetQuestion = addVisitorQuestion({
-                        gameId: activeGame.id,
-                        question: questionText,
-                        authorName: user?.displayName || undefined,
-                        authorUid: user?.uid || getOrCreateVisitorUid(),
-                      });
-                      setLocalQuestions(loadLocalGameQuestions(activeGame.id));
-                    }
-
-                    if (activeGame.id !== 'arma_reforger' && isAiAutopilotReady('autoReplyQa')) {
-                      void autoReplyToQuestionWithGemini({
-                        question: targetQuestion,
-                        gameName: activeGameName,
-                        locale: uiLang,
-                        user,
-                      }).then((res) => {
-                        if (res.ok) {
-                          setLocalQuestions(loadLocalGameQuestions(activeGame.id));
-                          setFailoverToast(
-                            uiLang === 'ar'
-                              ? 'نشر المدير الذكي (AI) إجابة فورية على استفسارك'
-                              : 'AI Director published an automatic answer',
-                          );
-                          setTimeout(() => setFailoverToast(null), 3500);
-                        }
-                      });
-                    }
-                  }}
-                  onPostAnswer={async (questionId, answerText) => {
-                    const target = activePortalQuestions.find((q) => q.id === questionId);
-                    if (
-                      target?.sourceScope === 'cloud' &&
-                      resolveActiveBackendProvider() === 'firebase' &&
-                      isFirestoreCloudEnabled() &&
-                      user
-                    ) {
-                      await addCloudGameAnswer(questionId, answerText, user);
-                    } else {
-                      const next = addAnswerToLocalQuestion({
-                        gameId: activeGame.id,
-                        questionId,
-                        text: answerText,
-                        authorName: user?.displayName || undefined,
-                        authorUid: user?.uid || getOrCreateVisitorUid(),
-                      });
-                      setLocalQuestions(next);
-                    }
-                  }}
-                  onUpvoteQuestion={async (questionId) => {
-                    if (helpfulQuestionIds.includes(questionId)) return;
-                    const nextVotes = [...helpfulQuestionIds, questionId];
-                    setHelpfulQuestionIds(nextVotes);
-                    saveScopedJson(activeGame.id, 'portal', 'qa_helpful', nextVotes);
-
-                    const target = activePortalQuestions.find((q) => q.id === questionId);
-                    if (
-                      target?.sourceScope === 'cloud' &&
-                      resolveActiveBackendProvider() === 'firebase' &&
-                      isFirestoreCloudEnabled()
-                    ) {
-                      await upvoteCloudGameQuestion(questionId);
-                    }
-                  }}
+                  onBack={() => navigateToRoute('home')}
+                  onOpenGameHub={() => setIsHubOpen(true)}
                 />
               ) : activeExploreMap && resolvedExploreMapConfig ? (
                 resolvedExploreMapConfig.sourceType === 'maplibre_vector' ||
@@ -1887,13 +1763,16 @@ export default function App() {
                     onQuickMapOnly={handleExploreQuickMapOnly}
                     onQuickRestoreDefault={handleExploreQuickRestoreDefault}
                     onSelectPlatformLang={handleSelectLang}
-                    hasPortalTabs={!focusMode}
+                    hasPortalTabs={true}
+                    onBack={() => navigateToRoute('home')}
+                    onOpenGameHub={() => setIsHubOpen(true)}
+                    onOpenCommandSearch={() => setIsGlobalSearchOpen(true)}
                     onViewportChange={({ centerX, centerZ, zoom }) => {
                       syncSessionToUrl({
-                        inWorkspace: !showLanding,
+                        inWorkspace: true,
                         gameId: activeGame.id,
                         mapId: resolvedExploreMapConfig.mapId,
-                        tab: portalTab,
+                        tab: 'maps',
                         centerX,
                         centerZ,
                         zoom,
@@ -1919,9 +1798,12 @@ export default function App() {
                     onQuickMapOnly={handleExploreQuickMapOnly}
                     onQuickRestoreDefault={handleExploreQuickRestoreDefault}
                     onSelectPlatformLang={handleSelectLang}
-                    hasPortalTabs={!focusMode}
+                    hasPortalTabs={true}
                     focusMode={focusMode}
                     onToggleFocusMode={handleToggleFocusMode}
+                    onBack={() => navigateToRoute('home')}
+                    onOpenGameHub={() => setIsHubOpen(true)}
+                    onOpenCommandSearch={() => setIsGlobalSearchOpen(true)}
                     onFallbackToStable={() => {
                       if (!activeExploreMapKey) return;
                       setNextFallbackByMapKey((prev) => ({
@@ -1931,10 +1813,10 @@ export default function App() {
                     }}
                     onViewportChange={({ centerX, centerZ, zoom }) => {
                       syncSessionToUrl({
-                        inWorkspace: !showLanding,
+                        inWorkspace: true,
                         gameId: activeGame.id,
                         mapId: resolvedExploreMapConfig.mapId,
-                        tab: portalTab,
+                        tab: 'maps',
                         centerX,
                         centerZ,
                         zoom,
@@ -1960,7 +1842,9 @@ export default function App() {
                     onQuickMapOnly={handleExploreQuickMapOnly}
                     onQuickRestoreDefault={handleExploreQuickRestoreDefault}
                     onSelectPlatformLang={handleSelectLang}
-                    hasPortalTabs={!focusMode}
+                    hasPortalTabs={true}
+                    onBack={() => navigateToRoute('home')}
+                    onOpenGameHub={() => setIsHubOpen(true)}
                     onFailoverToInteractive={() => {
                       if (!activeExploreMapKey) return;
                       const hasInteractiveFallback = Boolean(
@@ -1997,11 +1881,14 @@ export default function App() {
                     aiUpdateBusy={gameAiUpdateBusy}
                     onAutoImportUrl={handleGamePageAutoImportUrl}
                     urlImportBusy={gameUrlImportBusy}
-                    hasPortalTabs={!focusMode}
+                    hasPortalTabs={true}
                     focusMode={focusMode}
                     onToggleFocusMode={handleToggleFocusMode}
                     globalAppConfig={globalAppConfig}
                     isOwner={isOwner}
+                    onBack={() => navigateToRoute('home')}
+                    onOpenGameHub={() => setIsHubOpen(true)}
+                    onOpenCommandSearch={() => setIsGlobalSearchOpen(true)}
                     onEscalateToEmbed={(embedUrl) => {
                       if (
                         !activeExploreMapKey ||
@@ -2017,10 +1904,10 @@ export default function App() {
                     }}
                     onViewportChange={({ centerX, centerZ, zoom }) => {
                       syncSessionToUrl({
-                        inWorkspace: !showLanding,
+                        inWorkspace: true,
                         gameId: activeGame.id,
                         mapId: resolvedExploreMapConfig.mapId,
-                        tab: portalTab,
+                        tab: 'maps',
                         centerX,
                         centerZ,
                         zoom,
@@ -2029,7 +1916,7 @@ export default function App() {
                   />
                 )
               ) : (
-                <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-[#070b11]">
+                <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-[#0B1018]">
                   <div className="max-w-5xl mx-auto space-y-4">
                     <UnifiedGameMapCanvas
                       mapData={buildUnifiedMapPayload({
@@ -2077,17 +1964,30 @@ export default function App() {
                 </div>
               )}
             </div>
+        )}
 
-            {/* Optional Slim Dismissible Bottom Ad Strip (Never covers map canvas) */}
-            <AdBannerBar
-              ads={adSlots}
-              config={adsConfig}
-              variant="bottom_strip"
-              lang={uiLang}
-              dismissedIds={dismissedAdIds}
-              onDismiss={handleDismissAd}
-            />
-          </>
+        {/* Unified 4-Icon Mobile Bottom Navigation (Hidden on 100dvh /maps and Modals) */}
+        <MobileNavBar
+          activeRoute={activeRoute}
+          onNavigate={(r) => navigateToRoute(r)}
+          lang={uiLang}
+          hidden={
+            activeRoute === 'maps' ||
+            isHubOpen ||
+            adminModal.open ||
+            isGlobalSearchOpen
+          }
+        />
+
+        {activeRoute !== 'maps' && (
+          <AdBannerBar
+            ads={adSlots}
+            config={adsConfig}
+            variant="bottom_strip"
+            lang={uiLang}
+            dismissedIds={dismissedAdIds}
+            onDismiss={handleDismissAd}
+          />
         )}
 
         {/* Game Hub Drawer / Modal */}
