@@ -1,7 +1,103 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T09:07:47.128Z",
+  "updatedAt": "2026-12-15T11:04:12.171Z",
   "items": [
+    {
+      "id": "hl_mxolge2z_2",
+      "gameId": "rdr2",
+      "category": "event",
+      "feedCategory": "events",
+      "title": {
+        "en": "Red Dead Online seasonal event adds limited missions and rewards",
+        "ar": "حدث Red Dead Online الموسمي يضيف مهام محدودة ومكافآت خاصة",
+        "fr": "Événement saisonnier Red Dead Online ajoute missions limitées et récompenses",
+        "es": "Evento estacional Red Dead Online añade misiones limitadas y recompensas",
+        "tr": "Red Dead Online seasonal event adds limited missions and rewards",
+        "ru": "Сезонное событие Red Dead Online добавляет ограниченные миссии и награды"
+      },
+      "summary": {
+        "en": "Players join seasonal challenges, complete limited-time missions, and earn exclusive outfits, weapons, and gold bonuses. Community events encourage cooperative play across frontier towns, wilderness trails, and dynamic e",
+        "ar": "ينضم اللاعبون إلى تحديات موسمية ويكملون مهام محدودة الوقت ويحصلون على ملابس وأسلحة ومكافآت ذهبية حصرية. تشجع فعاليات المجتمع اللعب التعاوني عبر بلدات الحدود والمسارات البرية هذا الأسبوع.",
+        "fr": "Les joueurs participent à des défis saisonniers, accomplissent missions limitées et gagnent tenues, armes et or exclusifs. Les événements communautaires encouragent coopération dans villes frontières et sentiers sauvages",
+        "es": "Los jugadores participan en desafíos estacionales, completan misiones limitadas y ganan ropa, armas y oro exclusivos. Los eventos comunitarios fomentan juego cooperativo en pueblos fronterizos y senderos esta semana.",
+        "tr": "Players join seasonal challenges, complete limited-time missions, and earn exclusive outfits, weapons, and gold bonuses. Community events encourage cooperative play across frontier towns, wilderness trails, and dynamic e",
+        "ru": "Игроки участвуют в сезонных испытаниях, выполняют ограниченные миссии и получают эксклюзивную одежду, оружие и золото. Сообщество поощряет совместную игру в приграничных городах и диких тропах."
+      },
+      "publishedAt": "2026-12-15",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxolge2z_3",
+      "gameId": "cyberpunk2077",
+      "category": "update",
+      "feedCategory": "updates",
+      "title": {
+        "en": "Cyberpunk 2077 update adds new vehicles weapons and district activities",
+        "ar": "تحديث Cyberpunk 2077 يضيف مركبات وأسلحة وأنشطة أحياء جديدة",
+        "fr": "Actualisation Cyberpunk 2077 ajoute véhicules armes et activités quartiers nouvelles",
+        "es": "Actualización Cyberpunk 2077 añade vehículos armas y actividades distritales nuevas",
+        "tr": "Cyberpunk 2077 update adds new vehicles weapons and district activities",
+        "ru": "Обновление Cyberpunk 2077 добавляет транспорт оружие и активности районов"
+      },
+      "summary": {
+        "en": "Night City receives fresh vehicles, customizable weapons, and district activities with improved AI behavior. Exploration rewards, street races, and hidden encounters expand gameplay depth for returning and new players al",
+        "ar": "تستقبل مدينة الليل مركبات جديدة وأسلحة قابلة للتخصيص وأنشطة أحياء مع سلوك ذكاء اصطناعي محسن. توسع مكافآت الاستكشاف وسباقات الشوارع واللقاءات الخفية عمق اللعب للاعبين الجدد والعائدين.",
+        "fr": "Night City reçoit véhicules inédits, armes personnalisables et activités quartiers avec IA améliorée. Récompenses exploration, courses rue et rencontres cachées enrichissent expérience joueurs nouveaux et vétérans.",
+        "es": "Night City recibe vehículos nuevos, armas personalizables y actividades distritales con IA mejorada. Recompensas de exploración, carreras callejeras y encuentros ocultos amplían profundidad para jugadores nuevos y vetera",
+        "tr": "Night City receives fresh vehicles, customizable weapons, and district activities with improved AI behavior. Exploration rewards, street races, and hidden encounters expand gameplay depth for returning and new players al",
+        "ru": "Night City получает новый транспорт, настраиваемое оружие и активности районов с улучшенным ИИ. Награды за исследование, уличные гонки и скрытые встречи расширяют игровой процесс для новичков и ветеранов."
+      },
+      "publishedAt": "2026-12-15",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxolge2z_4",
+      "gameId": "gtav",
+      "category": "event",
+      "feedCategory": "events",
+      "title": {
+        "en": "GTA Online weekly event offers bonus cash races and discounts",
+        "ar": "حدث GTA Online الأسبوعي يقدم مكافآت نقدية وسباقات وتخفيضات",
+        "fr": "Événement hebdomadaire GTA Online offre bonus argent courses et réductions",
+        "es": "Evento semanal GTA Online ofrece efectivo extra carreras y descuentos",
+        "tr": "GTA Online weekly event offers bonus cash races and discounts",
+        "ru": "Еженедельное событие GTA Online предлагает бонусные деньги гонки и скидки"
+      },
+      "summary": {
+        "en": "This week players earn double rewards in featured races, complete time trials, and unlock vehicle discounts. Limited bonuses encourage crews to explore Los Santos streets, businesses, and competitive activities together",
+        "ar": "يحصل اللاعبون هذا الأسبوع على مكافآت مضاعفة في سباقات مميزة ويكملون تجارب زمنية ويفتحون تخفيضات مركبات. تشجع المكافآت المحدودة الطواقم على استكشاف شوارع لوس سانتوس وأعمالها وأنشطتها التنافسية يومياً.",
+        "fr": "Cette semaine joueurs gagnent récompenses doublées courses vedettes, accomplissent contre-la-montre et débloquent réductions véhicules. Bonus limités encouragent équipes explorer rues Los Santos entreprises activités com",
+        "es": "Esta semana los jugadores ganan recompensas dobles en carreras destacadas, completan contrarrelojes y desbloquean descuentos vehículos. Bonos limitados animan equipos explorar calles Los Santos negocios actividades compe",
+        "tr": "This week players earn double rewards in featured races, complete time trials, and unlock vehicle discounts. Limited bonuses encourage crews to explore Los Santos streets, businesses, and competitive activities together",
+        "ru": "На этой неделе игроки получают двойные награды в избранных гонках, проходят испытания на время и открывают скидки транспорта. Ограниченные бонусы поощряют команды исследовать улицы Los Santos ежедневно."
+      },
+      "publishedAt": "2026-12-15",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxolge2z_5",
+      "gameId": "general",
+      "category": "guide",
+      "feedCategory": "general",
+      "title": {
+        "en": "New GPU driver improves PC gaming stability and frame performance",
+        "ar": "تعريف رسوميات جديد يحسن استقرار ألعاب الحاسوب وأداء الإطارات",
+        "fr": "Nouveau pilote GPU améliore stabilité jeux PC et performance images",
+        "es": "Nuevo controlador GPU mejora estabilidad juegos PC y rendimiento fotogramas",
+        "tr": "New GPU driver improves PC gaming stability and frame performance",
+        "ru": "Новый драйвер GPU улучшает стабильность ПК игр и производительность кадров"
+      },
+      "summary": {
+        "en": "The latest graphics driver optimizes frame pacing, reduces stuttering, and fixes crashes in demanding titles. Players benefit from smoother gameplay, faster loading, and improved compatibility across modern PC hardware c",
+        "ar": "يحسن تعريف الرسوميات الأخير توقيت الإطارات ويقلل التقطيع ويصلح الأعطال في الألعاب الثقيلة. يستفيد اللاعبون من لعب أكثر سلاسة وتحميل أسرع وتوافق محسن عبر تكوينات الحاسوب الحديثة عالمياً.",
+        "fr": "Le dernier pilote graphique optimise cadence images, réduit saccades et corrige plantages titres exigeants. Joueurs profitent gameplay fluide, chargement rapide et compatibilité améliorée configurations PC modernes mondi",
+        "es": "El último controlador gráfico optimiza ritmo fotogramas, reduce tirones y corrige fallos en títulos exigentes. Jugadores disfrutan juego más fluido, carga rápida y compatibilidad mejorada en PC moderno mundial.",
+        "tr": "The latest graphics driver optimizes frame pacing, reduces stuttering, and fixes crashes in demanding titles. Players benefit from smoother gameplay, faster loading, and improved compatibility across modern PC hardware c",
+        "ru": "Последний графический драйвер оптимизирует ритм кадров, снижает рывки и исправляет вылеты в требовательных играх. Игроки получают плавный процесс, быструю загрузку и улучшенную совместимость современных ПК по всему миру."
+      },
+      "publishedAt": "2026-12-15",
+      "aiGenerated": true
+    },
     {
       "id": "news_gta6_perf_update_2026",
       "gameId": "gta6",
@@ -95,6 +191,150 @@
       "pinned": true
     },
     {
+      "id": "hl_mxn0xt0e_0",
+      "gameId": "gta6",
+      "category": "update",
+      "feedCategory": "updates",
+      "title": {
+        "en": "GTA 6 Leonida map expands with new coastal districts revealed",
+        "ar": "خريطة ليونيدا في GTA 6 تتوسع بأحياء ساحلية جديدة",
+        "fr": "La carte Leonida de GTA 6 ajoute quartiers côtiers nouveaux",
+        "es": "Mapa de Leonida en GTA 6 añade distritos costeros nuevos",
+        "tr": "GTA 6 Leonida map expands with new coastal districts revealed",
+        "ru": "Карта Леониды в GTA 6 расширяется новыми прибрежными районами"
+      },
+      "summary": {
+        "en": "Rockstar expands Leonida with detailed coastal districts, new roads, and hidden routes. Players can explore updated interiors, dynamic weather zones, and expanded interactive map markers.",
+        "ar": "توسع روكستار ليونيدا بأحياء ساحلية مفصلة وطرق جديدة ومسارات خفية. يمكن للاعبين استكشاف تصميمات داخلية محدثة ومناطق طقس ديناميكية وعلامات خريطة تفاعلية موسعة.",
+        "fr": "Rockstar étend Leonida avec quartiers côtiers détaillés, routes nouvelles et passages cachés. Les joueurs explorent intérieurs mis à jour, zones météo dynamiques et marqueurs interactifs étendus.",
+        "es": "Rockstar expande Leonida con distritos costeros detallados, carreteras nuevas y rutas ocultas. Los jugadores exploran interiores actualizados, zonas climáticas dinámicas y marcadores interactivos ampliados.",
+        "tr": "Rockstar expands Leonida with detailed coastal districts, new roads, and hidden routes. Players can explore updated interiors, dynamic weather zones, and expanded interactive map markers.",
+        "ru": "Rockstar расширяет Леониду подробными прибрежными районами, новыми дорогами и скрытыми маршрутами. Игроки исследуют обновлённые интерьеры, динамические погодные зоны и расширенные интерактивные метки карты."
+      },
+      "publishedAt": "2026-12-14",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxn0xt0e_1",
+      "gameId": "elden_ring",
+      "category": "update",
+      "feedCategory": "fixes",
+      "title": {
+        "en": "Elden Ring patch fixes frame drops and multiplayer stability issues",
+        "ar": "تحديث Elden Ring يصلح انخفاض الإطارات ومشاكل استقرار اللعب الجماعي",
+        "fr": "Patch Elden Ring corrige chutes images et stabilité multijoueur",
+        "es": "Parche Elden Ring corrige caídas fotogramas y estabilidad multijugador",
+        "tr": "Elden Ring patch fixes frame drops and multiplayer stability issues",
+        "ru": "Патч Elden Ring исправляет просадки кадров и стабильность мультиплеера"
+      },
+      "summary": {
+        "en": "FromSoftware releases performance patch improving frame pacing, loading times, and co-op connections. Fixes include reduced stutter in open areas, corrected boss animations, and smoother PC performance overall.",
+        "ar": "تصدر فروم سوفتوير تحديث أداء يحسن إيقاع الإطارات وأوقات التحميل واتصالات التعاون. تشمل الإصلاحات تقليل التقطيع في المناطق المفتوحة وتصحيح حركات الزعماء وأداء حاسوب أكثر سلاسة.",
+        "fr": "FromSoftware publie patch performance améliorant rythme images, chargements et connexions coopératives. Corrections incluent saccades réduites zones ouvertes, animations boss corrigées et performance PC fluide.",
+        "es": "FromSoftware lanza parche rendimiento mejorando ritmo fotogramas, cargas y conexiones cooperativas. Correcciones incluyen menor tartamudeo zonas abiertas, animaciones jefes corregidas y rendimiento PC más fluido.",
+        "tr": "FromSoftware releases performance patch improving frame pacing, loading times, and co-op connections. Fixes include reduced stutter in open areas, corrected boss animations, and smoother PC performance overall.",
+        "ru": "FromSoftware выпускает патч производительности, улучшающий кадры, загрузку и кооперативные соединения. Исправления включают меньше заиканий в открытых зонах, исправленные анимации боссов и плавную работу ПК."
+      },
+      "publishedAt": "2026-12-14",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxn0xt0e_2",
+      "gameId": "cyberpunk2077",
+      "category": "update",
+      "feedCategory": "updates",
+      "title": {
+        "en": "Cyberpunk 2077 update adds ray tracing improvements and photo mode",
+        "ar": "تحديث Cyberpunk 2077 يضيف تحسينات تتبع الأشعة ووضع التصوير",
+        "fr": "Cyberpunk 2077 améliore ray tracing et ajoute mode photo",
+        "es": "Actualización Cyberpunk 2077 añade mejoras trazado rayos y modo foto",
+        "tr": "Cyberpunk 2077 update adds ray tracing improvements and photo mode",
+        "ru": "Обновление Cyberpunk 2077 улучшает трассировку лучей и фоторежим"
+      },
+      "summary": {
+        "en": "CD Projekt Red improves ray tracing reflections, crowd density, and vehicle physics. New photo mode filters, poses, and lighting controls help players capture Night City moments beautifully.",
+        "ar": "تحسن سي دي بروجكت ريد انعكاسات تتبع الأشعة وكثافة الحشود وفيزياء المركبات. تساعد فلاتر وضع التصوير الجديدة والأوضاع وعناصر التحكم في الإضاءة اللاعبين على التقاط لحظات نايت سيتي.",
+        "fr": "CD Projekt Red améliore reflets ray tracing, densité foule et physique véhicules. Nouveaux filtres mode photo, poses et contrôles éclairage aident capturer moments Night City.",
+        "es": "CD Projekt Red mejora reflejos trazado rayos, densidad multitudes y física vehículos. Nuevos filtros modo foto, poses y controles iluminación ayudan capturar momentos Night City.",
+        "tr": "CD Projekt Red improves ray tracing reflections, crowd density, and vehicle physics. New photo mode filters, poses, and lighting controls help players capture Night City moments beautifully.",
+        "ru": "CD Projekt Red улучшает отражения трассировки лучей, плотность толпы и физику транспорта. Новые фильтры фоторежима, позы и настройки освещения помогают игрокам красиво снимать Найт-Сити."
+      },
+      "publishedAt": "2026-12-14",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxn0xt0e_3",
+      "gameId": "rdr2",
+      "category": "event",
+      "feedCategory": "events",
+      "title": {
+        "en": "Red Dead Online seasonal event offers double rewards and bonuses",
+        "ar": "حدث Red Dead Online الموسمي يقدم مكافآت مضاعفة وحوافز إضافية",
+        "fr": "Événement saisonnier Red Dead Online offre récompenses doublées et bonus",
+        "es": "Evento estacional Red Dead Online ofrece recompensas dobles y bonificaciones",
+        "tr": "Red Dead Online seasonal event offers double rewards and bonuses",
+        "ru": "Сезонное событие Red Dead Online даёт двойные награды и бонусы"
+      },
+      "summary": {
+        "en": "Rockstar launches limited seasonal event with double gold, cash, and experience rewards. Players complete themed missions, collectibles, and community challenges across frontier towns for exclusive outfits.",
+        "ar": "تطلق روكستار حدثاً موسمياً محدوداً بمكافآت مضاعفة من الذهب والنقود والخبرة. يكمل اللاعبون مهام خاصة ومقتنيات وتحديات مجتمع عبر بلدات الحدود للحصول على أزياء حصرية.",
+        "fr": "Rockstar lance événement saisonnier limité avec double or, argent et expérience. Joueurs accomplissent missions thématiques, collectibles et défis communautaires villes frontière pour tenues exclusives.",
+        "es": "Rockstar lanza evento estacional limitado con doble oro, efectivo y experiencia. Jugadores completan misiones temáticas, coleccionables y desafíos comunitarios en pueblos fronterizos por atuendos exclusivos.",
+        "tr": "Rockstar launches limited seasonal event with double gold, cash, and experience rewards. Players complete themed missions, collectibles, and community challenges across frontier towns for exclusive outfits.",
+        "ru": "Rockstar запускает ограниченное сезонное событие с двойным золотом, деньгами и опытом. Игроки выполняют тематические миссии, коллекционные предметы и общественные испытания в приграничных городах ради эксклюзивной одежды"
+      },
+      "publishedAt": "2026-12-14",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxn0xt0e_4",
+      "gameId": "gtav",
+      "category": "update",
+      "feedCategory": "fixes",
+      "title": {
+        "en": "GTA Online patch fixes loading crashes and improves server stability",
+        "ar": "تحديث GTA Online يصلح أعطال التحميل ويحسن استقرار الخوادم",
+        "fr": "Patch GTA Online corrige plantages chargement et améliore stabilité serveurs",
+        "es": "Parche GTA Online corrige fallos carga y mejora estabilidad servidores",
+        "tr": "GTA Online patch fixes loading crashes and improves server stability",
+        "ru": "Патч GTA Online исправляет сбои загрузки и улучшает стабильность серверов"
+      },
+      "summary": {
+        "en": "Rockstar fixes persistent loading crashes, inventory glitches, and session connection errors. Update improves matchmaking speed, reduces disconnects, and stabilizes PC and console performance across modes.",
+        "ar": "تصلح روكستار أعطال التحميل المستمرة وأخطاء المخزون وأخطاء اتصال الجلسات. يحسن التحديث سرعة المطابقة ويقلل الانقطاعات ويستقر أداء الحاسوب والأجهزة عبر الأوضاع.",
+        "fr": "Rockstar corrige plantages chargement persistants, erreurs inventaire et connexion sessions. Mise à jour améliore matchmaking, réduit déconnexions et stabilise performance PC et consoles.",
+        "es": "Rockstar corrige fallos persistentes carga, errores inventario y conexión sesiones. Actualización mejora velocidad emparejamiento, reduce desconexiones y estabiliza rendimiento PC y consolas.",
+        "tr": "Rockstar fixes persistent loading crashes, inventory glitches, and session connection errors. Update improves matchmaking speed, reduces disconnects, and stabilizes PC and console performance across modes.",
+        "ru": "Rockstar исправляет постоянные сбои загрузки, ошибки инвентаря и подключения сессий. Обновление ускоряет подбор матчей, уменьшает отключения и стабилизирует производительность ПК и консолей."
+      },
+      "publishedAt": "2026-12-14",
+      "aiGenerated": true
+    },
+    {
+      "id": "hl_mxn0xt0e_5",
+      "gameId": "general",
+      "category": "guide",
+      "feedCategory": "general",
+      "title": {
+        "en": "New GPU driver boosts PC gaming performance and stability",
+        "ar": "تعريف رسوميات جديد يعزز أداء ألعاب الحاسوب واستقرارها",
+        "fr": "Nouveau pilote GPU améliore performance et stabilité jeux PC",
+        "es": "Nuevo controlador GPU mejora rendimiento y estabilidad juegos PC",
+        "tr": "New GPU driver boosts PC gaming performance and stability",
+        "ru": "Новый драйвер GPU повышает производительность и стабильность игр на ПК"
+      },
+      "summary": {
+        "en": "Latest graphics driver improves frame rates, reduces stutter, and fixes display glitches. Optimizations support new releases, ray tracing titles, and smoother performance across Windows gaming platforms.",
+        "ar": "يحسن أحدث تعريف رسوميات معدلات الإطارات ويقلل التقطيع ويصلح أخطاء العرض. تدعم التحسينات الإصدارات الجديدة وألعاب تتبع الأشعة وأداء أكثر سلاسة عبر منصات ويندوز.",
+        "fr": "Dernier pilote graphique améliore images par seconde, réduit saccades et corrige affichage. Optimisations soutiennent nouvelles sorties, titres ray tracing et performance fluide sous Windows.",
+        "es": "Último controlador gráfico mejora fotogramas, reduce tartamudeo y corrige errores pantalla. Optimizaciones apoyan lanzamientos nuevos, títulos trazado rayos y rendimiento más fluido Windows.",
+        "tr": "Latest graphics driver improves frame rates, reduces stutter, and fixes display glitches. Optimizations support new releases, ray tracing titles, and smoother performance across Windows gaming platforms.",
+        "ru": "Последний графический драйвер улучшает частоту кадров, уменьшает заикания и исправляет ошибки дисплея. Оптимизации поддерживают новые релизы, игры с трассировкой лучей и плавную работу в Windows."
+      },
+      "publishedAt": "2026-12-14",
+      "aiGenerated": true
+    },
+    {
       "id": "hl_mxkbkt8z_0",
       "gameId": "gta6",
       "category": "secret",
@@ -106,11 +346,11 @@
         "tr": "New secret bunker pins unlocked across Leonida coastal islands"
       },
       "summary": {
-        "en": "Explore newly verified coastal bunker entrances, keypad lock hints, and underwater supply caches across Leonida's eastern barrier islands.",
-        "ar": "استكشف مداخل الملاجئ الساحلية الموثقة حديثاً وتلميحات الأقفال الرقمية ومخابئ الإمدادات المغمورة على طول الجزر الشرقية في ليونيدا.",
-        "fr": "Explorez les nouvelles entrées de bunkers côtiers, indices de digicodes et caches sous-marines le long des îles orientales de Leonida.",
-        "es": "Explora entradas de búnkeres costeros verificadas, pistas de cerraduras electrónicas y alijos submarinos en las islas orientales de Leonida.",
-        "tr": "Leonida'nın doğu kıyı adalarındaki doğrulanmış sığınak girişlerini, şifre ipuçlarını ve su altı ikmal zulalarını keşfedin."
+        "en": "New secret bunker pins unlocked across Leonida coastal islands",
+        "ar": "الكشف عن مواقع ملاجئ سرية جديدة في جزر ليونيدا الساحلية",
+        "fr": "New secret bunker pins unlocked across Leonida coastal islands",
+        "es": "New secret bunker pins unlocked across Leonida coastal islands",
+        "tr": "New secret bunker pins unlocked across Leonida coastal islands"
       },
       "publishedAt": "2026-12-12",
       "aiGenerated": true
@@ -127,11 +367,11 @@
         "tr": "Hidden Shadow Keep treasure chest pins added to interactive map"
       },
       "summary": {
-        "en": "Updated Shadow of the Erdtree pins mark illusory wall passages, Scadutree Fragments, and secluded upper-rampart chests inside Shadow Keep.",
-        "ar": "تحديث دبابيس توسعة شجرة الإيرد يحدد الممرات المخفية خلف الجدران الوهمية وشظايا شجرة الظل والصناديق السرية في أسوار قلعة الظل العليا.",
-        "fr": "Les nouveaux repères indiquent les murs illusoires, fragments d'arbre-occulte et coffres dissimulés sur les remparts du Château noir.",
-        "es": "Nuevos marcadores señalan muros ilusorios, fragmentos del Árbol Umbrío y cofres ocultos en las murallas superiores del Bastión Sombrío.",
-        "tr": "Yeni harita işaretleri Shadow Keep surlarındaki gizli geçitleri, Scadutree parçalarını ve ulaşılması zor hazine sandıklarını gösteriyor."
+        "en": "Hidden Shadow Keep treasure chest pins added to interactive map",
+        "ar": "إضافة دبابيس صناديق الكنوز المخفية في قلعة الظل للخريطة",
+        "fr": "Hidden Shadow Keep treasure chest pins added to interactive map",
+        "es": "Hidden Shadow Keep treasure chest pins added to interactive map",
+        "tr": "Hidden Shadow Keep treasure chest pins added to interactive map"
       },
       "publishedAt": "2026-12-12",
       "aiGenerated": true
@@ -148,11 +388,11 @@
         "tr": "Rare Quadra Type-66 spawn point marked in Dogtown wasteland"
       },
       "summary": {
-        "en": "Pinpoint coordinates cover the hidden Dogtown warehouse bay, nearby Barghest patrol routes, and keycard pickup needed to claim the armored vehicle.",
-        "ar": "إحداثيات دقيقة تحدد موقع المستودع المخفي في دوغتاون ومسارات دوريات بارغيست القريبة ومكان بطاقة الدخول للاستحواذ على المركبة المدرعة.",
-        "fr": "Des coordonnées précises indiquent le hangar secret de Dogtown, les patrouilles Barghest voisines et la carte d'accès pour récupérer le véhicule blindé.",
-        "es": "Las coordenadas exactas marcan el almacén oculto en Dogtown, rutas de patrulla de Barghest y la tarjeta necesaria para reclamar el vehículo blindado.",
-        "tr": "Kesin koordinatlar Dogtown'daki gizli depo noktasını, Barghest devriye rotalarını ve zırhlı aracı almak için gereken erişim kartını gösteriyor."
+        "en": "Rare Quadra Type-66 spawn point marked in Dogtown wasteland",
+        "ar": "تحديد موقع ظهور مركبة Quadra Type-66 النادرة في دوغتاون",
+        "fr": "Rare Quadra Type-66 spawn point marked in Dogtown wasteland",
+        "es": "Rare Quadra Type-66 spawn point marked in Dogtown wasteland",
+        "tr": "Rare Quadra Type-66 spawn point marked in Dogtown wasteland"
       },
       "publishedAt": "2026-12-12",
       "aiGenerated": true
@@ -169,11 +409,11 @@
         "tr": "Three new gold bar stash coordinates verified near Roanoke Ridge"
       },
       "summary": {
-        "en": "Field verification confirmed three buried lockbox spots along the Kamassa River cliffs and burned mining cabins ready to cash in at the fence.",
-        "ar": "أكدت المراجعة الميدانية ثلاثة مخابئ لصناديق مقفلة على طول منحدرات نهر كاماسا وأكواخ المناجم المحترقة الجاهزة للبيع لدى السمسار.",
-        "fr": "La vérification de terrain confirme trois coffrets enterrés le long des falaises de la rivière Kamassa et des cabanes minières calcinées.",
-        "es": "La verificación de campo confirma tres escondites enterrados junto a los acantilados del río Kamassa y cabañas mineras quemadas.",
-        "tr": "Saha doğrulaması, Kamassa Nehri kayalıkları ve yanmış maden kulübeleri çevresinde nakde çevrilebilen üç gizli altın külçesi noktasını onayladı."
+        "en": "Three new gold bar stash coordinates verified near Roanoke Ridge",
+        "ar": "توثيق إحداثيات ثلاث سبائك ذهب مخبأة قرب تلال روانوك",
+        "fr": "Three new gold bar stash coordinates verified near Roanoke Ridge",
+        "es": "Three new gold bar stash coordinates verified near Roanoke Ridge",
+        "tr": "Three new gold bar stash coordinates verified near Roanoke Ridge"
       },
       "publishedAt": "2026-12-12",
       "aiGenerated": true
@@ -190,11 +430,11 @@
         "tr": "Map patch fixes Cayo Perico drainage tunnel marker alignment"
       },
       "summary": {
-        "en": "Recalibrated underwater approach pins align the compound drainage grate, Kosatka scuba entry depth, and secondary gold storage rooms for faster heist routing.",
-        "ar": "إعادة معايرة علامات الاقتراب تحت الماء لمحاذاة شبكة التصريف السفلية ونقطة غوص الغواصة وغرف الذهب الثانوية لتخطيط مسار أسرع للسرقة.",
-        "fr": "Les repères sous-marins recalibrés alignent la grille de drainage, le point d'approche du Kosatka et les réserves secondaires du complexe.",
-        "es": "Los marcadores submarinos recalibrados alinean la rejilla de drenaje, el punto de inmersión del Kosatka y los almacenes secundarios del complejo.",
-        "tr": "Yeniden kalibre edilen su altı işaretleri, tahliye ızgarasını, Kosatka dalış noktasını ve ikincil ganimet odalarını daha hızlı soygun rotası için hizalıyor."
+        "en": "Map patch fixes Cayo Perico drainage tunnel marker alignment",
+        "ar": "تحديث الخريطة يصحح محاذاة علامات نفق كايو بيريكو السري",
+        "fr": "Map patch fixes Cayo Perico drainage tunnel marker alignment",
+        "es": "Map patch fixes Cayo Perico drainage tunnel marker alignment",
+        "tr": "Map patch fixes Cayo Perico drainage tunnel marker alignment"
       },
       "publishedAt": "2026-12-12",
       "aiGenerated": true
@@ -211,11 +451,11 @@
         "tr": "Mastercrafted Wolven gear diagram locations updated in Kaer Morhen"
       },
       "summary": {
-        "en": "Revised Kaer Morhen route highlights watchtower signal crystals, Old Mine chest portals, and steel-sword diagrams needed to forge Grandmaster Wolf gear.",
-        "ar": "مسار محدث في كير مورين يبرز بلورات بوابة البرج وبوابات المنجم القديم ومخطوطات السيوف الفولاذية اللازمة لصياغة عتاد مدرسة الذئب المتقن.",
-        "fr": "L'itinéraire révisé à Kaer Morhen met en avant les cristaux de la tour de guet, les portails de l'ancienne mine et les schémas d'épée en acier.",
-        "es": "La ruta revisada en Kaer Morhen destaca los cristales de la atalaya, portales de la antigua mina y diagramas de espada de acero de la Escuela del Lobo.",
-        "tr": "Güncellenen Kaer Morhen rotası, gözetleme kulesi kristallerini, eski maden sandıklarını ve Kurt Okulu kılıç şemalarını adım adım işaretliyor."
+        "en": "Mastercrafted Wolven gear diagram locations updated in Kaer Morhen",
+        "ar": "تحديث مواقع مخطوطات دروع الذئب المتقنة في كير مورين",
+        "fr": "Mastercrafted Wolven gear diagram locations updated in Kaer Morhen",
+        "es": "Mastercrafted Wolven gear diagram locations updated in Kaer Morhen",
+        "tr": "Mastercrafted Wolven gear diagram locations updated in Kaer Morhen"
       },
       "publishedAt": "2026-12-12",
       "aiGenerated": true
@@ -317,8 +557,8 @@
         "ar": "ظهور سيارة بيغاسي إغنوس المدرعة النادرة قرب تلال فاينوود بعد التعديل الجديد."
       },
       "summary": {
-        "en": "Check the upper hillside turnoff north of Vinewood Bowl at dusk to intercept this tuned armored variant.",
-        "ar": "تفقد المنعطف الجبلي شمال مسرح فاينوود وقت الغسق للعثور على النسخة المدرعة المعدّلة قبل اختفائها."
+        "en": "Rare armored Pegassi Ignus spawns near Vinewood Hills after new map tweak.",
+        "ar": "ظهور سيارة بيغاسي إغنوس المدرعة النادرة قرب تلال فاينوود بعد التعديل الجديد."
       },
       "publishedAt": "2026-12-08",
       "aiGenerated": true
@@ -332,8 +572,8 @@
         "ar": "اكتشاف جدار وهمي مخفي في قلعة الظلال يكشف عن تميمة سرية جديدة."
       },
       "summary": {
-        "en": "Strike the eastern stone alcove behind the specimen gallery ladder in Shadow Keep to open the concealed chamber.",
-        "ar": "اضرب التجويف الحجري الشرقي خلف سلم قاعة العينات في قلعة الظلال لفتح الغرفة المخفية والحصول على التميمة."
+        "en": "Hidden illusory wall discovered in Shadow Keep revealing a secret talisman.",
+        "ar": "اكتشاف جدار وهمي مخفي في قلعة الظلال يكشف عن تميمة سرية جديدة."
       },
       "publishedAt": "2026-12-08",
       "aiGenerated": true
@@ -347,8 +587,8 @@
         "ar": "العثور على مخبأ سبائك ذهب مفقودة داخل الكوخ المحترق شمال فالنتين."
       },
       "summary": {
-        "en": "Inspect beneath the collapsed floorboards beside the stone hearth to claim the hidden gold stash worth $500.",
-        "ar": "افحص أسفل الألواح الخشبية المنهارة بجانب الموقد الحجري لاستخراج مخبأ الذهب بقيمة 500 دولار."
+        "en": "Lost gold bullion stash uncovered inside the burned cabin north of Valentine.",
+        "ar": "العثور على مخبأ سبائك ذهب مفقودة داخل الكوخ المحترق شمال فالنتين."
       },
       "publishedAt": "2026-12-08",
       "aiGenerated": true
@@ -362,8 +602,8 @@
         "ar": "التحديث 2.13 يصلح نقاط التنقل في دوغتاون ويعيد غنائم الأزقة المفقودة."
       },
       "summary": {
-        "en": "Stadium perimeter terminals now unlock reliably, and iconic mod crates in the black market alleys respawn as intended.",
-        "ar": "تعمل محطات التنقل حول ملعب دوغتاون الآن بثبات مع عودة صناديق التعديلات الأيقونية في الأزقة الخلفية."
+        "en": "Patch 2.13 fixes Dogtown fast-travel terminals and restores missing alley loot.",
+        "ar": "التحديث 2.13 يصلح نقاط التنقل في دوغتاون ويعيد غنائم الأزقة المفقودة."
       },
       "publishedAt": "2026-12-08",
       "aiGenerated": true
@@ -377,8 +617,8 @@
         "ar": "تحديد إحداثيات جزيرة سماوية جديدة فوق قمة هيبرا تضم ثلاثة معابد زوناي."
       },
       "summary": {
-        "en": "Use the northern skyview tower updraft and Zonai wing gliders to chain all three cold-altitude shrines in one flight.",
-        "ar": "استفد من تيار برج المراقبة الشمالي وطائرات زوناي للوصول إلى المعابد الثلاثة فوق جبال هيبرا في رحلة واحدة."
+        "en": "New sky island coordinates mapped above Hebra Peak with three Zonai shrines.",
+        "ar": "تحديد إحداثيات جزيرة سماوية جديدة فوق قمة هيبرا تضم ثلاثة معابد زوناي."
       },
       "publishedAt": "2026-12-08",
       "aiGenerated": true
@@ -392,8 +632,8 @@
         "ar": "تحديث طرق الوصول لمخبأ سخال مع مناطق ظهور جديدة للقوافل العسكرية."
       },
       "summary": {
-        "en": "Updated thermal loot paths pin generator fuel canisters, NBC entry points, and western coastal convoy checkpoints.",
-        "ar": "تحدد المسارات المحدثة أماكن الوقود ومعدات الحماية ونقاط تفتيش القوافل على الساحل الغربي لجزيرة سخال."
+        "en": "Sakhal bunker access routes updated with fresh military convoy spawn zones.",
+        "ar": "تحديث طرق الوصول لمخبأ سخال مع مناطق ظهور جديدة للقوافل العسكرية."
       },
       "publishedAt": "2026-12-08",
       "aiGenerated": true
@@ -407,8 +647,8 @@
         "ar": "رصد موقع مخبأ جديد على شاطئ فايس سيتي في تسريبات الخريطة."
       },
       "summary": {
-        "en": "Pinpoints a coastal garage hideout two blocks north of Ocean View pier with direct speedboat dock access.",
-        "ar": "يحدد موقع مرآب ساحلي سري شمال رصيف أوشن فيو مع منفذ مباشر لقوارب الهروب السريعة."
+        "en": "New Vice City beachfront safehouse location spotted in map leak.",
+        "ar": "رصد موقع مخبأ جديد على شاطئ فايس سيتي في تسريبات الخريطة."
       },
       "publishedAt": "2026-12-08",
       "aiGenerated": true
@@ -422,8 +662,8 @@
         "ar": "اكتشاف مخبأ سري لسبائك الذهب داخل منجم مهجور في أمبارينو."
       },
       "summary": {
-        "en": "Bring a lantern into the collapsed northern shaft near Mount Hagen to uncover two locked gold bars behind the ore cart.",
-        "ar": "اصطحب مصباحاً إلى النفق الشمالي المنهار قرب جبل هاغن للعثور على سبيكتي ذهب خلف عربة التعدين."
+        "en": "Hidden gold bar stash uncovered inside abandoned Ambarino mine.",
+        "ar": "اكتشاف مخبأ سري لسبائك الذهب داخل منجم مهجور في أمبارينو."
       },
       "publishedAt": "2026-12-08",
       "aiGenerated": true
@@ -437,8 +677,8 @@
         "ar": "تحديث خريطة إلدن رينغ يعدل نقاط السفر السريع في سكادو ألتوس."
       },
       "summary": {
-        "en": "Highroad Cross and Moorth Ruins grace links are now marked with clearer altitude icons for DLC route planning.",
-        "ar": "أصبحت نقاط النعمة في سكادو ألتوس وأنقاض مورث موسومة بأيقونات ارتفاع أوضح لتخطيط مسارات التوسعة."
+        "en": "Shadow of the Erdtree map patch adjusts Scadu Altus fast travel.",
+        "ar": "تحديث خريطة إلدن رينغ يعدل نقاط السفر السريع في سكادو ألتوس."
       },
       "publishedAt": "2026-12-08",
       "aiGenerated": true
@@ -452,8 +692,8 @@
         "ar": "إضافة ظهور سيارة دفع رباعي مصفحة نادرة قرب مرصد فاينوود هيلز."
       },
       "summary": {
-        "en": "Patrol the west observatory parking terrace after 21:00 to grab the reinforced SUV without triggering a wanted level.",
-        "ar": "تفقد ساحة المواقف الغربية قرب المرصد بعد التاسعة مساءً للحصول على المركبة المصفحة دون مطاردة شرطة."
+        "en": "Rare armored SUV spawn added near Vinewood Hills observatory.",
+        "ar": "إضافة ظهور سيارة دفع رباعي مصفحة نادرة قرب مرصد فاينوود هيلز."
       },
       "publishedAt": "2026-12-08",
       "aiGenerated": true
@@ -467,8 +707,8 @@
         "ar": "العثور على صندوق كنز غارق سري قبالة الساحل الشمالي لسكيلج."
       },
       "summary": {
-        "en": "Dive near the sunken longship northwest of An Skellig with Killer Whale active to recover a relic silver sword diagram.",
-        "ar": "اغص قرب السفينة الغارقة شمال غرب أن سكيلج لاستخراج مخطط سيف فضي أثري نادر."
+        "en": "Secret submerged treasure chest found off Skellige northern coast.",
+        "ar": "العثور على صندوق كنز غارق سري قبالة الساحل الشمالي لسكيلج."
       },
       "publishedAt": "2026-12-08",
       "aiGenerated": true
@@ -482,8 +722,8 @@
         "ar": "فتح سيارة رايفيلد خارقة سرية مجاناً داخل قبو مواقف دوغتاون."
       },
       "summary": {
-        "en": "Restore power at the lower garage junction box in Dogtown to claim the matte-black Caliburn variant permanently.",
-        "ar": "أعد تشغيل لوحة الكهرباء في الطابق السفلي للمواقف لفتح السيارة الخارقة السوداء وضمّها إلى مرآبك مجاناً."
+        "en": "Free secret Rayfield hypercar unlocked inside Dogtown parking vault.",
+        "ar": "فتح سيارة رايفيلد خارقة سرية مجاناً داخل قبو مواقف دوغتاون."
       },
       "publishedAt": "2026-12-08",
       "aiGenerated": true
@@ -568,156 +808,6 @@
         "fr": "Explorez les itinéraires mis à jour couvrant baies souterraines, planques et bateaux.",
         "es": "Explora rutas actualizadas con bahías ocultas, casas de seguridad y lanchas de escape.",
         "tr": "Yeraltı koyları, gizli evler ve kaçış teknelerini kapsayan güncel rotaları keşfedin."
-      },
-      "publishedAt": "2026-12-08",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxemtclm_0",
-      "gameId": "gta6",
-      "category": "secret",
-      "title": {
-        "en": "Vice City Beach pier hidden stash locations mapped",
-        "ar": "تحديد مواقع المخبأ السري الجديد في رصيف شاطئ فايس سيتي"
-      },
-      "summary": {
-        "en": "Updated coordinates mark three underwater lockers under the eastern boardwalk pilings.",
-        "ar": "الإحداثيات الجديدة توثق ثلاث خزائن تحت الرصيف الشرقي لشاطئ فايس سيتي."
-      },
-      "publishedAt": "2026-12-08",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxemtclm_1",
-      "gameId": "rdr2",
-      "category": "secret",
-      "title": {
-        "en": "Hidden gold bar chest discovered inside Ambarino cave",
-        "ar": "اكتشاف صندوق سبائك ذهب مخفي داخل كهف أمبارينو"
-      },
-      "summary": {
-        "en": "Follow the narrow ledge behind the frozen waterfall east of Colter to reach the tucked-away lockbox.",
-        "ar": "اسلك الحافة الضيقة خلف الشلال المتجمد شرق كولتر للوصول إلى الصندوق المخبأ."
-      },
-      "publishedAt": "2026-12-08",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxemtclm_2",
-      "gameId": "elden_ring",
-      "category": "update",
-      "title": {
-        "en": "Shadow Keep secret illusory wall path pinned on map",
-        "ar": "تحديد مسار الجدار الوهمي السري في قلعة الظل على الخريطة"
-      },
-      "summary": {
-        "en": "Routes now show the lower church district shortcut connecting the flooded ramparts to the eastern catacombs.",
-        "ar": "توضح الخريطة الاختصار السفلي الذي يربط الأسوار المغمورة بسراديب الجهة الشرقية."
-      },
-      "publishedAt": "2026-12-08",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxemtclm_3",
-      "gameId": "gtav",
-      "category": "promo",
-      "title": {
-        "en": "Rare Declasse Drift Tampa spawns added near LS Docks",
-        "ar": "إضافة مواقع ظهور سيارة ديكلس دريفت تامبا قرب موانئ لوس سانتوس"
-      },
-      "summary": {
-        "en": "Check Terminal container bays 4 and 7 during clear night weather for the drift-tuned Tampa spawn.",
-        "ar": "تحقق من ساحات الحاويات 4 و7 في الميناء ليلاً خلال الطقس الصافي للعثور على السيارة."
-      },
-      "publishedAt": "2026-12-08",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxemtclm_4",
-      "gameId": "witcher3",
-      "category": "guide",
-      "title": {
-        "en": "Velen sunken treasure markers updated in latest patch",
-        "ar": "تحديث علامات الكنوز الغارقة في فيلين مع التحديث الأخير"
-      },
-      "summary": {
-        "en": "Added missing Pontar river wreck pins carrying mastercrafted Ursine gear diagrams and runestones.",
-        "ar": "أضيفت علامات حطام نهر بونتار التي تحتوي على مخططات دروع الدب وأحجار الرون."
-      },
-      "publishedAt": "2026-12-08",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxemtclm_5",
-      "gameId": "cyberpunk2077",
-      "category": "update",
-      "title": {
-        "en": "Dogtown hidden iconic weapon crate pin added to map",
-        "ar": "إضافة موقع صندوق الأسلحة الأيقونية المخفي في دوغتاون للخريطة"
-      },
-      "summary": {
-        "en": "Pinned inside the flooded Terra Cognita service tunnel behind the reinforced maintenance grate.",
-        "ar": "محدد داخل نفق الصيانة المغمور في تيرا كوغنيتا خلف الشبكة الفولاذية المغلقة."
-      },
-      "publishedAt": "2026-12-08",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxelvdfc_0",
-      "gameId": "gta6",
-      "category": "secret",
-      "title": {
-        "en": "Secret weapon cache discovered in the city center",
-        "ar": "اكتشاف مخبأ أسلحة سري جديد في وسط المدينة"
-      },
-      "summary": {
-        "en": "Located inside a shuttered rooftop elevator shaft overlooking Downtown Vice City avenues.",
-        "ar": "يقع داخل بئر مصعد مغلق على سطح مبنى يطل على شوارع وسط فايس سيتي."
-      },
-      "publishedAt": "2026-12-08",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxelvdfc_1",
-      "gameId": "rdr2",
-      "category": "update",
-      "title": {
-        "en": "Updated maps for lost treasures in the Old West",
-        "ar": "تحديث خرائط الكنوز المفقودة في الغرب القديم"
-      },
-      "summary": {
-        "en": "Includes cross-referenced clue steps for Jack Hall Gang, High Stakes, and Poisonous Trail maps.",
-        "ar": "تشمل خطوات الأدلة المتسلسلة لخرائط عصابة جاك هول والمغامرات العالية والمسار السام."
-      },
-      "publishedAt": "2026-12-08",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxelvdfc_2",
-      "gameId": "elden_ring",
-      "category": "promo",
-      "title": {
-        "en": "Rare war vehicle dropped into the battlefield",
-        "ar": "إضافة مركبة حربية نادرة إلى ساحة المعركة"
-      },
-      "summary": {
-        "en": "Tracks heavy Furnace Golem and Flame Chariot patrol zones across the eastern battlefield plains.",
-        "ar": "يتتبع مناطق دوريات العربات النارية الثقيلة وعمالقة الأفران في السهول الشرقية."
-      },
-      "publishedAt": "2026-12-08",
-      "aiGenerated": true
-    },
-    {
-      "id": "hl_mxelvdfc_3",
-      "gameId": "gtav",
-      "category": "guide",
-      "title": {
-        "en": "Map patches applied to fix terrain gaps and bugs",
-        "ar": "إصلاح فجوات الخريطة وتحسين الأداء العام"
-      },
-      "summary": {
-        "en": "Synchronizes Los Santos tunnel elevations and fixes pin alignment across coastal highways.",
-        "ar": "تحديث ارتفاعات أنفاق لوس سانتوس وضبط محاذاة العلامات على الطرق الساحلية."
       },
       "publishedAt": "2026-12-08",
       "aiGenerated": true
