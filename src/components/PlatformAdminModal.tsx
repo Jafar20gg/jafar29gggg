@@ -90,6 +90,7 @@ import {
   type ServerAdminSession,
 } from '../services/adminServerAuthService';
 import { BACKEND_CONFIG, isOwnerAdminEmail } from '../config/backendConfig';
+import { deletePlayerBugReport, loadPlayerBugReports, PlayerBugReport, resolvePlayerBugReport } from '../services/playerBugReportService';
 import {
   formatNewsDate,
   getNewsCategoryLabel,
@@ -648,6 +649,155 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
     loadAiAutopilotLog(),
   );
   const [autopilotBusy, setAutopilotBusy] = useState(false);
+  const [playerBugReports, setPlayerBugReports] = useState<PlayerBugReport[]>(() => loadPlayerBugReports());
+  const [aiConsoleInput, setAiConsoleInput] = useState('');
+  const [aiConsoleReply, setAiConsoleReply] = useState<string | null>(null);
+  const [aiConsoleBusy, setAiConsoleBusy] = useState(false);
+  const [aiDetectedMapUrl, setAiDetectedMapUrl] = useState<{ url: string; gameId: string } | null>(null);
+
+  const handleRunOwnerAiCommand = async (rawPrompt?: string) => {
+    const cmd = (rawPrompt ?? aiConsoleInput).trim();
+    if (!cmd || aiConsoleBusy) return;
+    setAiConsoleBusy(true);
+    setAiDetectedMapUrl(null);
+    try {
+      const lower = cmd.toLowerCase();
+      const urlMatch = cmd.match(/https?:\/\/[^\s"'<>]+/i);
+      const targetGame =
+        lower.includes('rdr2') || lower.includes('ريد ديد')
+          ? 'rdr2'
+          : lower.includes('gta') || lower.includes('جي تي اي')
+            ? 'gta6'
+            : lower.includes('elden') || lower.includes('الدن')
+              ? 'elden_ring'
+              : activeGameId !== 'arma_reforger'
+                ? activeGameId
+                : 'rdr2';
+
+      if (urlMatch) {
+        const candidateUrl = urlMatch[0];
+        const kind: 'image_url' | 'xyz_tiles' = candidateUrl.includes('{z}') ? 'xyz_tiles' : 'image_url';
+        const check = await probeAndVerifyMapSource({
+          sourceType: kind,
+          sourceUrl: candidateUrl,
+          resolveUrl: resolveRelativeAssetUrl,
+        });
+        if (check.ok && check.normalizedUrl) {
+          setAiDetectedMapUrl({ url: check.normalizedUrl, gameId: targetGame });
+          setAiConsoleReply(
+            isAr
+              ? `تم فحص الرابط بنجاح وهو صالح للعمل على خريطة (${targetGame}) ✓
+الرابط: ${check.normalizedUrl}
+اضغط الزر بالأسفل لفتحه وتطبيقه مباشرة في محرر الخرائط.`
+              : `Verified map URL for (${targetGame}): ${check.normalizedUrl}`
+          );
+        } else {
+          setAiConsoleReply(
+            isAr
+              ? `فحصت الرابط لكنه محظور أو لا يعيد صورة صالحة: ${check.reasonAr}`
+              : `URL check failed: ${check.reasonEn}`
+          );
+        }
+        return;
+      }
+
+      if (lower.includes('بلاغ') || lower.includes('مشاكل') || lower.includes('bug')) {
+        const fresh = loadPlayerBugReports();
+        setPlayerBugReports(fresh);
+        const openCount = fresh.filter((r) => r.status === 'open').length;
+        setAiConsoleReply(
+          isAr
+            ? `يوجد حالياً ${openCount} بلاغ(ات) مفتوحة من أصل ${fresh.length}. يمكنك مراجعتها وحلها في تبويب «المفتش الذكي & السجلات».`
+            : `Found ${openCount} open bug report(s) out of ${fresh.length}. Open Smart Inspector & Logs to review.`
+        );
+        return;
+      }
+      if (lower.includes('24/7') || lower.includes('دورة') || lower.includes('تحديث')) {
+        await handleRunFullAiAutopilot();
+        setAiConsoleReply(isAr ? 'تم تنفيذ دورة 24/7 وتحديث البيانات بنجاح.' : 'Triggered 24/7 autopilot cycle.');
+        return;
+      }
+      if (lower.includes('حالة') || lower.includes('status')) {
+        const openBugs = loadPlayerBugReports().filter((r) => r.status === 'open').length;
+        setAiConsoleReply(
+          isAr
+            ? `الحالة العامة: ${games.length} لعبة، ${newsItems.length} خبر، مفتاح Gemini: ${geminiKeyInput.trim() ? 'محفوظ ✓' : 'غير مدخل'}، بلاغات مفتوحة: ${openBugs}.`
+            : `Status: ${games.length} games, ${newsItems.length} news, Gemini key: ${geminiKeyInput.trim() ? 'Saved' : 'Missing'}, open bugs: ${openBugs}.`
+        );
+        return;
+      }
+
+      const wantsWebSearch =
+        lower.includes('ابحث') ||
+        lower.includes('بحث') ||
+        lower.includes('انترنت') ||
+        lower.includes('خريطة') ||
+        lower.includes('رابط') ||
+        lower.includes('search') ||
+        lower.includes('map') ||
+        lower.includes('rdr2') ||
+        lower.includes('ريد ديد');
+
+      const key = geminiKeyInput.trim();
+      const endpoint = key
+        ? `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`
+        : '/api/ai';
+      const systemPrompt = wantsWebSearch
+        ? `أنت المساعد الإداري الذكي لموقع Atlas GameNews. ابحث في الإنترنت عن مصادر خرائط مفتوحة المصدر أو مسموح بها (مثل Wikimedia Commons أو مستودعات GitHub المفتوحة أو خرائط غير محمية بحظر CORS) لطلب المالك التالي، واذكر الروابط المباشرة إن وجدت: ${cmd}`
+        : `أنت المساعد الإداري الذكي لموقع Atlas GameNews (${games.length} ألعاب، ${newsItems.length} أخبار). أجب بإيجاز ووضوح على طلب المالك: ${cmd}`;
+
+      const payload = key
+        ? {
+            contents: [{ parts: [{ text: systemPrompt }] }],
+            ...(wantsWebSearch ? { tools: [{ google_search: {} }] } : {}),
+          }
+        : {
+            prompt: systemPrompt,
+          };
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => '');
+        setAiConsoleReply(
+          isAr
+            ? `تعذر الاتصال بالذكاء الاصطناعي (${res.status}). تأكد من حفظ مفتاح Gemini API بالأعلى. ${errBody.slice(0, 100)}`
+            : `AI error (${res.status}). Verify your Gemini API key above.`
+        );
+        return;
+      }
+      const data = await res.json();
+      const text =
+        data?.text ||
+        data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('
+').trim() ||
+        (isAr ? 'تم تنفيذ الطلب بنجاح.' : 'Command completed.');
+      const groundingChunks = data?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+      const webLinks = groundingChunks
+        .map((c: { web?: { title?: string; uri?: string } }) => c?.web?.uri ? `• ${c.web.title || 'مصدر'}: ${c.web.uri}` : '')
+        .filter(Boolean)
+        .slice(0, 5);
+      const replyText = webLinks.length
+        ? `${text}
+
+${isAr ? 'مصادر الإنترنت المكتشفة:' : 'Web Sources:'}
+${webLinks.join('
+')}`
+        : String(text);
+      const foundDirectImg = replyText.match(/https?:\/\/[^\s"'<>]+\.(?:png|jpg|jpeg|webp|json)/i);
+      if (foundDirectImg) {
+        setAiDetectedMapUrl({ url: foundDirectImg[0], gameId: targetGame });
+      }
+      setAiConsoleReply(replyText);
+    } catch (err) {
+      setAiConsoleReply(err instanceof Error ? err.message : 'AI command failed');
+    } finally {
+      setAiConsoleBusy(false);
+    }
+  };
 
   const patCheck = useMemo(
     () => validateAndNormalizeGitHubPat(githubTokenInput),
@@ -3982,6 +4132,113 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                               </button>
                             </div>
                           </div>
+
+                          {/* Interactive Owner AI Command Console */}
+                          <div className="rounded-2xl border border-cyan-400/25 bg-gradient-to-br from-cyan-500/10 via-slate-900/80 to-indigo-500/10 p-4 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 text-cyan-300">
+                                <Bot className="w-4 h-4 shrink-0" />
+                                <h3 className="text-xs sm:text-sm font-bold text-white">
+                                  {isAr ? 'غرفة قيادة الذكاء الاصطناعي التفاعلية' : 'Interactive AI Command Console'}
+                                </h3>
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRunOwnerAiCommand(isAr ? 'حالة الموقع' : 'site status')}
+                                  disabled={aiConsoleBusy}
+                                  className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-slate-200 cursor-pointer disabled:opacity-50"
+                                >
+                                  {isAr ? 'فحص الحالة' : 'Check Status'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRunOwnerAiCommand(isAr ? 'فحص البلاغات' : 'check bugs')}
+                                  disabled={aiConsoleBusy}
+                                  className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-slate-200 cursor-pointer disabled:opacity-50"
+                                >
+                                  {isAr ? 'بلاغات اللاعبين' : 'Player Bugs'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleRunOwnerAiCommand(
+                                      isAr
+                                        ? 'ابحث في الإنترنت عن خريطة RDR2 مفتوحة المصدر ومسموح بها'
+                                        : 'Search internet for permitted open-source RDR2 map URL'
+                                    )
+                                  }
+                                  disabled={aiConsoleBusy}
+                                  className="px-2.5 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-[11px] text-amber-200 font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  {isAr ? 'بحث بالإنترنت عن خريطة RDR2' : 'Web Search RDR2 Map'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRunOwnerAiCommand(isAr ? 'تشغيل دورة 24/7' : 'run 24/7 cycle')}
+                                  disabled={aiConsoleBusy}
+                                  className="px-2.5 py-1 rounded-lg bg-cyan-400/15 hover:bg-cyan-400/25 border border-cyan-400/30 text-[11px] text-cyan-200 font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  {isAr ? 'تشغيل 24/7 الآن' : 'Run 24/7 Now'}
+                                </button>
+                              </div>
+                            </div>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <input
+                                type="text"
+                                value={aiConsoleInput}
+                                onChange={(e) => setAiConsoleInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleRunOwnerAiCommand();
+                                  }
+                                }}
+                                placeholder={isAr ? 'اكتب أمراً أو سؤالاً للذكاء الاصطناعي (مثال: اقترح خبر جديد أو افحص البلاغات)...' : 'Ask AI or issue a command...'}
+                                className="flex-1 min-h-[40px] px-3 rounded-xl bg-slate-950/90 border border-white/15 text-white text-xs"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleRunOwnerAiCommand()}
+                                disabled={aiConsoleBusy || !aiConsoleInput.trim()}
+                                className="min-h-[40px] px-4 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                              >
+                                <Send className="w-3.5 h-3.5" />
+                                {aiConsoleBusy ? (isAr ? 'جاري التنفيذ...' : 'Running...') : (isAr ? 'إرسال الأمر' : 'Send')}
+                              </button>
+                            </div>
+                            {aiConsoleReply && (
+                              <div className="rounded-xl bg-slate-950/80 border border-cyan-400/20 p-3 text-xs text-slate-100 leading-relaxed whitespace-pre-wrap space-y-2">
+                                <div>{aiConsoleReply}</div>
+                                {aiDetectedMapUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setMapTargetGameId(aiDetectedMapUrl.gameId);
+                                      setMapMode('external');
+                                      setExternalKind(aiDetectedMapUrl.url.includes('{z}') ? 'xyz_tiles' : 'image_url');
+                                      setExternalUrl(aiDetectedMapUrl.url);
+                                      setMapName(`${aiDetectedMapUrl.gameId.toUpperCase()} Verified Map`);
+                                      setMapNameAr(`خريطة ${aiDetectedMapUrl.gameId} المعتمدة`);
+                                      setTab('games');
+                                      setNotice({
+                                        type: 'ok',
+                                        text: isAr
+                                          ? 'تم تجهيز الرابط في تبويب «إدارة الألعاب والخرائط» — اضغط حفظ لإضافته فوراً.'
+                                          : 'Map URL loaded into Games & Maps tab — click Save to apply.',
+                                      });
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] cursor-pointer"
+                                  >
+                                    {isAr
+                                      ? `تطبيق الرابط على خريطة (${aiDetectedMapUrl.gameId})`
+                                      : `Apply URL to (${aiDetectedMapUrl.gameId})`}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
                           <RoyalOverviewDeck
                             lang={lang}
                             games={games}
@@ -4044,6 +4301,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
 
               {/* TAB: REAL AUTONOMOUS SMART PROBE */}
               {tab === 'smart_probe' && (
+                <div className="space-y-6">
                 <SmartProbePanel
                   lang={lang}
                   games={games}
@@ -4077,6 +4335,103 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                     setNotice(null);
                   }}
                 />
+
+                {/* Player Bug Reports & AI Triage Queue */}
+                <div className="rounded-2xl border border-rose-400/25 bg-rose-500/5 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-rose-300">
+                      <Bug className="w-4 h-4 shrink-0" />
+                      <h3 className="text-sm font-bold text-white">
+                        {isAr ? 'بلاغات اللاعبين وتحليل الذكاء الاصطناعي' : 'Player Bug Reports & AI Triage'}
+                      </h3>
+                      <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 text-[11px] font-bold">
+                        {playerBugReports.filter((r) => r.status === 'open').length} {isAr ? 'مفتوح' : 'open'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPlayerBugReports(loadPlayerBugReports())}
+                      className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-slate-200 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      {isAr ? 'تحديث البلاغات' : 'Refresh'}
+                    </button>
+                  </div>
+
+                  {playerBugReports.length === 0 ? (
+                    <div className="rounded-xl bg-slate-950/60 border border-white/10 p-4 text-xs text-slate-400 text-center">
+                      {isAr ? 'لا توجد بلاغات مسجلة من اللاعبين حالياً.' : 'No player bug reports yet.'}
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5 max-h-[360px] overflow-y-auto pe-1">
+                      {playerBugReports.map((rep) => (
+                        <div
+                          key={rep.id}
+                          className={`rounded-xl border p-3 space-y-2 ${
+                            rep.status === 'resolved'
+                              ? 'border-emerald-500/20 bg-emerald-500/5 opacity-75'
+                              : 'border-white/10 bg-slate-950/80'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                              <span
+                                className={`px-2 py-0.5 rounded-md font-bold ${
+                                  rep.aiTriage.severity === 'high'
+                                    ? 'bg-rose-500/25 text-rose-200'
+                                    : rep.aiTriage.severity === 'medium'
+                                      ? 'bg-amber-500/25 text-amber-200'
+                                      : 'bg-sky-500/25 text-sky-200'
+                                }`}
+                              >
+                                {rep.aiTriage.severity.toUpperCase()}
+                              </span>
+                              <span className="text-slate-300 font-semibold">{rep.gameId || 'general'}</span>
+                              <span className="text-slate-500">({rep.route})</span>
+                              <span className="text-slate-500">{new Date(rep.createdAtIso).toLocaleString()}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              {rep.status !== 'resolved' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPlayerBugReports(resolvePlayerBugReport(rep.id))}
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Check className="w-3 h-3" />
+                                  {isAr ? 'تم الإصلاح' : 'Resolve'}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setPlayerBugReports(deletePlayerBugReport(rep.id))}
+                                className="p-1.5 rounded-lg bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 cursor-pointer"
+                                aria-label="Delete report"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-xs text-white font-medium">{rep.message}</p>
+                          <div className="rounded-lg bg-white/5 p-2 text-[11px] text-slate-300 space-y-1">
+                            <div>
+                              <span className="text-cyan-300 font-bold">{isAr ? 'تحليل AI: ' : 'AI Triage: '}</span>
+                              {rep.aiTriage.summary}
+                            </div>
+                            <div>
+                              <span className="text-amber-300 font-bold">{isAr ? 'المكان المشتبه: ' : 'Suspected Area: '}</span>
+                              {rep.aiTriage.suspectedArea}
+                            </div>
+                            <div>
+                              <span className="text-emerald-300 font-bold">{isAr ? 'الحل المقترح: ' : 'Suggested Fix: '}</span>
+                              {rep.aiTriage.suggestedFix}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                </div>
               )}
 
               {/* TAB: LIVE 2.5D / 3D HQ BLUEPRINT */}
