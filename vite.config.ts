@@ -53,7 +53,7 @@ export default defineConfig(({ command }) => {
           clientsClaim: true,
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,ico,png,svg,woff,woff2,json}'],
+          globPatterns: ['**/*.{js,mjs,css,ico,png,svg,woff,woff2,json}'],
           navigateFallback: null,
           navigateFallbackDenylist: [/^\/api\//, /robots\.txt$/, /sitemap\.xml$/],
           runtimeCaching: [

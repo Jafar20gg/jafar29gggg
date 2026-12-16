@@ -1,4 +1,4 @@
-// Browser globals shim for Leaflet and LocalStorage in Vitest node environment
+// Browser globals shim for Vitest node environment
 if (typeof window === 'undefined') {
   (globalThis as any).window = {
     requestAnimationFrame: (cb: any) => setTimeout(cb, 16),
@@ -6,7 +6,7 @@ if (typeof window === 'undefined') {
     devicePixelRatio: 1,
   };
   (globalThis as any).document = {
-    documentElement: { style: {} },
+    documentElement: { style: {}, lang: 'ar', dir: 'rtl' },
     createElement: () => ({ style: {} }),
   };
 }
@@ -30,8 +30,3 @@ if (typeof globalThis.localStorage === 'undefined') {
     key: (i: number) => Object.keys(store)[i] ?? null,
   };
 }
-
-
-// the app only saves after the user allows it; tests act as if they did
-import { grantStorage } from '../services/storageConsent';
-grantStorage();

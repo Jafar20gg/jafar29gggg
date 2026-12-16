@@ -16,7 +16,7 @@ import {
   generateServerGeminiContent,
   streamServerGeminiContent,
 } from './server/geminiService.ts';
-import type { Schema } from './src/services/geminiSchemaTypes.ts';
+type Schema = Record<string, unknown>;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

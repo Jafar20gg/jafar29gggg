@@ -1,156 +1,100 @@
 import React from 'react';
-import { TerrainId, TerrainConfig, WeaponConfig, BallisticSolution, InterfaceVisibilitySettings } from '../types';
-import {
-  ArrowLeft,
-  ArrowRight,
-  ChevronDown,
-  Crosshair,
-  Map as MapIcon,
-} from 'lucide-react';
+import { Globe, Shield } from 'lucide-react';
+import type { TranslationMessages } from '../i18n';
+import type { LocaleCode, ViewRoute } from '../types';
 
 interface HeaderProps {
-  terrains: Record<TerrainId, TerrainConfig>;
-  activeTerrainId: TerrainId;
-  onSelectTerrain: (id: TerrainId) => void;
-  solution?: BallisticSolution;
-  selectedWeapon?: WeaponConfig;
-  lang: 'en' | 'ar';
-  visibility?: InterfaceVisibilitySettings;
-  onBack?: () => void;
-  onOpenGameHub?: () => void;
+  t: TranslationMessages;
+  locale: LocaleCode;
+  activeRoute: ViewRoute;
+  onNavigate: (route: ViewRoute) => void;
+  onToggleLocale: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  terrains,
-  activeTerrainId,
-  onSelectTerrain,
-  solution,
-  selectedWeapon,
-  lang,
-  visibility,
-  onBack,
-  onOpenGameHub,
+  t,
+  locale,
+  activeRoute,
+  onNavigate,
+  onToggleLocale,
 }) => {
-  const isSoviet = selectedWeapon?.milSystem === 'SOVIET';
-  const menuPos = visibility?.menuButtonPosition || 'top-right';
-  const isAr = lang === 'ar';
-  const BackIcon = isAr ? ArrowRight : ArrowLeft;
+  const navItems: Array<{ route: ViewRoute; label: string }> = [
+    { route: 'home', label: t.nav.home },
+    { route: 'games', label: t.nav.games },
+    { route: 'news', label: t.nav.news },
+    { route: 'map', label: t.nav.map },
+    { route: 'admin', label: t.nav.admin },
+  ];
 
-  const azMilFormatted = solution
-    ? (isSoviet
-        ? `${String(Math.floor(solution.azimuthMils / 100)).padStart(2, '0')}-${String(solution.azimuthMils % 100).padStart(2, '0')}`
-        : `${solution.azimuthMils}`)
-    : '----';
-
-  const elMilFormatted = solution && solution.elevationMils !== null
-    ? (isSoviet
-        ? `${String(Math.floor(solution.elevationMils / 100)).padStart(2, '0')}-${String(solution.elevationMils % 100).padStart(2, '0')}`
-        : `${solution.elevationMils}`)
-    : '----';
+  const isActive = (route: ViewRoute) => {
+    if (route === 'games' && activeRoute === 'game-details') return true;
+    if (route === 'news' && activeRoute === 'article') return true;
+    return activeRoute === route;
+  };
 
   return (
-    <header
-      className="h-14 bg-[#0B1018]/95 backdrop-blur-xl border-b border-white/10 px-2.5 sm:px-4 flex items-center justify-between z-10 shrink-0 gap-2"
-      style={{
-        paddingRight: menuPos === 'top-right' ? 60 : undefined,
-        paddingLeft: menuPos === 'top-left' ? 60 : undefined,
-      }}
-    >
-      {/* Back + Brand & Title */}
-      <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-        {onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label={isAr ? 'العودة للرئيسية' : 'Back Home'}
-            className="h-9 px-2.5 sm:px-3 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-200 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors text-xs font-bold"
-          >
-            <BackIcon className="w-4 h-4 shrink-0" />
-            <span className="hidden sm:inline">{isAr ? 'الرئيسية' : 'Home'}</span>
-          </button>
-        )}
-        <div className="w-8 h-8 rounded-xl bg-amber-400/10 border border-amber-400/35 flex items-center justify-center text-amber-300 shrink-0">
-          <Crosshair className="w-4 h-4" />
-        </div>
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 min-w-0">
-            {onOpenGameHub ? (
-              <button
-                type="button"
-                onClick={onOpenGameHub}
-                className="inline-flex items-center gap-1 text-xs sm:text-sm font-extrabold tracking-tight text-white hover:text-amber-300 transition-colors cursor-pointer truncate"
-              >
-                <span className="truncate font-mono uppercase">
-                  Arma Reforger <span className="text-amber-400">FCS</span>
-                </span>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              </button>
-            ) : (
-              <h1 className="text-xs sm:text-sm font-bold tracking-wider text-white font-mono uppercase truncate">
-                Arma Reforger <span className="text-amber-400">FCS</span>
-              </h1>
-            )}
-            <span className="text-[10px] bg-emerald-500/10 text-emerald-300 font-mono px-1.5 py-0.5 rounded-md border border-emerald-500/30 hidden sm:inline-block shrink-0">
-              {isAr ? 'جاهز للإطلاق' : 'READY'}
-            </span>
-          </div>
-          <p className="text-[10px] text-slate-400 tracking-tight hidden md:block truncate">
-            {isAr
-              ? 'منظومة إدارة النيران وحسابات الهاون التكتيكية'
-              : 'Fire Control System & Tactical Artillery Planner'}
-          </p>
-        </div>
-      </div>
+    <header className="sticky top-0 z-40 w-full bg-[#0A0C10]/95 backdrop-blur-md border-b border-[#D4AF37]/25">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[68px] flex items-center justify-between gap-6">
+        {/* Zone 1: Brand Wordmark */}
+        <button
+          type="button"
+          onClick={() => onNavigate('home')}
+          className="min-h-[44px] flex items-center gap-3 text-start whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF37] rounded-md px-1"
+        >
+          <span className="w-8 h-8 rounded-md border border-[#D4AF37]/50 bg-[#11141B] flex items-center justify-center shrink-0">
+            <span className="w-2.5 h-2.5 rotate-45 bg-[#D4AF37]" />
+          </span>
+          <span className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#F5F3EE]">
+            {t.brand.name}
+          </span>
+        </button>
 
-      {/* Top Status Bar (Elevation in Degrees, Azimuth, and Ring) - Desktop & Tablet */}
-      {(!visibility || visibility.showLiveSolutionPill) && solution && (
-        <div className="hidden md:flex items-center gap-2 font-mono tabular-nums text-[11px] bg-[#101826]/95 border border-white/10 px-3 py-1.5 rounded-xl shadow-inner">
-          <span className="text-amber-400 font-bold flex items-center gap-1">
-            <span>AZ:</span>
-            <span>{azMilFormatted}</span>
-            <span className="text-slate-400 text-[10px] font-normal">({solution.azimuthDeg.toFixed(1)}°)</span>
-          </span>
-          <span className="text-slate-700">|</span>
-          <span className="text-emerald-400 font-bold flex items-center gap-1">
-            <span>EL:</span>
-            <span>{solution.elevationDeg !== null ? `${solution.elevationDeg.toFixed(1)}°` : '---'}</span>
-            {solution.elevationMils !== null && (
-              <span className="text-slate-400 text-[10px] font-normal">({elMilFormatted} mil)</span>
-            )}
-          </span>
-          <span className="text-slate-700">|</span>
-          <span className={`text-slate-200 font-semibold ${isAr ? 'font-sans' : 'font-mono'}`}>
-            {isAr ? `حلقة ${solution.charge}` : `Ring ${solution.charge}`}
-          </span>
-        </div>
-      )}
-
-      {/* Terrain Selector Tabs */}
-      {(!visibility || visibility.showTerrainTabs) && (
-        <div className="flex items-center bg-[#101826] border border-white/10 rounded-xl p-0.5 sm:p-1 shrink-0">
-          {(Object.keys(terrains) as TerrainId[]).map((id) => {
-            const terrain = terrains[id];
-            const isActive = id === activeTerrainId;
+        {/* Zone 2: Single-Row Desktop Navigation */}
+        <nav
+          aria-label="Primary"
+          className="hidden md:flex items-center gap-4 lg:gap-6 shrink-0"
+        >
+          {navItems.map((item) => {
+            const active = isActive(item.route);
             return (
               <button
-                key={id}
-                onClick={() => onSelectTerrain(id)}
-                className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-mono font-bold rounded-lg transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer ${
-                  isActive
-                    ? 'bg-amber-400 text-[#0B1018] shadow-md font-extrabold'
-                    : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
+                key={item.route}
+                type="button"
+                onClick={() => onNavigate(item.route)}
+                className={`min-h-[44px] px-3 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors border-b-2 ${
+                  active
+                    ? 'text-[#D4AF37] border-[#D4AF37]'
+                    : 'text-[#F5F3EE]/80 border-transparent hover:text-[#F5F3EE] hover:border-[#D4AF37]/40'
                 }`}
               >
-                <MapIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                <span className="uppercase">{terrain.name}</span>
-                <span dir="ltr" className="text-[9px] opacity-75 hidden lg:inline">
-                  ({terrain.worldSize === 4096 ? '4.1k' : '12.8k'})
-                </span>
+                {item.label}
               </button>
             );
           })}
+        </nav>
+
+        {/* Zone 3: Language Switcher & Mobile Owner Shortcut */}
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={onToggleLocale}
+            aria-label={locale === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}
+            className="min-h-[44px] px-4 py-2 rounded-lg border border-[#D4AF37]/45 bg-[#11141B] text-xs font-semibold text-[#F5F3EE] hover:border-[#D4AF37] hover:text-[#D4AF37] transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
+          >
+            <Globe className="w-4 h-4 text-[#D4AF37]" />
+            <span>{locale === 'ar' ? 'EN' : 'AR'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('admin')}
+            aria-label={t.nav.admin}
+            className="md:hidden min-h-[44px] min-w-[44px] rounded-lg border border-[#D4AF37]/35 bg-[#11141B] flex items-center justify-center text-[#D4AF37] hover:border-[#D4AF37] transition-colors shrink-0"
+          >
+            <Shield className="w-4 h-4" />
+          </button>
         </div>
-      )}
+      </div>
     </header>
   );
 };

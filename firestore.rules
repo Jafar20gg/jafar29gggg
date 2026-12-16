@@ -8,13 +8,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // ---- Global Reusable Primitives ----
+    // ---- Reusable Hardened Primitives ----
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function isValidSlug(val) {
-      return val is string && val.size() >= 1 && val.size() <= 40 && val.matches('^[a-z0-9_\\-]+$');
+      return val is string && val.size() >= 1 && val.size() <= 48 && val.matches('^[a-z0-9_\\-]+$');
     }
 
     function incoming() {
@@ -34,11 +34,7 @@ service cloud.firestore {
     }
 
     function isBootstrappedOwner() {
-      return isVerifiedUser() && (
-        request.auth.token.email == 'jafar20gg@gmail.com'
-        || request.auth.token.email == 'x2b5tarsdq@gmail.com'
-        || request.auth.token.email == 'kamxn87dk@gmail.com'
-      );
+      return isVerifiedUser() && request.auth.token.email == 'jafar20gg@gmail.com';
     }
 
     function isAdmin() {
@@ -49,57 +45,18 @@ service cloud.firestore {
       );
     }
 
-    function isSafeMapSourceUrl(url) {
+    function isSafeCoverImage(url) {
       return url is string
-        && url.size() >= 3
-        && url.size() <= 1000
-        && (
-          url.matches('^https?://.*')
-          || (url.matches('^\\./[a-zA-Z0-9_\\-./{}]+$') && !url.matches('.*\\.\\..*'))
-        );
-    }
-
-    function isSafeIframeUrl(url) {
-      return url is string
-        && url.size() >= 10
-        && url.size() <= 1000
-        && url.matches('^https://.*')
-        && !url.matches('^https://(localhost|127\\.|10\\.|192\\.168\\.|0\\.0\\.0\\.0).*');
-    }
-
-    function isSafeOptionalUrl(url) {
-      return url is string
-        && url.size() <= 1000
+        && url.size() <= 150000
         && (
           url == ''
           || url.matches('^https?://.*')
-          || (url.matches('^\\./[a-zA-Z0-9_\\-./?=&#%]+$') && !url.matches('.*\\.\\..*'))
-        );
-    }
-
-    function isSafeMarkerImage(url) {
-      return url is string
-        && url.size() <= 120000
-        && (
-          url == ''
-          || url.matches('^https?://.*')
-          || (url.matches('^\\./[a-zA-Z0-9_\\-./]+$') && !url.matches('.*\\.\\..*'))
+          || (url.matches('^(\\.?/)?[a-zA-Z0-9_\\-./]+$') && !url.matches('.*\\.\\..*'))
           || url.matches('^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$')
         );
     }
 
-    function isValidLocalizedMarkerText(m) {
-      return m is map
-        && m.keys().hasAll(['en', 'ar'])
-        && m.keys().hasOnly(['ar', 'en', 'fr', 'es', 'tr'])
-        && m.en is string && m.en.size() <= 600
-        && m.ar is string && m.ar.size() <= 600
-        && (!('fr' in m) || (m.fr is string && m.fr.size() <= 600))
-        && (!('es' in m) || (m.es is string && m.es.size() <= 600))
-        && (!('tr' in m) || (m.tr is string && m.tr.size() <= 600));
-    }
-
-    // ---- Validation Blueprints ----
+    // ---- Entity Validation Helpers ----
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
@@ -111,450 +68,148 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidGlobalAppConfigSections(s) {
-      return s is map
-        && s.keys().hasAll(['secretsTab', 'settingsTab', 'newsTab', 'qaTab', 'landingNews', 'landingCatalog', 'landingAds'])
-        && s.keys().hasOnly(['secretsTab', 'settingsTab', 'newsTab', 'qaTab', 'landingNews', 'landingCatalog', 'landingAds'])
-        && s.secretsTab is bool
-        && s.settingsTab is bool
-        && s.newsTab is bool
-        && s.qaTab is bool
-        && s.landingNews is bool
-        && s.landingCatalog is bool
-        && s.landingAds is bool;
-    }
-
-    function isValidSwitchDocs(d) {
-      return d is map
-        && d.keys().hasOnly([
-          'aiToolsEnabled', 'filterBarEnabled', 'routesAndLayersEnabled',
-          'mapQuickMenuEnabled', 'bottomQuickDockEnabled', 'topSearchBarEnabled'
-        ])
-        && (!('aiToolsEnabled' in d) || (d.aiToolsEnabled is string && d.aiToolsEnabled.size() <= 240))
-        && (!('filterBarEnabled' in d) || (d.filterBarEnabled is string && d.filterBarEnabled.size() <= 240))
-        && (!('routesAndLayersEnabled' in d) || (d.routesAndLayersEnabled is string && d.routesAndLayersEnabled.size() <= 240))
-        && (!('mapQuickMenuEnabled' in d) || (d.mapQuickMenuEnabled is string && d.mapQuickMenuEnabled.size() <= 240))
-        && (!('bottomQuickDockEnabled' in d) || (d.bottomQuickDockEnabled is string && d.bottomQuickDockEnabled.size() <= 240))
-        && (!('topSearchBarEnabled' in d) || (d.topSearchBarEnabled is string && d.topSearchBarEnabled.size() <= 240));
-    }
-
-    function isValidGlobalAppConfig(data) {
+    function isValidGameCatalogItem(data, gameId) {
       return data.keys().hasAll([
-        'aiToolsEnabled', 'filterBarEnabled', 'routesAndLayersEnabled',
-        'mapQuickMenuEnabled', 'bottomQuickDockEnabled', 'topSearchBarEnabled',
-        'sections', 'disabledGameIds', 'disabledMapKeys', 'updatedBy', 'updatedAt'
-      ]) && data.keys().hasOnly([
-        'aiToolsEnabled', 'filterBarEnabled', 'routesAndLayersEnabled',
-        'mapQuickMenuEnabled', 'bottomQuickDockEnabled', 'topSearchBarEnabled',
-        'sections', 'disabledGameIds', 'disabledMapKeys', 'switchDocs', 'updatedBy', 'updatedAt'
-      ])
-      && data.aiToolsEnabled is bool
-      && data.filterBarEnabled is bool
-      && data.routesAndLayersEnabled is bool
-      && data.mapQuickMenuEnabled is bool
-      && data.bottomQuickDockEnabled is bool
-      && data.topSearchBarEnabled is bool
-      && isValidGlobalAppConfigSections(data.sections)
-      && data.disabledGameIds is list && data.disabledGameIds.size() <= 100
-      && (data.disabledGameIds.size() == 0 || (data.disabledGameIds[0] is string && data.disabledGameIds[0].size() <= 40))
-      && data.disabledMapKeys is list && data.disabledMapKeys.size() <= 200
-      && (data.disabledMapKeys.size() == 0 || (data.disabledMapKeys[0] is string && data.disabledMapKeys[0].size() <= 90))
-      && (!('switchDocs' in data) || isValidSwitchDocs(data.switchDocs))
-      && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidMarker(data) {
-      return data.keys().hasAll([
-        'gameId', 'mapId', 'title', 'description', 'accessGuide', 'imageUrl',
-        'pinned', 'tipsCount', 'category', 'x', 'z', 'authorUid', 'authorName',
-        'confirmCount', 'rejectCount', 'createdAt', 'updatedAt'
-      ]) && data.keys().hasOnly([
-        'gameId', 'mapId', 'title', 'description', 'accessGuide', 'imageUrl',
-        'pinned', 'tipsCount', 'category', 'x', 'z', 'authorUid', 'authorName',
-        'confirmCount', 'rejectCount',
-        'moderationStatus', 'moderationReason', 'localizedTitle', 'localizedDescription',
-        'createdAt', 'updatedAt'
-      ])
-      && isValidSlug(data.gameId)
-      && isValidSlug(data.mapId)
-      && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
-      && data.description is string && data.description.size() <= 600
-      && data.accessGuide is string && data.accessGuide.size() <= 500
-      && isSafeMarkerImage(data.imageUrl)
-      && data.pinned is bool
-      && data.tipsCount is int && data.tipsCount >= 0 && data.tipsCount <= 100000
-      && data.category in ['secret', 'treasure', 'mystery', 'rare_vehicle', 'container_poi']
-      && (data.x is int || data.x is float) && data.x >= 0 && data.x <= 10000
-      && (data.z is int || data.z is float) && data.z >= 0 && data.z <= 10000
-      && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
-      && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
-      && data.confirmCount is int && data.confirmCount >= 0 && data.confirmCount <= 1000000
-      && data.rejectCount is int && data.rejectCount >= 0 && data.rejectCount <= 1000000
-      && (!('moderationStatus' in data) || data.moderationStatus in ['verified', 'pending_review', 'rejected'])
-      && (!('moderationReason' in data) || (data.moderationReason is string && data.moderationReason.size() <= 200))
-      && (!('localizedTitle' in data) || isValidLocalizedMarkerText(data.localizedTitle))
-      && (!('localizedDescription' in data) || isValidLocalizedMarkerText(data.localizedDescription))
-      && data.createdAt is timestamp
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidVote(data, markerId, userId) {
-      return data.keys().hasAll(['userId', 'markerId', 'gameId', 'mapId', 'vote', 'updatedAt'])
-      && data.keys().hasOnly(['userId', 'markerId', 'gameId', 'mapId', 'vote', 'updatedAt'])
-      && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId == userId
-      && data.markerId is string && data.markerId.size() >= 1 && data.markerId.size() <= 128 && data.markerId == markerId
-      && isValidSlug(data.gameId)
-      && isValidSlug(data.mapId)
-      && data.vote in ['confirm', 'reject']
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidMarkerTip(data, markerId) {
-      return data.keys().hasAll([
-        'markerId', 'gameId', 'mapId', 'authorUid', 'authorName', 'text', 'createdAt'
-      ]) && data.keys().hasOnly([
-        'markerId', 'gameId', 'mapId', 'authorUid', 'authorName', 'text', 'createdAt'
-      ])
-      && data.markerId is string && data.markerId == markerId
-      && isValidSlug(data.gameId)
-      && isValidSlug(data.mapId)
-      && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
-      && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
-      && data.text is string && data.text.size() >= 1 && data.text.size() <= 280
-      && data.createdAt is timestamp;
-    }
-
-    function isValidCustomGame(data, gameId) {
-      return data.keys().hasAll([
-        'gameId', 'name', 'nameAr', 'shortName', 'badgeText',
-        'description', 'descriptionAr', 'accentColor', 'sortOrder',
+        'id', 'titleAr', 'titleEn', 'genre', 'heroImage', 'overviewAr', 'overviewEn',
+        'featured', 'defaultLat', 'defaultLng', 'defaultZoom', 'defaultPitch',
         'authorUid', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
-        'gameId', 'name', 'nameAr', 'shortName', 'badgeText',
-        'description', 'descriptionAr', 'accentColor', 'themePreset', 'genre', 'releaseYear', 'sortOrder',
+        'id', 'titleAr', 'titleEn', 'genre', 'heroImage', 'overviewAr', 'overviewEn',
+        'featured', 'defaultLat', 'defaultLng', 'defaultZoom', 'defaultPitch',
         'authorUid', 'createdAt', 'updatedAt'
       ])
-      && isValidSlug(data.gameId) && data.gameId == gameId
-      && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
-      && data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 80
-      && data.shortName is string && data.shortName.size() >= 1 && data.shortName.size() <= 30
-      && data.badgeText is string && data.badgeText.size() >= 1 && data.badgeText.size() <= 24
-      && data.description is string && data.description.size() <= 300
-      && data.descriptionAr is string && data.descriptionAr.size() <= 300
-      && data.accentColor is string && data.accentColor.size() >= 4 && data.accentColor.size() <= 9 && data.accentColor.matches('^#[0-9a-fA-F]{3,8}$')
-      && (!('themePreset' in data) || data.themePreset in [
-        'auto', 'arma_tactical', 'gta_vice', 'rdr_frontier', 'elden_gold',
-        'witcher_steel', 'cyberpunk_amber', 'skyrim_nordic', 'zelda_zonai', 'survival_tactical'
-      ])
-      && (!('genre' in data) || data.genre in ['open_world', 'action_rpg', 'survival_classic'])
-      && (!('releaseYear' in data) || (data.releaseYear is int && data.releaseYear >= 1980 && data.releaseYear <= 2040))
-      && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
+      && isValidSlug(data.id) && data.id == gameId
+      && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 120
+      && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 120
+      && data.genre in ['rpg', 'strategy', 'shooter', 'open_world', 'survival', 'simulation']
+      && isSafeCoverImage(data.heroImage)
+      && data.overviewAr is string && data.overviewAr.size() <= 1200
+      && data.overviewEn is string && data.overviewEn.size() <= 1200
+      && data.featured is bool
+      && (data.defaultLat is int || data.defaultLat is float) && data.defaultLat >= -90 && data.defaultLat <= 90
+      && (data.defaultLng is int || data.defaultLng is float) && data.defaultLng >= -180 && data.defaultLng <= 180
+      && (data.defaultZoom is int || data.defaultZoom is float) && data.defaultZoom >= 0 && data.defaultZoom <= 22
+      && (data.defaultPitch is int || data.defaultPitch is float) && data.defaultPitch >= 0 && data.defaultPitch <= 85
       && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
 
-    function isValidBackupSource(src) {
-      return src is map
-        && src.keys().hasAll(['sourceType', 'sourceUrl'])
-        && src.keys().hasOnly(['sourceType', 'sourceUrl', 'label'])
-        && src.sourceType in ['image_url', 'xyz_tiles', 'iframe_embed']
-        && (
-          (src.sourceType == 'iframe_embed' && isSafeIframeUrl(src.sourceUrl))
-          || ((src.sourceType == 'image_url' || src.sourceType == 'xyz_tiles') && isSafeMapSourceUrl(src.sourceUrl))
-        )
-        && (!('label' in src) || (src.label is string && src.label.size() <= 60));
-    }
-
-    function isValidCustomMap(data, mapId) {
+    function isValidNewsArticle(data, articleId) {
       return data.keys().hasAll([
-        'mapId', 'gameId', 'name', 'nameAr', 'description', 'descriptionAr',
-        'sourceType', 'sourceUrl', 'coordWidth', 'coordHeight',
-        'minZoom', 'maxNativeZoom', 'maxZoom', 'tileSize',
-        'chunkCount', 'mimeType', 'authorUid', 'createdAt', 'updatedAt'
+        'id', 'gameId', 'category', 'languageMode', 'titleAr', 'titleEn', 'author',
+        'readTimeMin', 'coverImage', 'excerptAr', 'excerptEn', 'bodyAr', 'bodyEn',
+        'featured', 'status', 'publishedAt', 'authorUid', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
-        'mapId', 'gameId', 'name', 'nameAr', 'description', 'descriptionAr',
-        'sourceType', 'sourceUrl', 'backupSources', 'dataFiles', 'coordWidth', 'coordHeight',
-        'minZoom', 'maxNativeZoom', 'maxZoom', 'tileSize',
-        'chunkCount', 'mimeType', 'authorUid', 'createdAt', 'updatedAt'
+        'id', 'gameId', 'category', 'languageMode', 'titleAr', 'titleEn', 'author',
+        'readTimeMin', 'coverImage', 'excerptAr', 'excerptEn', 'bodyAr', 'bodyEn',
+        'featured', 'status', 'publishedAt', 'authorUid', 'createdAt', 'updatedAt'
       ])
-      && isValidSlug(data.mapId) && data.mapId == mapId
+      && isValidId(data.id) && data.id == articleId
       && isValidSlug(data.gameId)
-      && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
-      && data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 80
-      && data.description is string && data.description.size() <= 300
-      && data.descriptionAr is string && data.descriptionAr.size() <= 300
-      && data.sourceType in ['image_url', 'xyz_tiles', 'uploaded_image', 'iframe_embed']
-      && (
-        (data.sourceType == 'uploaded_image' && data.sourceUrl == '' && data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 24)
-        ||
-        ((data.sourceType == 'image_url' || data.sourceType == 'xyz_tiles') && isSafeMapSourceUrl(data.sourceUrl) && data.chunkCount == 0)
-        ||
-        (data.sourceType == 'iframe_embed' && isSafeIframeUrl(data.sourceUrl) && data.chunkCount == 0)
-      )
-      && (!('backupSources' in data) || (data.backupSources is list && data.backupSources.size() <= 8 && (data.backupSources.size() == 0 || isValidBackupSource(data.backupSources[0]))))
-      && (!('dataFiles' in data) || (data.dataFiles is list && data.dataFiles.size() <= 8 && (data.dataFiles.size() == 0 || isSafeMapSourceUrl(data.dataFiles[0]))))
-      && (data.coordWidth is int || data.coordWidth is float) && data.coordWidth >= 100 && data.coordWidth <= 10000
-      && (data.coordHeight is int || data.coordHeight is float) && data.coordHeight >= 100 && data.coordHeight <= 10000
-      && data.minZoom is int && data.minZoom >= -6 && data.minZoom <= 4
-      && data.maxNativeZoom is int && data.maxNativeZoom >= 0 && data.maxNativeZoom <= 22
-      && data.maxZoom is int && data.maxZoom >= 0 && data.maxZoom <= 22
-      && data.tileSize is int && data.tileSize >= 128 && data.tileSize <= 1024
-      && data.mimeType is string && data.mimeType.size() <= 40
+      && data.category in ['Patch Notes', 'Events', 'Developer Logs', 'Community', 'Esports', 'Announcements']
+      && data.languageMode in ['ar', 'en', 'both']
+      && data.titleAr is string && data.titleAr.size() <= 180
+      && data.titleEn is string && data.titleEn.size() <= 180
+      && (data.titleAr.size() >= 1 || data.titleEn.size() >= 1)
+      && data.author is string && data.author.size() >= 1 && data.author.size() <= 80
+      && data.readTimeMin is int && data.readTimeMin >= 1 && data.readTimeMin <= 120
+      && isSafeCoverImage(data.coverImage)
+      && data.excerptAr is string && data.excerptAr.size() <= 400
+      && data.excerptEn is string && data.excerptEn.size() <= 400
+      && data.bodyAr is string && data.bodyAr.size() <= 24000
+      && data.bodyEn is string && data.bodyEn.size() <= 24000
+      && data.featured is bool
+      && data.status in ['draft', 'published']
+      && data.publishedAt is string && data.publishedAt.size() >= 4 && data.publishedAt.size() <= 40
       && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
 
-    function isValidMapChunk(data, mapId) {
-      return data.keys().hasAll(['mapId', 'index', 'data', 'authorUid'])
-      && data.keys().hasOnly(['mapId', 'index', 'data', 'authorUid'])
-      && isValidSlug(data.mapId) && data.mapId == mapId
-      && data.index is int && data.index >= 0 && data.index <= 23
-      && data.data is string && data.data.size() >= 1 && data.data.size() <= 550000
-      && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128;
+    function isValidBounds(b) {
+      return b is map
+        && b.keys().hasAll(['minLng', 'minLat', 'maxLng', 'maxLat'])
+        && b.keys().hasOnly(['minLng', 'minLat', 'maxLng', 'maxLat'])
+        && (b.minLng is int || b.minLng is float) && b.minLng >= -180 && b.minLng <= 180
+        && (b.maxLng is int || b.maxLng is float) && b.maxLng >= -180 && b.maxLng <= 180
+        && (b.minLat is int || b.minLat is float) && b.minLat >= -90 && b.minLat <= 90
+        && (b.maxLat is int || b.maxLat is float) && b.maxLat >= -90 && b.maxLat <= 90;
     }
 
-    function isValidExplorationRoute(data) {
+    function isValidEarthFeature(f) {
+      return f is map
+        && f.keys().hasAll(['id', 'title', 'category', 'kind', 'coords'])
+        && f.keys().hasOnly(['id', 'title', 'category', 'kind', 'coords'])
+        && f.id is string && f.id.size() >= 1 && f.id.size() <= 80
+        && f.title is string && f.title.size() <= 120
+        && f.category is string && f.category.size() <= 40
+        && f.kind in ['point', 'line', 'polygon']
+        && f.coords is list && f.coords.size() >= 1 && f.coords.size() <= 500;
+    }
+
+    function isValidCameraWaypoint(w) {
+      return w is map
+        && w.keys().hasAll(['lng', 'lat', 'alt', 'tilt', 'heading'])
+        && w.keys().hasOnly(['lng', 'lat', 'alt', 'tilt', 'heading'])
+        && (w.lng is int || w.lng is float)
+        && (w.lat is int || w.lat is float)
+        && (w.alt is int || w.alt is float)
+        && (w.tilt is int || w.tilt is float)
+        && (w.heading is int || w.heading is float);
+    }
+
+    function isValidEarthStudioSource(data, sourceId) {
       return data.keys().hasAll([
-        'gameId', 'mapId', 'title', 'description', 'markerIds',
-        'authorUid', 'authorName', 'createdAt', 'updatedAt'
+        'id', 'gameId', 'name', 'format', 'visible', 'featureCount',
+        'bounds', 'features', 'cameraTrack', 'authorUid', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
-        'gameId', 'mapId', 'title', 'description', 'markerIds',
-        'authorUid', 'authorName', 'createdAt', 'updatedAt'
+        'id', 'gameId', 'name', 'format', 'visible', 'featureCount',
+        'bounds', 'features', 'cameraTrack', 'authorUid', 'createdAt', 'updatedAt'
       ])
+      && isValidId(data.id) && data.id == sourceId
       && isValidSlug(data.gameId)
-      && isValidSlug(data.mapId)
-      && data.title is string && data.title.size() >= 2 && data.title.size() <= 90
-      && data.description is string && data.description.size() <= 280
-      && data.markerIds is list
-      && data.markerIds.size() >= 3
-      && data.markerIds.size() <= 5
-      && data.markerIds[0] is string && data.markerIds[0].size() >= 1 && data.markerIds[0].size() <= 128
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+      && data.format in ['kml', 'geojson', 'earth-studio']
+      && data.visible is bool
+      && data.featureCount is int && data.featureCount >= 0 && data.featureCount <= 5000
+      && isValidBounds(data.bounds)
+      && data.features is list && data.features.size() <= 250
+      && (data.features.size() == 0 || isValidEarthFeature(data.features[0]))
+      && data.cameraTrack is list && data.cameraTrack.size() <= 120
+      && (data.cameraTrack.size() == 0 || isValidCameraWaypoint(data.cameraTrack[0]))
       && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
-      && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
 
-    function isValidPlatformCatalogConfig(data) {
-      return data.keys().hasAll(['gameOrder', 'updatedBy', 'updatedAt'])
-      && data.keys().hasOnly(['gameOrder', 'updatedBy', 'updatedAt'])
-      && data.gameOrder is list
-      && data.gameOrder.size() <= 100
-      && (data.gameOrder.size() == 0 || (data.gameOrder[0] is string && data.gameOrder[0].size() <= 40))
-      && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidAdSlot(slot) {
-      return slot is map
-        && slot.keys().hasAll(['id', 'enabled', 'mode', 'placement', 'title', 'imageUrl', 'linkUrl', 'adClient', 'adSlot'])
-        && slot.keys().hasOnly(['id', 'enabled', 'mode', 'placement', 'title', 'imageUrl', 'linkUrl', 'adClient', 'adSlot'])
-        && slot.id is string && slot.id.size() >= 1 && slot.id.size() <= 40
-        && slot.enabled is bool
-        && slot.mode in ['banner', 'adsense']
-        && slot.placement in ['landing', 'bottom_strip', 'top_strip', 'game_hub']
-        && slot.title is string && slot.title.size() <= 120
-        && isSafeOptionalUrl(slot.imageUrl)
-        && isSafeOptionalUrl(slot.linkUrl)
-        && slot.adClient is string && slot.adClient.size() <= 40 && slot.adClient.matches('^$|^ca-pub-[0-9]{10,20}$')
-        && slot.adSlot is string && slot.adSlot.size() <= 40 && slot.adSlot.matches('^$|^[0-9]{4,20}$');
-    }
-
-    function isValidAdsConfig(data) {
+    function isValidTacticalPin(data, pinId) {
       return data.keys().hasAll([
-        'enabled', 'mode', 'placement', 'title', 'imageUrl',
-        'linkUrl', 'adClient', 'adSlot', 'ads', 'updatedBy', 'updatedAt'
+        'id', 'gameId', 'titleAr', 'titleEn', 'category', 'lat', 'lng',
+        'sectorLabel', 'descriptionAr', 'descriptionEn', 'status',
+        'authorUid', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
-        'enabled', 'mode', 'placement', 'title', 'imageUrl',
-        'linkUrl', 'adClient', 'adSlot', 'ads', 'updatedBy', 'updatedAt'
+        'id', 'gameId', 'titleAr', 'titleEn', 'category', 'lat', 'lng',
+        'sectorLabel', 'descriptionAr', 'descriptionEn', 'status',
+        'authorUid', 'createdAt', 'updatedAt'
       ])
-      && data.enabled is bool
-      && data.mode in ['banner', 'adsense']
-      && data.placement in ['landing', 'bottom_strip', 'top_strip', 'game_hub']
-      && data.title is string && data.title.size() <= 120
-      && isSafeOptionalUrl(data.imageUrl)
-      && isSafeOptionalUrl(data.linkUrl)
-      && data.adClient is string && data.adClient.size() <= 40 && data.adClient.matches('^$|^ca-pub-[0-9]{10,20}$')
-      && data.adSlot is string && data.adSlot.size() <= 40 && data.adSlot.matches('^$|^[0-9]{4,20}$')
-      && data.ads is list
-      && data.ads.size() <= 12
-      && (data.ads.size() == 0 || isValidAdSlot(data.ads[0]))
-      && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidPlatformStats(data) {
-      return data.keys().hasAll(['visitsCount', 'autoDeletedCount', 'updatedBy', 'updatedAt'])
-      && data.keys().hasOnly(['visitsCount', 'autoDeletedCount', 'updatedBy', 'updatedAt'])
-      && data.visitsCount is int && data.visitsCount >= 0 && data.visitsCount <= 100000000
-      && data.autoDeletedCount is int && data.autoDeletedCount >= 0 && data.autoDeletedCount <= 100000000
-      && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidLocalizedNewsText(m) {
-      return m is map
-        && m.keys().hasAll(['en', 'ar'])
-        && m.keys().hasOnly(['en', 'ar', 'fr', 'es', 'tr'])
-        && m.en is string && m.en.size() <= 500
-        && m.ar is string && m.ar.size() <= 500
-        && (!('fr' in m) || (m.fr is string && m.fr.size() <= 500))
-        && (!('es' in m) || (m.es is string && m.es.size() <= 500))
-        && (!('tr' in m) || (m.tr is string && m.tr.size() <= 500));
-    }
-
-    function isValidNewsItem(item) {
-      return item is map
-        && item.keys().hasAll(['id', 'gameId', 'category', 'title', 'summary', 'imageUrl', 'linkUrl', 'publishedAt', 'pinned', 'aiGenerated'])
-        && item.keys().hasOnly(['id', 'gameId', 'category', 'title', 'summary', 'imageUrl', 'linkUrl', 'publishedAt', 'pinned', 'aiGenerated'])
-        && isValidId(item.id)
-        && isValidSlug(item.gameId)
-        && item.category in ['update', 'event', 'promo', 'secret', 'guide']
-        && isValidLocalizedNewsText(item.title)
-        && isValidLocalizedNewsText(item.summary)
-        && isSafeOptionalUrl(item.imageUrl)
-        && isSafeOptionalUrl(item.linkUrl)
-        && item.publishedAt is string && item.publishedAt.size() >= 4 && item.publishedAt.size() <= 40
-        && item.pinned is bool
-        && item.aiGenerated is bool;
-    }
-
-    function isValidPlatformNewsConfig(data) {
-      return data.keys().hasAll(['items', 'updatedBy', 'updatedAt'])
-        && data.keys().hasOnly(['items', 'updatedBy', 'updatedAt'])
-        && data.items is list
-        && data.items.size() <= 40
-        && (data.items.size() == 0 || isValidNewsItem(data.items[0]))
-        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidGuardrailRule(rule) {
-      return rule is map
-        && rule.keys().hasAll(['id', 'title', 'description', 'enabled', 'locked'])
-        && rule.keys().hasOnly(['id', 'title', 'description', 'enabled', 'locked'])
-        && isValidId(rule.id)
-        && rule.title is string && rule.title.size() >= 1 && rule.title.size() <= 120
-        && rule.description is string && rule.description.size() >= 1 && rule.description.size() <= 400
-        && rule.enabled is bool
-        && rule.locked is bool;
-    }
-
-    function isValidPlatformGuardrailsConfig(data) {
-      return data.keys().hasAll([
-        'platformNameAr', 'platformNameEn', 'platformMissionAr', 'platformMissionEn',
-        'protectedDomains', 'rules', 'updatedAtMs', 'updatedBy', 'updatedAt'
-      ])
-      && data.keys().hasOnly([
-        'platformNameAr', 'platformNameEn', 'platformMissionAr', 'platformMissionEn',
-        'protectedDomains', 'rules', 'updatedAtMs', 'updatedBy', 'updatedAt'
-      ])
-      && data.platformNameAr is string && data.platformNameAr.size() >= 1 && data.platformNameAr.size() <= 120
-      && data.platformNameEn is string && data.platformNameEn.size() >= 1 && data.platformNameEn.size() <= 120
-      && data.platformMissionAr is string && data.platformMissionAr.size() >= 1 && data.platformMissionAr.size() <= 320
-      && data.platformMissionEn is string && data.platformMissionEn.size() >= 1 && data.platformMissionEn.size() <= 320
-      && data.protectedDomains is list && data.protectedDomains.size() >= 1 && data.protectedDomains.size() <= 20
-      && (data.protectedDomains[0] is string && data.protectedDomains[0].size() <= 60)
-      && data.rules is list && data.rules.size() <= 30
-      && (data.rules.size() == 0 || isValidGuardrailRule(data.rules[0]))
-      && data.updatedAtMs is int && data.updatedAtMs >= 0
-      && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidGameAnswer(ans) {
-      return ans is map
-        && ans.keys().hasAll(['id', 'text', 'authorUid', 'authorName', 'isVerified', 'isAiAssisted', 'createdAtMs'])
-        && ans.keys().hasOnly(['id', 'text', 'authorUid', 'authorName', 'isVerified', 'isAiAssisted', 'createdAtMs'])
-        && isValidId(ans.id)
-        && ans.text is string && ans.text.size() >= 1 && ans.text.size() <= 900
-        && ans.authorUid is string && ans.authorUid.size() >= 1 && ans.authorUid.size() <= 128
-        && ans.authorName is string && ans.authorName.size() >= 1 && ans.authorName.size() <= 40
-        && ans.isVerified is bool
-        && ans.isAiAssisted is bool
-        && ans.createdAtMs is int && ans.createdAtMs >= 0;
-    }
-
-    function isValidAppendedGameAnswer(answers) {
-      let ans = answers[answers.size() - 1];
-      return answers is list
-        && answers.size() >= 1
-        && answers.size() <= 30
-        && isValidGameAnswer(ans)
-        && ans.authorUid == request.auth.uid
-        && (isAdmin() || (ans.isVerified == false && ans.isAiAssisted == false));
-    }
-
-    function isValidGameQuestion(data) {
-      return data.keys().hasAll([
-        'gameId', 'question', 'authorUid', 'authorName', 'answers', 'helpfulCount', 'createdAt', 'updatedAt'
-      ]) && data.keys().hasOnly([
-        'gameId', 'question', 'authorUid', 'authorName', 'answers', 'helpfulCount', 'createdAt', 'updatedAt'
-      ])
+      && isValidId(data.id) && data.id == pinId
       && isValidSlug(data.gameId)
-      && data.question is string && data.question.size() >= 3 && data.question.size() <= 320
+      && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 120
+      && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 120
+      && data.category in ['car', 'gold', 'treasure', 'tactical', 'zone']
+      && (data.lat is int || data.lat is float) && data.lat >= -90 && data.lat <= 90
+      && (data.lng is int || data.lng is float) && data.lng >= -180 && data.lng <= 180
+      && data.sectorLabel is string && data.sectorLabel.size() <= 80
+      && data.descriptionAr is string && data.descriptionAr.size() <= 600
+      && data.descriptionEn is string && data.descriptionEn.size() <= 600
+      && data.status in ['draft', 'published']
       && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
-      && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40
-      && data.answers is list && data.answers.size() <= 30
-      && (data.answers.size() == 0 || isValidGameAnswer(data.answers[data.answers.size() - 1]))
-      && data.helpfulCount is int && data.helpfulCount >= 0 && data.helpfulCount <= 1000000
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
 
-    function isValidOwnerVault(data) {
-      return data.keys().hasAll([
-        'version', 'algorithm', 'salt', 'iv', 'ciphertext', 'keysCount', 'updatedBy', 'updatedAt'
-      ]) && data.keys().hasOnly([
-        'version', 'algorithm', 'salt', 'iv', 'ciphertext', 'keysCount', 'updatedBy', 'updatedAt'
-      ])
-      && data.version is int && data.version == 1
-      && data.algorithm is string && data.algorithm == 'AES-GCM'
-      && data.salt is string && data.salt.size() >= 8 && data.salt.size() <= 128
-      && data.iv is string && data.iv.size() >= 8 && data.iv.size() <= 64
-      && data.ciphertext is string && data.ciphertext.size() >= 8 && data.ciphertext.size() <= 65000
-      && data.keysCount is int && data.keysCount >= 0 && data.keysCount <= 60
-      && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
-      && data.updatedAt is timestamp;
-    }
-
-    function isValidAgentChatMessage(data) {
-      return data.keys().hasAll([
-        'roundId', 'sender', 'roleTitle', 'messageType', 'content', 'authorUid', 'createdAtMs', 'createdAt'
-      ]) && data.keys().hasOnly([
-        'roundId', 'sender', 'roleTitle', 'messageType', 'content', 'codePatch', 'authorUid', 'createdAtMs', 'createdAt'
-      ])
-      && data.roundId is string && data.roundId.size() >= 2 && data.roundId.size() <= 64 && data.roundId.matches('^[a-zA-Z0-9_\\-]+$')
-      && data.sender in ['supervisor', 'health_guard', 'data_secrets', 'news_publish', 'auto_coding', 'owner']
-      && data.roleTitle is string && data.roleTitle.size() >= 1 && data.roleTitle.size() <= 80
-      && data.messageType in ['probe_report', 'fix_patch', 'secrets_sync', 'news_brief', 'summary', 'owner_directive']
-      && data.content is string && data.content.size() >= 1 && data.content.size() <= 3000
-      && (!('codePatch' in data) || (data.codePatch is string && data.codePatch.size() <= 6000))
-      && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
-      && data.createdAtMs is int && data.createdAtMs >= 0
-      && data.createdAt is timestamp;
-    }
-
-    // ---- Atomic Vote Count Transition Helper (Single Vote Lock) ----
-    function isAtomicSingleVoteCreateOnMarker(markerId) {
-      let votePath = /databases/$(database)/documents/community_markers/$(markerId)/votes/$(request.auth.uid);
-      return !exists(votePath)
-        && existsAfter(votePath)
-        && (
-          (getAfter(votePath).data.vote == 'confirm'
-            && incoming().confirmCount == existing().confirmCount + 1
-            && incoming().rejectCount == existing().rejectCount)
-          ||
-          (getAfter(votePath).data.vote == 'reject'
-            && incoming().rejectCount == existing().rejectCount + 1
-            && incoming().confirmCount == existing().confirmCount)
-        );
-    }
-
-    // ---- User Profiles & RBAC Roles ----
+    // ---- User Profiles & RBAC ----
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
       allow list: if isAdmin() && request.query.limit != null && request.query.limit <= 50;
@@ -591,409 +246,126 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
     }
 
-    // ---- Global Admin Control Switchboard (settings/app_config) ----
-    match /settings/{configId} {
-      allow get: if isValidId(configId) && configId == 'app_config';
-      allow list: if false;
+    // ---- Games Catalog ----
+    match /games/{gameId} {
+      allow get: if isValidSlug(gameId);
+      allow list: if request.query.limit != null && request.query.limit <= 50;
 
       allow create: if isAdmin()
-        && isValidId(configId)
-        && configId == 'app_config'
-        && isValidGlobalAppConfig(incoming())
-        && incoming().updatedBy == request.auth.uid
+        && isValidSlug(gameId)
+        && isValidGameCatalogItem(incoming(), gameId)
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
       allow update: if isAdmin()
-        && isValidId(configId)
-        && configId == 'app_config'
-        && isValidGlobalAppConfig(incoming())
-        && incoming().updatedBy == request.auth.uid
-        && incoming().updatedAt == request.time;
-
-      allow delete: if false;
-    }
-
-    // ---- Community Markers Collection ----
-    match /community_markers/{markerId} {
-      allow get: if isValidId(markerId);
-      allow list: if request.query.limit != null
-        && request.query.limit <= 200
-        && existing().gameId is string
-        && existing().mapId is string;
-
-      allow create: if isVerifiedUser()
-        && isValidId(markerId)
-        && isValidMarker(incoming())
-        && incoming().authorUid == request.auth.uid
-        && incoming().confirmCount == 0
-        && incoming().rejectCount == 0
-        && incoming().tipsCount == 0
-        && (incoming().pinned == false || isAdmin())
-        && (!('moderationStatus' in incoming()) || incoming().moderationStatus in ['verified', 'pending_review'] || isAdmin())
-        && (!('localizedTitle' in incoming()) || isAdmin())
-        && (!('localizedDescription' in incoming()) || isAdmin())
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-
-      allow update: if isVerifiedUser()
-        && isValidId(markerId)
-        && isValidMarker(incoming())
-        && incoming().gameId == existing().gameId
-        && incoming().mapId == existing().mapId
-        && incoming().authorUid == existing().authorUid
-        && incoming().authorName == existing().authorName
-        && incoming().x == existing().x
-        && incoming().z == existing().z
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          (isAdmin()
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'title', 'description', 'accessGuide', 'imageUrl', 'pinned', 'category',
-              'moderationStatus', 'moderationReason', 'localizedTitle', 'localizedDescription', 'updatedAt'
-            ]))
-          ||
-          (existing().authorUid == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'accessGuide', 'imageUrl', 'category', 'updatedAt']))
-          ||
-          (incoming().diff(existing()).affectedKeys().hasOnly(['confirmCount', 'rejectCount', 'updatedAt'])
-            && isAtomicSingleVoteCreateOnMarker(markerId))
-          ||
-          (incoming().diff(existing()).affectedKeys().hasOnly(['tipsCount', 'updatedAt'])
-            && incoming().tipsCount == existing().tipsCount + 1)
-        );
-
-      allow delete: if isVerifiedUser()
-        && isValidId(markerId)
-        && (
-          existing().authorUid == request.auth.uid
-          || isAdmin()
-          || (
-            existing().pinned == false
-            && existing().rejectCount >= 2
-            && (existing().confirmCount - (existing().rejectCount + 1)) <= -3
-            && !exists(/databases/$(database)/documents/community_markers/$(markerId)/votes/$(request.auth.uid))
-          )
-        );
-
-      match /votes/{userId} {
-        allow get: if isSignedIn()
-          && isValidId(markerId)
-          && isValidId(userId)
-          && userId == request.auth.uid;
-
-        allow list: if isSignedIn()
-          && existing().userId == request.auth.uid;
-
-        allow create: if isVerifiedUser()
-          && isValidId(markerId)
-          && isValidId(userId)
-          && userId == request.auth.uid
-          && isValidVote(incoming(), markerId, userId)
-          && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/community_markers/$(markerId))
-          && get(/databases/$(database)/documents/community_markers/$(markerId)).data.gameId == incoming().gameId
-          && get(/databases/$(database)/documents/community_markers/$(markerId)).data.mapId == incoming().mapId
-          && (
-            (incoming().vote == 'confirm'
-              && getAfter(/databases/$(database)/documents/community_markers/$(markerId)).data.confirmCount == get(/databases/$(database)/documents/community_markers/$(markerId)).data.confirmCount + 1
-              && getAfter(/databases/$(database)/documents/community_markers/$(markerId)).data.rejectCount == get(/databases/$(database)/documents/community_markers/$(markerId)).data.rejectCount)
-            ||
-            (incoming().vote == 'reject'
-              && getAfter(/databases/$(database)/documents/community_markers/$(markerId)).data.rejectCount == get(/databases/$(database)/documents/community_markers/$(markerId)).data.rejectCount + 1
-              && getAfter(/databases/$(database)/documents/community_markers/$(markerId)).data.confirmCount == get(/databases/$(database)/documents/community_markers/$(markerId)).data.confirmCount)
-          );
-
-        allow update: if false;
-        allow delete: if isAdmin();
-      }
-
-      match /tips/{tipId} {
-        allow get: if isValidId(markerId) && isValidId(tipId);
-        allow list: if isValidId(markerId)
-          && request.query.limit != null
-          && request.query.limit <= 50;
-
-        allow create: if isVerifiedUser()
-          && isValidId(markerId)
-          && isValidId(tipId)
-          && isValidMarkerTip(incoming(), markerId)
-          && incoming().authorUid == request.auth.uid
-          && incoming().createdAt == request.time
-          && exists(/databases/$(database)/documents/community_markers/$(markerId))
-          && getAfter(/databases/$(database)/documents/community_markers/$(markerId)).data.tipsCount == get(/databases/$(database)/documents/community_markers/$(markerId)).data.tipsCount + 1;
-
-        allow update: if false;
-
-        allow delete: if isVerifiedUser()
-          && isValidId(markerId)
-          && isValidId(tipId)
-          && (existing().authorUid == request.auth.uid || isAdmin());
-      }
-    }
-
-    // ---- Cloud Custom Games Catalog ----
-    match /custom_games/{gameId} {
-      allow get: if isValidId(gameId);
-      allow list: if request.query.limit != null && request.query.limit <= 100;
-
-      allow create: if isVerifiedUser()
-        && isValidId(gameId)
-        && isValidCustomGame(incoming(), gameId)
-        && incoming().authorUid == request.auth.uid
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-
-      allow update: if isVerifiedUser()
-        && isValidId(gameId)
-        && isValidCustomGame(incoming(), gameId)
-        && incoming().gameId == existing().gameId
+        && isValidSlug(gameId)
+        && isValidGameCatalogItem(incoming(), gameId)
+        && incoming().id == existing().id
         && incoming().authorUid == existing().authorUid
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          (isAdmin()
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'nameAr', 'shortName', 'badgeText', 'description', 'descriptionAr',
-              'accentColor', 'themePreset', 'genre', 'releaseYear', 'sortOrder', 'updatedAt'
-            ]))
-          ||
-          (existing().authorUid == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'nameAr', 'shortName', 'badgeText', 'description', 'descriptionAr',
-              'accentColor', 'themePreset', 'genre', 'releaseYear', 'sortOrder', 'updatedAt'
-            ]))
-        );
-
-      allow delete: if isVerifiedUser()
-        && isValidId(gameId)
-        && (existing().authorUid == request.auth.uid || isAdmin());
-    }
-
-    // ---- Cloud Custom Maps Catalog & Chunked Uploads ----
-    match /custom_maps/{mapId} {
-      allow get: if isValidId(mapId);
-      allow list: if request.query.limit != null && request.query.limit <= 200;
-
-      allow create: if isVerifiedUser()
-        && isValidId(mapId)
-        && isValidCustomMap(incoming(), mapId)
-        && incoming().authorUid == request.auth.uid
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-
-      allow update: if isVerifiedUser()
-        && isValidId(mapId)
-        && isValidCustomMap(incoming(), mapId)
-        && incoming().mapId == existing().mapId
-        && incoming().gameId == existing().gameId
-        && incoming().authorUid == existing().authorUid
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          (isAdmin()
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'nameAr', 'description', 'descriptionAr',
-              'sourceType', 'sourceUrl', 'backupSources', 'dataFiles',
-              'coordWidth', 'coordHeight',
-              'minZoom', 'maxNativeZoom', 'maxZoom', 'tileSize',
-              'chunkCount', 'mimeType', 'updatedAt'
-            ]))
-          ||
-          (existing().authorUid == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'nameAr', 'description', 'descriptionAr',
-              'sourceType', 'sourceUrl', 'backupSources', 'dataFiles',
-              'coordWidth', 'coordHeight',
-              'minZoom', 'maxNativeZoom', 'maxZoom', 'tileSize',
-              'chunkCount', 'mimeType', 'updatedAt'
-            ]))
-        );
-
-      allow delete: if isVerifiedUser()
-        && isValidId(mapId)
-        && (existing().authorUid == request.auth.uid || isAdmin());
-
-      match /chunks/{chunkId} {
-        allow get: if isValidId(mapId) && isValidId(chunkId);
-        allow list: if isValidId(mapId)
-          && request.query.limit != null
-          && request.query.limit <= 30;
-
-        allow create: if isVerifiedUser()
-          && isValidId(mapId)
-          && isValidId(chunkId)
-          && isValidMapChunk(incoming(), mapId)
-          && incoming().authorUid == request.auth.uid
-          && (
-            (exists(/databases/$(database)/documents/custom_maps/$(mapId))
-              && (get(/databases/$(database)/documents/custom_maps/$(mapId)).data.authorUid == request.auth.uid || isAdmin()))
-            ||
-            (existsAfter(/databases/$(database)/documents/custom_maps/$(mapId))
-              && getAfter(/databases/$(database)/documents/custom_maps/$(mapId)).data.authorUid == request.auth.uid)
-          );
-
-        allow update: if false;
-
-        allow delete: if isVerifiedUser()
-          && isValidId(mapId)
-          && isValidId(chunkId)
-          && (existing().authorUid == request.auth.uid || isAdmin());
-      }
-    }
-
-    // ---- Exploration Routes Collection ----
-    match /exploration_routes/{routeId} {
-      allow get: if isValidId(routeId);
-      allow list: if request.query.limit != null
-        && request.query.limit <= 50
-        && existing().gameId is string
-        && existing().mapId is string;
-
-      allow create: if isVerifiedUser()
-        && isValidId(routeId)
-        && isValidExplorationRoute(incoming())
-        && incoming().authorUid == request.auth.uid
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-
-      allow update: if false;
-
-      allow delete: if isVerifiedUser()
-        && isValidId(routeId)
-        && (existing().authorUid == request.auth.uid || isAdmin());
-    }
-
-    // ---- Community Game Q&A Hub ----
-    match /game_questions/{questionId} {
-      allow get: if isValidId(questionId);
-      allow list: if request.query.limit != null
-        && request.query.limit <= 60
-        && existing().gameId is string
-        && existing().gameId.size() <= 40;
-
-      allow create: if isVerifiedUser()
-        && isValidId(questionId)
-        && isValidGameQuestion(incoming())
-        && incoming().authorUid == request.auth.uid
-        && incoming().answers.size() == 0
-        && incoming().helpfulCount == 0
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-
-      allow update: if isVerifiedUser()
-        && isValidId(questionId)
-        && isValidGameQuestion(incoming())
-        && incoming().gameId == existing().gameId
-        && incoming().question == existing().question
-        && incoming().authorUid == existing().authorUid
-        && incoming().authorName == existing().authorName
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          (incoming().diff(existing()).affectedKeys().hasOnly(['answers', 'updatedAt'])
-            && incoming().helpfulCount == existing().helpfulCount
-            && isValidAppendedGameAnswer(incoming().answers))
-          ||
-          (incoming().diff(existing()).affectedKeys().hasOnly(['helpfulCount', 'updatedAt'])
-            && incoming().answers == existing().answers
-            && incoming().helpfulCount == existing().helpfulCount + 1)
-        );
-
-      allow delete: if isVerifiedUser()
-        && isValidId(questionId)
-        && (existing().authorUid == request.auth.uid || isAdmin());
-    }
-
-    // ---- Shared Platform Catalog, Multi-Slot Ads & Stats ----
-    match /platform_config/{configId} {
-      allow get: if isValidId(configId);
-      allow list: if false;
-
-      allow create: if isVerifiedUser()
-        && isValidId(configId)
-        && incoming().updatedBy == request.auth.uid
-        && incoming().updatedAt == request.time
-        && (
-          (isAdmin() && (
-            (configId == 'catalog' && isValidPlatformCatalogConfig(incoming()))
-            || (configId == 'ads' && isValidAdsConfig(incoming()))
-            || (configId == 'news' && isValidPlatformNewsConfig(incoming()))
-            || (configId == 'stats' && isValidPlatformStats(incoming()))
-            || (configId == 'guardrails' && isValidPlatformGuardrailsConfig(incoming()))
-          ))
-          ||
-          (configId == 'stats'
-            && isValidPlatformStats(incoming())
-            && incoming().visitsCount == 1
-            && incoming().autoDeletedCount == 0)
-        );
-
-      allow update: if isVerifiedUser()
-        && isValidId(configId)
-        && incoming().updatedBy == request.auth.uid
-        && incoming().updatedAt == request.time
-        && (
-          (isAdmin() && (
-            (configId == 'catalog' && isValidPlatformCatalogConfig(incoming()))
-            || (configId == 'ads' && isValidAdsConfig(incoming()))
-            || (configId == 'news' && isValidPlatformNewsConfig(incoming()))
-            || (configId == 'stats' && isValidPlatformStats(incoming()))
-            || (configId == 'guardrails' && isValidPlatformGuardrailsConfig(incoming()))
-          ))
-          ||
-          (configId == 'stats'
-            && isValidPlatformStats(incoming())
-            && incoming().diff(existing()).affectedKeys().hasOnly(['visitsCount', 'updatedBy', 'updatedAt'])
-            && incoming().visitsCount == existing().visitsCount + 1
-            && incoming().autoDeletedCount == existing().autoDeletedCount)
-        );
-
-      allow delete: if false;
-    }
-
-    // ---- Owner-Only Encrypted Multi-Account AI Vault ----
-    match /owner_vault/{vaultId} {
-      allow get: if isAdmin() && isValidId(vaultId) && vaultId == 'ai_keys';
-      allow list: if false;
-
-      allow create: if isAdmin()
-        && isValidId(vaultId)
-        && vaultId == 'ai_keys'
-        && isValidOwnerVault(incoming())
-        && incoming().updatedBy == request.auth.uid
-        && incoming().updatedAt == request.time;
-
-      allow update: if isAdmin()
-        && isValidId(vaultId)
-        && vaultId == 'ai_keys'
-        && isValidOwnerVault(incoming())
-        && incoming().updatedBy == request.auth.uid
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'version', 'algorithm', 'salt', 'iv', 'ciphertext', 'keysCount', 'updatedBy', 'updatedAt'
+          'titleAr', 'titleEn', 'genre', 'heroImage', 'overviewAr', 'overviewEn',
+          'featured', 'defaultLat', 'defaultLng', 'defaultZoom', 'defaultPitch', 'updatedAt'
         ]);
 
-      allow delete: if isAdmin() && isValidId(vaultId) && vaultId == 'ai_keys';
+      allow delete: if isAdmin() && isValidSlug(gameId);
     }
 
-    // ---- Admin-Only 24/7 Live Agent Chat Messages ----
-    match /agent_chat_messages/{messageId} {
-      allow get: if isAdmin() && isValidId(messageId);
-      allow list: if isAdmin()
-        && request.query.limit != null
-        && request.query.limit <= 100
-        && existing().roundId is string;
+    // ---- Manual Editorial News Articles ----
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (isAdmin() || existing().status == 'published');
+      allow list: if request.query.limit != null
+        && request.query.limit <= 60
+        && (isAdmin() || existing().status == 'published');
 
       allow create: if isAdmin()
-        && isValidId(messageId)
-        && isValidAgentChatMessage(incoming())
+        && isValidId(articleId)
+        && isValidNewsArticle(incoming(), articleId)
         && incoming().authorUid == request.auth.uid
-        && incoming().createdAt == request.time;
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
 
-      allow update: if false;
+      allow update: if isAdmin()
+        && isValidId(articleId)
+        && isValidNewsArticle(incoming(), articleId)
+        && incoming().id == existing().id
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'gameId', 'category', 'languageMode', 'titleAr', 'titleEn', 'author',
+          'readTimeMin', 'coverImage', 'excerptAr', 'excerptEn', 'bodyAr', 'bodyEn',
+          'featured', 'status', 'publishedAt', 'updatedAt'
+        ]);
 
-      allow delete: if isAdmin() && isValidId(messageId);
+      allow delete: if isAdmin() && isValidId(articleId);
+    }
+
+    // ---- Merged KML / GeoJSON / Earth Studio Map Layers ----
+    match /earth_sources/{sourceId} {
+      allow get: if isValidId(sourceId) && (isAdmin() || existing().visible == true);
+      allow list: if request.query.limit != null
+        && request.query.limit <= 50
+        && (isAdmin() || existing().visible == true);
+
+      allow create: if isAdmin()
+        && isValidId(sourceId)
+        && isValidEarthStudioSource(incoming(), sourceId)
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(sourceId)
+        && isValidEarthStudioSource(incoming(), sourceId)
+        && incoming().id == existing().id
+        && incoming().gameId == existing().gameId
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'visible', 'featureCount', 'bounds', 'features', 'cameraTrack', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(sourceId);
+    }
+
+    // ---- Tactical Pins (Car, Gold, Treasure, Tactical, Zone) ----
+    match /tactical_pins/{pinId} {
+      allow get: if isValidId(pinId) && (isAdmin() || existing().status == 'published');
+      allow list: if request.query.limit != null
+        && request.query.limit <= 200
+        && (isAdmin() || existing().status == 'published');
+
+      allow create: if isAdmin()
+        && isValidId(pinId)
+        && isValidTacticalPin(incoming(), pinId)
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(pinId)
+        && isValidTacticalPin(incoming(), pinId)
+        && incoming().id == existing().id
+        && incoming().gameId == existing().gameId
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleAr', 'titleEn', 'category', 'lat', 'lng', 'sectorLabel',
+          'descriptionAr', 'descriptionEn', 'status', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(pinId);
+    }
+
+    // ---- Startup Connection Test Probe Collection ----
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
     }
   }
 }
