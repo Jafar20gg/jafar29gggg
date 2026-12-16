@@ -476,7 +476,44 @@ export async function generateGameNewsWithGemini(
     `Return valid JSON matching {"items": [{"category": "update|event|promo|secret|guide", "feedCategory": "updates|fixes|events|general", "title": {"ar":"","en":"","fr":"","es":"","tr":"","ru":""}, "summary": {"ar":"","en":"","fr":"","es":"","tr":"","ru":""}}]}.`,
   ].join('\n');
 
-  const { result, accountUsed } = await runChannelWithServerFallback('news_publish', promptText, {
+  let result = '';
+  let accountUsed = 'owner_key';
+  const directKey = (params.apiKey || '').trim();
+  const wantsSearch = Boolean(params.topicPrompt && params.topicPrompt.trim().length > 0);
+
+  if (directKey && wantsSearch && typeof fetch === 'function') {
+    try {
+      const searchRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(directKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: promptText }] }],
+            tools: [{ google_search: {} }],
+          }),
+        },
+      );
+      if (searchRes.ok) {
+        const payload = await searchRes.json();
+        const candidateText =
+          payload?.candidates?.[0]?.content?.parts
+            ?.map((p: { text?: string }) => p.text || '')
+            .join('\n')
+            .trim() || '';
+        const parsedCheck = JSON.parse(stripJsonCodeFence(candidateText || '{}')) as { items?: unknown[] };
+        if (Array.isArray(parsedCheck.items) && parsedCheck.items.length > 0) {
+          result = candidateText;
+          accountUsed = 'gemini_web_search';
+        }
+      }
+    } catch {
+      // Fall back cleanly to structured schema call below
+    }
+  }
+
+  if (!result) {
+    const fallbackRes = await runChannelWithServerFallback('news_publish', promptText, {
     model: GEMINI_FREE_MODEL,
     apiKeyOverride: params.apiKey,
     allowLegacyFallback: true,
@@ -530,6 +567,9 @@ export async function generateGameNewsWithGemini(
       required: ['items'],
     },
   });
+    result = fallbackRes.result;
+    accountUsed = fallbackRes.accountUsed;
+  }
 
   const parsed = JSON.parse(stripJsonCodeFence(result || '{}')) as {
     items?: Array<Record<string, unknown>>;

@@ -1132,16 +1132,32 @@ export async function probeAndVerifyMapSource(params: {
   }
 
   if (sourceType === 'xyz_tiles') {
-    const tileProbeUrl = resolveUrl(normalizeXyzProbeUrl(normalized));
-    const dimCheck = await probeImageDimensions(tileProbeUrl, timeoutMs);
+    const probeCoords = [
+      ['0', '0', '0'],
+      ['1', '0', '0'],
+      ['2', '1', '1'],
+      ['1', '1', '1'],
+    ];
+    let dimCheck = { ok: false, width: 0, height: 0 };
+    for (const [pz, px, py] of probeCoords) {
+      const candidateTile = resolveUrl(
+        normalized
+          .replace(/\{s\}/g, 'a')
+          .replace(/\{z\}/g, pz)
+          .replace(/\{x\}/g, px)
+          .replace(/\{y\}/g, py),
+      );
+      dimCheck = await probeImageDimensions(candidateTile, timeoutMs);
+      if (dimCheck.ok) break;
+    }
     if (!dimCheck.ok) {
       return {
         ok: false,
         normalizedType: sourceType,
         normalizedUrl: '',
         usedProxy: false,
-        reasonAr: 'فشل اختبار بلاطات XYZ: البلاطة الأساسية (0/0/0) لم تُحمَّل بنجاح.',
-        reasonEn: 'XYZ tile template failed live probe (tile 0/0/0 did not load).',
+        reasonAr: 'فشل اختبار بلاطات XYZ: لم يتم العثور على بلاطة صالحة عند المستويات الأساسية (0/0/0 أو 1/0/0 أو 2/1/1).',
+        reasonEn: 'XYZ tile template failed live probe (base tiles did not load).',
       };
     }
     return {
