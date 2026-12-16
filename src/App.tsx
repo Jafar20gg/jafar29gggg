@@ -27,10 +27,13 @@ import {
   deleteEarthSourceFromFirestore,
   deletePinFromFirestore,
   fetchPublishedCatalogFromFirestore,
+  loadCustomOverlays,
   loadLocalArticles,
   loadLocalEarthSources,
   loadLocalGames,
   loadLocalPins,
+  loadPublicMarkersCatalog,
+  saveCustomOverlays,
   saveLocalArticles,
   saveLocalEarthSources,
   saveLocalPins,
@@ -38,8 +41,10 @@ import {
   syncArticleToFirestore,
   syncEarthSourceToFirestore,
   syncPinToFirestore,
+  toggleDiscoveredPinId,
 } from './services/persistenceService';
 import type {
+  CustomMapOverlay,
   EarthStudioSource,
   GameEntry,
   LocaleCode,
@@ -49,11 +54,34 @@ import type {
   ViewRoute,
 } from './types';
 
-function mergeById<T extends { id: string }>(localList: T[], cloudList: T[]): T[] {
+function mergeById<T extends { id: string }>(localList: T[], incomingList: T[]): T[] {
   const map = new Map<string, T>();
   for (const item of localList) map.set(item.id, item);
-  for (const item of cloudList) map.set(item.id, item);
+  for (const item of incomingList) map.set(item.id, item);
   return Array.from(map.values());
+}
+
+function mergeMissingStarterById<T extends { id: string }>(
+  localList: T[],
+  catalogList: T[],
+): T[] {
+  const map = new Map<string, T>();
+  for (const item of localList) map.set(item.id, item);
+  for (const item of catalogList) {
+    if (!map.has(item.id)) {
+      map.set(item.id, item);
+    }
+  }
+  return Array.from(map.values());
+}
+
+function getInitialRoute(): ViewRoute {
+  if (typeof window === 'undefined') return 'home';
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('admin') === '1' || window.location.hash === '#admin') {
+    return 'admin';
+  }
+  return 'home';
 }
 
 export function App() {
@@ -61,19 +89,22 @@ export function App() {
   const localeDesc = useMemo(() => getLocaleDescriptor(locale), [locale]);
   const t = localeDesc.messages;
 
-  const [route, setRoute] = useState<ViewRoute>('home');
+  const [route, setRoute] = useState<ViewRoute>(() => getInitialRoute());
   const [games, setGames] = useState<GameEntry[]>(() => loadLocalGames());
   const [articles, setArticles] = useState<NewsArticle[]>(() => loadLocalArticles());
   const [earthSources, setEarthSources] = useState<EarthStudioSource[]>(() =>
     loadLocalEarthSources(),
   );
   const [pins, setPins] = useState<TacticalPin[]>(() => loadLocalPins());
+  const [customOverlays, setCustomOverlays] = useState<CustomMapOverlay[]>(() =>
+    loadCustomOverlays(),
+  );
 
   const [selectedGameId, setSelectedGameId] = useState<string>(
-    games[0]?.id || 'aetheria_chronicles',
+    games[0]?.id || 'gta6_leonida',
   );
   const [activeMapGameId, setActiveMapGameId] = useState<string>(
-    games[2]?.id || games[0]?.id || 'leonida_protocol',
+    games[0]?.id || 'gta6_leonida',
   );
   const [newsGameFilterId, setNewsGameFilterId] = useState<string | null>(null);
   const [selectedArticleId, setSelectedArticleId] = useState<string | null>(null);
@@ -83,7 +114,7 @@ export function App() {
     firebaseEmail: null,
     firebaseUid: null,
     passcodeAuthenticated: false,
-    passcodeMode: 'unavailable',
+    passcodeMode: 'google_only',
     isOwnerVerified: false,
   });
 
@@ -92,8 +123,29 @@ export function App() {
     persistLocale(locale);
   }, [locale]);
 
-  // Startup Firestore health probe + Auth listener + Server passcode session check
+  // Global hidden owner keyboard shortcut: Ctrl + Shift + L
   useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        setRoute('admin');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Local-First markers.json boot hydration + Cloud Firestore sync + Auth listeners
+  useEffect(() => {
+    void loadPublicMarkersCatalog().then((catalogPins) => {
+      if (!catalogPins || catalogPins.length === 0) return;
+      setPins((prev) => {
+        const merged = mergeMissingStarterById(prev, catalogPins);
+        saveLocalPins(merged);
+        return merged;
+      });
+    });
+
     void testConnection().then(async (reachable) => {
       if (!reachable) return;
       const cloud = await fetchPublishedCatalogFromFirestore();
@@ -153,6 +205,16 @@ export function App() {
     setLocale((prev) => (prev === 'ar' ? 'en' : 'ar'));
   };
 
+  const handleBackToPublicPortal = () => {
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('admin');
+      if (url.hash === '#admin') url.hash = '';
+      window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+    }
+    setRoute('home');
+  };
+
   const handleSelectGame = (gameId: string) => {
     setSelectedGameId(gameId);
     setRoute('game-details');
@@ -174,8 +236,12 @@ export function App() {
   };
 
   const handleTogglePinDiscovered = (pinId: string) => {
+    const discoveredIds = new Set(toggleDiscoveredPinId(pinId));
     setPins((prev) => {
-      const next = prev.map((p) => (p.id === pinId ? { ...p, discovered: !p.discovered } : p));
+      const next = prev.map((p) => ({
+        ...p,
+        discovered: discoveredIds.has(p.id),
+      }));
       saveLocalPins(next);
       return next;
     });
@@ -229,6 +295,18 @@ export function App() {
     await syncPinToFirestore(pin).catch(() => false);
   };
 
+  const handleImportPinsBatch = async (importedPins: TacticalPin[]) => {
+    if (importedPins.length === 0) return;
+    setPins((prev) => {
+      const merged = mergeById(prev, importedPins);
+      saveLocalPins(merged);
+      return merged;
+    });
+    for (const pin of importedPins.slice(0, 60)) {
+      await syncPinToFirestore(pin).catch(() => false);
+    }
+  };
+
   const handleDeletePin = async (pinId: string) => {
     setPins((prev) => {
       const next = prev.filter((p) => p.id !== pinId);
@@ -236,6 +314,25 @@ export function App() {
       return next;
     });
     await deletePinFromFirestore(pinId).catch(() => false);
+  };
+
+  const handleSaveCustomOverlay = (overlay: CustomMapOverlay) => {
+    setCustomOverlays((prev) => {
+      const next = prev.filter((o) => o.id !== overlay.id).map((o) =>
+        o.gameId === overlay.gameId && overlay.enabled ? { ...o, enabled: false } : o,
+      );
+      const updated = [overlay, ...next];
+      saveCustomOverlays(updated);
+      return updated;
+    });
+  };
+
+  const handleDeleteCustomOverlay = (overlayId: string) => {
+    setCustomOverlays((prev) => {
+      const updated = prev.filter((o) => o.id !== overlayId);
+      saveCustomOverlays(updated);
+      return updated;
+    });
   };
 
   const handleGoogleSignIn = async () => {
@@ -251,8 +348,7 @@ export function App() {
   };
 
   const handlePasscodeSubmit = async (password: string) => {
-    const mode = authState.passcodeMode === 'needs_claim' ? 'needs_claim' : 'passcode_ready';
-    const res = await authenticateAdminPasscode(password, mode);
+    const res = await authenticateAdminPasscode(password);
     if (res.ok) {
       setAuthState((prev) => ({
         ...prev,
@@ -283,6 +379,7 @@ export function App() {
     setArticles(fresh.articles);
     setEarthSources(fresh.earthSources);
     setPins(fresh.pins);
+    setCustomOverlays(fresh.customOverlays);
   };
 
   const selectedGame = games.find((g) => g.id === selectedGameId) || games[0];
@@ -364,6 +461,7 @@ export function App() {
               activeGameId={activeMapGameId}
               pins={pins}
               earthSources={earthSources}
+              customOverlays={customOverlays}
               onChangeGame={setActiveMapGameId}
               onToggleDiscovered={handleTogglePinDiscovered}
             />
@@ -379,13 +477,18 @@ export function App() {
                 articles={articles}
                 pins={pins}
                 earthSources={earthSources}
+                customOverlays={customOverlays}
                 onSignOut={handleOwnerSignOut}
+                onBackToPortal={handleBackToPublicPortal}
                 onSaveArticle={handleSaveArticle}
                 onDeleteArticle={handleDeleteArticle}
                 onSaveEarthSource={handleSaveEarthSource}
                 onDeleteEarthSource={handleDeleteEarthSource}
                 onSavePin={handleSavePin}
+                onImportPinsBatch={handleImportPinsBatch}
                 onDeletePin={handleDeletePin}
+                onSaveCustomOverlay={handleSaveCustomOverlay}
+                onDeleteCustomOverlay={handleDeleteCustomOverlay}
                 onResetStarterData={handleResetStarter}
               />
             ) : (
@@ -394,6 +497,7 @@ export function App() {
                 authState={authState}
                 onGoogleSignIn={handleGoogleSignIn}
                 onPasscodeSubmit={handlePasscodeSubmit}
+                onBackToPortal={handleBackToPublicPortal}
               />
             ))}
         </div>

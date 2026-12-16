@@ -97,19 +97,32 @@
     },
     "TacticalPin": {
       "title": "TacticalPin",
-      "description": "Interactive tactical map pin (Car, Gold, Treasure, Tactical, Zone) with real geographic coordinates and direct map labels.",
+      "description": "Interactive secret map marker across 6 categories with spawn schedule, conditions, and bilingual access guides.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "gameId": { "type": "string", "minLength": 1, "maxLength": 48, "pattern": "^[a-z0-9_\\-]+$" },
         "titleAr": { "type": "string", "minLength": 1, "maxLength": 120 },
         "titleEn": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "category": { "type": "string", "enum": ["car", "gold", "treasure", "tactical", "zone"] },
+        "category": { "type": "string", "enum": ["car", "treasure", "gold", "bank", "wildlife", "landmark"] },
         "lat": { "type": "number" },
         "lng": { "type": "number" },
         "sectorLabel": { "type": "string", "minLength": 0, "maxLength": 80 },
         "descriptionAr": { "type": "string", "minLength": 0, "maxLength": 600 },
         "descriptionEn": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "spawnAvailability": { "type": "string", "enum": ["always", "night", "day", "conditional"] },
+        "timingAr": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "timingEn": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "respawnAr": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "respawnEn": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "weatherAr": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "weatherEn": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "accessAr": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "accessEn": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "hazardsAr": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "hazardsEn": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "rewardAr": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "rewardEn": { "type": "string", "minLength": 0, "maxLength": 300 },
         "status": { "type": "string", "enum": ["draft", "published"] },
         "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -117,8 +130,10 @@
       },
       "required": [
         "id", "gameId", "titleAr", "titleEn", "category", "lat", "lng",
-        "sectorLabel", "descriptionAr", "descriptionEn", "status",
-        "authorUid", "createdAt", "updatedAt"
+        "sectorLabel", "descriptionAr", "descriptionEn",
+        "spawnAvailability", "timingAr", "timingEn", "respawnAr", "respawnEn", "weatherAr", "weatherEn",
+        "accessAr", "accessEn", "hazardsAr", "hazardsEn", "rewardAr", "rewardEn",
+        "status", "authorUid", "createdAt", "updatedAt"
       ]
     }
   },

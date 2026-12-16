@@ -69,7 +69,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onOpenGameMap(displayFeatured[0]?.id || 'leonida_protocol')}
+                onClick={() => onOpenGameMap(displayFeatured[0]?.id || 'gta6_leonida')}
                 className="min-h-[46px] px-6 py-2.5 rounded-lg border border-[#D4AF37]/60 bg-[#0A0C10]/70 text-[#F5F3EE] font-semibold text-sm hover:border-[#D4AF37] hover:text-[#D4AF37] transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
               >
                 <Map className="w-4 h-4 text-[#D4AF37]" />

@@ -9,20 +9,32 @@ import {
   setDoc,
   where,
 } from 'firebase/firestore';
+import { normalizePinCategory } from '../components/TacticalIcons';
 import {
+  getCategoryPreviewImage,
   STARTER_ARTICLES,
   STARTER_EARTH_SOURCES,
   STARTER_GAMES,
   STARTER_PINS,
 } from '../data/starterData';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
-import type { EarthStudioSource, GameEntry, NewsArticle, TacticalPin } from '../types';
+import type {
+  CustomMapOverlay,
+  EarthStudioSource,
+  GameEntry,
+  NewsArticle,
+  PinCategory,
+  SpawnAvailability,
+  TacticalPin,
+} from '../types';
 
 const KEYS = {
-  games: 'vc_games_v1',
+  games: 'vc_games_v2',
   articles: 'vc_articles_v1',
-  earthSources: 'vc_earth_sources_v1',
-  pins: 'vc_tactical_pins_v1',
+  earthSources: 'vc_earth_sources_v2',
+  pins: 'vc_tactical_pins_v2',
+  discoveredPins: 'vc_discovered_pins_v1',
+  customOverlays: 'vc_custom_overlays_v1',
   adminToken: 'vc_owner_token_v1',
 } as const;
 
@@ -47,9 +59,117 @@ function writeJsonStorage<T>(key: string, value: T): void {
   }
 }
 
+function normalizeAvailability(raw?: string): SpawnAvailability {
+  if (raw === 'night' || raw === 'day' || raw === 'conditional') return raw;
+  return 'always';
+}
+
+export function normalizePinShape(raw: Partial<TacticalPin> & { id: string }): TacticalPin {
+  const category: PinCategory = normalizePinCategory(raw.category);
+  const starterMatch = STARTER_PINS.find((p) => p.id === raw.id);
+  const titleAr = raw.title?.ar || starterMatch?.title.ar || raw.title?.en || 'علامة سرية';
+  const titleEn = raw.title?.en || starterMatch?.title.en || raw.title?.ar || 'Secret Marker';
+  const descAr = raw.description?.ar || starterMatch?.description.ar || '';
+  const descEn = raw.description?.en || starterMatch?.description.en || '';
+
+  const mappedGameId =
+    raw.gameId === 'leonida_protocol'
+      ? 'gta6_leonida'
+      : raw.gameId || starterMatch?.gameId || 'gta6_leonida';
+
+  const parsedLat = Number(raw.lat);
+  const parsedLng = Number(raw.lng);
+  const isLegacyEarthCoord =
+    Number.isFinite(parsedLat) &&
+    Number.isFinite(parsedLng) &&
+    parsedLng < 0 &&
+    Math.abs(parsedLat) <= 90;
+
+  const finalLat =
+    Number.isFinite(parsedLat) && !isLegacyEarthCoord
+      ? parsedLat
+      : (starterMatch?.lat ?? 500);
+  const finalLng =
+    Number.isFinite(parsedLng) && !isLegacyEarthCoord
+      ? parsedLng
+      : (starterMatch?.lng ?? 500);
+
+  return {
+    id: raw.id,
+    gameId: mappedGameId,
+    title: { ar: titleAr, en: titleEn },
+    category,
+    lat: finalLat,
+    lng: finalLng,
+    sectorLabel: raw.sectorLabel || starterMatch?.sectorLabel || 'Sector 01',
+    description: { ar: descAr, en: descEn },
+    spawnTiming: {
+      availability: normalizeAvailability(
+        raw.spawnTiming?.availability || starterMatch?.spawnTiming.availability,
+      ),
+      timingLabel: {
+        ar: raw.spawnTiming?.timingLabel?.ar || starterMatch?.spawnTiming.timingLabel.ar || 'متاح دائماً 24/7',
+        en: raw.spawnTiming?.timingLabel?.en || starterMatch?.spawnTiming.timingLabel.en || 'Always Available 24/7',
+      },
+      respawnTimer: {
+        ar: raw.spawnTiming?.respawnTimer?.ar || starterMatch?.spawnTiming.respawnTimer.ar || 'كل 15 دقيقة',
+        en: raw.spawnTiming?.respawnTimer?.en || starterMatch?.spawnTiming.respawnTimer.en || 'Every 15 minutes',
+      },
+      weatherCondition: {
+        ar: raw.spawnTiming?.weatherCondition?.ar || starterMatch?.spawnTiming.weatherCondition.ar || 'جميع الأحوال الجوية',
+        en: raw.spawnTiming?.weatherCondition?.en || starterMatch?.spawnTiming.weatherCondition.en || 'Any Weather',
+      },
+    },
+    guide: {
+      accessRoute: {
+        ar: raw.guide?.accessRoute?.ar || starterMatch?.guide.accessRoute.ar || descAr || 'توجّه مباشرة إلى الإحداثيات المحددة وافحص المداخل الجانبية.',
+        en: raw.guide?.accessRoute?.en || starterMatch?.guide.accessRoute.en || descEn || 'Approach the pinned coordinates and inspect side entrances.',
+      },
+      hazards: {
+        ar: raw.guide?.hazards?.ar || starterMatch?.guide.hazards.ar || 'دوريات استطلاع متقطعة في المحيط.',
+        en: raw.guide?.hazards?.en || starterMatch?.guide.hazards.en || 'Intermittent perimeter patrols.',
+      },
+      expectedReward: {
+        ar: raw.guide?.expectedReward?.ar || starterMatch?.guide.expectedReward.ar || 'عتاد نادر ومكافأة استكشاف.',
+        en: raw.guide?.expectedReward?.en || starterMatch?.guide.expectedReward.en || 'Rare loot & exploration reward.',
+      },
+    },
+    previewImage:
+      raw.previewImage ||
+      starterMatch?.previewImage ||
+      getCategoryPreviewImage(category),
+    discovered: Boolean(raw.discovered),
+    status: raw.status === 'draft' ? 'draft' : 'published',
+    updatedAt: Number(raw.updatedAt || Date.now()),
+  };
+}
+
+export function loadDiscoveredPinIds(): string[] {
+  const stored = readJsonStorage<unknown>(KEYS.discoveredPins, []);
+  if (!Array.isArray(stored)) return [];
+  return stored.filter((id): id is string => typeof id === 'string');
+}
+
+export function saveDiscoveredPinIds(ids: string[]): void {
+  writeJsonStorage(KEYS.discoveredPins, Array.from(new Set(ids)));
+}
+
+export function toggleDiscoveredPinId(pinId: string): string[] {
+  const current = new Set(loadDiscoveredPinIds());
+  if (current.has(pinId)) current.delete(pinId);
+  else current.add(pinId);
+  const next = Array.from(current);
+  saveDiscoveredPinIds(next);
+  return next;
+}
+
 export function loadLocalGames(): GameEntry[] {
   const stored = readJsonStorage<GameEntry[] | null>(KEYS.games, null);
-  if (!stored || !Array.isArray(stored) || stored.length === 0) {
+  const isValidGameList =
+    Array.isArray(stored) &&
+    stored.length > 0 &&
+    stored.every((g) => Boolean(g?.defaultMap?.satelliteImage));
+  if (!isValidGameList) {
     writeJsonStorage(KEYS.games, STARTER_GAMES);
     return STARTER_GAMES;
   }
@@ -87,16 +207,67 @@ export function saveLocalEarthSources(sources: EarthStudioSource[]): void {
 }
 
 export function loadLocalPins(): TacticalPin[] {
+  const discoveredSet = new Set(loadDiscoveredPinIds());
   const stored = readJsonStorage<TacticalPin[] | null>(KEYS.pins, null);
   if (!stored || !Array.isArray(stored) || stored.length === 0) {
-    writeJsonStorage(KEYS.pins, STARTER_PINS);
-    return STARTER_PINS;
+    const initial = STARTER_PINS.map((p) => ({
+      ...normalizePinShape(p),
+      discovered: discoveredSet.has(p.id) || Boolean(p.discovered),
+    }));
+    writeJsonStorage(KEYS.pins, initial);
+    return initial;
   }
-  return stored;
+
+  // Normalize existing pins and merge any missing new category starter pins cleanly
+  const normalized = stored.map((p) => {
+    const clean = normalizePinShape(p);
+    return {
+      ...clean,
+      discovered: discoveredSet.has(clean.id) || Boolean(clean.discovered),
+    };
+  });
+  const existingIds = new Set(normalized.map((p) => p.id));
+  const missingStarter = STARTER_PINS.filter((s) => !existingIds.has(s.id)).map((s) => ({
+    ...normalizePinShape(s),
+    discovered: discoveredSet.has(s.id),
+  }));
+  const merged = [...normalized, ...missingStarter];
+  if (missingStarter.length > 0) {
+    writeJsonStorage(KEYS.pins, merged);
+  }
+  return merged;
 }
 
 export function saveLocalPins(pins: TacticalPin[]): void {
-  writeJsonStorage(KEYS.pins, pins);
+  writeJsonStorage(KEYS.pins, pins.map(normalizePinShape));
+}
+
+export function loadCustomOverlays(): CustomMapOverlay[] {
+  const stored = readJsonStorage<CustomMapOverlay[] | null>(KEYS.customOverlays, null);
+  if (!stored || !Array.isArray(stored)) return [];
+  return stored;
+}
+
+export function saveCustomOverlays(overlays: CustomMapOverlay[]): void {
+  writeJsonStorage(KEYS.customOverlays, overlays);
+}
+
+export async function loadPublicMarkersCatalog(): Promise<TacticalPin[] | null> {
+  try {
+    const res = await fetch('./data/markers.json');
+    if (!res.ok) return null;
+    const json = (await res.json()) as { markers?: Array<Partial<TacticalPin> & { id: string }> };
+    if (!json || !Array.isArray(json.markers)) return null;
+    const discoveredSet = new Set(loadDiscoveredPinIds());
+    return json.markers
+      .filter((m) => Boolean(m && m.id))
+      .map((m) => ({
+        ...normalizePinShape(m),
+        discovered: discoveredSet.has(m.id),
+      }));
+  } catch {
+    return null;
+  }
 }
 
 export function clearAllLocalAndResetToStarter(): {
@@ -104,16 +275,21 @@ export function clearAllLocalAndResetToStarter(): {
   articles: NewsArticle[];
   earthSources: EarthStudioSource[];
   pins: TacticalPin[];
+  customOverlays: CustomMapOverlay[];
 } {
+  const cleanPins = STARTER_PINS.map(normalizePinShape);
   writeJsonStorage(KEYS.games, STARTER_GAMES);
   writeJsonStorage(KEYS.articles, STARTER_ARTICLES);
   writeJsonStorage(KEYS.earthSources, STARTER_EARTH_SOURCES);
-  writeJsonStorage(KEYS.pins, STARTER_PINS);
+  writeJsonStorage(KEYS.pins, cleanPins);
+  writeJsonStorage(KEYS.discoveredPins, []);
+  writeJsonStorage(KEYS.customOverlays, []);
   return {
     games: STARTER_GAMES,
     articles: STARTER_ARTICLES,
     earthSources: STARTER_EARTH_SOURCES,
-    pins: STARTER_PINS,
+    pins: cleanPins,
+    customOverlays: [],
   };
 }
 
@@ -169,37 +345,84 @@ export async function fetchPublishedCatalogFromFirestore(): Promise<{
       };
     });
 
-    const cloudPins: TacticalPin[] = pinSnap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: String(data.id || d.id),
-        gameId: String(data.gameId || 'leonida_protocol'),
-        title: { ar: String(data.titleAr || ''), en: String(data.titleEn || '') },
-        category: data.category || 'tactical',
-        lat: Number(data.lat || 0),
-        lng: Number(data.lng || 0),
-        sectorLabel: String(data.sectorLabel || ''),
-        description: { ar: String(data.descriptionAr || ''), en: String(data.descriptionEn || '') },
-        status: data.status === 'draft' ? 'draft' : 'published',
-        updatedAt: Date.now(),
-      };
-    });
+    const discoveredSet = new Set(loadDiscoveredPinIds());
+    const cloudPins: TacticalPin[] = pinSnap.docs
+      .map((d) => ({ docId: d.id, data: d.data() }))
+      .filter(({ docId, data }) => {
+        if (docId.startsWith('pin_leonida_')) return false;
+        const rawLat = Number(data.lat ?? 500);
+        const rawLng = Number(data.lng ?? 500);
+        if (rawLng < 0 && Math.abs(rawLat) <= 90) return false;
+        return true;
+      })
+      .map(({ docId, data }) => {
+        return normalizePinShape({
+          id: String(data.id || docId),
+          gameId: String(data.gameId || 'gta6_leonida'),
+          title: { ar: String(data.titleAr || ''), en: String(data.titleEn || '') },
+          category: normalizePinCategory(data.category),
+          lat: Number(data.lat ?? 500),
+          lng: Number(data.lng ?? 500),
+          sectorLabel: String(data.sectorLabel || ''),
+          description: { ar: String(data.descriptionAr || ''), en: String(data.descriptionEn || '') },
+          spawnTiming: {
+            availability: normalizeAvailability(data.spawnAvailability),
+            timingLabel: {
+              ar: String(data.timingAr || ''),
+              en: String(data.timingEn || ''),
+            },
+            respawnTimer: {
+              ar: String(data.respawnAr || ''),
+              en: String(data.respawnEn || ''),
+            },
+            weatherCondition: {
+              ar: String(data.weatherAr || ''),
+              en: String(data.weatherEn || ''),
+            },
+          },
+          guide: {
+            accessRoute: {
+              ar: String(data.accessAr || ''),
+              en: String(data.accessEn || ''),
+            },
+            hazards: {
+              ar: String(data.hazardsAr || ''),
+              en: String(data.hazardsEn || ''),
+            },
+            expectedReward: {
+              ar: String(data.rewardAr || ''),
+              en: String(data.rewardEn || ''),
+            },
+          },
+          discovered: discoveredSet.has(String(data.id || docId)),
+          status: data.status === 'draft' ? 'draft' : 'published',
+          updatedAt: Date.now(),
+        });
+      });
 
-    const cloudSources: EarthStudioSource[] = srcSnap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: String(data.id || d.id),
-        gameId: String(data.gameId || 'leonida_protocol'),
-        name: String(data.name || 'Cloud Layer'),
-        format: data.format || 'geojson',
-        visible: Boolean(data.visible ?? true),
-        featureCount: Number(data.featureCount || 0),
-        bounds: data.bounds,
-        features: Array.isArray(data.features) ? data.features : [],
-        cameraTrack: Array.isArray(data.cameraTrack) ? data.cameraTrack : [],
-        importedAt: Date.now(),
-      };
-    });
+    const cloudSources: EarthStudioSource[] = srcSnap.docs
+      .map((d) => ({ docId: d.id, data: d.data() }))
+      .filter(({ docId, data }) => {
+        if (docId.startsWith('es_leonida_')) return false;
+        const b = data.bounds as { minLng?: number; minLat?: number } | undefined;
+        if (b && Number(b.minLng) < 0 && Math.abs(Number(b.minLat ?? 0)) <= 90) return false;
+        return true;
+      })
+      .map(({ docId, data }) => {
+        const rawGameId = String(data.gameId || 'gta6_leonida');
+        return {
+          id: String(data.id || docId),
+          gameId: rawGameId === 'leonida_protocol' ? 'gta6_leonida' : rawGameId,
+          name: String(data.name || 'Cloud Layer'),
+          format: data.format || 'geojson',
+          visible: Boolean(data.visible ?? true),
+          featureCount: Number(data.featureCount || 0),
+          bounds: data.bounds,
+          features: Array.isArray(data.features) ? data.features : [],
+          cameraTrack: Array.isArray(data.cameraTrack) ? data.cameraTrack : [],
+          importedAt: Date.now(),
+        };
+      });
 
     return {
       articles: cloudArticles,
@@ -292,8 +515,9 @@ export async function deleteEarthSourceFromFirestore(sourceId: string): Promise<
   }
 }
 
-export async function syncPinToFirestore(pin: TacticalPin): Promise<boolean> {
+export async function syncPinToFirestore(rawPin: TacticalPin): Promise<boolean> {
   if (!canWriteToFirestore() || !auth.currentUser) return false;
+  const pin = normalizePinShape(rawPin);
   const uid = auth.currentUser.uid;
   const safeId = pin.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
   const path = `tactical_pins/${safeId}`;
@@ -309,6 +533,19 @@ export async function syncPinToFirestore(pin: TacticalPin): Promise<boolean> {
       sectorLabel: (pin.sectorLabel || '').slice(0, 80),
       descriptionAr: (pin.description.ar || '').slice(0, 600),
       descriptionEn: (pin.description.en || '').slice(0, 600),
+      spawnAvailability: pin.spawnTiming.availability,
+      timingAr: (pin.spawnTiming.timingLabel.ar || '').slice(0, 120),
+      timingEn: (pin.spawnTiming.timingLabel.en || '').slice(0, 120),
+      respawnAr: (pin.spawnTiming.respawnTimer.ar || '').slice(0, 120),
+      respawnEn: (pin.spawnTiming.respawnTimer.en || '').slice(0, 120),
+      weatherAr: (pin.spawnTiming.weatherCondition.ar || '').slice(0, 120),
+      weatherEn: (pin.spawnTiming.weatherCondition.en || '').slice(0, 120),
+      accessAr: (pin.guide.accessRoute.ar || '').slice(0, 600),
+      accessEn: (pin.guide.accessRoute.en || '').slice(0, 600),
+      hazardsAr: (pin.guide.hazards.ar || '').slice(0, 400),
+      hazardsEn: (pin.guide.hazards.en || '').slice(0, 400),
+      rewardAr: (pin.guide.expectedReward.ar || '').slice(0, 300),
+      rewardEn: (pin.guide.expectedReward.en || '').slice(0, 300),
       status: pin.status,
       authorUid: uid,
       createdAt: serverTimestamp(),
@@ -350,14 +587,14 @@ export function setStoredAdminToken(token: string | null): void {
 }
 
 export async function checkAdminServerStatus(): Promise<{
-  mode: 'needs_claim' | 'passcode_ready' | 'unavailable';
+  mode: 'passcode_ready' | 'google_only' | 'unavailable';
   sessionValid: boolean;
 }> {
   try {
     const statusRes = await fetch('/api/admin-auth/status');
     if (!statusRes.ok) return { mode: 'unavailable', sessionValid: false };
     const statusJson = (await statusRes.json()) as { mode?: string };
-    const mode = statusJson.mode === 'needs_claim' ? 'needs_claim' : 'passcode_ready';
+    const mode = statusJson.mode === 'passcode_ready' ? 'passcode_ready' : 'google_only';
 
     const token = getStoredAdminToken();
     if (!token) return { mode, sessionValid: false };
@@ -377,11 +614,9 @@ export async function checkAdminServerStatus(): Promise<{
 
 export async function authenticateAdminPasscode(
   password: string,
-  mode: 'needs_claim' | 'passcode_ready',
 ): Promise<{ ok: boolean; error?: string }> {
   try {
-    const endpoint = mode === 'needs_claim' ? '/api/admin-auth/claim' : '/api/admin-auth/login';
-    const res = await fetch(endpoint, {
+    const res = await fetch('/api/admin-auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password }),

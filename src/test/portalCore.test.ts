@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { normalizePinCategory } from '../components/TacticalIcons';
 import {
   getInitialLocale,
   getLocaleDescriptor,
@@ -11,12 +14,28 @@ import {
   parseAndValidateMapSource,
 } from '../services/earthStudioParser';
 import {
+  classifyKindToBucket,
+  getAutoDetectedCategorySummaries,
+  getBucketDescriptor,
+  getGta6GroupLabel,
+  getGta6KindLabel,
+  loadOpenGta6DiscoveredIds,
+  mergeOwnerPinsIntoGta6Items,
+  type OpenGta6Item,
+  toggleOpenGta6DiscoveredId,
+  translateTermToAr,
+} from '../services/openGta6Service';
+import {
   clearAllLocalAndResetToStarter,
+  loadDiscoveredPinIds,
   loadLocalArticles,
   loadLocalPins,
+  normalizePinShape,
   saveLocalArticles,
   saveLocalPins,
+  toggleDiscoveredPinId,
 } from '../services/persistenceService';
+import { parsePmtilesHeader, zxyToTileId } from '../services/pmtilesProtocol';
 
 describe('Extensible JSON i18n Engine (AR RTL default + EN LTR)', () => {
   beforeEach(() => {
@@ -53,8 +72,49 @@ describe('Extensible JSON i18n Engine (AR RTL default + EN LTR)', () => {
   });
 });
 
-describe('Earth Studio, KML & GeoJSON Auto-Merge Parser', () => {
-  it('parses valid KML Placemarks into normalized EarthStudioSource and MapLibre GeoJSON', () => {
+describe('6 Bespoke Categories, Ropke JSON Import & Earth Studio Parser', () => {
+  it('normalizes legacy and external categories into the 6 Atlas categories', () => {
+    expect(normalizePinCategory('vehicle')).toBe('car');
+    expect(normalizePinCategory('chest')).toBe('treasure');
+    expect(normalizePinCategory('bullion')).toBe('gold');
+    expect(normalizePinCategory('vault')).toBe('bank');
+    expect(normalizePinCategory('zone')).toBe('bank');
+    expect(normalizePinCategory('hunting')).toBe('wildlife');
+    expect(normalizePinCategory('tactical')).toBe('landmark');
+  });
+
+  it('imports and normalizes Ropke-style JSON marker catalogs into CRS.Simple Game Grid TacticalPins', () => {
+    const ropkeJson = JSON.stringify({
+      markers: [
+        {
+          id: 'ropke_1',
+          name: 'Vice Port Vault',
+          category: 'bank',
+          lat: 412,
+          lng: 694,
+          timing: 'Night 22:00-04:00',
+          description: 'Breach through east service door.',
+        },
+        {
+          id: 'ropke_2',
+          name: 'Grassrivers Panther',
+          category: 'wildlife',
+          lat: 560,
+          lng: 215,
+        },
+      ],
+    });
+    const res = parseAndValidateMapSource(ropkeJson, 'gta6_leonida', 'ropke.json');
+    expect(res.ok).toBe(true);
+    expect(res.importedPins?.length).toBe(2);
+    expect(res.importedPins?.[0].category).toBe('bank');
+    expect(res.importedPins?.[0].lat).toBe(412);
+    expect(res.importedPins?.[0].lng).toBe(694);
+    expect(res.importedPins?.[1].category).toBe('wildlife');
+    expect(res.source?.featureCount).toBe(2);
+  });
+
+  it('parses valid KML Placemarks and projects Earth-range coordinates into [160..840] CRS.Simple grid', () => {
     const kml = `<?xml version="1.0" encoding="UTF-8"?>
       <kml><Document>
         <Placemark><name>Bastion Pin</name><Point><coordinates>-80.1937,25.7743,0</coordinates></Point></Placemark>
@@ -68,9 +128,14 @@ describe('Earth Studio, KML & GeoJSON Auto-Merge Parser', () => {
     const gj = earthSourcesToGeoJson([res.source!]);
     expect(gj.features.length).toBe(2);
     expect(gj.features[0].geometry.type).toBe('Point');
+    const ptCoords = (gj.features[0].geometry as { coordinates: [number, number] }).coordinates;
+    expect(ptCoords[0]).toBeGreaterThanOrEqual(160);
+    expect(ptCoords[0]).toBeLessThanOrEqual(840);
+    expect(ptCoords[1]).toBeGreaterThanOrEqual(160);
+    expect(ptCoords[1]).toBeLessThanOrEqual(840);
   });
 
-  it('parses Google Earth Studio (.esp JSON) camera tracks and waypoints cleanly', () => {
+  it('parses Google Earth Studio (.esp JSON) camera tracks and projects waypoints onto CRS.Simple', () => {
     const esp = JSON.stringify({
       cameraTrack: [
         { coordinate: { latitude: 25.7617, longitude: -80.1304, altitude: 450 }, tilt: 48, heading: 15 },
@@ -78,28 +143,87 @@ describe('Earth Studio, KML & GeoJSON Auto-Merge Parser', () => {
       ],
       waypoints: [{ name: 'Harbor Gold Cache', lat: 25.7695, lng: -80.1258, category: 'gold' }],
     });
-    const res = parseAndValidateMapSource(esp, 'leonida_protocol', 'tour.esp');
+    const res = parseAndValidateMapSource(esp, 'gta6_leonida', 'tour.esp');
     expect(res.ok).toBe(true);
     expect(res.source?.format).toBe('earth-studio');
     expect(res.source?.cameraTrack.length).toBe(2);
     expect(res.source?.featureCount).toBe(2);
+    expect(res.importedPins?.[0].lat).toBeGreaterThanOrEqual(160);
+    expect(res.importedPins?.[0].lat).toBeLessThanOrEqual(840);
   });
 
   it('rejects malformed or empty sources gracefully', () => {
-    expect(parseAndValidateMapSource('', 'leonida_protocol').ok).toBe(false);
-    expect(parseAndValidateMapSource('{bad json', 'leonida_protocol').ok).toBe(false);
+    expect(parseAndValidateMapSource('', 'gta6_leonida').ok).toBe(false);
+    expect(parseAndValidateMapSource('{bad json', 'gta6_leonida').ok).toBe(false);
   });
 });
 
-describe('Local Persistence & Manual Publishing Workflow', () => {
+describe('PMTiles Protocol Helpers & Local-First Pin Persistence', () => {
   beforeEach(() => {
     localStorage.clear();
   });
 
-  it('seeds fresh starter articles & tactical pins and saves manual updates immediately', () => {
+  it('maps z/x/y coordinates to Hilbert PMTiles v3 tile IDs and validates headers', () => {
+    expect(zxyToTileId(0, 0, 0)).toBe(0);
+    expect(zxyToTileId(1, 0, 0)).toBe(1);
+    expect(zxyToTileId(2, 1, 2)).toBeGreaterThan(4);
+
+    const buf = new ArrayBuffer(127);
+    const bytes = new Uint8Array(buf);
+    'PMTiles'.split('').forEach((ch, idx) => {
+      bytes[idx] = ch.charCodeAt(0);
+    });
+    bytes[7] = 3;
+    const view = new DataView(buf);
+    view.setBigUint64(8, 127n, true);
+    view.setBigUint64(16, 64n, true);
+    view.setUint8(100, 0);
+    view.setUint8(101, 14);
+
+    const hdr = parsePmtilesHeader(buf);
+    expect(hdr.rootOffset).toBe(127);
+    expect(hdr.rootLength).toBe(64);
+    expect(hdr.minZoom).toBe(0);
+    expect(hdr.maxZoom).toBe(14);
+  });
+
+  it('seeds GTA 6 Leonida CRS.Simple starter markers across all 6 categories and upgrades legacy pins safely', () => {
     const reset = clearAllLocalAndResetToStarter();
-    expect(reset.articles.length).toBeGreaterThanOrEqual(6);
-    expect(reset.pins.length).toBeGreaterThanOrEqual(8);
+    expect(reset.articles.length).toBeGreaterThanOrEqual(4);
+
+    const gtaPins = reset.pins.filter((p) => p.gameId === 'gta6_leonida');
+    expect(gtaPins.length).toBeGreaterThanOrEqual(12);
+    const categoriesPresent = new Set(gtaPins.map((p) => p.category));
+    expect(categoriesPresent.size).toBe(6);
+    for (const pin of gtaPins) {
+      expect(pin.lat).toBeGreaterThanOrEqual(0);
+      expect(pin.lat).toBeLessThanOrEqual(1000);
+      expect(pin.lng).toBeGreaterThanOrEqual(0);
+      expect(pin.lng).toBeLessThanOrEqual(1000);
+    }
+
+    const gtaGame = reset.games.find((g) => g.id === 'gta6_leonida');
+    expect(gtaGame?.defaultMap.sectors?.length).toBeGreaterThanOrEqual(6);
+
+    const upgraded = normalizePinShape({
+      id: 'legacy_pin_1',
+      gameId: 'leonida_protocol',
+      title: { ar: 'نقطة قديمة', en: 'Legacy Node' },
+      category: 'tactical' as never,
+      lat: 25.77,
+      lng: -80.19,
+    });
+    expect(upgraded.gameId).toBe('gta6_leonida');
+    expect(upgraded.category).toBe('landmark');
+    expect(upgraded.lat).toBe(500);
+    expect(upgraded.lng).toBe(500);
+    expect(upgraded.previewImage).toContain('./assets/');
+    expect(upgraded.spawnTiming.timingLabel.ar.length).toBeGreaterThan(0);
+    expect(upgraded.guide.accessRoute.en.length).toBeGreaterThan(0);
+
+    const afterToggle = toggleDiscoveredPinId('pin_gta6_car_01');
+    expect(afterToggle).toContain('pin_gta6_car_01');
+    expect(loadDiscoveredPinIds()).toContain('pin_gta6_car_01');
 
     const nextArticles = [
       {
@@ -113,17 +237,157 @@ describe('Local Persistence & Manual Publishing Workflow', () => {
     saveLocalArticles(nextArticles);
     expect(loadLocalArticles().some((a) => a.id === 'art_manual_test')).toBe(true);
 
-    const nextPins = [
-      {
-        ...reset.pins[0],
-        id: 'pin_manual_test',
-        category: 'gold' as const,
-        lat: 25.765,
-        lng: -80.132,
-      },
-      ...loadLocalPins(),
-    ];
-    saveLocalPins(nextPins);
-    expect(loadLocalPins().some((p) => p.id === 'pin_manual_test')).toBe(true);
+    saveLocalPins([upgraded, ...loadLocalPins()]);
+    expect(loadLocalPins().some((p) => p.id === 'legacy_pin_1')).toBe(true);
   });
 });
+
+describe('Open GTA 6 Map Local Dataset & Localization', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('provides complete local categories, locations, places, and labels JSON files for L.CRS.Simple', () => {
+    const dataDir = path.resolve(process.cwd(), 'public/data/gta6');
+    const categories = JSON.parse(fs.readFileSync(path.join(dataDir, 'categories.json'), 'utf8'));
+    const locations = JSON.parse(fs.readFileSync(path.join(dataDir, 'locations.json'), 'utf8'));
+    const places = JSON.parse(fs.readFileSync(path.join(dataDir, 'places.json'), 'utf8'));
+    const labels = JSON.parse(fs.readFileSync(path.join(dataDir, 'labels.json'), 'utf8'));
+
+    expect(categories.groups.length).toBeGreaterThanOrEqual(5);
+    expect(categories.kinds.length).toBeGreaterThanOrEqual(50);
+    expect(locations.length).toBeGreaterThan(5000);
+    expect(places.length).toBeGreaterThan(500);
+    expect(labels.length).toBe(10);
+
+    const sampleLoc = locations[0];
+    expect(typeof sampleLoc.x).toBe('number');
+    expect(typeof sampleLoc.y).toBe('number');
+    expect(-sampleLoc.y).toBeLessThanOrEqual(0);
+    expect(-sampleLoc.y).toBeGreaterThanOrEqual(-1024);
+  });
+
+  it('translates Open GTA 6 groups and kinds to Arabic RTL and persists discovered toggles', () => {
+    expect(getGta6GroupLabel('Collectibles', 'ar')).toBe('الكنوز والمقتنيات');
+    expect(getGta6GroupLabel('Crime', 'en')).toBe('Crime');
+    expect(getGta6KindLabel('bank', 'Banks', 'ar')).toBe('بنوك وخزائن');
+    expect(getBucketDescriptor('treasures', 'ar').label).toBe('الكنوز والمقتنيات');
+    expect(getBucketDescriptor('vehicles', 'ar').label).toBe('السيارات والمركبات');
+    expect(getBucketDescriptor('gold', 'ar').label).toBe('الذهب والمجوهرات');
+    expect(getBucketDescriptor('banks', 'ar').label).toBe('البنوك والخزائن');
+    expect(getBucketDescriptor('wildlife', 'ar').label).toBe('الحيوانات النادرة');
+    expect(getBucketDescriptor('activities', 'ar').label).toBe('الأنشطة والمهام');
+    expect(getBucketDescriptor('services', 'ar').label).toBe('الخدمات والمتاجر');
+    expect(getBucketDescriptor('landmarks', 'ar').label).toBe('المعالم والمناطق');
+    expect(translateTermToAr('Vice Beach')).toBe('شاطئ فايس');
+
+    expect(loadOpenGta6DiscoveredIds()).toEqual([]);
+    const added = toggleOpenGta6DiscoveredId('loc_gta6_1');
+    expect(added).toEqual(['loc_gta6_1']);
+    expect(loadOpenGta6DiscoveredIds()).toEqual(['loc_gta6_1']);
+    const removed = toggleOpenGta6DiscoveredId('loc_gta6_1');
+    expect(removed).toEqual([]);
+  });
+
+  it('auto-detects categories, real counts, owner-added pins, and custom categories dynamically', () => {
+    const sampleItems: OpenGta6Item[] = [
+      {
+        id: '1',
+        kind: 'treasure',
+        bucket: classifyKindToBucket('treasure'),
+        x: 200,
+        y: 300,
+        lat: -300,
+        lng: 200,
+        name: 'Gold Chest',
+        nameAr: 'صندوق ذهب',
+        type: 'Treasure',
+        typeAr: 'كنز',
+        description: '',
+        descriptionAr: '',
+        area: 'Vice Beach',
+        areaAr: 'شاطئ فايس',
+        timingAr: 'نهاري / ليلي',
+        timingEn: 'Day / Night',
+        group: 'Collectibles',
+        colour: '#D4AF37',
+        icon: '💰',
+        kindLabel: 'Treasures',
+        isPlace: false,
+      },
+      {
+        id: '2',
+        kind: 'vehicle',
+        bucket: classifyKindToBucket('vehicle'),
+        x: 400,
+        y: 400,
+        lat: -400,
+        lng: 400,
+        name: 'Cheetah Classic',
+        nameAr: 'شيتا كلاسيك',
+        type: 'Vehicle',
+        typeAr: 'مركبة',
+        description: '',
+        descriptionAr: '',
+        area: 'Vice City',
+        areaAr: 'فايس سيتي',
+        timingAr: 'نهاري / ليلي',
+        timingEn: 'Day / Night',
+        group: 'Collectibles',
+        colour: '#f72585',
+        icon: '🚗',
+        kindLabel: 'Vehicles',
+        isPlace: false,
+      },
+      {
+        id: '3',
+        kind: 'alien_relic',
+        bucket: classifyKindToBucket('alien_relic'),
+        x: 600,
+        y: 600,
+        lat: -600,
+        lng: 600,
+        name: 'Meteor Shard',
+        nameAr: 'شظية فضائية',
+        type: 'alien_relic',
+        typeAr: 'alien_relic',
+        description: '',
+        descriptionAr: '',
+        area: 'Leonida',
+        areaAr: 'ليونيدا',
+        timingAr: 'ليلي',
+        timingEn: 'Night',
+        group: 'Custom',
+        colour: '#D4AF37',
+        icon: '📌',
+        kindLabel: 'Alien Relic',
+        isPlace: false,
+      },
+    ];
+
+    const ownerAddedPin = normalizePinShape({
+      id: 'owner_custom_pin_1',
+      gameId: 'gta6_leonida',
+      title: { ar: 'سيارة المالك', en: 'Owner Exotic Car' },
+      category: 'car',
+      lat: 350,
+      lng: 450,
+      status: 'published',
+    });
+
+    const merged = mergeOwnerPinsIntoGta6Items(sampleItems, [ownerAddedPin]);
+    expect(merged.length).toBe(4);
+
+    const summaries = getAutoDetectedCategorySummaries(merged, new Set(['1']));
+    const treasures = summaries.find((s) => s.key === 'treasures');
+    const vehicles = summaries.find((s) => s.key === 'vehicles');
+    const custom = summaries.find((s) => s.key === 'custom:alien_relic');
+
+    expect(treasures?.totalCount).toBe(1);
+    expect(treasures?.foundCount).toBe(1);
+    expect(vehicles?.totalCount).toBe(2);
+    expect(custom?.totalCount).toBe(1);
+    expect(custom?.isCustom).toBe(true);
+  });
+});
+

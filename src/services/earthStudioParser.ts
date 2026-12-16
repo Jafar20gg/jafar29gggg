@@ -1,17 +1,80 @@
-import type { CameraWaypoint, EarthFeature, EarthStudioSource, GeoCoordPoint } from '../types';
+import { normalizePinCategory } from '../components/TacticalIcons';
+import type {
+  CameraWaypoint,
+  EarthFeature,
+  EarthStudioSource,
+  GeoCoordPoint,
+  SpawnAvailability,
+  TacticalPin,
+} from '../types';
 
 export interface ParseEarthSourceResult {
   ok: boolean;
   source?: EarthStudioSource;
+  importedPins?: TacticalPin[];
   error?: string;
 }
 
-function clampLng(v: number): number {
-  return Math.max(-180, Math.min(180, Number.isFinite(v) ? v : 0));
+function clampGameCoord(v: number): number {
+  if (!Number.isFinite(v)) return 500;
+  return Math.max(-5000, Math.min(10000, Number(v.toFixed(2))));
 }
 
-function clampLat(v: number): number {
-  return Math.max(-90, Math.min(90, Number.isFinite(v) ? v : 0));
+function isEarthLikeRange(pts: GeoCoordPoint[]): boolean {
+  if (pts.length === 0) return false;
+  return pts.every(
+    (p) => Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180 && (p.lng < 0 || p.lat < 90),
+  );
+}
+
+/**
+ * Projects geographic coordinates (e.g. from external KML/Earth Studio exports)
+ * cleanly into our [120..880] CRS.Simple game map grid so imported overlays always
+ * land visibly inside the game canvas instead of off-grid.
+ */
+function normalizeCoordsToGameGrid(
+  features: EarthFeature[],
+  importedPins: TacticalPin[],
+): void {
+  const allPts: GeoCoordPoint[] = [];
+  for (const f of features) {
+    allPts.push(...f.coords);
+  }
+  for (const p of importedPins) {
+    allPts.push({ lng: p.lng, lat: p.lat });
+  }
+
+  // If coordinates are already game-world [0..1000], leave untouched!
+  const alreadyGameGrid =
+    allPts.length > 0 &&
+    allPts.every((p) => p.lng >= 0 && p.lng <= 1000 && p.lat >= 0 && p.lat <= 1000);
+  if (alreadyGameGrid || !isEarthLikeRange(allPts)) return;
+
+  let minLng = Infinity;
+  let maxLng = -Infinity;
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  for (const p of allPts) {
+    if (p.lng < minLng) minLng = p.lng;
+    if (p.lng > maxLng) maxLng = p.lng;
+    if (p.lat < minLat) minLat = p.lat;
+    if (p.lat > maxLat) maxLat = p.lat;
+  }
+
+  const spanLng = Math.max(0.0001, maxLng - minLng);
+  const spanLat = Math.max(0.0001, maxLat - minLat);
+  const projectLng = (lng: number) =>
+    allPts.length === 1 || spanLng < 0.0002 ? 500 : Number((160 + ((lng - minLng) / spanLng) * 680).toFixed(2));
+  const projectLat = (lat: number) =>
+    allPts.length === 1 || spanLat < 0.0002 ? 500 : Number((160 + ((lat - minLat) / spanLat) * 680).toFixed(2));
+
+  for (const f of features) {
+    f.coords = f.coords.map((pt) => ({ lng: projectLng(pt.lng), lat: projectLat(pt.lat) }));
+  }
+  for (const pin of importedPins) {
+    pin.lng = projectLng(pin.lng);
+    pin.lat = projectLat(pin.lat);
+  }
 }
 
 function computeBounds(features: EarthFeature[], cameraTrack: CameraWaypoint[]) {
@@ -37,14 +100,14 @@ function computeBounds(features: EarthFeature[], cameraTrack: CameraWaypoint[]) 
   }
 
   if (!Number.isFinite(minLng)) {
-    return { minLng: -80.2, minLat: 25.75, maxLng: -80.12, maxLat: 25.79 };
+    return { minLng: 0, minLat: 0, maxLng: 1000, maxLat: 1000 };
   }
 
   return {
-    minLng: clampLng(minLng),
-    minLat: clampLat(minLat),
-    maxLng: clampLng(maxLng),
-    maxLat: clampLat(maxLat),
+    minLng: clampGameCoord(minLng),
+    minLat: clampGameCoord(minLat),
+    maxLng: clampGameCoord(maxLng),
+    maxLat: clampGameCoord(maxLat),
   };
 }
 
@@ -57,7 +120,7 @@ function parseKmlCoordString(raw: string): GeoCoordPoint[] {
       const lng = Number(lngStr);
       const lat = Number(latStr);
       if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
-      return { lng: clampLng(lng), lat: clampLat(lat) };
+      return { lng: clampGameCoord(lng), lat: clampGameCoord(lat) };
     })
     .filter((pt): pt is GeoCoordPoint => pt !== null);
 }
@@ -84,7 +147,7 @@ function parseKmlPayload(rawText: string, gameId: string, fileName: string): Par
         features.push({
           id: `kml_pt_${idx}`,
           title,
-          category: 'waypoint',
+          category: 'landmark',
           kind: 'point',
           coords: [pts[0]],
         });
@@ -108,7 +171,7 @@ function parseKmlPayload(rawText: string, gameId: string, fileName: string): Par
         features.push({
           id: `kml_pg_${idx}`,
           title,
-          category: 'zone',
+          category: 'bank',
           kind: 'polygon',
           coords: pts.slice(0, 400),
         });
@@ -116,14 +179,13 @@ function parseKmlPayload(rawText: string, gameId: string, fileName: string): Par
     }
   }
 
-  // Also tolerate standalone <coordinates> blocks if no <Placemark> wrapper was included
   if (features.length === 0) {
     const bareCoords = /<coordinates>([\s\S]*?)<\/coordinates>/gi;
     let bareMatch: RegExpExecArray | null;
     while ((bareMatch = bareCoords.exec(rawText)) !== null) {
       const pts = parseKmlCoordString(bareMatch[1]);
       if (pts.length === 1) {
-        features.push({ id: `kml_pt_${features.length + 1}`, title: `Point ${features.length + 1}`, category: 'waypoint', kind: 'point', coords: pts });
+        features.push({ id: `kml_pt_${features.length + 1}`, title: `Point ${features.length + 1}`, category: 'landmark', kind: 'point', coords: pts });
       } else if (pts.length >= 2) {
         features.push({ id: `kml_ln_${features.length + 1}`, title: `Route ${features.length + 1}`, category: 'route', kind: 'line', coords: pts.slice(0, 400) });
       }
@@ -135,6 +197,7 @@ function parseKmlPayload(rawText: string, gameId: string, fileName: string): Par
   }
 
   const trimmed = features.slice(0, 200);
+  normalizeCoordsToGameGrid(trimmed, []);
   return {
     ok: true,
     source: {
@@ -160,9 +223,74 @@ function extractRingCoords(rawRing: unknown): GeoCoordPoint[] {
       const lng = Number(pair[0]);
       const lat = Number(pair[1]);
       if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
-      return { lng: clampLng(lng), lat: clampLat(lat) };
+      return { lng: clampGameCoord(lng), lat: clampGameCoord(lat) };
     })
     .filter((pt): pt is GeoCoordPoint => pt !== null);
+}
+
+function normalizeAvailability(raw?: unknown): SpawnAvailability {
+  const s = String(raw || '').toLowerCase();
+  if (s.includes('night') || s.includes('ليل')) return 'night';
+  if (s.includes('day') || s.includes('نهار')) return 'day';
+  if (s.includes('cond') || s.includes('fog') || s.includes('rain') || s.includes('طقس')) return 'conditional';
+  return 'always';
+}
+
+function convertRawMarkerToPin(raw: any, gameId: string, idx: number): TacticalPin | null {
+  const lat = Number(raw?.y ?? raw?.lat ?? raw?.latitude ?? raw?.coords?.[1] ?? raw?.geometry?.coordinates?.[1]);
+  const lng = Number(raw?.x ?? raw?.lng ?? raw?.lon ?? raw?.longitude ?? raw?.coords?.[0] ?? raw?.geometry?.coordinates?.[0]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+
+  const props = raw?.properties && typeof raw.properties === 'object' ? raw.properties : raw;
+  const titleEn = String(props?.title?.en || props?.titleEn || props?.name || props?.title || `Imported Marker ${idx + 1}`).slice(0, 120);
+  const titleAr = String(props?.title?.ar || props?.titleAr || props?.nameAr || titleEn).slice(0, 120);
+  const descEn = String(props?.description?.en || props?.descriptionEn || props?.description || `${titleEn} imported locally into Atlas GameNews.`).slice(0, 600);
+  const descAr = String(props?.description?.ar || props?.descriptionAr || descEn).slice(0, 600);
+  const category = normalizePinCategory(props?.category || props?.type || props?.icon);
+  const availability = normalizeAvailability(props?.spawnTiming?.availability || props?.availability || props?.timeWindow || props?.timing);
+
+  return {
+    id: String(props?.id || `pin_imp_${Date.now()}_${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64),
+    gameId,
+    title: { ar: titleAr, en: titleEn },
+    category,
+    lat: clampGameCoord(lat),
+    lng: clampGameCoord(lng),
+    sectorLabel: String(props?.sectorLabel || props?.region || props?.district || 'Imported Sector').slice(0, 80),
+    description: { ar: descAr, en: descEn },
+    spawnTiming: {
+      availability,
+      timingLabel: {
+        ar: String(props?.spawnTiming?.timingLabel?.ar || props?.timingAr || (availability === 'night' ? 'ليلاً فقط (22:00–04:00)' : 'متاح دائماً 24/7')),
+        en: String(props?.spawnTiming?.timingLabel?.en || props?.timingEn || (availability === 'night' ? 'Night Only (22:00–04:00)' : 'Always Available 24/7')),
+      },
+      respawnTimer: {
+        ar: String(props?.spawnTiming?.respawnTimer?.ar || props?.respawnAr || 'إعادة الظهور: كل 30 دقيقة'),
+        en: String(props?.spawnTiming?.respawnTimer?.en || props?.respawnEn || 'Respawn: Every 30 min'),
+      },
+      weatherCondition: {
+        ar: String(props?.spawnTiming?.weatherCondition?.ar || props?.weatherAr || 'جميع الأحوال الجوية'),
+        en: String(props?.spawnTiming?.weatherCondition?.en || props?.weatherEn || 'All Weather Conditions'),
+      },
+    },
+    guide: {
+      accessRoute: {
+        ar: String(props?.guide?.accessRoute?.ar || props?.accessAr || descAr),
+        en: String(props?.guide?.accessRoute?.en || props?.accessEn || descEn),
+      },
+      hazards: {
+        ar: String(props?.guide?.hazards?.ar || props?.hazardsAr || 'دوريات حراسة محلية ومنحدرات مكشوفة'),
+        en: String(props?.guide?.hazards?.en || props?.hazardsEn || 'Local patrol units and exposed approach angles'),
+      },
+      expectedReward: {
+        ar: String(props?.guide?.expectedReward?.ar || props?.rewardAr || 'غنائم وموارد تكتيكية موثقة'),
+        en: String(props?.guide?.expectedReward?.en || props?.rewardEn || 'Verified tactical loot and rare rewards'),
+      },
+    },
+    discovered: false,
+    status: 'published',
+    updatedAt: Date.now(),
+  };
 }
 
 function parseGeoJsonObject(parsed: any, gameId: string, fileName: string): ParseEarthSourceResult {
@@ -174,6 +302,8 @@ function parseGeoJsonObject(parsed: any, gameId: string, fileName: string): Pars
         : [];
 
   const features: EarthFeature[] = [];
+  const importedPins: TacticalPin[] = [];
+
   rawFeatures.forEach((feat: any, idx: number) => {
     const geom = feat?.geometry;
     if (!geom || typeof geom.type !== 'string') return;
@@ -182,9 +312,11 @@ function parseGeoJsonObject(parsed: any, gameId: string, fileName: string): Pars
     const category = String(props.category || 'route').slice(0, 36);
 
     if (geom.type === 'Point' && Array.isArray(geom.coordinates) && geom.coordinates.length >= 2) {
-      const lng = clampLng(Number(geom.coordinates[0]));
-      const lat = clampLat(Number(geom.coordinates[1]));
+      const lng = clampGameCoord(Number(geom.coordinates[0]));
+      const lat = clampGameCoord(Number(geom.coordinates[1]));
       features.push({ id: `gj_pt_${idx + 1}`, title, category, kind: 'point', coords: [{ lng, lat }] });
+      const pin = convertRawMarkerToPin(feat, gameId, idx);
+      if (pin) importedPins.push(pin);
     } else if (geom.type === 'LineString') {
       const coords = extractRingCoords(geom.coordinates);
       if (coords.length >= 2) {
@@ -210,8 +342,11 @@ function parseGeoJsonObject(parsed: any, gameId: string, fileName: string): Pars
   }
 
   const trimmed = features.slice(0, 200);
+  const slicedPins = importedPins.slice(0, 150);
+  normalizeCoordsToGameGrid(trimmed, slicedPins);
   return {
     ok: true,
+    importedPins: slicedPins,
     source: {
       id: `src_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       gameId,
@@ -227,11 +362,66 @@ function parseGeoJsonObject(parsed: any, gameId: string, fileName: string): Pars
   };
 }
 
+function parseRopkeMarkerArray(parsed: any, gameId: string, fileName: string): ParseEarthSourceResult {
+  const rawList: any[] = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray(parsed?.markers)
+      ? parsed.markers
+      : Array.isArray(parsed?.locations)
+        ? parsed.locations
+        : Array.isArray(parsed?.pins)
+          ? parsed.pins
+          : [];
+
+  if (rawList.length === 0) {
+    return { ok: false, error: 'Marker JSON contains no readable x/y or lat/lng markers.' };
+  }
+
+  const importedPins: TacticalPin[] = [];
+  const features: EarthFeature[] = [];
+
+  rawList.slice(0, 150).forEach((item, idx) => {
+    const pin = convertRawMarkerToPin(item, gameId, idx);
+    if (pin) {
+      importedPins.push(pin);
+      features.push({
+        id: `ropke_${idx + 1}`,
+        title: pin.title.en,
+        category: pin.category,
+        kind: 'point',
+        coords: [{ lng: pin.lng, lat: pin.lat }],
+      });
+    }
+  });
+
+  if (importedPins.length === 0) {
+    return { ok: false, error: 'No valid coordinates found in marker JSON.' };
+  }
+
+  normalizeCoordsToGameGrid(features, importedPins);
+
+  return {
+    ok: true,
+    importedPins,
+    source: {
+      id: `src_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      gameId,
+      name: fileName || 'Unified Game Marker Catalog (JSON)',
+      format: 'geojson',
+      visible: true,
+      featureCount: features.length,
+      bounds: computeBounds(features, []),
+      features,
+      cameraTrack: [],
+      importedAt: Date.now(),
+    },
+  };
+}
+
 function parseEarthStudioJson(parsed: any, gameId: string, fileName: string): ParseEarthSourceResult {
   const cameraTrack: CameraWaypoint[] = [];
   const features: EarthFeature[] = [];
 
-  // Format A: Direct cameraTrack / keyframes / trackPoints array
   const rawTrack =
     Array.isArray(parsed?.cameraTrack)
       ? parsed.cameraTrack
@@ -243,12 +433,12 @@ function parseEarthStudioJson(parsed: any, gameId: string, fileName: string): Pa
 
   for (const kp of rawTrack) {
     const pos = kp?.coordinate || kp?.position || kp;
-    const lat = Number(pos?.latitude ?? pos?.lat);
-    const lng = Number(pos?.longitude ?? pos?.lng ?? pos?.lon);
+    const lat = Number(pos?.latitude ?? pos?.lat ?? pos?.y);
+    const lng = Number(pos?.longitude ?? pos?.lng ?? pos?.lon ?? pos?.x);
     if (Number.isFinite(lat) && Number.isFinite(lng)) {
       cameraTrack.push({
-        lat: clampLat(lat),
-        lng: clampLng(lng),
+        lat: clampGameCoord(lat),
+        lng: clampGameCoord(lng),
         alt: Number(pos?.altitude ?? pos?.alt ?? 420) || 420,
         tilt: Number(kp?.tilt ?? kp?.pitch ?? 45) || 45,
         heading: Number(kp?.heading ?? kp?.rotation ?? 0) || 0,
@@ -256,51 +446,28 @@ function parseEarthStudioJson(parsed: any, gameId: string, fileName: string): Pa
     }
   }
 
-  // Format B: Real Google Earth Studio .esp JSON with scenes[0].attributes (Position/Rotation)
-  if (cameraTrack.length === 0 && Array.isArray(parsed?.scenes)) {
-    const firstScene = parsed.scenes[0];
-    const attrs = Array.isArray(firstScene?.attributes) ? firstScene.attributes : [];
-    const latAttr = attrs.find((a: any) => /latitude/i.test(String(a?.type || a?.name || '')));
-    const lngAttr = attrs.find((a: any) => /longitude/i.test(String(a?.type || a?.name || '')));
-    const altAttr = attrs.find((a: any) => /altitude/i.test(String(a?.type || a?.name || '')));
-    const kLat = Array.isArray(latAttr?.keyframes) ? latAttr.keyframes : [];
-    const kLng = Array.isArray(lngAttr?.keyframes) ? lngAttr.keyframes : [];
-    const len = Math.min(kLat.length, kLng.length, 100);
-    for (let i = 0; i < len; i += 1) {
-      const lat = Number(kLat[i]?.value);
-      const lng = Number(kLng[i]?.value);
-      if (Number.isFinite(lat) && Number.isFinite(lng)) {
-        cameraTrack.push({
-          lat: clampLat(lat),
-          lng: clampLng(lng),
-          alt: Number(altAttr?.keyframes?.[i]?.value ?? 500) || 500,
-          tilt: 48,
-          heading: 0,
-        });
-      }
-    }
-  }
-
-  // Optional embedded waypoints / markers
   const rawWaypoints = Array.isArray(parsed?.waypoints) ? parsed.waypoints : [];
+  const importedPins: TacticalPin[] = [];
   rawWaypoints.forEach((wp: any, idx: number) => {
-    const lat = Number(wp?.lat ?? wp?.latitude);
-    const lng = Number(wp?.lng ?? wp?.longitude);
+    const lat = Number(wp?.y ?? wp?.lat ?? wp?.latitude);
+    const lng = Number(wp?.x ?? wp?.lng ?? wp?.longitude);
     if (Number.isFinite(lat) && Number.isFinite(lng)) {
       features.push({
         id: `esp_wp_${idx + 1}`,
-        title: String(wp?.name || wp?.title || `Earth Studio Waypoint ${idx + 1}`).slice(0, 100),
-        category: String(wp?.category || 'waypoint').slice(0, 36),
+        title: String(wp?.name || wp?.title || `Game Waypoint ${idx + 1}`).slice(0, 100),
+        category: String(wp?.category || 'landmark').slice(0, 36),
         kind: 'point',
-        coords: [{ lng: clampLng(lng), lat: clampLat(lat) }],
+        coords: [{ lng: clampGameCoord(lng), lat: clampGameCoord(lat) }],
       });
+      const pin = convertRawMarkerToPin(wp, gameId, idx);
+      if (pin) importedPins.push(pin);
     }
   });
 
   if (cameraTrack.length >= 2) {
     features.unshift({
       id: 'esp_cam_path',
-      title: `${fileName || 'Earth Studio'} Camera Track`,
+      title: `${fileName || 'Custom'} Route Track`,
       category: 'route',
       kind: 'line',
       coords: cameraTrack.map((c) => ({ lng: c.lng, lat: c.lat })),
@@ -308,8 +475,8 @@ function parseEarthStudioJson(parsed: any, gameId: string, fileName: string): Pa
   } else if (cameraTrack.length === 1 && features.length === 0) {
     features.push({
       id: 'esp_cam_anchor',
-      title: `${fileName || 'Earth Studio'} Camera Anchor`,
-      category: 'waypoint',
+      title: `${fileName || 'Custom'} Anchor`,
+      category: 'landmark',
       kind: 'point',
       coords: [{ lng: cameraTrack[0].lng, lat: cameraTrack[0].lat }],
     });
@@ -318,16 +485,19 @@ function parseEarthStudioJson(parsed: any, gameId: string, fileName: string): Pa
   if (features.length === 0 && cameraTrack.length === 0) {
     return {
       ok: false,
-      error: 'Earth Studio payload has no readable camera keyframes or waypoints.',
+      error: 'Dataset payload has no readable coordinates, routes, or waypoints.',
     };
   }
 
+  normalizeCoordsToGameGrid(features, importedPins);
+
   return {
     ok: true,
+    importedPins: importedPins.length > 0 ? importedPins : undefined,
     source: {
       id: `src_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       gameId,
-      name: fileName || 'Google Earth Studio Project (.esp)',
+      name: fileName || 'Game Route Dataset',
       format: 'earth-studio',
       visible: true,
       featureCount: features.length,
@@ -339,9 +509,6 @@ function parseEarthStudioJson(parsed: any, gameId: string, fileName: string): Pa
   };
 }
 
-/**
- * Validates and auto-merges KML, GeoJSON, or Google Earth Studio (.esp / .json) payloads.
- */
 export function parseAndValidateMapSource(
   rawText: string,
   gameId: string,
@@ -360,6 +527,14 @@ export function parseAndValidateMapSource(
     const parsed = JSON.parse(trimmed);
     if (parsed?.type === 'FeatureCollection' || parsed?.type === 'Feature') {
       return parseGeoJsonObject(parsed, gameId, fileName);
+    }
+    if (
+      Array.isArray(parsed) ||
+      Array.isArray(parsed?.markers) ||
+      Array.isArray(parsed?.locations) ||
+      Array.isArray(parsed?.pins)
+    ) {
+      return parseRopkeMarkerArray(parsed, gameId, fileName);
     }
     return parseEarthStudioJson(parsed, gameId, fileName);
   } catch (err) {

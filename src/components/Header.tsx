@@ -1,5 +1,5 @@
 import React from 'react';
-import { Globe, Shield } from 'lucide-react';
+import { Globe } from 'lucide-react';
 import type { TranslationMessages } from '../i18n';
 import type { LocaleCode, ViewRoute } from '../types';
 
@@ -23,7 +23,6 @@ export const Header: React.FC<HeaderProps> = ({
     { route: 'games', label: t.nav.games },
     { route: 'news', label: t.nav.news },
     { route: 'map', label: t.nav.map },
-    { route: 'admin', label: t.nav.admin },
   ];
 
   const isActive = (route: ViewRoute) => {
@@ -49,7 +48,7 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
         </button>
 
-        {/* Zone 2: Single-Row Desktop Navigation */}
+        {/* Zone 2: Single-Row Desktop Public Navigation */}
         <nav
           aria-label="Primary"
           className="hidden md:flex items-center gap-4 lg:gap-6 shrink-0"
@@ -73,7 +72,7 @@ export const Header: React.FC<HeaderProps> = ({
           })}
         </nav>
 
-        {/* Zone 3: Language Switcher & Mobile Owner Shortcut */}
+        {/* Zone 3: Language Switcher */}
         <div className="flex items-center gap-3 shrink-0">
           <button
             type="button"
@@ -83,15 +82,6 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Globe className="w-4 h-4 text-[#D4AF37]" />
             <span>{locale === 'ar' ? 'EN' : 'AR'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('admin')}
-            aria-label={t.nav.admin}
-            className="md:hidden min-h-[44px] min-w-[44px] rounded-lg border border-[#D4AF37]/35 bg-[#11141B] flex items-center justify-center text-[#D4AF37] hover:border-[#D4AF37] transition-colors shrink-0"
-          >
-            <Shield className="w-4 h-4" />
           </button>
         </div>
       </div>

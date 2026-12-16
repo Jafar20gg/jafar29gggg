@@ -1,5 +1,5 @@
 import React from 'react';
-import { Gamepad2, Home, Map, Newspaper, Shield } from 'lucide-react';
+import { Gamepad2, Home, Map, Newspaper } from 'lucide-react';
 import type { TranslationMessages } from '../i18n';
 import type { ViewRoute } from '../types';
 
@@ -19,7 +19,6 @@ export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
     { route: 'games', label: t.nav.games, icon: <Gamepad2 className="w-4 h-4" /> },
     { route: 'news', label: t.nav.news, icon: <Newspaper className="w-4 h-4" /> },
     { route: 'map', label: t.nav.map, icon: <Map className="w-4 h-4" /> },
-    { route: 'admin', label: t.nav.admin, icon: <Shield className="w-4 h-4" /> },
   ];
 
   const isActive = (route: ViewRoute) => {
@@ -33,7 +32,7 @@ export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
       aria-label="Mobile Navigation"
       className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0A0C10]/96 backdrop-blur-md border-t border-[#D4AF37]/30 px-2 py-1.5"
     >
-      <div className="grid grid-cols-5 gap-1">
+      <div className="grid grid-cols-4 gap-2">
         {items.map((item) => {
           const active = isActive(item.route);
           return (

@@ -321,41 +321,17 @@ async function startServer() {
 
   app.get('/api/admin-auth/status', (_req: Request, res: Response) => {
     const envPasscode = getConfiguredEnvPasscode();
-    const source: 'env' | 'claimed' | 'unclaimed' = envPasscode
-      ? 'env'
-      : claimedAdminCredential
-        ? 'claimed'
-        : 'unclaimed';
     res.json({
       available: true,
-      mode: source === 'unclaimed' ? 'needs_claim' : 'passcode_ready',
-      source,
+      mode: envPasscode ? 'passcode_ready' : 'google_only',
+      source: envPasscode ? 'env' : 'google_only',
     });
   });
 
-  app.post('/api/admin-auth/claim', (req: Request, res: Response) => {
-    if (getConfiguredEnvPasscode() || claimedAdminCredential) {
-      res.status(409).json({
-        error: 'Admin passcode is already configured. Please sign in with the existing passcode.',
-        code: 'ALREADY_CLAIMED',
-      });
-      return;
-    }
-    const rawPassword = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
-    if (rawPassword.length < 6 || rawPassword.length > 128) {
-      res.status(400).json({
-        error: 'Password must be between 6 and 128 characters.',
-        code: 'INVALID_PASSWORD',
-      });
-      return;
-    }
-    claimedAdminCredential = hashPasswordScrypt(rawPassword);
-    const issued = signAdminBearerToken('claimed');
-    res.status(201).json({
-      token: issued.token,
-      expiresAt: issued.expiresAt,
-      role: 'owner',
-      source: 'claimed',
+  app.post('/api/admin-auth/claim', (_req: Request, res: Response) => {
+    res.status(403).json({
+      error: 'Public passcode registration is disabled. Use Owner Google Sign-In or server ADMIN_PASSCODE.',
+      code: 'CLAIM_DISABLED',
     });
   });
 
@@ -376,44 +352,26 @@ async function startServer() {
     }
 
     const envPasscode = getConfiguredEnvPasscode();
-    if (envPasscode) {
-      if (!verifyEnvPasscode(rawPassword, envPasscode)) {
-        recordLoginFailure(rateKey);
-        res.status(401).json({ error: 'Invalid admin passcode.', code: 'INVALID_CREDENTIALS' });
-        return;
-      }
-      adminLoginFailures.delete(rateKey);
-      const issued = signAdminBearerToken('env');
-      res.json({
-        token: issued.token,
-        expiresAt: issued.expiresAt,
-        role: 'owner',
-        source: 'env',
+    if (!envPasscode) {
+      res.status(403).json({
+        error: 'Server ADMIN_PASSCODE is not configured. Sign in with verified Owner Google Account.',
+        code: 'GOOGLE_ONLY',
       });
       return;
     }
 
-    if (!claimedAdminCredential) {
-      res.status(409).json({
-        error: 'First-run admin password has not been set yet.',
-        code: 'NEEDS_CLAIM',
-      });
-      return;
-    }
-
-    if (!verifyPasswordScrypt(rawPassword, claimedAdminCredential)) {
+    if (!verifyEnvPasscode(rawPassword, envPasscode)) {
       recordLoginFailure(rateKey);
-      res.status(401).json({ error: 'Invalid admin password.', code: 'INVALID_CREDENTIALS' });
+      res.status(401).json({ error: 'Invalid admin passcode.', code: 'INVALID_CREDENTIALS' });
       return;
     }
-
     adminLoginFailures.delete(rateKey);
-    const issued = signAdminBearerToken('claimed');
+    const issued = signAdminBearerToken('env');
     res.json({
       token: issued.token,
       expiresAt: issued.expiresAt,
       role: 'owner',
-      source: 'claimed',
+      source: 'env',
     });
   });
 
@@ -448,27 +406,10 @@ async function startServer() {
       res.status(401).json({ error: 'Valid admin session is required.' });
       return;
     }
-    if (getConfiguredEnvPasscode()) {
-      res.status(409).json({
-        error: 'ADMIN_PASSCODE is managed via server Secrets and overrides claimed passwords.',
-        code: 'MANAGED_BY_ENV',
-      });
-      return;
-    }
-    const currentPassword =
-      typeof req.body?.currentPassword === 'string' ? req.body.currentPassword.trim() : '';
-    const newPassword =
-      typeof req.body?.newPassword === 'string' ? req.body.newPassword.trim() : '';
-    if (!claimedAdminCredential || !verifyPasswordScrypt(currentPassword, claimedAdminCredential)) {
-      res.status(401).json({ error: 'Current admin password is incorrect.' });
-      return;
-    }
-    if (newPassword.length < 6 || newPassword.length > 128) {
-      res.status(400).json({ error: 'New password must be between 6 and 128 characters.' });
-      return;
-    }
-    claimedAdminCredential = hashPasswordScrypt(newPassword);
-    res.json({ ok: true });
+    res.status(409).json({
+      error: 'Owner authentication is managed via verified Google Account or server ADMIN_PASSCODE Secret.',
+      code: 'MANAGED_BY_ENV',
+    });
   });
 
   app.get('/api/ai-agents/status', (_req: Request, res: Response) => {

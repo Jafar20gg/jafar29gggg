@@ -1,10 +1,10 @@
 {
   "games": [
-    { "id": "aetheria_chronicles", "name": "Aetheria Chronicles", "nameAr": "سجلات إيثيريا" },
-    { "id": "chronos_horizon", "name": "Chronos Horizon", "nameAr": "أفق كرونوس" },
-    { "id": "leonida_protocol", "name": "Leonida Protocol", "nameAr": "بروتوكول ليونيدا" },
-    { "id": "eclipse_vanguard", "name": "Eclipse Vanguard", "nameAr": "طليعة الكسوف" },
-    { "id": "citadel_dominion", "name": "Citadel Dominion", "nameAr": "سيادة القلعة" },
-    { "id": "valkyrie_drift", "name": "Valkyrie Drift", "nameAr": "انجراف فالكيري" }
+    { "id": "gta6_leonida", "name": "GTA VI — Leonida & Vice City", "nameAr": "GTA 6 — ولاية ليونيدا وفايس سيتي" },
+    { "id": "rdr2_frontier", "name": "Red Dead Frontier — New Hanover", "nameAr": "ريـد ديد — حدود نيو هانوفر" },
+    { "id": "aetheria_chronicles", "name": "Citadel Dominion — Obsidian Keep", "nameAr": "سيادة القلعة — حصن السبج" },
+    { "id": "chronos_horizon", "name": "Chronos Horizon — Starlight Sector", "nameAr": "أفق كرونوس — قطاع النجوم" },
+    { "id": "eclipse_vanguard", "name": "Eclipse Vanguard — Night City", "nameAr": "طليعة الكسوف — نايت سيتي" },
+    { "id": "valkyrie_drift", "name": "Valkyrie Drift — Los Santos", "nameAr": "انجراف فالكيري — لوس سانتوس" }
   ]
 }

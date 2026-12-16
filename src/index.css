@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "maplibre-gl/dist/maplibre-gl.css";
+@import "leaflet/dist/leaflet.css";
 
 @layer base {
   :root {
@@ -78,13 +78,24 @@
   background: rgba(212, 175, 55, 0.55);
 }
 
-/* MapLibre control overrides to match Obsidian + Champagne Gold */
-.maplibregl-ctrl-attrib {
-  background: rgba(10, 12, 16, 0.72) !important;
-  color: #9CA3AF !important;
-  font-size: 10px !important;
+/* Leaflet CRS.Simple Obsidian Game Map Overrides */
+.leaflet-container {
+  background: #0A0C10 !important;
+  font-family: 'Cairo', 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 
-.maplibregl-ctrl-attrib a {
-  color: #D4AF37 !important;
+.atlas-div-icon,
+.atlas-sector-icon {
+  background: transparent !important;
+  border: none !important;
+}
+
+.atlas-night-pane {
+  filter: brightness(0.62) contrast(1.18) saturate(0.76) hue-rotate(195deg);
+  transition: filter 250ms ease;
+}
+
+.atlas-day-pane {
+  filter: brightness(0.98) contrast(1.04) saturate(1.02);
+  transition: filter 250ms ease;
 }

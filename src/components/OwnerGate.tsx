@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyRound, Lock, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import type { TranslationMessages } from '../i18n';
 import type { OwnerAuthState } from '../types';
 
@@ -8,6 +8,7 @@ interface OwnerGateProps {
   authState: OwnerAuthState;
   onGoogleSignIn: () => Promise<void>;
   onPasscodeSubmit: (password: string) => Promise<{ ok: boolean; error?: string }>;
+  onBackToPortal: () => void;
 }
 
 export const OwnerGate: React.FC<OwnerGateProps> = ({
@@ -15,6 +16,7 @@ export const OwnerGate: React.FC<OwnerGateProps> = ({
   authState,
   onGoogleSignIn,
   onPasscodeSubmit,
+  onBackToPortal,
 }) => {
   const [passcode, setPasscode] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -62,7 +64,7 @@ export const OwnerGate: React.FC<OwnerGateProps> = ({
           </div>
         </div>
 
-        {/* Google Auth Verification for Cloud Firestore Owner Sync */}
+        {/* Google Auth Verification for Verified Owner */}
         <div className="space-y-3">
           <button
             type="button"
@@ -73,9 +75,10 @@ export const OwnerGate: React.FC<OwnerGateProps> = ({
             <ShieldCheck className="w-4 h-4" />
             <span>{googleLoading ? '...' : t.admin.googleSignIn}</span>
           </button>
+          <p className="text-xs text-[#9CA3AF] leading-relaxed">{t.admin.googleOnlyNotice}</p>
         </div>
 
-        {authState.passcodeMode !== 'unavailable' && (
+        {authState.passcodeMode === 'passcode_ready' && (
           <form onSubmit={handlePasscodeForm} className="space-y-4 pt-3 border-t border-[#D4AF37]/15">
             <div className="relative">
               <KeyRound className="w-4 h-4 text-[#D4AF37] absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
@@ -83,11 +86,7 @@ export const OwnerGate: React.FC<OwnerGateProps> = ({
                 type="password"
                 value={passcode}
                 onChange={(e) => setPasscode(e.target.value)}
-                placeholder={
-                  authState.passcodeMode === 'needs_claim'
-                    ? t.admin.claimPasscodePlaceholder
-                    : t.admin.passcodePlaceholder
-                }
+                placeholder={t.admin.passcodePlaceholder}
                 className="w-full min-h-[46px] ps-10 pe-4 py-2.5 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/30 text-sm text-[#F5F3EE] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#D4AF37]"
               />
             </div>
@@ -97,9 +96,7 @@ export const OwnerGate: React.FC<OwnerGateProps> = ({
               disabled={submitting || passcode.trim().length < 4}
               className="w-full min-h-[46px] px-5 py-2.5 rounded-lg border border-[#D4AF37]/50 bg-[#151922] text-sm font-semibold text-[#F5F3EE] hover:border-[#D4AF37] hover:text-[#D4AF37] disabled:opacity-50 transition-colors"
             >
-              {authState.passcodeMode === 'needs_claim'
-                ? t.admin.claimUnlock
-                : t.admin.unlockStudio}
+              {t.admin.unlockStudio}
             </button>
           </form>
         )}
@@ -109,6 +106,17 @@ export const OwnerGate: React.FC<OwnerGateProps> = ({
             {errorMsg}
           </div>
         )}
+
+        <div className="pt-2 border-t border-[#D4AF37]/15">
+          <button
+            type="button"
+            onClick={onBackToPortal}
+            className="w-full min-h-[44px] px-4 py-2 rounded-lg border border-[#D4AF37]/25 bg-[#0A0C10] text-xs font-semibold text-[#9CA3AF] hover:text-[#F5F3EE] hover:border-[#D4AF37]/60 flex items-center justify-center gap-2 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t.nav.backToPortal}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

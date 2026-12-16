@@ -86,9 +86,9 @@ service cloud.firestore {
       && data.overviewAr is string && data.overviewAr.size() <= 1200
       && data.overviewEn is string && data.overviewEn.size() <= 1200
       && data.featured is bool
-      && (data.defaultLat is int || data.defaultLat is float) && data.defaultLat >= -90 && data.defaultLat <= 90
-      && (data.defaultLng is int || data.defaultLng is float) && data.defaultLng >= -180 && data.defaultLng <= 180
-      && (data.defaultZoom is int || data.defaultZoom is float) && data.defaultZoom >= 0 && data.defaultZoom <= 22
+      && (data.defaultLat is int || data.defaultLat is float) && data.defaultLat >= -10000 && data.defaultLat <= 10000
+      && (data.defaultLng is int || data.defaultLng is float) && data.defaultLng >= -10000 && data.defaultLng <= 10000
+      && (data.defaultZoom is int || data.defaultZoom is float) && data.defaultZoom >= -5 && data.defaultZoom <= 22
       && (data.defaultPitch is int || data.defaultPitch is float) && data.defaultPitch >= 0 && data.defaultPitch <= 85
       && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
       && data.createdAt is timestamp
@@ -131,10 +131,10 @@ service cloud.firestore {
       return b is map
         && b.keys().hasAll(['minLng', 'minLat', 'maxLng', 'maxLat'])
         && b.keys().hasOnly(['minLng', 'minLat', 'maxLng', 'maxLat'])
-        && (b.minLng is int || b.minLng is float) && b.minLng >= -180 && b.minLng <= 180
-        && (b.maxLng is int || b.maxLng is float) && b.maxLng >= -180 && b.maxLng <= 180
-        && (b.minLat is int || b.minLat is float) && b.minLat >= -90 && b.minLat <= 90
-        && (b.maxLat is int || b.maxLat is float) && b.maxLat >= -90 && b.maxLat <= 90;
+        && (b.minLng is int || b.minLng is float) && b.minLng >= -10000 && b.minLng <= 10000
+        && (b.maxLng is int || b.maxLng is float) && b.maxLng >= -10000 && b.maxLng <= 10000
+        && (b.minLat is int || b.minLat is float) && b.minLat >= -10000 && b.minLat <= 10000
+        && (b.maxLat is int || b.maxLat is float) && b.maxLat >= -10000 && b.maxLat <= 10000;
     }
 
     function isValidEarthFeature(f) {
@@ -186,23 +186,40 @@ service cloud.firestore {
     function isValidTacticalPin(data, pinId) {
       return data.keys().hasAll([
         'id', 'gameId', 'titleAr', 'titleEn', 'category', 'lat', 'lng',
-        'sectorLabel', 'descriptionAr', 'descriptionEn', 'status',
-        'authorUid', 'createdAt', 'updatedAt'
+        'sectorLabel', 'descriptionAr', 'descriptionEn',
+        'spawnAvailability', 'timingAr', 'timingEn', 'respawnAr', 'respawnEn', 'weatherAr', 'weatherEn',
+        'accessAr', 'accessEn', 'hazardsAr', 'hazardsEn', 'rewardAr', 'rewardEn',
+        'status', 'authorUid', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
         'id', 'gameId', 'titleAr', 'titleEn', 'category', 'lat', 'lng',
-        'sectorLabel', 'descriptionAr', 'descriptionEn', 'status',
-        'authorUid', 'createdAt', 'updatedAt'
+        'sectorLabel', 'descriptionAr', 'descriptionEn',
+        'spawnAvailability', 'timingAr', 'timingEn', 'respawnAr', 'respawnEn', 'weatherAr', 'weatherEn',
+        'accessAr', 'accessEn', 'hazardsAr', 'hazardsEn', 'rewardAr', 'rewardEn',
+        'status', 'authorUid', 'createdAt', 'updatedAt'
       ])
       && isValidId(data.id) && data.id == pinId
       && isValidSlug(data.gameId)
       && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 120
       && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 120
-      && data.category in ['car', 'gold', 'treasure', 'tactical', 'zone']
-      && (data.lat is int || data.lat is float) && data.lat >= -90 && data.lat <= 90
-      && (data.lng is int || data.lng is float) && data.lng >= -180 && data.lng <= 180
+      && data.category in ['car', 'treasure', 'gold', 'bank', 'wildlife', 'landmark']
+      && (data.lat is int || data.lat is float) && data.lat >= -10000 && data.lat <= 10000
+      && (data.lng is int || data.lng is float) && data.lng >= -10000 && data.lng <= 10000
       && data.sectorLabel is string && data.sectorLabel.size() <= 80
       && data.descriptionAr is string && data.descriptionAr.size() <= 600
       && data.descriptionEn is string && data.descriptionEn.size() <= 600
+      && data.spawnAvailability in ['always', 'night', 'day', 'conditional']
+      && data.timingAr is string && data.timingAr.size() <= 120
+      && data.timingEn is string && data.timingEn.size() <= 120
+      && data.respawnAr is string && data.respawnAr.size() <= 120
+      && data.respawnEn is string && data.respawnEn.size() <= 120
+      && data.weatherAr is string && data.weatherAr.size() <= 120
+      && data.weatherEn is string && data.weatherEn.size() <= 120
+      && data.accessAr is string && data.accessAr.size() <= 600
+      && data.accessEn is string && data.accessEn.size() <= 600
+      && data.hazardsAr is string && data.hazardsAr.size() <= 400
+      && data.hazardsEn is string && data.hazardsEn.size() <= 400
+      && data.rewardAr is string && data.rewardAr.size() <= 300
+      && data.rewardEn is string && data.rewardEn.size() <= 300
       && data.status in ['draft', 'published']
       && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
       && data.createdAt is timestamp
@@ -332,7 +349,7 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(sourceId);
     }
 
-    // ---- Tactical Pins (Car, Gold, Treasure, Tactical, Zone) ----
+    // ---- Secret Pins (Car, Treasure, Gold, Bank, Wildlife, Landmark) ----
     match /tactical_pins/{pinId} {
       allow get: if isValidId(pinId) && (isAdmin() || existing().status == 'published');
       allow list: if request.query.limit != null
@@ -356,7 +373,10 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'titleAr', 'titleEn', 'category', 'lat', 'lng', 'sectorLabel',
-          'descriptionAr', 'descriptionEn', 'status', 'updatedAt'
+          'descriptionAr', 'descriptionEn',
+          'spawnAvailability', 'timingAr', 'timingEn', 'respawnAr', 'respawnEn', 'weatherAr', 'weatherEn',
+          'accessAr', 'accessEn', 'hazardsAr', 'hazardsEn', 'rewardAr', 'rewardEn',
+          'status', 'updatedAt'
         ]);
 
       allow delete: if isAdmin() && isValidId(pinId);
