@@ -264,6 +264,7 @@ import { KeyPoolAndErrorLogsPanel } from './KeyPoolAndErrorLogsPanel';
 import { AgentMeetingRoomPanel, MeetingSeedInput } from './AgentMeetingRoomPanel';
 import { AdminControlCenterPanel } from './AdminControlCenterPanel';
 import { LiveAgentChatPanel } from './LiveAgentChatPanel';
+import { AiMapArchitectPanel } from './AiMapArchitectPanel';
 import { SmartProbePanel } from './SmartProbePanel';
 import { AdminDataIsolationPanel } from './AdminDataIsolationPanel';
 import { UnifiedTemplateGameImporterModal } from './UnifiedTemplateGameImporterModal';
@@ -4107,13 +4108,13 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                                   value={geminiKeyInput}
                                   onChange={(e) => setGeminiKeyInput(e.target.value)}
                                   placeholder="AIzaSy..."
-                                  className="w-full min-h-[40px] ps-3 pe-10 rounded-xl bg-slate-950 border border-white/15 text-white text-xs font-mono"
+                                  className="w-full min-h-[40px] pl-3 pr-10 rounded-xl bg-slate-950 border border-white/15 text-white text-xs font-mono"
                                 />
                                 <button
                                   type="button"
                                   onClick={() => setShowGeminiKey((v) => !v)}
                                   aria-label={showGeminiKey ? 'Hide key' : 'Show key'}
-                                  className="absolute inset-y-0 end-2 flex items-center text-slate-400 hover:text-white cursor-pointer"
+                                  className="absolute inset-y-0 right-2.5 flex items-center text-slate-400 hover:text-white cursor-pointer"
                                 >
                                   {showGeminiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                                 </button>
@@ -5698,6 +5699,30 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                     </button>
                   </div>
 
+                  <AiMapArchitectPanel
+                    lang={lang}
+                    games={exploreGames}
+                    geminiApiKey={geminiKeyInput}
+                    defaultGameId={mapTargetGameId}
+                    onNotice={setNotice}
+                    onApplyVerifiedMap={({ gameId, sourceType, sourceUrl, coordWidth: cw, coordHeight: ch }) => {
+                      setMapTargetGameId(gameId);
+                      setMapMode('external');
+                      setExternalKind(sourceType === 'xyz_tiles' || sourceType === 'iframe_embed' || sourceType === 'maplibre_vector' ? sourceType : 'image_url');
+                      setExternalUrl(sourceUrl);
+                      if (cw) setCoordW(cw);
+                      if (ch) setCoordH(ch);
+                      setMapName(`${gameId.toUpperCase()} AI Architect Map`);
+                      setMapNameAr(`خريطة ${gameId} المعتمدة بالذكاء الاصطناعي`);
+                      setNotice({
+                        type: 'ok',
+                        text: isAr
+                          ? 'تم استيراد الرابط المفحوص إلى محرر الخرائط بالأسفل — اضغط حفظ لتفعيله فوراً.'
+                          : 'Verified map loaded into editor below — click Save to activate.',
+                      });
+                    }}
+                  />
+
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     <form
                       onSubmit={handleSaveGameSubmit}
@@ -6353,7 +6378,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                           type="button"
                           onClick={() => setShowGeminiKey((v) => !v)}
                           aria-label={showGeminiKey ? 'Hide key' : 'Show key'}
-                          className="absolute inset-y-0 end-2 flex items-center text-slate-400 hover:text-white cursor-pointer"
+                          className="absolute inset-y-0 right-2.5 flex items-center text-slate-400 hover:text-white cursor-pointer"
                         >
                           {showGeminiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
@@ -6971,7 +6996,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setShowGitHubToken((v) => !v)}
-                            className="absolute inset-y-0 end-2 flex items-center text-slate-400 hover:text-white cursor-pointer"
+                            className="absolute inset-y-0 right-2.5 flex items-center text-slate-400 hover:text-white cursor-pointer"
                           >
                             {showGitHubToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                           </button>
@@ -7501,7 +7526,7 @@ export const PlatformAdminModal: React.FC<PlatformAdminModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setShowMediaCdnKey((v) => !v)}
-                                className="absolute inset-y-0 end-2 flex items-center text-slate-400 hover:text-white cursor-pointer"
+                                className="absolute inset-y-0 right-2.5 flex items-center text-slate-400 hover:text-white cursor-pointer"
                               >
                                 {showMediaCdnKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                               </button>

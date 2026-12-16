@@ -977,7 +977,6 @@ export const CommunityExploreMap: React.FC<CommunityExploreMapProps> = ({
             tileSize,
             bounds,
             noWrap: true,
-            crossOrigin: 'anonymous',
           }).addTo(map);
 
           const triggerXyzFailover = () => {

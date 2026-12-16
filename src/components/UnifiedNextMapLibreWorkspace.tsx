@@ -204,6 +204,16 @@ interface UnifiedNextMapLibreWorkspaceProps {
 
 type CompanionTab = 'markers' | 'routes' | 'explorers';
 
+function getGameAwareCategoryLabel(cat: string, lang: PlatformLocale, gameId: string): string {
+  if (cat === 'rare_vehicle' && gameId === 'rdr2') {
+    return lang === 'ar' ? 'خيول نادرة' : 'Rare Horses';
+  }
+  if (cat === 'rare_vehicle' && (gameId === 'witcher3' || gameId === 'skyrim' || gameId === 'elden_ring' || gameId === 'zelda_totk')) {
+    return lang === 'ar' ? 'دواب وعتاد نادر' : 'Rare Mounts & Gear';
+  }
+  return getCategoryLabel(cat, lang);
+}
+
 export const UnifiedNextMapLibreWorkspace: React.FC<UnifiedNextMapLibreWorkspaceProps> = ({
   mapConfig,
   lang,
@@ -1638,7 +1648,7 @@ export const UnifiedNextMapLibreWorkspace: React.FC<UnifiedNextMapLibreWorkspace
                     className="w-2 h-2 rounded-full shrink-0"
                     style={{ backgroundColor: cat.color }}
                   />
-                  <span>{getCategoryLabel(cat.id, lang)}</span>
+                  <span>{getGameAwareCategoryLabel(cat.id, lang, activeGame.id)}</span>
                 </button>
               );
             })}
@@ -1796,7 +1806,7 @@ export const UnifiedNextMapLibreWorkspace: React.FC<UnifiedNextMapLibreWorkspace
                           className="text-start min-w-0 flex-1 space-y-1 cursor-pointer"
                         >
                           <div className="text-[11px] font-semibold text-amber-300 truncate">
-                            {getCategoryLabel(m.category, lang)}
+                            {getGameAwareCategoryLabel(m.category, lang, activeGame.id)}
                           </div>
                           <div className="text-xs sm:text-sm font-bold text-white line-clamp-2">
                             {title}
@@ -2132,7 +2142,7 @@ export const UnifiedNextMapLibreWorkspace: React.FC<UnifiedNextMapLibreWorkspace
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 space-y-1">
                   <div className="text-[11px] font-semibold text-amber-300 flex items-center gap-1.5">
-                    <span>{getCategoryLabel(selectedMarker.category, lang)}</span>
+                    <span>{getGameAwareCategoryLabel(selectedMarker.category, lang, activeGame.id)}</span>
                     <span className="opacity-50">·</span>
                     <span className="text-slate-300 truncate">{selectedMarker.authorName}</span>
                   </div>
@@ -2476,7 +2486,7 @@ export const UnifiedNextMapLibreWorkspace: React.FC<UnifiedNextMapLibreWorkspace
                       >
                         {COMMUNITY_CATEGORIES.map((c) => (
                           <option key={c.id} value={c.id}>
-                            {getCategoryLabel(c.id, lang)}
+                            {getGameAwareCategoryLabel(c.id, lang, activeGame.id)}
                           </option>
                         ))}
                       </select>
@@ -2601,7 +2611,7 @@ export const UnifiedNextMapLibreWorkspace: React.FC<UnifiedNextMapLibreWorkspace
                           </div>
                           <div className="text-[11px] text-slate-400 flex items-center justify-between gap-2">
                             <span className="truncate">
-                              {getCategoryLabel(m.category, lang)} · {m.authorName}
+                              {getGameAwareCategoryLabel(m.category, lang, activeGame.id)} · {m.authorName}
                             </span>
                             <span className="text-emerald-300 tabular-nums shrink-0">
                               {status === 'verified' ? '✓' : ''} +{m.confirmCount}
