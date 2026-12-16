@@ -1,9 +1,10 @@
-import { CommunityMarkerRecord, MapSourceType, MapSourceVerificationResult } from '../types';
+import { CommunityMarkerRecord, MapSourceType } from '../types';
 import {
-  classifySmartMapCandidates,
+  classifyMapSourceUrl,
   probeAndVerifyMapSource,
-  resolveRelativeAssetUrl,
+  type MapSourceVerificationResult,
 } from './mapImageService';
+import { resolveRelativeAssetUrl } from './staticDataService';
 
 export interface AiMapCandidateResult {
   rawUrl: string;
@@ -155,11 +156,21 @@ export async function runAiMapArchitectPipeline(params: {
 
   // STAGE 2: Smart Classifier + Multi-Zoom Live Probe
   params.onStageProgress?.('المرحلة 2/4: تصنيف الروابط وفحصها حياً (صور + بلاطات XYZ)...');
-  const combinedInput = [params.customUrlsText || '', ...aiUrls, ...webSources.map((w) => w.uri)]
-    .join('\n')
-    .trim();
+  const rawLines = [
+    ...(params.customUrlsText || '').split(/[\r\n,]+/),
+    ...aiUrls,
+    ...webSources.map((w) => w.uri),
+  ]
+    .map((u) => u.trim())
+    .filter(Boolean);
 
-  const classified = classifySmartMapCandidates(combinedInput);
+  const classified = rawLines.map((rawUrl) => {
+    const c = classifyMapSourceUrl(rawUrl);
+    return {
+      rawUrl: c.normalized || rawUrl,
+      sourceType: c.sourceType as MapSourceType,
+    };
+  });
   const verifiedCandidates: AiMapCandidateResult[] = [];
   const rejectedCandidates: AiMapCandidateResult[] = [];
   const seenUrls = new Set<string>();
