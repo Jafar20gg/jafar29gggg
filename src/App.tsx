@@ -1780,7 +1780,7 @@ export default function App() {
                     }}
                   />
                 ) : isNextProfile &&
-                  resolvedExploreMapConfig.sourceType !== 'iframe_embed' &&
+                  resolvedExploreMapConfig.sourceType === 'maplibre_vector' &&
                   !nextFallbackByMapKey[activeExploreMapKey] ? (
                   <UnifiedNextMapLibreWorkspace
                     key={`next-unified:${activeExploreMapKey}:${exploreRefreshNonce}`}
