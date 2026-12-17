@@ -676,41 +676,267 @@ export function getStaticTerrainImageCandidates(terrainId: ArmaTerrainId): [stri
   return [`./data/maps/${terrainId}.webp`, `./data/maps/${terrainId}.png`];
 }
 
+export interface TerrainTileCandidate {
+  template: string;
+  probeUrl: string;
+  isEnfusionLods: boolean;
+  coordOrder: 'zxy' | 'lxz';
+  sourceKind: 'custom' | 'arma' | 'arma_web' | 'tiles' | 'lods';
+}
+
+export interface DiscoveredArmaFolderMetadata {
+  terrainId: ArmaTerrainId;
+  tileTemplate?: string;
+  maxNativeZoom?: number;
+  isEnfusionLods?: boolean;
+  coordOrder?: 'zxy' | 'lxz';
+  worldSizeMeters?: number;
+  invertY?: boolean;
+  pois?: ArmaLandmarkPoi[];
+  manifestUrl?: string;
+}
+
+function capitalizeTerrainName(terrainId: ArmaTerrainId): string {
+  return terrainId.charAt(0).toUpperCase() + terrainId.slice(1);
+}
+
+/**
+ * Formats a tile template URL supporting both:
+ * - EnfusionMapMaker {lod}/{x}/{z}/tile.jpg (where {lod} is zoom and {z} is row Y)
+ * - Standard Leaflet {z}/{x}/{y}.jpg / {z}/{x}/{y}/tile.jpg
+ */
+export function formatEnfusionTileUrl(
+  template: string,
+  coords: { z: number; x: number; y: number },
+): string {
+  const zStr = String(coords.z);
+  const xStr = String(coords.x);
+  const yStr = String(coords.y);
+  if (template.includes('{lod}')) {
+    return template
+      .replace(/\{lod\}/g, zStr)
+      .replace(/\{x\}/g, xStr)
+      .replace(/\{z\}/g, yStr)
+      .replace(/\{y\}/g, yStr);
+  }
+  return template
+    .replace(/\{z\}/g, zStr)
+    .replace(/\{x\}/g, xStr)
+    .replace(/\{y\}/g, yStr);
+}
+
+export function inferTileCandidateFlags(template: string): {
+  isEnfusionLods: boolean;
+  coordOrder: 'zxy' | 'lxz';
+  sourceKind: TerrainTileCandidate['sourceKind'];
+} {
+  const lower = template.toLowerCase();
+  const isLods = template.toUpperCase().includes('LODS');
+  const coordOrder: 'zxy' | 'lxz' = lower.includes('{lod}') ? 'lxz' : 'zxy';
+  const sourceKind: TerrainTileCandidate['sourceKind'] = lower.includes('/arma/')
+    ? lower.includes('/web/')
+      ? 'arma_web'
+      : 'arma'
+    : isLods
+    ? 'lods'
+    : 'tiles';
+  return { isEnfusionLods: isLods, coordOrder, sourceKind };
+}
+
+/**
+ * Generates local EnfusionMapMaker tile candidates under public/data/maps/arma/
+ * supporting {lod}/{x}/{z}/tile.jpg, Web/ subfolder exports, and LODS/ or tiles/ pyramids.
+ */
+export function getArmaDirectoryTileCandidates(
+  terrainId: ArmaTerrainId,
+): TerrainTileCandidate[] {
+  const folderVariants = [terrainId, capitalizeTerrainName(terrainId)];
+  const candidates: TerrainTileCandidate[] = [];
+
+  for (const folder of folderVariants) {
+    const base = `./data/maps/arma/${folder}`;
+    // 1. Direct EnfusionMapMaker {lod}/{x}/{z}/tile.*
+    for (const ext of ['jpg', 'png', 'webp']) {
+      const template = `${base}/{lod}/{x}/{z}/tile.${ext}`;
+      candidates.push({
+        template,
+        probeUrl: formatEnfusionTileUrl(template, { z: 0, x: 0, y: 0 }),
+        isEnfusionLods: false,
+        coordOrder: 'lxz',
+        sourceKind: 'arma',
+      });
+    }
+    // 2. EnfusionMapMaker Web/ subfolder exports ({lod}/{x}/{z}/tile.* and {z}/{x}/{y})
+    for (const webTpl of [
+      `${base}/Web/{lod}/{x}/{z}/tile.jpg`,
+      `${base}/Web/{lod}/{x}/{z}/tile.png`,
+      `${base}/Web/{lod}/{x}/{z}/tile.webp`,
+      `${base}/Web/{z}/{x}/{y}/tile.jpg`,
+      `${base}/Web/{z}/{x}/{y}/tile.png`,
+      `${base}/Web/{z}/{x}/{y}.jpg`,
+      `${base}/Web/{z}/{x}/{y}.png`,
+      `${base}/Web/{z}/{x}/{y}.webp`,
+      `${base}/Web/tiles/{z}/{x}/{y}.jpg`,
+      `${base}/Web/tiles/{z}/{x}/{y}.png`,
+    ]) {
+      const flags = inferTileCandidateFlags(webTpl);
+      candidates.push({
+        template: webTpl,
+        probeUrl: formatEnfusionTileUrl(webTpl, { z: 0, x: 0, y: 0 }),
+        ...flags,
+        sourceKind: 'arma_web',
+      });
+    }
+    // 3. Standard LODS / tiles inside public/data/maps/arma/{folder}/
+    for (const altTpl of [
+      `${base}/LODS/{z}/{x}/{y}/tile.jpg`,
+      `${base}/LODS/{z}/{x}/{y}/tile.png`,
+      `${base}/tiles/{z}/{x}/{y}.webp`,
+      `${base}/tiles/{z}/{x}/{y}.png`,
+      `${base}/tiles/{z}/{x}/{y}.jpg`,
+    ]) {
+      const flags = inferTileCandidateFlags(altTpl);
+      candidates.push({
+        template: altTpl,
+        probeUrl: formatEnfusionTileUrl(altTpl, { z: 0, x: 0, y: 0 }),
+        ...flags,
+        sourceKind: 'arma',
+      });
+    }
+  }
+
+  return candidates;
+}
+
+/**
+ * Probes optional JSON manifest or map metadata files inside public/data/maps/arma/
+ * (e.g. index.json, catalog.json, or {terrainId}/map.json) without failing when absent.
+ */
+export async function discoverArmaFolderMetadata(
+  terrainId: ArmaTerrainId,
+): Promise<DiscoveredArmaFolderMetadata | null> {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return null;
+
+  const folderVariants = [terrainId, capitalizeTerrainName(terrainId)];
+  const jsonUrls = [
+    './data/maps/arma/index.json',
+    './data/maps/arma/catalog.json',
+    ...folderVariants.flatMap((folder) => [
+      `./data/maps/arma/${folder}/map.json`,
+      `./data/maps/arma/${folder}/config.json`,
+      `./data/maps/arma/${folder}/${terrainId}-locations.json`,
+      `./data/maps/arma/${folder}/locations.json`,
+    ]),
+  ];
+
+  for (const url of jsonUrls) {
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) continue;
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('json')) continue;
+      const raw = await res.text();
+      const parsedJson = JSON.parse(raw) as Record<string, unknown>;
+      const parsedCatalog = parseArmaMapCatalogJson(raw, terrainId);
+      const matched = parsedCatalog.ok
+        ? parsedCatalog.entries.find(
+            (e) => e.officialId === terrainId || e.id.toLowerCase() === terrainId,
+          )
+        : undefined;
+
+      const rawTileTpl =
+        matched?.tileUrlTemplate ||
+        (typeof parsedJson.tileTemplate === 'string' ? parsedJson.tileTemplate.trim() : '') ||
+        (typeof parsedJson.tileUrlTemplate === 'string' ? parsedJson.tileUrlTemplate.trim() : '');
+
+      const normalizedTemplate =
+        rawTileTpl && !rawTileTpl.startsWith('./') && !rawTileTpl.startsWith('/') && !rawTileTpl.startsWith('http')
+          ? `./data/maps/arma/${terrainId}/${rawTileTpl.replace(/^\.?\//, '')}`
+          : rawTileTpl || undefined;
+
+      const maxLodRaw = parseNumberOrMetric(
+        parsedJson.maxNativeZoom ?? parsedJson.maxZoom ?? parsedJson.maxLod,
+      );
+      const tmsFlag =
+        typeof parsedJson.tms === 'boolean'
+          ? parsedJson.tms
+          : typeof parsedJson.invertY === 'boolean'
+          ? parsedJson.invertY
+          : undefined;
+
+      const flags = normalizedTemplate
+        ? inferTileCandidateFlags(normalizedTemplate)
+        : { isEnfusionLods: false, coordOrder: 'lxz' as const };
+
+      if (normalizedTemplate || matched?.calibratedPois || matched?.worldSizeMeters) {
+        return {
+          terrainId,
+          ...(normalizedTemplate ? { tileTemplate: normalizedTemplate } : {}),
+          ...(maxLodRaw !== null && maxLodRaw >= 0 && maxLodRaw <= 8
+            ? { maxNativeZoom: Math.round(maxLodRaw) }
+            : {}),
+          isEnfusionLods: tmsFlag ?? flags.isEnfusionLods,
+          coordOrder: flags.coordOrder,
+          ...(matched?.worldSizeMeters ? { worldSizeMeters: matched.worldSizeMeters } : {}),
+          ...(typeof tmsFlag === 'boolean' ? { invertY: tmsFlag } : {}),
+          ...(matched?.calibratedPois ? { pois: matched.calibratedPois } : {}),
+          manifestUrl: url,
+        };
+      }
+    } catch {
+      // Ignore missing/invalid optional manifest files cleanly
+    }
+  }
+
+  return null;
+}
+
 export function getStaticTerrainTileCandidates(
   terrainId: ArmaTerrainId,
   customTemplate?: string,
-): Array<{ template: string; probeUrl: string; isEnfusionLods: boolean }> {
-  const candidates: Array<{ template: string; probeUrl: string; isEnfusionLods: boolean }> = [];
+): TerrainTileCandidate[] {
+  const candidates: TerrainTileCandidate[] = [];
   if (customTemplate && customTemplate.trim()) {
     const clean = customTemplate.trim();
-    const isLods = clean.toUpperCase().includes('LODS');
-    const probeUrl = clean
-      .replace('{z}', '0')
-      .replace('{x}', '0')
-      .replace('{y}', '0');
-    candidates.push({ template: clean, probeUrl, isEnfusionLods: isLods });
+    const flags = inferTileCandidateFlags(clean);
+    candidates.push({
+      template: clean,
+      probeUrl: formatEnfusionTileUrl(clean, { z: 0, x: 0, y: 0 }),
+      ...flags,
+      sourceKind: 'custom',
+    });
   }
   candidates.push(
     {
       template: `./data/maps/${terrainId}/tiles/{z}/{x}/{y}.webp`,
       probeUrl: `./data/maps/${terrainId}/tiles/0/0/0.webp`,
       isEnfusionLods: false,
+      coordOrder: 'zxy',
+      sourceKind: 'tiles',
     },
     {
       template: `./data/maps/${terrainId}/tiles/{z}/{x}/{y}.png`,
       probeUrl: `./data/maps/${terrainId}/tiles/0/0/0.png`,
       isEnfusionLods: false,
+      coordOrder: 'zxy',
+      sourceKind: 'tiles',
     },
     {
       template: `./data/maps/${terrainId}/LODS/{z}/{x}/{y}/tile.jpg`,
       probeUrl: `./data/maps/${terrainId}/LODS/0/0/0/tile.jpg`,
       isEnfusionLods: true,
+      coordOrder: 'zxy',
+      sourceKind: 'lods',
     },
     {
       template: `./data/maps/${terrainId}/LODS/{z}/{x}/{y}/tile.png`,
       probeUrl: `./data/maps/${terrainId}/LODS/0/0/0/tile.png`,
       isEnfusionLods: true,
+      coordOrder: 'zxy',
+      sourceKind: 'lods',
     },
+    ...getArmaDirectoryTileCandidates(terrainId),
   );
   return candidates;
 }
+

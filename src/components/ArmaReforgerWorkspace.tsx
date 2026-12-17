@@ -1308,6 +1308,8 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                 <span aria-hidden="true">·</span>
                 <span>{calibratedEntry.author}</span>
                 <span aria-hidden="true">·</span>
+                <span>APL-SA: EnfusionMapMaker</span>
+                <span aria-hidden="true">·</span>
                 <span className="text-[#D4AF37]">
                   {calibratedEntry.sizeKm} km ({calibratedEntry.worldSizeMeters}m)
                 </span>
@@ -1320,8 +1322,8 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               <div className="text-[11px] text-[#9CA3AF]">
                 {resolvedMedia.kind === 'tiles'
                   ? isAr
-                    ? 'بلاطات متدرجة محلية (LODS / tiles)'
-                    : 'Multi-Zoom Tile Pyramid (L.CRS.Simple)'
+                    ? `بلاطات محلية متدرجة (LOD 0–${resolvedMedia.maxNativeZoom})`
+                    : `Local Tile Pyramid (LOD 0–${resolvedMedia.maxNativeZoom})`
                   : resolvedMedia.kind === 'static'
                   ? isAr
                     ? 'صورة عامة 1:1 (PNG/WebP)'
@@ -1339,8 +1341,8 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                     ? 'حظر CORS على الرابط الخارجي'
                     : 'CORS Blocked External Image'
                   : isAr
-                  ? 'شبكة داكنة فارغة (بانتظار الصورة)'
-                  : 'Dark Coordinate Grid (Awaiting Image)'}
+                  ? 'شبكة إحداثيات داكنة (بانتظار البلاطات)'
+                  : 'Dark Coordinate Grid (Awaiting Tiles)'}
               </div>
             </div>
 

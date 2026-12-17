@@ -1,8 +1,13 @@
 import type { ArmaTerrainId } from '../data/armaReforgerMaps';
 import {
   ARMA_CATALOG_EVENT,
+  discoverArmaFolderMetadata,
+  formatEnfusionTileUrl,
+  getArmaDirectoryTileCandidates,
   getStaticTerrainImageCandidates,
   getStaticTerrainTileCandidates,
+  inferTileCandidateFlags,
+  type TerrainTileCandidate,
 } from './armaCatalogService';
 
 const DB_NAME = 'atlas_arma_preview_db_v1';
@@ -373,6 +378,9 @@ export type ResolvedTerrainMedia =
       kind: 'tiles';
       tileTemplate: string;
       isEnfusionLods: boolean;
+      maxNativeZoom: number;
+      sourceKind?: TerrainTileCandidate['sourceKind'];
+      attribution: string;
     }
   | {
       kind: 'static';
@@ -394,39 +402,127 @@ export type ResolvedTerrainMedia =
   | {
       kind: 'missing';
       expectedFiles: [string, string];
+      expectedTilePaths?: string[];
     };
 
+async function probeMaxAvailableLod(
+  template: string,
+  isEnfusionLods: boolean,
+  explicitMaxLod?: number,
+): Promise<number> {
+  if (typeof explicitMaxLod === 'number' && explicitMaxLod >= 0 && explicitMaxLod <= 8) {
+    return explicitMaxLod;
+  }
+  const lodsToCheck = [1, 2, 3, 4, 5, 6];
+  const results = await Promise.all(
+    lodsToCheck.map(async (z) => {
+      const yCoord = isEnfusionLods ? Math.pow(2, z) - 1 : 0;
+      const probeA = formatEnfusionTileUrl(template, { z, x: 0, y: 0 });
+      if (await probeImageUrlValid(probeA)) return z;
+      if (yCoord !== 0) {
+        const probeB = formatEnfusionTileUrl(template, { z, x: 0, y: yCoord });
+        if (await probeImageUrlValid(probeB)) return z;
+      }
+      return -1;
+    }),
+  );
+  let maxLod = 0;
+  for (const r of results) {
+    if (r > maxLod) maxLod = r;
+  }
+  return maxLod > 0 ? maxLod : 4;
+}
+
 /**
- * Priority Order (Per User Confirmation):
- * 1. Local Multi-Resolution Tile Pyramid in public/data/maps/ (tiles/{z}/{x}/{y} or LODS/{z}/{x}/{y})
- * 2. Static High-Res Image in public/data/maps/ (.webp then .png) — zero canvas downscaling
- * 3. Temporary IndexedDB Preview inside Owner Studio session
- * 4. Optional Direct HTTPS Image URL (with explicit CORS error status if blocked)
- * 5. Clean Dark Coordinate Grid ('missing' — zero fake green islands)
+ * Priority Order:
+ * 1. Optional manifest / JSON metadata inside public/data/maps/arma/
+ * 2. Local EnfusionMapMaker Tile Pyramids inside public/data/maps/arma/{terrain}/ ({lod}/{x}/{z}/tile.jpg, Web/, LODS/, tiles/)
+ * 3. Legacy Tile Pyramids in public/data/maps/{terrain}/ (tiles/{z}/{x}/{y} or LODS/{z}/{x}/{y})
+ * 4. Static High-Res Image in public/data/maps/ (.webp then .png)
+ * 5. Temporary IndexedDB Preview inside Owner Studio session
+ * 6. Optional Direct HTTPS Image URL (with explicit CORS error status if blocked)
+ * 7. Clean Dark Coordinate Grid ('missing' — zero fake green islands)
  */
 export async function resolveTerrainMapMedia(
   terrainId: ArmaTerrainId,
   options?: { tileTemplate?: string },
 ): Promise<ResolvedTerrainMedia> {
-  // 1. Tiled Pyramid First
-  const tileCandidates = getStaticTerrainTileCandidates(terrainId, options?.tileTemplate);
-  for (const tileCand of tileCandidates) {
-    // Only probe local ./data/ paths or explicit templates
-    if (tileCand.probeUrl.startsWith('./') || tileCand.probeUrl.startsWith('/')) {
-      const validTile = await probeImageUrlValid(tileCand.probeUrl);
-      if (validTile) {
-        return {
-          kind: 'tiles',
-          tileTemplate: tileCand.template,
-          isEnfusionLods: tileCand.isEnfusionLods,
-        };
-      }
+  const manifest = await discoverArmaFolderMetadata(terrainId);
+
+  const orderedCandidates: TerrainTileCandidate[] = [];
+  const seenTemplates = new Set<string>();
+  const pushUnique = (cand: TerrainTileCandidate) => {
+    if (!seenTemplates.has(cand.template)) {
+      seenTemplates.add(cand.template);
+      orderedCandidates.push(cand);
+    }
+  };
+
+  if (manifest?.tileTemplate) {
+    const flags = inferTileCandidateFlags(manifest.tileTemplate);
+    pushUnique({
+      template: manifest.tileTemplate,
+      probeUrl: formatEnfusionTileUrl(manifest.tileTemplate, { z: 0, x: 0, y: 0 }),
+      isEnfusionLods: manifest.isEnfusionLods ?? flags.isEnfusionLods,
+      coordOrder: manifest.coordOrder ?? flags.coordOrder,
+      sourceKind: flags.sourceKind,
+    });
+  }
+
+  if (options?.tileTemplate && options.tileTemplate.trim()) {
+    const clean = options.tileTemplate.trim();
+    const flags = inferTileCandidateFlags(clean);
+    pushUnique({
+      template: clean,
+      probeUrl: formatEnfusionTileUrl(clean, { z: 0, x: 0, y: 0 }),
+      ...flags,
+      sourceKind: 'custom',
+    });
+  }
+
+  for (const armaCand of getArmaDirectoryTileCandidates(terrainId)) {
+    pushUnique(armaCand);
+  }
+  for (const legacyCand of getStaticTerrainTileCandidates(terrainId)) {
+    pushUnique(legacyCand);
+  }
+
+  const localTileCandidates = orderedCandidates.filter(
+    (c) => c.probeUrl.startsWith('./') || c.probeUrl.startsWith('/'),
+  );
+
+  // Probe in parallel batches of 8 while respecting strict priority order
+  for (let i = 0; i < localTileCandidates.length; i += 8) {
+    const batch = localTileCandidates.slice(i, i + 8);
+    const hits = await Promise.all(batch.map((cand) => probeImageUrlValid(cand.probeUrl)));
+    const firstHitIdx = hits.findIndex(Boolean);
+    if (firstHitIdx !== -1) {
+      const matched = batch[firstHitIdx];
+      const maxNativeZoom = await probeMaxAvailableLod(
+        matched.template,
+        matched.isEnfusionLods,
+        manifest?.maxNativeZoom,
+      );
+      return {
+        kind: 'tiles',
+        tileTemplate: matched.template,
+        isEnfusionLods: matched.isEnfusionLods,
+        maxNativeZoom,
+        sourceKind: matched.sourceKind,
+        attribution: 'APL-SA: EnfusionMapMaker',
+      };
     }
   }
 
-  // 2. Single Full-Res Image (.webp then .png) in public/data/maps/
+  // 2. Single Full-Res Image (.webp / .png / .jpg) in public/data/maps/arma/ or public/data/maps/
   const imageCandidates = getStaticTerrainImageCandidates(terrainId);
-  for (const candidateUrl of imageCandidates) {
+  const allStaticCandidates = [
+    `./data/maps/arma/${terrainId}.webp`,
+    `./data/maps/arma/${terrainId}.png`,
+    `./data/maps/arma/${terrainId}.jpg`,
+    ...imageCandidates,
+  ];
+  for (const candidateUrl of allStaticCandidates) {
     const valid = await probeImageUrlValid(candidateUrl);
     if (valid) {
       return { kind: 'static', url: candidateUrl };
@@ -452,5 +548,11 @@ export async function resolveTerrainMapMedia(
   return {
     kind: 'missing',
     expectedFiles: imageCandidates,
+    expectedTilePaths: [
+      `./data/maps/arma/${terrainId}/{lod}/{x}/{z}/tile.jpg`,
+      `./data/maps/arma/${terrainId}/Web/{lod}/{x}/{z}/tile.jpg`,
+      `./data/maps/${terrainId}/LODS/{z}/{x}/{y}/tile.jpg`,
+    ],
   };
 }
+

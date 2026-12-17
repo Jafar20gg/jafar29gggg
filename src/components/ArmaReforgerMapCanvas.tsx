@@ -6,7 +6,11 @@ import {
   type ArmaTerrainId,
   sampleTerrainElevationM,
 } from '../data/armaReforgerMaps';
-import type { ArmaOriginOffset } from '../services/armaCatalogService';
+import {
+  type ArmaOriginOffset,
+  discoverArmaFolderMetadata,
+  formatEnfusionTileUrl,
+} from '../services/armaCatalogService';
 import {
   type ResolvedTerrainMedia,
   resolveTerrainMapMedia,
@@ -197,7 +201,7 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
     invertY: activeInvertY,
   };
 
-  // Load EnfusionMapMaker JSON locations from /public/data/maps/<terrainId>/<terrainId>-locations.json
+  // Load EnfusionMapMaker JSON locations from public/data/maps/arma/<terrainId>/ or <terrainId>-locations.json
   useEffect(() => {
     let active = true;
     setClickedPoiId(null);
@@ -210,34 +214,47 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
       };
     }
 
-    fetch(`./data/maps/${terrain.id}/${terrain.id}-locations.json`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: EnfusionLocationsFile | null) => {
-        if (!active || !data) return;
-        const mergedRaw = [
-          ...(data.labeledTownLocations || []),
-          ...(data.labeledMilitaryBaseLocations || []),
-        ];
-        if (mergedRaw.length === 0) return;
+    void (async () => {
+      try {
+        const armaMeta = await discoverArmaFolderMetadata(terrain.id);
+        if (!active) return;
+        if (armaMeta?.pois && armaMeta.pois.length > 0) {
+          setJsonPois(armaMeta.pois);
+          return;
+        }
+      } catch {
+        // Fallback to standard locations JSON
+      }
 
-        const baseById = new Map(terrain.pois.map((p) => [p.id, p]));
-        const parsed: ArmaLandmarkPoi[] = mergedRaw.map((item, idx) => {
-          const fallback = baseById.get(item.id);
-          return {
-            id: item.id || `${terrain.id}_json_${idx}`,
-            nameEn: item.name,
-            nameAr: item.nameAr || fallback?.nameAr || item.name,
-            kind: item.kind || fallback?.kind || 'town',
-            x: Math.round(item.gameCoords[0]),
-            y: Math.round(item.gameCoords[1]),
-            buildingHeightM: fallback?.buildingHeightM,
-          };
+      fetch(`./data/maps/${terrain.id}/${terrain.id}-locations.json`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: EnfusionLocationsFile | null) => {
+          if (!active || !data) return;
+          const mergedRaw = [
+            ...(data.labeledTownLocations || []),
+            ...(data.labeledMilitaryBaseLocations || []),
+          ];
+          if (mergedRaw.length === 0) return;
+
+          const baseById = new Map(terrain.pois.map((p) => [p.id, p]));
+          const parsed: ArmaLandmarkPoi[] = mergedRaw.map((item, idx) => {
+            const fallback = baseById.get(item.id);
+            return {
+              id: item.id || `${terrain.id}_json_${idx}`,
+              nameEn: item.name,
+              nameAr: item.nameAr || fallback?.nameAr || item.name,
+              kind: item.kind || fallback?.kind || 'town',
+              x: Math.round(item.gameCoords[0]),
+              y: Math.round(item.gameCoords[1]),
+              buildingHeightM: fallback?.buildingHeightM,
+            };
+          });
+          setJsonPois(parsed);
+        })
+        .catch(() => {
+          // Fallback smoothly to embedded terrain.pois when running offline or in unit tests
         });
-        setJsonPois(parsed);
-      })
-      .catch(() => {
-        // Fallback smoothly to embedded terrain.pois when running offline or in unit tests
-      });
+    })();
 
     return () => {
       active = false;
@@ -249,22 +266,27 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
     return jsonPois ?? terrain.pois;
   }, [calibratedPois, jsonPois, terrain.pois]);
 
-  // 1. Initialize Leaflet with Deep Crisp Zoom (-2..5) & L.CRS.Simple calibrated to Enfusion/ARMOZE
+  // 1. Initialize Leaflet with Crisp Zoom (-1..6) & L.CRS.Simple aligned 1:1 to [0..2^z-1] Enfusion tiles
   useEffect(() => {
     if (!containerRef.current) return;
     const maxW = activeWorldSize;
     const pad = Math.round(maxW * 0.14);
 
-    // At zoom=0, world span = 512px (allowing smooth zoom from -2 overview to +5 close inspection)
-    const basePxPerMeter = 512 / maxW;
+    // At zoom=0, world [offsetX..offsetX+maxW, offsetY..offsetY+maxW] maps cleanly to [0..256, 0..256]px
+    const basePxPerMeter = 256 / maxW;
     const enfusionCrs = L.Util.extend({}, L.CRS.Simple, {
-      transformation: new L.Transformation(basePxPerMeter, 0, -basePxPerMeter, 0),
+      transformation: new L.Transformation(
+        basePxPerMeter,
+        -basePxPerMeter * activeOffsetX,
+        -basePxPerMeter,
+        basePxPerMeter * (maxW + activeOffsetY),
+      ),
     }) as L.CRS;
 
     const map = L.map(containerRef.current, {
       crs: enfusionCrs,
-      minZoom: -2,
-      maxZoom: 5,
+      minZoom: -1,
+      maxZoom: 6,
       zoomSnap: 0.25,
       zoomDelta: 0.5,
       attributionControl: false,
@@ -479,16 +501,26 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
         imageOverlayRef.current = overlay;
         applyFilter(overlay.getElement());
       } else if (media.kind === 'tiles') {
-        // Support both standard slippy tiles (tiles/{z}/{x}/{y}) & EnfusionMapMaker inverted-Y LODS
+        const emptyTileDataUri =
+          'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+        // Support EnfusionMapMaker {lod}/{x}/{z}/tile.jpg, Web/, LODS/, and standard {z}/{x}/{y}
         const TileCls = L.TileLayer.extend({
           getTileUrl(coords: L.Coords) {
-            const z = coords.z;
-            const maxTileIndex = Math.max(0, Math.pow(2, Math.max(0, z)) - 1);
+            const z = Math.max(0, coords.z);
+            const maxTileIndex = Math.max(0, Math.pow(2, z) - 1);
+            if (
+              coords.x < 0 ||
+              coords.y < 0 ||
+              coords.x > maxTileIndex ||
+              coords.y > maxTileIndex
+            ) {
+              return emptyTileDataUri;
+            }
             const yCoord = media.isEnfusionLods ? maxTileIndex - coords.y : coords.y;
-            return L.Util.template(media.tileTemplate, {
-              z: String(Math.max(0, z)),
-              x: String(coords.x),
-              y: String(yCoord),
+            return formatEnfusionTileUrl(media.tileTemplate, {
+              z,
+              x: coords.x,
+              y: yCoord,
             });
           },
         });
@@ -497,16 +529,23 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
           opts: L.TileLayerOptions,
         ) => L.TileLayer)(media.tileTemplate, {
           pane: 'armaBaseImagePane',
-          minZoom: -2,
-          maxZoom: 5,
+          minZoom: -1,
+          maxZoom: 6,
           minNativeZoom: 0,
-          maxNativeZoom: 4,
+          maxNativeZoom: media.maxNativeZoom,
           tileSize: 256,
-          zoomReverse: media.isEnfusionLods,
           bounds: worldBounds,
           noWrap: true,
-        }).addTo(map);
+          keepBuffer: 4,
+          updateWhenIdle: false,
+          errorTileUrl: emptyTileDataUri,
+        });
+        layer.on('load', () => {
+          applyFilter(layer.getContainer());
+        });
+        layer.addTo(map);
         tileLayerRef.current = layer;
+        applyFilter(layer.getContainer());
       }
     });
 
@@ -937,18 +976,18 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
       {resolvedMedia.kind === 'missing' && (
         <div
           data-testid="arma-missing-image-notice"
-          className="pointer-events-none absolute inset-x-3 bottom-3 z-[600] flex justify-center"
+          className="pointer-events-none absolute inset-x-3 bottom-10 z-[600] flex justify-center"
         >
-          <div className="max-w-lg rounded-xl bg-[#0A0C10]/92 border border-[#D4AF37]/45 px-4 py-2.5 text-center shadow-xl backdrop-blur-sm">
+          <div className="max-w-xl rounded-xl bg-[#0A0C10]/94 border border-[#D4AF37]/40 px-4 py-2.5 text-center shadow-xl backdrop-blur-sm">
             <div className="text-xs font-bold text-[#D4AF37]">
               {isAr
-                ? `شبكة إحداثيات داكنة — لم يتم رفع صورة ${terrain.nameAr} بعد`
-                : `Dark Coordinate Grid — No ${terrain.nameEn} Map Image Found`}
+                ? `شبكة إحداثيات داكنة — لا توجد بلاطات محلية لخريطة ${terrain.nameAr} بعد`
+                : `Dark Coordinate Grid — No Local Tiles Found for ${terrain.nameEn}`}
             </div>
-            <div className="text-[11px] font-mono-telemetry text-[#9CA3AF] mt-0.5">
+            <div className="text-[11px] font-mono-telemetry text-[#9CA3AF] mt-1">
               {isAr
-                ? `أضف ملف public/data/maps/${terrain.id}.png (أو .webp / tiles/) للعرض العام بدون تكسير`
-                : `Place ${terrain.id}.png / .webp or tiles/ inside public/data/maps/`}
+                ? `بانتظار رفع البلاطات في public/data/maps/arma/${terrain.id}/{lod}/{x}/{z}/tile.jpg أو Web/ أو LODS/`
+                : `Awaiting EnfusionMapMaker tiles in public/data/maps/arma/${terrain.id}/{lod}/{x}/{z}/tile.jpg (or Web/ or LODS/)`}
             </div>
           </div>
         </div>
@@ -957,7 +996,7 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
       {resolvedMedia.kind === 'cors_error' && (
         <div
           data-testid="arma-cors-error-notice"
-          className="pointer-events-none absolute inset-x-3 bottom-3 z-[600] flex justify-center"
+          className="pointer-events-none absolute inset-x-3 bottom-10 z-[600] flex justify-center"
         >
           <div className="max-w-lg rounded-xl bg-red-950/90 border border-red-400/55 px-4 py-2.5 text-center shadow-xl">
             <div className="text-xs font-bold text-red-200">
@@ -976,11 +1015,27 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
         <div className="pointer-events-none absolute top-3 inset-x-3 z-[600] flex justify-center">
           <div className="rounded-lg bg-[#0A0C10]/90 border border-[#38BDF8]/55 px-3 py-1 text-[11px] font-mono-telemetry text-[#38BDF8]">
             {isAr
-              ? `معاينة مالك مؤقتة (IndexedDB) لـ ${terrain.id} — نزّلها وارفَعها لـ public/data/maps/ لنشرها للزوار`
+              ? `معاينة مالك مؤقتة (IndexedDB) لـ ${terrain.id} — نزّلها وارفَعها لـ public/data/maps/arma/ لنشرها للزوار`
               : `Owner Temporary IndexedDB Preview (${terrain.id}) — Local Session Only`}
           </div>
         </div>
       )}
+
+      {/* Permanent APL-SA: EnfusionMapMaker Attribution */}
+      <div
+        data-testid="arma-enfusion-attribution"
+        className="pointer-events-none absolute bottom-2 end-2 z-[610] rounded-md bg-[#0A0C10]/88 border border-[#D4AF37]/25 px-2.5 py-1 text-[10px] font-mono-telemetry text-[#9CA3AF] flex items-center gap-1.5"
+      >
+        <span className="text-[#D4AF37] font-semibold">APL-SA</span>
+        <span aria-hidden="true">·</span>
+        <span>EnfusionMapMaker</span>
+        {resolvedMedia.kind === 'tiles' && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="text-[#F5F3EE]">LOD 0–{resolvedMedia.maxNativeZoom}</span>
+          </>
+        )}
+      </div>
     </div>
   );
 };

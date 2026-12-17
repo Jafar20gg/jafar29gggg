@@ -10,6 +10,8 @@ import {
 import {
   buildCalibrationJsonPayload,
   DEFAULT_ARMA_CATALOG,
+  formatEnfusionTileUrl,
+  getArmaDirectoryTileCandidates,
   getStaticTerrainImageCandidates,
   getStaticTerrainTileCandidates,
   parseArmaMapCatalogJson,
@@ -461,6 +463,35 @@ describe('ARMOZE-Map-Editor & EnfusionMapMaker Calibration + Tile Priority + COR
     const badProtocol = await probeExternalCorsImageUrl('ftp://example.com/everon.png');
     expect(badProtocol.ok).toBe(false);
   });
+
+  it('generates and formats public/data/maps/arma/ EnfusionMapMaker {lod}/{x}/{z}/tile.jpg and Web/ candidates', () => {
+    const armaCands = getArmaDirectoryTileCandidates('everon');
+    expect(armaCands[0].template).toBe('./data/maps/arma/everon/{lod}/{x}/{z}/tile.jpg');
+    expect(armaCands[0].coordOrder).toBe('lxz');
+    expect(armaCands.some((c) => c.template === './data/maps/arma/everon/Web/{lod}/{x}/{z}/tile.jpg')).toBe(
+      true,
+    );
+    expect(armaCands.some((c) => c.template === './data/maps/arma/Everon/{lod}/{x}/{z}/tile.jpg')).toBe(
+      true,
+    );
+
+    expect(
+      formatEnfusionTileUrl('./data/maps/arma/everon/{lod}/{x}/{z}/tile.jpg', {
+        z: 3,
+        x: 5,
+        y: 2,
+      }),
+    ).toBe('./data/maps/arma/everon/3/5/2/tile.jpg');
+
+    expect(
+      formatEnfusionTileUrl('./data/maps/everon/LODS/{z}/{x}/{y}/tile.jpg', {
+        z: 2,
+        x: 1,
+        y: 3,
+      }),
+    ).toBe('./data/maps/everon/LODS/2/1/3/tile.jpg');
+  });
 });
+
 
 
