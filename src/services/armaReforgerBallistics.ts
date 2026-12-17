@@ -9,7 +9,7 @@ import {
 
 export type MortarWeaponId = 'm252_81mm' | '2b14_82mm';
 export type MortarChargeRing = 0 | 1 | 2 | 3 | 4;
-export type ShellPresetId = 'flare' | 'he' | 'smoke' | 'custom';
+export type ShellPresetId = 'flare' | 'he' | 'smoke' | 'training' | 'custom';
 export type MortarRangeStatus =
   | 'in_range'
   | 'below_ring_min'
@@ -35,6 +35,10 @@ export interface WeaponShellBallisticSpec {
   roleEn: string;
   roleAr: string;
   weightKg: number;
+  weightEditable?: boolean;
+  weightPendingConfirm?: boolean;
+  weightNoteEn?: string;
+  weightNoteAr?: string;
   minRangeM: number;
   maxRangeM: number;
   isEstimated: boolean;
@@ -57,7 +61,9 @@ export interface MortarWeaponProfile {
   baseDispersionMeters: number;
   dispersionSlope: number;
   isEstimated: boolean;
-  shells: Record<'he' | 'smoke' | 'flare', WeaponShellBallisticSpec>;
+  shells: Record<'he' | 'smoke' | 'flare', WeaponShellBallisticSpec> & {
+    training?: WeaponShellBallisticSpec;
+  };
 }
 
 /**
@@ -89,7 +95,11 @@ export const MORTAR_WEAPON_PROFILES: Record<MortarWeaponId, MortarWeaponProfile>
         nameAr: 'شديدة الانفجار (M821)',
         roleEn: 'High Explosive · Calibrated · 2900m Max',
         roleAr: 'شديدة الانفجار · معايرة مؤكدة · 2900م',
-        weightKg: 4.2,
+        weightKg: 4.5,
+        weightEditable: true,
+        weightPendingConfirm: true,
+        weightNoteEn: 'Reference weight (4.5 kg) — manually editable until confirmed in Arsenal',
+        weightNoteAr: 'وزن مرجعي (4.5 kg) قابل للتعديل اليدوي حتى نؤكده من داخل اللعبة',
         minRangeM: 71,
         maxRangeM: 2900,
         isEstimated: false,
@@ -123,9 +133,9 @@ export const MORTAR_WEAPON_PROFILES: Record<MortarWeaponId, MortarWeaponProfile>
         code: 'M819',
         nameEn: 'Smoke (M819)',
         nameAr: 'دخانية (M819)',
-        roleEn: 'Red Phosphorus · Rings 1–4 · 2400m',
-        roleAr: 'دخان · حشوات 1–4 · حتى 2400م',
-        weightKg: 4.9,
+        roleEn: 'Red Phosphorus · Rings 1–4 · Arsenal 4.85kg',
+        roleAr: 'دخان · حشوات 1–4 · وزن 4.85kg مؤكد',
+        weightKg: 4.85,
         minRangeM: 140,
         maxRangeM: 2400,
         isEstimated: false,
@@ -142,9 +152,9 @@ export const MORTAR_WEAPON_PROFILES: Record<MortarWeaponId, MortarWeaponProfile>
         code: 'M853A1',
         nameEn: 'Illum (M853A1)',
         nameAr: 'إنارة (M853A1)',
-        roleEn: 'Parachute Illum · Rings 1–4 · 2400m',
-        roleAr: 'إنارة · حشوات 1–4 · حتى 2400م',
-        weightKg: 3.9,
+        roleEn: 'Parachute Illum · Rings 1–4 · Arsenal 4.0kg',
+        roleAr: 'إنارة · حشوات 1–4 · وزن 4.0kg مؤكد',
+        weightKg: 4.0,
         minRangeM: 140,
         maxRangeM: 2400,
         isEstimated: false,
@@ -154,6 +164,25 @@ export const MORTAR_WEAPON_PROFILES: Record<MortarWeaponId, MortarWeaponProfile>
           2: { minM: 240, maxM: 1360 },
           3: { minM: 335, maxM: 1920 },
           4: { minM: 430, maxM: 2400 },
+        },
+      },
+      training: {
+        id: 'training',
+        code: 'M879',
+        nameEn: 'Training (M879)',
+        nameAr: 'تدريبية (M879)',
+        roleEn: 'Practice · Rings 0–4 · Arsenal 4.26kg',
+        roleAr: 'تدريبية · حشوات 0–4 · وزن 4.26kg مؤكد',
+        weightKg: 4.26,
+        minRangeM: 71,
+        maxRangeM: 2800,
+        isEstimated: false,
+        rings: {
+          0: { minM: 71, maxM: 400 },
+          1: { minM: 160, maxM: 900 },
+          2: { minM: 275, maxM: 1600 },
+          3: { minM: 383, maxM: 2300 },
+          4: { minM: 495, maxM: 2800 },
         },
       },
     },
@@ -222,9 +251,13 @@ export const MORTAR_WEAPON_PROFILES: Record<MortarWeaponId, MortarWeaponProfile>
         code: 'D-832DU',
         nameEn: 'Smoke (D-832DU)',
         nameAr: 'دخانية (D-832DU)',
-        roleEn: '2B14 Smoke · ~2000m Max',
-        roleAr: 'دخان 2B14 · حتى ~2000م',
+        roleEn: '2B14 Smoke · Editable Weight · ~2000m',
+        roleAr: 'دخان 2B14 · وزن قابل للتعديل · ~2000م',
         weightKg: 3.6,
+        weightEditable: true,
+        weightPendingConfirm: true,
+        weightNoteEn: 'Editable weight until confirmed from inside Arma Reforger Arsenal',
+        weightNoteAr: 'ملاحظة: الوزن قابل للتعديل اليدوي حتى نؤكده من داخل اللعبة',
         minRangeM: 60,
         maxRangeM: 2000,
         isEstimated: false,
@@ -241,9 +274,9 @@ export const MORTAR_WEAPON_PROFILES: Record<MortarWeaponId, MortarWeaponProfile>
         code: 'S-832S',
         nameEn: 'Illum (S-832S)',
         nameAr: 'إنارة (S-832S)',
-        roleEn: '2B14 Illum · ~2000m Max',
-        roleAr: 'إنارة 2B14 · حتى ~2000م',
-        weightKg: 3.4,
+        roleEn: '2B14 Illum · Arsenal 3.51kg · ~2000m',
+        roleAr: 'إنارة 2B14 · وزن 3.51kg مؤكد · ~2000م',
+        weightKg: 3.51,
         minRangeM: 60,
         maxRangeM: 2000,
         isEstimated: false,
@@ -266,6 +299,10 @@ export interface ShellPresetConfig {
   roleEn: string;
   roleAr: string;
   weightKg: number;
+  weightEditable?: boolean;
+  weightPendingConfirm?: boolean;
+  weightNoteEn?: string;
+  weightNoteAr?: string;
 }
 
 export const SHELL_PRESETS: ShellPresetConfig[] = [
@@ -275,7 +312,7 @@ export const SHELL_PRESETS: ShellPresetConfig[] = [
     nameAr: 'قذيفة إنارة (Illum)',
     roleEn: 'Illumination',
     roleAr: 'إنارة',
-    weightKg: 3.9,
+    weightKg: 4.0,
   },
   {
     id: 'he',
@@ -283,7 +320,9 @@ export const SHELL_PRESETS: ShellPresetConfig[] = [
     nameAr: 'شديدة الانفجار (HE)',
     roleEn: 'High Explosive',
     roleAr: 'شديدة الانفجار',
-    weightKg: 4.2,
+    weightKg: 4.5,
+    weightEditable: true,
+    weightPendingConfirm: true,
   },
   {
     id: 'smoke',
@@ -291,7 +330,15 @@ export const SHELL_PRESETS: ShellPresetConfig[] = [
     nameAr: 'قذيفة دخانية (Smoke)',
     roleEn: 'Obscurant',
     roleAr: 'دخان',
-    weightKg: 4.9,
+    weightKg: 4.85,
+  },
+  {
+    id: 'training',
+    nameEn: 'Training (M879)',
+    nameAr: 'تدريبية (M879)',
+    roleEn: 'Practice Round',
+    roleAr: 'تدريب',
+    weightKg: 4.26,
   },
   {
     id: 'custom',
@@ -361,6 +408,12 @@ export function formatWeaponMils(
   };
 }
 
+export function formatWeightKg(weightKg: number): string {
+  const safe = Number.isFinite(weightKg) ? weightKg : 4.5;
+  const rounded = Math.round(safe * 100) / 100;
+  return Math.round(rounded * 100) % 10 === 0 ? rounded.toFixed(1) : rounded.toFixed(2);
+}
+
 export function getWeaponShellSpec(
   weaponId: MortarWeaponId,
   shellPreset: ShellPresetId,
@@ -383,11 +436,12 @@ export function getWeaponShellSpec(
     return {
       id: 'custom',
       code: `${weaponId === 'm252_81mm' ? 'MOD-81' : 'MOD-82'}`,
-      nameEn: `Custom (${m.toFixed(1)}kg)`,
-      nameAr: `مخصصة (${m.toFixed(1)}kg)`,
+      nameEn: `Custom (${formatWeightKg(m)}kg)`,
+      nameAr: `مخصصة (${formatWeightKg(m)}kg)`,
       roleEn: 'Custom Shell Mass',
       roleAr: 'وزن مخصص للمودات',
       weightKg: m,
+      weightEditable: true,
       minRangeM,
       maxRangeM,
       isEstimated: true,
@@ -405,33 +459,31 @@ export function getWeaponShellSpec(
 
 export function getShellPresetsForWeapon(weaponId: MortarWeaponId): ShellPresetConfig[] {
   const profile = MORTAR_WEAPON_PROFILES[weaponId] || MORTAR_WEAPON_PROFILES.m252_81mm;
-  return [
-    {
-      id: 'flare',
-      nameEn: profile.shells.flare.nameEn,
-      nameAr: profile.shells.flare.nameAr,
-      roleEn: profile.shells.flare.roleEn,
-      roleAr: profile.shells.flare.roleAr,
-      weightKg: profile.shells.flare.weightKg,
-    },
-    {
-      id: 'he',
-      nameEn: profile.shells.he.nameEn,
-      nameAr: profile.shells.he.nameAr,
-      roleEn: profile.shells.he.roleEn,
-      roleAr: profile.shells.he.roleAr,
-      weightKg: profile.shells.he.weightKg,
-    },
-    {
-      id: 'smoke',
-      nameEn: profile.shells.smoke.nameEn,
-      nameAr: profile.shells.smoke.nameAr,
-      roleEn: profile.shells.smoke.roleEn,
-      roleAr: profile.shells.smoke.roleAr,
-      weightKg: profile.shells.smoke.weightKg,
-    },
-    SHELL_PRESETS[3],
+  const toPresetConfig = (spec: WeaponShellBallisticSpec): ShellPresetConfig => ({
+    id: spec.id,
+    nameEn: spec.nameEn,
+    nameAr: spec.nameAr,
+    roleEn: spec.roleEn,
+    roleAr: spec.roleAr,
+    weightKg: spec.weightKg,
+    weightEditable: spec.weightEditable,
+    weightPendingConfirm: spec.weightPendingConfirm,
+    weightNoteEn: spec.weightNoteEn,
+    weightNoteAr: spec.weightNoteAr,
+  });
+
+  const presets: ShellPresetConfig[] = [
+    toPresetConfig(profile.shells.flare),
+    toPresetConfig(profile.shells.he),
+    toPresetConfig(profile.shells.smoke),
   ];
+
+  if (profile.shells.training) {
+    presets.push(toPresetConfig(profile.shells.training));
+  }
+
+  presets.push(SHELL_PRESETS[SHELL_PRESETS.length - 1]);
+  return presets;
 }
 
 export function pickOptimalChargeRing(
@@ -691,7 +743,7 @@ export interface MortarFiringSolution {
 }
 
 export function clampShellWeightKg(weight: number): number {
-  if (!Number.isFinite(weight)) return 4.2;
+  if (!Number.isFinite(weight)) return 4.5;
   return Math.max(2.0, Math.min(8.0, Number(weight.toFixed(2))));
 }
 
@@ -713,20 +765,23 @@ export function getEstimatedMaxRangeKm(
 
 function inferShellPresetFromWeight(weightKg: number): ShellPresetId {
   if (
-    Math.abs(weightKg - 2.8) <= 0.15 ||
-    Math.abs(weightKg - 3.4) <= 0.08 ||
-    Math.abs(weightKg - 3.9) <= 0.08
+    Math.abs(weightKg - 4.0) <= 0.05 ||
+    Math.abs(weightKg - 3.51) <= 0.05 ||
+    Math.abs(weightKg - 2.8) <= 0.12
   ) {
     return 'flare';
   }
   if (
-    Math.abs(weightKg - 5.6) <= 0.15 ||
-    Math.abs(weightKg - 4.9) <= 0.08 ||
-    Math.abs(weightKg - 3.6) <= 0.08
+    Math.abs(weightKg - 4.85) <= 0.05 ||
+    Math.abs(weightKg - 3.6) <= 0.05 ||
+    Math.abs(weightKg - 5.6) <= 0.12
   ) {
     return 'smoke';
   }
-  if (Math.abs(weightKg - 4.2) <= 0.08 || Math.abs(weightKg - 3.1) <= 0.08) {
+  if (Math.abs(weightKg - 4.26) <= 0.05) {
+    return 'training';
+  }
+  if (Math.abs(weightKg - 4.5) <= 0.08 || Math.abs(weightKg - 3.1) <= 0.08) {
     return 'he';
   }
   return 'custom';
@@ -831,7 +886,12 @@ export function calculateUnifiedMortarSolution(
   const shellPreset: ShellPresetId =
     input.shellPreset || inferShellPresetFromWeight(input.shellWeightKg);
   const shellSpec = getWeaponShellSpec(profile.id, shellPreset, input.shellWeightKg);
-  const m = shellPreset === 'custom' ? clampShellWeightKg(input.shellWeightKg) : shellSpec.weightKg;
+  const hasManualWeightInput =
+    Number.isFinite(input.shellWeightKg) && input.shellWeightKg > 0;
+  const m =
+    shellPreset === 'custom' || (shellSpec.weightEditable && hasManualWeightInput)
+      ? clampShellWeightKg(input.shellWeightKg)
+      : shellSpec.weightKg;
 
   const maxWorld = terrain.worldSizeMeters;
   const calibratedMaxWorld =
@@ -967,7 +1027,7 @@ export function calculateUnifiedMortarSolution(
   const headwindMs = Number((windSpeedMs * Math.cos(angleDiffRad)).toFixed(2));
   const crosswindMs = Number((windSpeedMs * Math.sin(angleDiffRad)).toFixed(2));
 
-  const referenceMass = profile.id === 'm252_81mm' ? 4.2 : 3.1;
+  const referenceMass = profile.id === 'm252_81mm' ? 4.5 : 3.1;
   const weaponWindScale = profile.id === 'm252_81mm' ? 1.0 : 1.08;
   const massDriftSensitivity = Math.pow(referenceMass / m, 0.42) * weaponWindScale;
 

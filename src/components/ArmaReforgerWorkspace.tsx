@@ -26,6 +26,7 @@ import type { TranslationMessages } from '../i18n';
 import {
   calculateUnifiedMortarSolution,
   clampShellWeightKg,
+  formatWeightKg,
   getEstimatedMaxRangeKm,
   getShellPresetsForWeapon,
   getWeaponShellSpec,
@@ -472,7 +473,10 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   const [chargeAutoSelect, setChargeAutoSelect] = useState<boolean>(true);
   const [chargeRing, setChargeRing] = useState<MortarChargeRing>(2);
   const [shellPreset, setShellPreset] = useState<ShellPresetId>('he');
-  const [shellWeightKg, setShellWeightKg] = useState<number>(4.2);
+  const [shellWeightKg, setShellWeightKg] = useState<number>(4.5);
+  const [editablePresetWeights, setEditablePresetWeights] = useState<Partial<Record<string, number>>>(
+    {},
+  );
 
   // Wind controls (default 0 m/s until manually configured)
   const [windSpeedMs, setWindSpeedMs] = useState<number>(0);
@@ -601,11 +605,25 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     ],
   );
 
-  // Comparison across active weapon's Illum, HE, and Smoke shells at current distance & ΔH
+  const getEffectivePresetWeight = (
+    wId: MortarWeaponId,
+    pId: ShellPresetId,
+    baseWeight: number,
+  ): number => {
+    if (pId === 'custom') return shellWeightKg;
+    const saved = editablePresetWeights[`${wId}:${pId}`];
+    return typeof saved === 'number' && Number.isFinite(saved) ? saved : baseWeight;
+  };
+
+  // Comparison across active weapon's shells at current distance & ΔH
   const shellWeightComparison = useMemo(() => {
-    const comparePresets: Array<'flare' | 'he' | 'smoke'> = ['flare', 'he', 'smoke'];
+    const hasTraining = Boolean(MORTAR_WEAPON_PROFILES[weaponId].shells.training);
+    const comparePresets: Array<'flare' | 'he' | 'smoke' | 'training'> = hasTraining
+      ? ['flare', 'he', 'smoke', 'training']
+      : ['flare', 'he', 'smoke'];
     return comparePresets.map((presetKey) => {
       const spec = getWeaponShellSpec(weaponId, presetKey);
+      const effectiveW = getEffectivePresetWeight(weaponId, presetKey, spec.weightKg);
       return calculateUnifiedMortarSolution({
         terrainId,
         weaponId,
@@ -613,7 +631,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         chargeRingsEnabled,
         chargeAutoSelect,
         shellPreset: presetKey,
-        shellWeightKg: spec.weightKg,
+        shellWeightKg: effectiveW,
         mortarX: mortarPos.x,
         mortarY: mortarPos.y,
         targetX: targetPos.x,
@@ -636,6 +654,8 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     chargeRing,
     chargeRingsEnabled,
     chargeAutoSelect,
+    editablePresetWeights,
+    shellWeightKg,
     mortarPos,
     targetPos,
     mortarElevOverride,
@@ -652,10 +672,21 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
 
   const handleSelectWeapon = (nextWeaponId: MortarWeaponId) => {
     setWeaponId(nextWeaponId);
-    if (shellPreset !== 'custom') {
-      const nextSpec = getWeaponShellSpec(nextWeaponId, shellPreset);
-      setShellWeightKg(nextSpec.weightKg);
-      if (nextWeaponId === 'm252_81mm' && shellPreset !== 'he' && chargeRing === 0) {
+    const supportsTraining = Boolean(MORTAR_WEAPON_PROFILES[nextWeaponId].shells.training);
+    const resolvedPreset: ShellPresetId =
+      shellPreset === 'training' && !supportsTraining ? 'he' : shellPreset;
+    if (resolvedPreset !== shellPreset) {
+      setShellPreset(resolvedPreset);
+    }
+    if (resolvedPreset !== 'custom') {
+      const nextSpec = getWeaponShellSpec(nextWeaponId, resolvedPreset);
+      setShellWeightKg(getEffectivePresetWeight(nextWeaponId, resolvedPreset, nextSpec.weightKg));
+      if (
+        nextWeaponId === 'm252_81mm' &&
+        resolvedPreset !== 'he' &&
+        resolvedPreset !== 'training' &&
+        chargeRing === 0
+      ) {
         setChargeRing(1);
       }
     }
@@ -665,8 +696,13 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     setShellPreset(presetId);
     if (presetId !== 'custom') {
       const spec = getWeaponShellSpec(weaponId, presetId);
-      setShellWeightKg(spec.weightKg);
-      if (weaponId === 'm252_81mm' && presetId !== 'he' && chargeRing === 0) {
+      setShellWeightKg(getEffectivePresetWeight(weaponId, presetId, spec.weightKg));
+      if (
+        weaponId === 'm252_81mm' &&
+        presetId !== 'he' &&
+        presetId !== 'training' &&
+        chargeRing === 0
+      ) {
         setChargeRing(1);
       }
     }
@@ -675,6 +711,30 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   const handleCustomWeightChange = (nextWeight: number) => {
     setShellPreset('custom');
     setShellWeightKg(clampShellWeightKg(nextWeight));
+  };
+
+  const handleEditablePresetWeightChange = (
+    wId: MortarWeaponId,
+    pId: ShellPresetId,
+    nextWeight: number,
+  ) => {
+    const clamped = clampShellWeightKg(nextWeight);
+    setEditablePresetWeights((prev) => ({ ...prev, [`${wId}:${pId}`]: clamped }));
+    if (wId === weaponId && pId === shellPreset) {
+      setShellWeightKg(clamped);
+    }
+  };
+
+  const handleResetEditablePresetWeight = (wId: MortarWeaponId, pId: ShellPresetId) => {
+    const baseSpec = getWeaponShellSpec(wId, pId);
+    setEditablePresetWeights((prev) => {
+      const next = { ...prev };
+      delete next[`${wId}:${pId}`];
+      return next;
+    });
+    if (wId === weaponId && pId === shellPreset) {
+      setShellWeightKg(baseSpec.weightKg);
+    }
   };
 
   const handleSetMortarPos = (x: number, y: number, buildingHeightM = 0) => {
@@ -746,7 +806,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {weaponShellPresets.map((preset) => {
           const active = shellPreset === preset.id;
-          const displayW = preset.id === 'custom' && active ? shellWeightKg : preset.weightKg;
+          const displayW = getEffectivePresetWeight(weaponId, preset.id, preset.weightKg);
           const reachKm = getEstimatedMaxRangeKm(displayW, weaponId, preset.id);
 
           if (preset.id === 'custom') {
@@ -778,7 +838,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                   <button
                     type="button"
                     aria-label={isAr ? 'إنقاص الوزن' : 'Decrease weight'}
-                    onClick={() => handleCustomWeightChange(shellWeightKg - 0.1)}
+                    onClick={() => handleCustomWeightChange(shellWeightKg - 0.05)}
                     className="min-h-[38px] min-w-[38px] rounded bg-[#11141B] border border-[#D4AF37]/40 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
                   >
                     <Minus className="w-3.5 h-3.5" />
@@ -787,7 +847,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                     type="number"
                     min={2.0}
                     max={8.0}
-                    step={0.1}
+                    step={0.05}
                     value={shellWeightKg}
                     onChange={(e) => handleCustomWeightChange(Number(e.target.value))}
                     aria-label={isAr ? 'وزن القذيفة بالكيلوجرام' : 'Shell weight in kg'}
@@ -796,7 +856,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                   <button
                     type="button"
                     aria-label={isAr ? 'زيادة الوزن' : 'Increase weight'}
-                    onClick={() => handleCustomWeightChange(shellWeightKg + 0.1)}
+                    onClick={() => handleCustomWeightChange(shellWeightKg + 0.05)}
                     className="min-h-[38px] min-w-[38px] rounded bg-[#11141B] border border-[#D4AF37]/40 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -807,13 +867,105 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                   type="range"
                   min={2.0}
                   max={8.0}
-                  step={0.1}
+                  step={0.05}
                   value={shellWeightKg}
                   onClick={(e) => e.stopPropagation()}
                   onChange={(e) => handleCustomWeightChange(Number(e.target.value))}
                   aria-label={isAr ? 'شريط وزن القذيفة' : 'Shell weight slider'}
                   className="w-full accent-[#D4AF37]"
                 />
+              </div>
+            );
+          }
+
+          if (preset.weightEditable) {
+            const isModified = Math.abs(displayW - preset.weightKg) > 0.005;
+            return (
+              <div
+                key={preset.id}
+                onClick={() => handleSelectShellPreset(preset.id)}
+                className={`p-3 rounded-lg border text-start transition-colors cursor-pointer space-y-2 ${
+                  active
+                    ? 'bg-[#151922] border-[#D4AF37]'
+                    : 'bg-[#0A0C10] border-[#D4AF37]/25 hover:border-[#D4AF37]/60'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#F5F3EE]">
+                    {isAr ? preset.nameAr : preset.nameEn}
+                  </span>
+                  <span className="font-mono-telemetry text-xs font-bold text-[#D4AF37]" dir="ltr">
+                    {formatWeightKg(displayW)} kg
+                  </span>
+                </div>
+                <div className="text-[11px] text-[#9CA3AF]">
+                  {isAr ? preset.roleAr : preset.roleEn}
+                </div>
+                <div
+                  className="flex items-center gap-1.5 pt-0.5"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    aria-label={isAr ? 'إنقاص وزن القذيفة' : 'Decrease preset weight'}
+                    onClick={() =>
+                      handleEditablePresetWeightChange(weaponId, preset.id, displayW - 0.05)
+                    }
+                    className="min-h-[34px] min-w-[34px] rounded bg-[#11141B] border border-[#D4AF37]/35 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+                  >
+                    <Minus className="w-3 h-3" />
+                  </button>
+                  <input
+                    type="number"
+                    min={2.0}
+                    max={8.0}
+                    step={0.05}
+                    dir="ltr"
+                    value={displayW}
+                    onChange={(e) => {
+                      handleSelectShellPreset(preset.id);
+                      handleEditablePresetWeightChange(weaponId, preset.id, Number(e.target.value));
+                    }}
+                    aria-label={
+                      isAr
+                        ? `تعديل وزن ${preset.nameAr} بالكيلوجرام`
+                        : `Edit ${preset.nameEn} weight in kg`
+                    }
+                    className="w-full min-h-[34px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/35 text-center font-mono-telemetry text-xs font-bold text-[#D4AF37] focus:outline-none focus:border-[#D4AF37]"
+                  />
+                  <button
+                    type="button"
+                    aria-label={isAr ? 'زيادة وزن القذيفة' : 'Increase preset weight'}
+                    onClick={() =>
+                      handleEditablePresetWeightChange(weaponId, preset.id, displayW + 0.05)
+                    }
+                    className="min-h-[34px] min-w-[34px] rounded bg-[#11141B] border border-[#D4AF37]/35 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+                  >
+                    <Plus className="w-3 h-3" />
+                  </button>
+                  {isModified && (
+                    <button
+                      type="button"
+                      title={isAr ? 'استعادة الوزن الافتراضي' : 'Reset default weight'}
+                      aria-label={isAr ? 'استعادة الوزن الافتراضي' : 'Reset default weight'}
+                      onClick={() => handleResetEditablePresetWeight(weaponId, preset.id)}
+                      className="min-h-[34px] min-w-[34px] rounded bg-[#11141B] border border-[#D4AF37]/35 text-[#9CA3AF] hover:text-[#D4AF37] flex items-center justify-center"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+                {(preset.weightNoteAr || preset.weightNoteEn) && (
+                  <div className="text-[10px] leading-snug text-[#F59E0B] font-arabic">
+                    {isAr ? preset.weightNoteAr : preset.weightNoteEn}
+                  </div>
+                )}
+                <div className="flex items-center justify-between text-[11px] font-arabic pt-0.5">
+                  <span className="text-[#9CA3AF]">{isAr ? 'أقصى مدى' : 'Max Reach'}</span>
+                  <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
+                    {reachKm} km
+                  </span>
+                </div>
               </div>
             );
           }
@@ -833,8 +985,8 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                 <span className="text-xs font-bold text-[#F5F3EE]">
                   {isAr ? preset.nameAr : preset.nameEn}
                 </span>
-                <span className="font-mono-telemetry text-xs font-bold text-[#D4AF37]">
-                  {preset.weightKg.toFixed(1)} kg
+                <span className="font-mono-telemetry text-xs font-bold text-[#D4AF37]" dir="ltr">
+                  {formatWeightKg(displayW)} kg
                 </span>
               </div>
               <div className="text-[11px] text-[#9CA3AF]">
@@ -860,7 +1012,11 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
             ? `مقارنة الذخائر عند ${solution.rangeMeters} م (${weaponId === 'm252_81mm' ? 'M252' : '2B14'})`
             : `Ammo Comparison at ${solution.rangeMeters}m (${weaponId === 'm252_81mm' ? 'M252' : '2B14'})`}
         </div>
-        <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono-telemetry">
+        <div
+          className={`grid gap-1.5 text-[11px] font-mono-telemetry ${
+            shellWeightComparison.length >= 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
+          }`}
+        >
           {shellWeightComparison.map((cmp) => (
             <div
               key={cmp.ammoCode}
@@ -871,6 +1027,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               }`}
             >
               <div className="font-bold">{cmp.ammoCode}</div>
+              <div className="text-[10px] text-[#9CA3AF]">{formatWeightKg(cmp.shellWeightKg)}kg</div>
               <div>{cmp.displayElevationDeg}°</div>
               <div className="text-[10px] text-[#38BDF8]">{cmp.elevationMilsFormatted}</div>
               <div className="text-[#9CA3AF]">{cmp.tofSeconds}s</div>
@@ -2005,9 +2162,14 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                 </div>
 
                 {/* Quick Weapon-Specific Shell Switcher */}
-                <div className="grid grid-cols-4 gap-1.5">
+                <div
+                  className={`grid gap-1.5 ${
+                    weaponShellPresets.length >= 5 ? 'grid-cols-5' : 'grid-cols-4'
+                  }`}
+                >
                   {weaponShellPresets.map((p) => {
                     const active = shellPreset === p.id;
+                    const effectiveW = getEffectivePresetWeight(weaponId, p.id, p.weightKg);
                     const shellCode =
                       p.id === 'custom'
                         ? isAr
@@ -2019,7 +2181,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                         key={p.id}
                         type="button"
                         onClick={() => handleSelectShellPreset(p.id)}
-                        className={`min-h-[44px] px-1.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                        className={`min-h-[44px] px-1 py-1 rounded-lg text-[10.5px] font-bold border transition-colors ${
                           active
                             ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
                             : 'bg-[#0A0C10] text-[#F5F3EE] border-[#D4AF37]/25 hover:border-[#D4AF37]'
@@ -2036,13 +2198,17 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                             ? isAr
                               ? 'دخان'
                               : 'Smoke'
+                            : p.id === 'training'
+                            ? isAr
+                              ? 'تدريب'
+                              : 'Train'
                             : isAr
                             ? 'مخصصة'
                             : 'Custom'}
                         </div>
-                        <div className="font-mono-telemetry text-[10px] opacity-85">
+                        <div className="font-mono-telemetry text-[9.5px] opacity-85" dir="ltr">
                           {p.id === 'custom'
-                            ? `${(active ? shellWeightKg : p.weightKg).toFixed(1)}kg`
+                            ? `${formatWeightKg(effectiveW)}kg`
                             : shellCode}
                         </div>
                       </button>
@@ -2050,31 +2216,39 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                   })}
                 </div>
 
-                {shellPreset === 'custom' && (
-                  <div className="bg-[#0A0C10] border border-[#D4AF37]/45 rounded-lg p-2.5 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
+                {(shellPreset === 'custom' || activeShellSpec.weightEditable) && (
+                  <div
+                    data-testid="shell-weight-editor"
+                    className="bg-[#0A0C10] border border-[#D4AF37]/45 rounded-lg p-2.5 space-y-2"
+                  >
+                    <div className="flex items-center justify-between text-xs gap-2">
                       <span className="font-semibold text-[#D4AF37]">
-                        {isAr ? 'وزن القذيفة المخصصة (kg)' : 'Custom Shell Weight (kg)'}
+                        {shellPreset === 'custom'
+                          ? isAr
+                            ? 'وزن القذيفة المخصصة (kg)'
+                            : 'Custom Shell Weight (kg)'
+                          : isAr
+                          ? `وزن ${activeShellSpec.code} (قابل للتعديل)`
+                          : `${activeShellSpec.code} Weight (Editable)`}
                       </span>
-                      <span className="font-arabic text-[11px] text-[#9CA3AF]">
-                        {isAr ? (
-                          <>
-                            أقصى مدى{' '}
-                            <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
-                              {solution.estimatedMaxRangeKm} km
-                            </span>
-                          </>
-                        ) : (
-                          <span className="font-mono-telemetry">Max {solution.estimatedMaxRangeKm} km</span>
-                        )}
+                      <span className="font-mono-telemetry text-[11px] text-[#9CA3AF]" dir="ltr">
+                        {formatWeightKg(shellWeightKg)} kg · {solution.estimatedMaxRangeKm} km
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        aria-label={isAr ? 'إنقاص الوزن' : 'Decrease custom weight'}
-                        onClick={() => handleCustomWeightChange(shellWeightKg - 0.1)}
-                        className="min-h-[40px] min-w-[40px] rounded bg-[#11141B] border border-[#D4AF37]/40 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+                        aria-label={isAr ? 'إنقاص الوزن' : 'Decrease shell weight'}
+                        onClick={() =>
+                          shellPreset === 'custom'
+                            ? handleCustomWeightChange(shellWeightKg - 0.05)
+                            : handleEditablePresetWeightChange(
+                                weaponId,
+                                shellPreset,
+                                shellWeightKg - 0.05,
+                              )
+                        }
+                        className="min-h-[38px] min-w-[38px] rounded bg-[#11141B] border border-[#D4AF37]/40 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
@@ -2082,31 +2256,70 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                         type="number"
                         min={2.0}
                         max={8.0}
-                        step={0.1}
+                        step={0.05}
+                        dir="ltr"
                         value={shellWeightKg}
-                        onChange={(e) => handleCustomWeightChange(Number(e.target.value))}
-                        aria-label={isAr ? 'تعديل وزن القذيفة المخصصة بالكيلوجرام' : 'Custom shell weight kg'}
-                        className="w-full min-h-[40px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/45 text-center font-mono-telemetry text-xs font-bold text-[#D4AF37]"
+                        onChange={(e) =>
+                          shellPreset === 'custom'
+                            ? handleCustomWeightChange(Number(e.target.value))
+                            : handleEditablePresetWeightChange(
+                                weaponId,
+                                shellPreset,
+                                Number(e.target.value),
+                              )
+                        }
+                        aria-label={
+                          isAr ? 'تعديل وزن القذيفة بالكيلوجرام' : 'Editable shell weight kg'
+                        }
+                        className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/45 text-center font-mono-telemetry text-xs font-bold text-[#D4AF37]"
                       />
                       <button
                         type="button"
-                        aria-label={isAr ? 'زيادة الوزن' : 'Increase custom weight'}
-                        onClick={() => handleCustomWeightChange(shellWeightKg + 0.1)}
-                        className="min-h-[40px] min-w-[40px] rounded bg-[#11141B] border border-[#D4AF37]/40 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+                        aria-label={isAr ? 'زيادة الوزن' : 'Increase shell weight'}
+                        onClick={() =>
+                          shellPreset === 'custom'
+                            ? handleCustomWeightChange(shellWeightKg + 0.05)
+                            : handleEditablePresetWeightChange(
+                                weaponId,
+                                shellPreset,
+                                shellWeightKg + 0.05,
+                              )
+                        }
+                        className="min-h-[38px] min-w-[38px] rounded bg-[#11141B] border border-[#D4AF37]/40 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
+                      {shellPreset !== 'custom' &&
+                        Math.abs(shellWeightKg - activeShellSpec.weightKg) > 0.005 && (
+                          <button
+                            type="button"
+                            title={isAr ? 'استعادة الافتراضي' : 'Reset default'}
+                            aria-label={isAr ? 'استعادة الوزن الافتراضي' : 'Reset default weight'}
+                            onClick={() => handleResetEditablePresetWeight(weaponId, shellPreset)}
+                            className="min-h-[38px] min-w-[38px] rounded bg-[#11141B] border border-[#D4AF37]/40 text-[#9CA3AF] hover:text-[#D4AF37] flex items-center justify-center"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                     </div>
-                    <input
-                      type="range"
-                      min={2.0}
-                      max={8.0}
-                      step={0.1}
-                      value={shellWeightKg}
-                      onChange={(e) => handleCustomWeightChange(Number(e.target.value))}
-                      aria-label={isAr ? 'شريط وزن القذيفة المخصصة' : 'Custom shell slider'}
-                      className="w-full accent-[#D4AF37]"
-                    />
+                    {shellPreset === 'custom' ? (
+                      <input
+                        type="range"
+                        min={2.0}
+                        max={8.0}
+                        step={0.05}
+                        value={shellWeightKg}
+                        onChange={(e) => handleCustomWeightChange(Number(e.target.value))}
+                        aria-label={isAr ? 'شريط وزن القذيفة المخصصة' : 'Custom shell slider'}
+                        className="w-full accent-[#D4AF37]"
+                      />
+                    ) : (
+                      (activeShellSpec.weightNoteAr || activeShellSpec.weightNoteEn) && (
+                        <p className="text-[10.5px] leading-snug text-[#F59E0B] font-arabic">
+                          {isAr ? activeShellSpec.weightNoteAr : activeShellSpec.weightNoteEn}
+                        </p>
+                      )
+                    )}
                   </div>
                 )}
 
@@ -2321,30 +2534,40 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                 {weaponShellPresets.map((p) => (
                   <option key={p.id} value={p.id}>
                     {isAr ? p.nameAr : p.nameEn} (
-                    {(p.id === 'custom' && shellPreset === 'custom'
-                      ? shellWeightKg
-                      : p.weightKg
-                    ).toFixed(1)}{' '}
-                    kg)
+                    {formatWeightKg(getEffectivePresetWeight(weaponId, p.id, p.weightKg))} kg)
                   </option>
                 ))}
               </select>
 
-              {shellPreset === 'custom' && (
+              {(shellPreset === 'custom' || activeShellSpec.weightEditable) && (
                 <div className="bg-[#0A0C10] border border-[#D4AF37]/40 rounded-lg p-2.5 space-y-2">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-semibold text-[#D4AF37]">
-                      {isAr ? 'تعديل الوزن اليدوي (kg)' : 'Manual Custom Weight (kg)'}
+                      {shellPreset === 'custom'
+                        ? isAr
+                          ? 'تعديل الوزن اليدوي (kg)'
+                          : 'Manual Custom Weight (kg)'
+                        : isAr
+                        ? `وزن ${activeShellSpec.code} (قابل للتعديل)`
+                        : `${activeShellSpec.code} Editable Weight`}
                     </span>
-                    <span className="font-mono-telemetry text-[#9CA3AF]">
-                      {solution.estimatedMaxRangeKm} km
+                    <span className="font-mono-telemetry text-[#9CA3AF]" dir="ltr">
+                      {formatWeightKg(shellWeightKg)} kg · {solution.estimatedMaxRangeKm} km
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      aria-label={isAr ? 'إنقاص الوزن' : 'Decrease custom weight'}
-                      onClick={() => handleCustomWeightChange(shellWeightKg - 0.1)}
+                      aria-label={isAr ? 'إنقاص الوزن' : 'Decrease shell weight'}
+                      onClick={() =>
+                        shellPreset === 'custom'
+                          ? handleCustomWeightChange(shellWeightKg - 0.05)
+                          : handleEditablePresetWeightChange(
+                              weaponId,
+                              shellPreset,
+                              shellWeightKg - 0.05,
+                            )
+                      }
                       className="min-h-[44px] min-w-[44px] rounded bg-[#11141B] border border-[#D4AF37]/40 text-[#F5F3EE] flex items-center justify-center"
                     >
                       <Minus className="w-4 h-4" />
@@ -2353,31 +2576,56 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                       type="number"
                       min={2.0}
                       max={8.0}
-                      step={0.1}
+                      step={0.05}
+                      dir="ltr"
                       value={shellWeightKg}
-                      onChange={(e) => handleCustomWeightChange(Number(e.target.value))}
-                      aria-label={isAr ? 'وزن القذيفة المخصصة بالموبايل' : 'Mobile custom shell kg'}
+                      onChange={(e) =>
+                        shellPreset === 'custom'
+                          ? handleCustomWeightChange(Number(e.target.value))
+                          : handleEditablePresetWeightChange(
+                              weaponId,
+                              shellPreset,
+                              Number(e.target.value),
+                            )
+                      }
+                      aria-label={isAr ? 'وزن القذيفة بالموبايل' : 'Mobile shell weight kg'}
                       className="w-full min-h-[44px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/45 text-center font-mono-telemetry text-xs font-bold text-[#D4AF37]"
                     />
                     <button
                       type="button"
-                      aria-label={isAr ? 'زيادة الوزن' : 'Increase custom weight'}
-                      onClick={() => handleCustomWeightChange(shellWeightKg + 0.1)}
+                      aria-label={isAr ? 'زيادة الوزن' : 'Increase shell weight'}
+                      onClick={() =>
+                        shellPreset === 'custom'
+                          ? handleCustomWeightChange(shellWeightKg + 0.05)
+                          : handleEditablePresetWeightChange(
+                              weaponId,
+                              shellPreset,
+                              shellWeightKg + 0.05,
+                            )
+                      }
                       className="min-h-[44px] min-w-[44px] rounded bg-[#11141B] border border-[#D4AF37]/40 text-[#F5F3EE] flex items-center justify-center"
                     >
                       <Plus className="w-4 h-4" />
                     </button>
                   </div>
-                  <input
-                    type="range"
-                    min={2.0}
-                    max={8.0}
-                    step={0.1}
-                    value={shellWeightKg}
-                    onChange={(e) => handleCustomWeightChange(Number(e.target.value))}
-                    aria-label={isAr ? 'شريط وزن القذيفة المخصصة' : 'Custom shell slider'}
-                    className="w-full accent-[#D4AF37]"
-                  />
+                  {shellPreset === 'custom' ? (
+                    <input
+                      type="range"
+                      min={2.0}
+                      max={8.0}
+                      step={0.05}
+                      value={shellWeightKg}
+                      onChange={(e) => handleCustomWeightChange(Number(e.target.value))}
+                      aria-label={isAr ? 'شريط وزن القذيفة المخصصة' : 'Custom shell slider'}
+                      className="w-full accent-[#D4AF37]"
+                    />
+                  ) : (
+                    (activeShellSpec.weightNoteAr || activeShellSpec.weightNoteEn) && (
+                      <p className="text-[10.5px] leading-snug text-[#F59E0B] font-arabic">
+                        {isAr ? activeShellSpec.weightNoteAr : activeShellSpec.weightNoteEn}
+                      </p>
+                    )
+                  )}
                 </div>
               )}
             </div>

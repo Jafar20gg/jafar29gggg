@@ -30,6 +30,7 @@ import {
 import {
   calculateUnifiedMortarSolution,
   formatWeaponMils,
+  formatWeightKg,
   getEstimatedMaxRangeKm,
   getShellPresetsForWeapon,
   getWeaponShellSpec,
@@ -78,7 +79,7 @@ describe('Separated Mortar Ballistics (M252 81mm vs 2B14 82mm, NATO/RU Mils, Cha
     chargeRing: 2 as const,
     chargeRingsEnabled: false,
     shellPreset: 'he' as const,
-    shellWeightKg: 4.2,
+    shellWeightKg: 4.5,
     mortarX: 4750,
     mortarY: 7020,
     targetX: 5750,
@@ -232,14 +233,46 @@ describe('Separated Mortar Ballistics (M252 81mm vs 2B14 82mm, NATO/RU Mils, Cha
     expect(ring4Short.inRange).toBe(false);
     expect(ring4Short.rangeStatus).toBe('below_ring_min');
 
-    // Weapon-specific shell preset menus list M821/M819/M853A1 vs O-832DU/D-832DU/S-832S
+    // Weapon-specific shell preset menus list Arsenal weights (M821/M819/M853A1/M879 vs O-832DU/D-832DU/S-832S)
     const m252Menu = getShellPresetsForWeapon('m252_81mm');
     const ruMenu = getShellPresetsForWeapon('2b14_82mm');
     expect(m252Menu.find((p) => p.id === 'he')?.nameEn).toContain('M821');
+    expect(m252Menu.find((p) => p.id === 'training')?.nameEn).toContain('M879');
+    expect(ruMenu.find((p) => p.id === 'training')).toBeUndefined();
     expect(ruMenu.find((p) => p.id === 'he')?.nameEn).toContain('O-832DU');
     expect(ruMenu.find((p) => p.id === 'smoke')?.nameEn).toContain('D-832DU');
-    expect(getEstimatedMaxRangeKm(4.2, 'm252_81mm', 'he')).toBe(2.9);
+    expect(getEstimatedMaxRangeKm(4.5, 'm252_81mm', 'he')).toBe(2.9);
     expect(getEstimatedMaxRangeKm(3.1, '2b14_82mm', 'he')).toBe(2.37);
+
+    // Verified Arsenal weights & editable flags
+    expect(MORTAR_WEAPON_PROFILES.m252_81mm.shells.flare.weightKg).toBe(4.0);
+    expect(MORTAR_WEAPON_PROFILES.m252_81mm.shells.smoke.weightKg).toBe(4.85);
+    expect(MORTAR_WEAPON_PROFILES.m252_81mm.shells.training?.weightKg).toBe(4.26);
+    expect(MORTAR_WEAPON_PROFILES.m252_81mm.shells.he.weightKg).toBe(4.5);
+    expect(MORTAR_WEAPON_PROFILES.m252_81mm.shells.he.weightEditable).toBe(true);
+
+    expect(MORTAR_WEAPON_PROFILES['2b14_82mm'].shells.he.weightKg).toBe(3.1);
+    expect(MORTAR_WEAPON_PROFILES['2b14_82mm'].shells.flare.weightKg).toBe(3.51);
+    expect(MORTAR_WEAPON_PROFILES['2b14_82mm'].shells.smoke.weightEditable).toBe(true);
+    expect(MORTAR_WEAPON_PROFILES['2b14_82mm'].shells.smoke.weightNoteAr).toContain('قابل للتعديل اليدوي');
+
+    expect(formatWeightKg(4.0)).toBe('4.0');
+    expect(formatWeightKg(4.85)).toBe('4.85');
+    expect(formatWeightKg(4.26)).toBe('4.26');
+    expect(formatWeightKg(3.51)).toBe('3.51');
+    expect(formatWeightKg(4.5)).toBe('4.5');
+    expect(formatWeightKg(3.1)).toBe('3.1');
+
+    // Manual editing on M821 & D-832DU keeps preset identity and respects user mass
+    const editedD832 = calculateUnifiedMortarSolution({
+      ...baseInput,
+      weaponId: '2b14_82mm',
+      shellPreset: 'smoke',
+      shellWeightKg: 3.48,
+    });
+    expect(editedD832.shellPreset).toBe('smoke');
+    expect(editedD832.ammoCode).toBe('D-832DU');
+    expect(editedD832.shellWeightKg).toBe(3.48);
   });
 
   it('applies ΔH = Target - Mortar accurately for uphill peaks (+) and downhill valleys (-)', () => {
@@ -359,7 +392,7 @@ describe('Separated Mortar Ballistics (M252 81mm vs 2B14 82mm, NATO/RU Mils, Cha
       const sol = calculateUnifiedMortarSolution({
         ...baseInput,
         weaponId: 'm252_81mm',
-        shellWeightKg: 4.2,
+        shellWeightKg: 4.5,
         chargeRingsEnabled: true,
         chargeAutoSelect: false,
         chargeRing: pt.ring,
@@ -373,6 +406,26 @@ describe('Separated Mortar Ballistics (M252 81mm vs 2B14 82mm, NATO/RU Mils, Cha
       expect(sol.elevationMilsFormatted).toBe(pt.mils);
       expect(sol.displayElevationDeg).toBe(pt.deg);
     }
+
+    // Even when M821 reference weight is edited manually, calibrated anchor angles remain 100% intact
+    const m821EditedAnchor = calculateUnifiedMortarSolution({
+      ...baseInput,
+      weaponId: 'm252_81mm',
+      shellPreset: 'he',
+      shellWeightKg: 4.15,
+      chargeRingsEnabled: true,
+      chargeAutoSelect: false,
+      chargeRing: 3,
+      mortarX: 3000,
+      mortarY: 5000,
+      targetX: 4200,
+      targetY: 5000,
+      mortarElevationOverrideM: 100,
+      targetElevationOverrideM: 100,
+    });
+    expect(m821EditedAnchor.shellWeightKg).toBe(4.15);
+    expect(m821EditedAnchor.elevationMilsFormatted).toBe('1319 mils');
+    expect(m821EditedAnchor.displayElevationDeg).toBe(74.2);
 
     // Charge Rings OFF auto-selects optimal Ring 4 at 2300m on 2B14 -> 0825 mils / 49.5°
     const autoOffRu2300 = calculateUnifiedMortarSolution({
