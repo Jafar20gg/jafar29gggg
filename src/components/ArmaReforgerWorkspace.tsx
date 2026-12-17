@@ -238,10 +238,30 @@ const InteractiveWindCompass: React.FC<{
         <circle cx={wx.toFixed(1)} cy={wy.toFixed(1)} r="5.5" fill="#38BDF8" stroke="#0A0C10" strokeWidth="1.5" />
         <circle cx="72" cy="72" r="4" fill="#D4AF37" />
       </svg>
-      <div className="text-[11px] font-mono-telemetry text-[#9CA3AF] text-center">
-        {isAr
-          ? `انقر على البوصلة · رياح ${windSpeedMs.toFixed(1)} م/ث من ${windDirectionDeg}°`
-          : `Click compass · Wind ${windSpeedMs.toFixed(1)} m/s from ${windDirectionDeg}°`}
+      <div className="text-[11px] font-arabic text-[#9CA3AF] text-center">
+        {isAr ? (
+          <>
+            انقر على البوصلة · رياح{' '}
+            <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
+              {windSpeedMs.toFixed(1)} m/s
+            </span>{' '}
+            من{' '}
+            <span className="font-mono-telemetry text-[#38BDF8]" dir="ltr">
+              {windDirectionDeg}°
+            </span>
+          </>
+        ) : (
+          <>
+            Click compass · Wind{' '}
+            <span className="font-mono-telemetry text-[#F5F3EE]">
+              {windSpeedMs.toFixed(1)} m/s
+            </span>{' '}
+            from{' '}
+            <span className="font-mono-telemetry text-[#38BDF8]">
+              {windDirectionDeg}°
+            </span>
+          </>
+        )}
       </div>
     </div>
   );
@@ -277,12 +297,18 @@ const TerrainDeltaHChart: React.FC<{
 
   return (
     <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-2.5 space-y-1.5">
-      <div className="flex items-center justify-between text-[11px] font-mono-telemetry">
+      <div className="flex items-center justify-between text-[11px] font-arabic">
         <span className="text-[#9CA3AF]">
-          {isAr ? 'مقطع فرق الارتفاع (ΔH)' : 'Terrain Profile (ΔH)'}
+          {isAr ? (
+            <>
+              مقطع فرق الارتفاع (<span className="font-mono-telemetry">ΔH</span>)
+            </>
+          ) : (
+            'Terrain Profile (ΔH)'
+          )}
         </span>
         <span
-          className={`font-bold ${
+          className={`font-bold flex items-center gap-1 ${
             solution.deltaHMeters > 0
               ? 'text-[#F59E0B]'
               : solution.deltaHMeters < 0
@@ -290,18 +316,22 @@ const TerrainDeltaHChart: React.FC<{
               : 'text-[#22C55E]'
           }`}
         >
-          ΔH {solution.deltaHMeters >= 0 ? `+${solution.deltaHMeters}` : solution.deltaHMeters} m
-          {solution.deltaHMeters > 0
-            ? isAr
-              ? ' (صعود ▲)'
-              : ' (Uphill ▲)'
-            : solution.deltaHMeters < 0
-            ? isAr
-              ? ' (نزول ▼)'
-              : ' (Downhill ▼)'
-            : isAr
-            ? ' (مستوٍ)'
-            : ' (Level)'}
+          <span className="font-mono-telemetry" dir="ltr">
+            ΔH {solution.deltaHMeters >= 0 ? `+${solution.deltaHMeters}` : solution.deltaHMeters} m
+          </span>
+          <span>
+            {solution.deltaHMeters > 0
+              ? isAr
+                ? '(صعود ▲)'
+                : '(Uphill ▲)'
+              : solution.deltaHMeters < 0
+              ? isAr
+                ? '(نزول ▼)'
+                : '(Downhill ▼)'
+              : isAr
+              ? '(مستوٍ)'
+              : '(Level)'}
+          </span>
         </span>
       </div>
       <svg viewBox="0 0 300 96" className="w-full h-20">
@@ -597,7 +627,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         <span className="font-semibold text-[#D4AF37]">
           {isAr ? 'محدد القذيفة ووزن الحشوة (kg)' : 'Ammunition & Shell Weight Selector'}
         </span>
-        <span className="font-mono-telemetry text-[#9CA3AF]">
+        <span className={isAr ? 'font-arabic text-[#9CA3AF]' : 'font-mono-telemetry text-[#9CA3AF]'}>
           {isAr ? 'العامل الوحيد للوزن' : 'Sole Mass Factor'}
         </span>
       </div>
@@ -699,11 +729,13 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               <div className="text-[11px] text-[#9CA3AF]">
                 {isAr ? preset.roleAr : preset.roleEn}
               </div>
-              <div className="flex items-center justify-between text-[11px] font-mono-telemetry pt-1">
+              <div className="flex items-center justify-between text-[11px] font-arabic pt-1">
                 <span className="text-[#9CA3AF]">
                   {isAr ? 'أقصى مدى' : 'Max Reach'}
                 </span>
-                <span className="text-[#F5F3EE]">{reachKm} km</span>
+                <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
+                  {reachKm} km
+                </span>
               </div>
             </button>
           );
@@ -825,15 +857,47 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         <div className="text-[11px] font-semibold text-[#9CA3AF]">
           {isAr ? 'لوحة تصحيح الراصد الأمامي' : 'Forward Observer Fire Correction'}
         </div>
-        <div className="font-mono-telemetry text-base font-bold text-[#D4AF37]">
-          {isAr
-            ? `الزاوية ${solution.displayElevationDeg}° • السمت ${solution.displayAzimuthDeg}° • المدى ${solution.rangeMeters}م`
-            : `ANGLE ${solution.displayElevationDeg}° • AZIMUTH ${solution.displayAzimuthDeg}° • RANGE ${solution.rangeMeters}m`}
+        <div className="font-arabic text-sm sm:text-base font-bold text-[#D4AF37]">
+          {isAr ? (
+            <>
+              الزاوية{' '}
+              <span className="font-mono-telemetry" dir="ltr">
+                {solution.displayElevationDeg}°
+              </span>{' '}
+              • السمت{' '}
+              <span className="font-mono-telemetry" dir="ltr">
+                {solution.displayAzimuthDeg}°
+              </span>{' '}
+              • المدى{' '}
+              <span className="font-mono-telemetry" dir="ltr">
+                {solution.rangeMeters} m
+              </span>
+            </>
+          ) : (
+            <span className="font-mono-telemetry">
+              ANGLE {solution.displayElevationDeg}° • AZIMUTH {solution.displayAzimuthDeg}° • RANGE{' '}
+              {solution.rangeMeters}m
+            </span>
+          )}
         </div>
-        <div className="text-[11px] font-mono-telemetry text-[#9CA3AF]">
-          {isAr
-            ? `انحراف جانبي: ${foLateralMeters >= 0 ? `+${foLateralMeters}` : foLateralMeters}م · تعديل مدى: ${foRangeMeters >= 0 ? `+${foRangeMeters}` : foRangeMeters}م`
-            : `Lateral: ${foLateralMeters >= 0 ? `+${foLateralMeters}` : foLateralMeters}m · Range Shift: ${foRangeMeters >= 0 ? `+${foRangeMeters}` : foRangeMeters}m`}
+        <div className="text-[11px] font-arabic text-[#9CA3AF]">
+          {isAr ? (
+            <>
+              انحراف جانبي:{' '}
+              <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
+                {foLateralMeters >= 0 ? `+${foLateralMeters}` : foLateralMeters} m
+              </span>{' '}
+              · تعديل مدى:{' '}
+              <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
+                {foRangeMeters >= 0 ? `+${foRangeMeters}` : foRangeMeters} m
+              </span>
+            </>
+          ) : (
+            <span className="font-mono-telemetry">
+              Lateral: {foLateralMeters >= 0 ? `+${foLateralMeters}` : foLateralMeters}m · Range Shift:{' '}
+              {foRangeMeters >= 0 ? `+${foRangeMeters}` : foRangeMeters}m
+            </span>
+          )}
         </div>
       </div>
 
@@ -844,18 +908,27 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[
-            { label: isAr ? 'يسار -100م' : 'LEFT -100m', delta: -100 },
-            { label: isAr ? 'يسار -50م' : 'LEFT -50m', delta: -50 },
-            { label: isAr ? 'يمين +50م' : 'RIGHT +50m', delta: 50 },
-            { label: isAr ? 'يمين +100م' : 'RIGHT +100m', delta: 100 },
+            { arLabel: 'يسار', val: '-100m', enLabel: 'LEFT -100m', delta: -100 },
+            { arLabel: 'يسار', val: '-50m', enLabel: 'LEFT -50m', delta: -50 },
+            { arLabel: 'يمين', val: '+50m', enLabel: 'RIGHT +50m', delta: 50 },
+            { arLabel: 'يمين', val: '+100m', enLabel: 'RIGHT +100m', delta: 100 },
           ].map((btn) => (
             <button
-              key={btn.label}
+              key={btn.enLabel}
               type="button"
               onClick={() => setFoLateralMeters((prev) => prev + btn.delta)}
-              className="min-h-[46px] px-2.5 py-2 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 hover:border-[#D4AF37] text-xs font-mono-telemetry font-bold text-[#F5F3EE] transition-colors"
+              className="min-h-[46px] px-2.5 py-2 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 hover:border-[#D4AF37] text-xs font-arabic font-bold text-[#F5F3EE] transition-colors flex items-center justify-center gap-1"
             >
-              {btn.label}
+              {isAr ? (
+                <>
+                  <span>{btn.arLabel}</span>
+                  <span className="font-mono-telemetry text-[#D4AF37]" dir="ltr">
+                    {btn.val}
+                  </span>
+                </>
+              ) : (
+                <span className="font-mono-telemetry">{btn.enLabel}</span>
+              )}
             </button>
           ))}
         </div>
@@ -868,18 +941,27 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[
-            { label: isAr ? 'إضافة +100م' : 'ADD +100m', delta: 100 },
-            { label: isAr ? 'إضافة +50م' : 'ADD +50m', delta: 50 },
-            { label: isAr ? 'إنقاص -50م' : 'DROP -50m', delta: -50 },
-            { label: isAr ? 'إنقاص -100م' : 'DROP -100m', delta: -100 },
+            { arLabel: 'إضافة', val: '+100m', enLabel: 'ADD +100m', delta: 100 },
+            { arLabel: 'إضافة', val: '+50m', enLabel: 'ADD +50m', delta: 50 },
+            { arLabel: 'إنقاص', val: '-50m', enLabel: 'DROP -50m', delta: -50 },
+            { arLabel: 'إنقاص', val: '-100m', enLabel: 'DROP -100m', delta: -100 },
           ].map((btn) => (
             <button
-              key={btn.label}
+              key={btn.enLabel}
               type="button"
               onClick={() => setFoRangeMeters((prev) => prev + btn.delta)}
-              className="min-h-[46px] px-2.5 py-2 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 hover:border-[#D4AF37] text-xs font-mono-telemetry font-bold text-[#F5F3EE] transition-colors"
+              className="min-h-[46px] px-2.5 py-2 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 hover:border-[#D4AF37] text-xs font-arabic font-bold text-[#F5F3EE] transition-colors flex items-center justify-center gap-1"
             >
-              {btn.label}
+              {isAr ? (
+                <>
+                  <span>{btn.arLabel}</span>
+                  <span className="font-mono-telemetry text-[#D4AF37]" dir="ltr">
+                    {btn.val}
+                  </span>
+                </>
+              ) : (
+                <span className="font-mono-telemetry">{btn.enLabel}</span>
+              )}
             </button>
           ))}
         </div>
@@ -967,7 +1049,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
           <span className="text-[#9CA3AF]">
             {isAr ? 'حلقات الشحن الموحدة (0–4)' : 'Unified Charge Rings (0–4)'}
           </span>
-          <span className="text-[#22C55E] font-mono-telemetry">
+          <span className={isAr ? 'font-arabic text-[#22C55E]' : 'text-[#22C55E] font-mono-telemetry'}>
             {isAr ? 'مدى موحد بدون حظر' : 'Unified · No Range Lock'}
           </span>
         </div>
@@ -1201,30 +1283,37 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
           {/* Fixed Firing Telemetry Bar ABOVE the map (keeps M & T pins 100% unobstructed) */}
           <div
             data-testid="arma-fixed-telemetry-bar"
-            className="bg-[#11141B] border border-[#D4AF37]/35 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-telemetry tabular-nums"
+            className="bg-[#11141B] border border-[#D4AF37]/35 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-arabic"
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#F5F3EE]">
-              <span>
-                {isAr ? 'المسافة:' : 'DIST:'}{' '}
-                <strong className="text-[#D4AF37]">{solution.rangeMeters} m</strong>
+              <span className="inline-flex items-center gap-1">
+                <span>{isAr ? 'المسافة:' : 'DIST:'}</span>
+                <strong className="font-mono-telemetry text-[#D4AF37]" dir="ltr">
+                  {solution.rangeMeters} m
+                </strong>
               </span>
               <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
-              <span>
-                {isAr ? 'الرفع:' : 'ELEV:'}{' '}
-                <strong className="text-[#D4AF37]">{solution.displayElevationDeg}°</strong>
+              <span className="inline-flex items-center gap-1">
+                <span>{isAr ? 'الرفع:' : 'ELEV:'}</span>
+                <strong className="font-mono-telemetry text-[#D4AF37]" dir="ltr">
+                  {solution.displayElevationDeg}°
+                </strong>
               </span>
               <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
-              <span>
-                {isAr ? 'السمت:' : 'AZ:'}{' '}
-                <strong className="text-[#F5F3EE]">{solution.displayAzimuthDeg}°</strong>
+              <span className="inline-flex items-center gap-1">
+                <span>{isAr ? 'السمت:' : 'AZ:'}</span>
+                <strong className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
+                  {solution.displayAzimuthDeg}°
+                </strong>
               </span>
               <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
-              <span>
-                TOF: <strong className="text-[#F5F3EE]">{solution.tofSeconds}s</strong>
+              <span className="font-mono-telemetry inline-flex items-center gap-1" dir="ltr">
+                <span>TOF:</span>
+                <strong className="text-[#F5F3EE]">{solution.tofSeconds}s</strong>
               </span>
               <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
-              <span>
-                ΔH:{' '}
+              <span className="font-mono-telemetry inline-flex items-center gap-1" dir="ltr">
+                <span>ΔH:</span>
                 <strong
                   className={
                     solution.deltaHMeters > 0
@@ -1243,16 +1332,20 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
 
             <div className="text-[11px] text-[#9CA3AF] truncate max-w-full">
               {selectedPoi ? (
-                <span className="text-[#D4AF37]">
-                  {selectedPoi.name} · {selectedPoi.elevM}m ASL
+                <span className="text-[#D4AF37] inline-flex items-center gap-1">
+                  <span className="font-arabic">{selectedPoi.name}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-telemetry" dir="ltr">
+                    {selectedPoi.elevM}m ASL
+                  </span>
                 </span>
               ) : hoverTelemetry ? (
-                <span>
+                <span className="font-mono-telemetry" dir="ltr">
                   X {hoverTelemetry.x}m / Y {hoverTelemetry.y}m ·{' '}
                   <strong className="text-[#D4AF37]">{hoverTelemetry.elevM}m ASL</strong>
                 </span>
               ) : (
-                <span>
+                <span className="font-mono-telemetry" dir="ltr">
                   M {solution.mortarGrid.gridKmLabel} → T {solution.targetGrid.gridKmLabel}
                 </span>
               )}
@@ -1297,7 +1390,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
           </div>
 
           {/* Unboxed Calibrated Map Metadata & 5-Layer Status Strip */}
-          <div className="bg-[#11141B] border border-[#D4AF37]/25 rounded-xl px-3.5 py-2.5 space-y-1.5 text-xs font-mono-telemetry text-[#9CA3AF]">
+          <div className="bg-[#11141B] border border-[#D4AF37]/25 rounded-xl px-3.5 py-2.5 space-y-1.5 text-xs font-arabic text-[#9CA3AF]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[#F5F3EE] font-semibold">
@@ -1306,23 +1399,31 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                     : calibratedEntry.name || activeTerrain.nameEn}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>{calibratedEntry.author}</span>
+                <span className="font-mono-telemetry" dir="ltr">{calibratedEntry.author}</span>
                 <span aria-hidden="true">·</span>
-                <span>APL-SA: EnfusionMapMaker</span>
+                <span className="font-mono-telemetry" dir="ltr">APL-SA: EnfusionMapMaker</span>
                 <span aria-hidden="true">·</span>
-                <span className="text-[#D4AF37]">
+                <span className="font-mono-telemetry text-[#D4AF37]" dir="ltr">
                   {calibratedEntry.sizeKm} km ({calibratedEntry.worldSizeMeters}m)
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>
+                <span className="font-mono-telemetry" dir="ltr">
                   Grid {calibratedEntry.gridSizeMeters}m / {Math.round(calibratedEntry.gridSizeMeters / 10)}m
                   {calibratedEntry.invertY ? ' · InvertY' : ''}
                 </span>
               </div>
-              <div className="text-[11px] text-[#9CA3AF]">
+              <div className="text-[11px] font-arabic text-[#9CA3AF]">
                 {resolvedMedia.kind === 'tiles'
                   ? isAr
-                    ? `بلاطات محلية متدرجة (LOD 0–${resolvedMedia.maxNativeZoom})`
+                    ? (
+                      <>
+                        بلاطات محلية متدرجة (
+                        <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
+                          LOD 0–{resolvedMedia.maxNativeZoom}
+                        </span>
+                        )
+                      </>
+                    )
                     : `Local Tile Pyramid (LOD 0–${resolvedMedia.maxNativeZoom})`
                   : resolvedMedia.kind === 'static'
                   ? isAr
@@ -1516,8 +1617,17 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                       <span className="font-semibold text-[#D4AF37]">
                         {isAr ? 'وزن القذيفة المخصصة (kg)' : 'Custom Shell Weight (kg)'}
                       </span>
-                      <span className="font-mono-telemetry text-[11px] text-[#9CA3AF]">
-                        {isAr ? `أقصى مدى ${solution.estimatedMaxRangeKm} كم` : `Max ${solution.estimatedMaxRangeKm} km`}
+                      <span className="font-arabic text-[11px] text-[#9CA3AF]">
+                        {isAr ? (
+                          <>
+                            أقصى مدى{' '}
+                            <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
+                              {solution.estimatedMaxRangeKm} km
+                            </span>
+                          </>
+                        ) : (
+                          <span className="font-mono-telemetry">Max {solution.estimatedMaxRangeKm} km</span>
+                        )}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -1585,53 +1695,57 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 font-mono-telemetry text-[11px]">
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
                     <div className="space-y-1">
-                      <label className="block text-[#9CA3AF]">
+                      <label className={isAr ? 'block font-arabic text-[#9CA3AF]' : 'block font-mono-telemetry text-[#9CA3AF]'}>
                         {isAr ? 'ارتفاع الهاون (م)' : 'Mortar ASL (m)'}
                       </label>
                       <input
                         type="number"
+                        dir="ltr"
                         value={mortarElevOverride ?? sampledMortarM}
                         onChange={(e) => setMortarElevOverride(Number(e.target.value))}
-                        className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/30 text-[#F5F3EE]"
+                        className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/30 font-mono-telemetry text-[#F5F3EE]"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="block text-[#9CA3AF]">
+                      <label className={isAr ? 'block font-arabic text-[#9CA3AF]' : 'block font-mono-telemetry text-[#9CA3AF]'}>
                         {isAr ? 'ارتفاع الهدف (م)' : 'Target ASL (m)'}
                       </label>
                       <input
                         type="number"
+                        dir="ltr"
                         value={targetElevOverride ?? sampledTargetM}
                         onChange={(e) => setTargetElevOverride(Number(e.target.value))}
-                        className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/30 text-[#F5F3EE]"
+                        className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/30 font-mono-telemetry text-[#F5F3EE]"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="block text-[#9CA3AF]">
+                      <label className={isAr ? 'block font-arabic text-[#9CA3AF]' : 'block font-mono-telemetry text-[#9CA3AF]'}>
                         {isAr ? 'علو مبنى الهاون (+م)' : 'Mortar Roof (+m)'}
                       </label>
                       <input
                         type="number"
+                        dir="ltr"
                         min={0}
                         max={80}
                         value={mortarBuildingM}
                         onChange={(e) => setMortarBuildingM(Math.max(0, Number(e.target.value)))}
-                        className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/30 text-[#F5F3EE]"
+                        className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/30 font-mono-telemetry text-[#F5F3EE]"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="block text-[#9CA3AF]">
+                      <label className={isAr ? 'block font-arabic text-[#9CA3AF]' : 'block font-mono-telemetry text-[#9CA3AF]'}>
                         {isAr ? 'علو مبنى الهدف (+م)' : 'Target Roof (+m)'}
                       </label>
                       <input
                         type="number"
+                        dir="ltr"
                         min={0}
                         max={80}
                         value={targetBuildingM}
                         onChange={(e) => setTargetBuildingM(Math.max(0, Number(e.target.value)))}
-                        className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/30 text-[#F5F3EE]"
+                        className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/30 font-mono-telemetry text-[#F5F3EE]"
                       />
                     </div>
                   </div>
@@ -1951,27 +2065,29 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                   {isAr ? 'تلقائي' : 'Auto'}
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-2 text-xs font-mono-telemetry">
+              <div className="grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <label className="block text-[#9CA3AF] mb-1">
+                  <label className={isAr ? 'block font-arabic text-[#9CA3AF] mb-1' : 'block font-mono-telemetry text-[#9CA3AF] mb-1'}>
                     {isAr ? 'الهاون (M) م' : 'Mortar (M) ASL m'}
                   </label>
                   <input
                     type="number"
+                    dir="ltr"
                     value={mortarElevOverride ?? sampledMortarM}
                     onChange={(e) => setMortarElevOverride(Number(e.target.value))}
-                    className="w-full min-h-[40px] px-2.5 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#F5F3EE]"
+                    className="w-full min-h-[40px] px-2.5 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 font-mono-telemetry text-[#F5F3EE]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#9CA3AF] mb-1">
+                  <label className={isAr ? 'block font-arabic text-[#9CA3AF] mb-1' : 'block font-mono-telemetry text-[#9CA3AF] mb-1'}>
                     {isAr ? 'الهدف (T) م' : 'Target (T) ASL m'}
                   </label>
                   <input
                     type="number"
+                    dir="ltr"
                     value={targetElevOverride ?? sampledTargetM}
                     onChange={(e) => setTargetElevOverride(Number(e.target.value))}
-                    className="w-full min-h-[40px] px-2.5 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#F5F3EE]"
+                    className="w-full min-h-[40px] px-2.5 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 font-mono-telemetry text-[#F5F3EE]"
                   />
                 </div>
               </div>

@@ -43,8 +43,12 @@
     font-family: 'Cairo', 'Lora', Georgia, serif;
   }
 
+  .font-arabic {
+    font-family: 'Cairo', 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+
   .font-mono-telemetry {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-family: 'JetBrains Mono', 'Cairo', 'Plus Jakarta Sans', ui-monospace, SFMono-Regular, monospace;
     font-variant-numeric: tabular-nums;
   }
 }

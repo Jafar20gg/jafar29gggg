@@ -1,36 +1,25 @@
 name: Import Arma Reforger Map Tiles
-
 on:
   workflow_dispatch:
-
 permissions:
   contents: write
-
 jobs:
   import-tiles:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout your repo
+      - name: Checkout repo
         uses: actions/checkout@v4
-
       - name: Clone EnfusionMapMaker (APL-SA)
         run: |
           git clone --depth 1 https://github.com/nickludlam/EnfusionMapMaker.git /tmp/enfusion
-
-      - name: Copy real Web map tiles & JSON data into public/data/maps/arma
+      - name: Copy real Web map tiles and JSON data
         run: |
           rm -rf public/data/maps/arma
           mkdir -p public/data/maps/arma
           cp -r /tmp/enfusion/Web/* public/data/maps/arma/
-          echo "Imported contents:"
-          ls -la public/data/maps/arma/
-          find public/data/maps/arma -maxdepth 3 | head -n 60
-
-      - name: Save license notice (APL-SA)
-        run: |
           cp /tmp/enfusion/LICENSE public/data/maps/arma/LICENSE_APL-SA.txt || true
-
-      - name: Commit tiles to GitHub
+          ls -la public/data/maps/arma/
+      - name: Commit imported tiles to repo
         run: |
           git config user.name "Atlas Map Importer"
           git config user.email "actions@users.noreply.github.com"

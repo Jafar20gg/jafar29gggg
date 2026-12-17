@@ -978,16 +978,33 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
           data-testid="arma-missing-image-notice"
           className="pointer-events-none absolute inset-x-3 bottom-10 z-[600] flex justify-center"
         >
-          <div className="max-w-xl rounded-xl bg-[#0A0C10]/94 border border-[#D4AF37]/40 px-4 py-2.5 text-center shadow-xl backdrop-blur-sm">
+          <div className="max-w-xl rounded-xl bg-[#0A0C10]/94 border border-[#D4AF37]/40 px-4 py-2.5 text-center shadow-xl backdrop-blur-sm font-arabic">
             <div className="text-xs font-bold text-[#D4AF37]">
               {isAr
                 ? `شبكة إحداثيات داكنة — لا توجد بلاطات محلية لخريطة ${terrain.nameAr} بعد`
                 : `Dark Coordinate Grid — No Local Tiles Found for ${terrain.nameEn}`}
             </div>
-            <div className="text-[11px] font-mono-telemetry text-[#9CA3AF] mt-1">
-              {isAr
-                ? `بانتظار رفع البلاطات في public/data/maps/arma/${terrain.id}/{lod}/{x}/{z}/tile.jpg أو Web/ أو LODS/`
-                : `Awaiting EnfusionMapMaker tiles in public/data/maps/arma/${terrain.id}/{lod}/{x}/{z}/tile.jpg (or Web/ or LODS/)`}
+            <div className="text-[11px] text-[#9CA3AF] mt-1">
+              {isAr ? (
+                <>
+                  بانتظار رفع البلاطات في{' '}
+                  <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
+                    public/data/maps/arma/{terrain.id}/{'{lod}/{x}/{z}'}/tile.jpg
+                  </span>{' '}
+                  أو{' '}
+                  <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
+                    Web/
+                  </span>{' '}
+                  أو{' '}
+                  <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
+                    LODS/
+                  </span>
+                </>
+              ) : (
+                <span className="font-mono-telemetry">
+                  Awaiting EnfusionMapMaker tiles in public/data/maps/arma/{terrain.id}/{'{lod}/{x}/{z}'}/tile.jpg (or Web/ or LODS/)
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -998,13 +1015,13 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
           data-testid="arma-cors-error-notice"
           className="pointer-events-none absolute inset-x-3 bottom-10 z-[600] flex justify-center"
         >
-          <div className="max-w-lg rounded-xl bg-red-950/90 border border-red-400/55 px-4 py-2.5 text-center shadow-xl">
+          <div className="max-w-lg rounded-xl bg-red-950/90 border border-red-400/55 px-4 py-2.5 text-center shadow-xl font-arabic">
             <div className="text-xs font-bold text-red-200">
               {isAr
                 ? 'تعذر تحميل رابط الصورة الخارجي (حظر CORS من المصدر)'
                 : 'External Image Blocked by CORS Policy'}
             </div>
-            <div className="text-[11px] font-mono-telemetry text-red-200/85 mt-0.5">
+            <div className="text-[11px] font-mono-telemetry text-red-200/85 mt-0.5" dir="ltr">
               {resolvedMedia.error}
             </div>
           </div>
@@ -1013,10 +1030,28 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
 
       {resolvedMedia.kind === 'owner_preview' && (
         <div className="pointer-events-none absolute top-3 inset-x-3 z-[600] flex justify-center">
-          <div className="rounded-lg bg-[#0A0C10]/90 border border-[#38BDF8]/55 px-3 py-1 text-[11px] font-mono-telemetry text-[#38BDF8]">
-            {isAr
-              ? `معاينة مالك مؤقتة (IndexedDB) لـ ${terrain.id} — نزّلها وارفَعها لـ public/data/maps/arma/ لنشرها للزوار`
-              : `Owner Temporary IndexedDB Preview (${terrain.id}) — Local Session Only`}
+          <div className="rounded-lg bg-[#0A0C10]/90 border border-[#38BDF8]/55 px-3 py-1 text-[11px] font-arabic text-[#38BDF8]">
+            {isAr ? (
+              <>
+                معاينة مالك مؤقتة (
+                <span className="font-mono-telemetry" dir="ltr">
+                  IndexedDB
+                </span>
+                ) لـ{' '}
+                <span className="font-mono-telemetry" dir="ltr">
+                  {terrain.id}
+                </span>{' '}
+                — نزّلها وارفَعها لـ{' '}
+                <span className="font-mono-telemetry" dir="ltr">
+                  public/data/maps/arma/
+                </span>{' '}
+                لنشرها للزوار
+              </>
+            ) : (
+              <span className="font-mono-telemetry">
+                Owner Temporary IndexedDB Preview ({terrain.id}) — Local Session Only
+              </span>
+            )}
           </div>
         </div>
       )}
