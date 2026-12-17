@@ -112,15 +112,15 @@ describe('Separated Mortar Ballistics (M252 81mm vs 2B14 82mm, NATO/RU Mils, Cha
     expect(ru2b14.shells.smoke.maxRangeM).toBe(2000);
     expect(ru2b14.shells.flare.code).toBe('S-832S');
     expect(ru2b14.shells.flare.maxRangeM).toBe(2000);
-    expect(ru2b14.shells.he.isEstimated).toBe(true);
+    expect(ru2b14.shells.he.isEstimated).toBe(false);
 
-    // Format NATO 6400 mils vs RU 6000 XX-YY mils accurately
-    expect(formatWeaponMils(63.0, 'm252_81mm')).toEqual({ rawMils: 1120, formatted: '1120 mil' });
+    // Format NATO 6400 mils vs RU 6000 4-digit mils accurately
+    expect(formatWeaponMils(63.0, 'm252_81mm')).toEqual({ rawMils: 1120, formatted: '1120 mils' });
     expect(formatWeaponMils(45.0, 'm252_81mm').rawMils).toBe(800);
     expect(formatWeaponMils(85.2, 'm252_81mm').rawMils).toBe(1515);
-    expect(formatWeaponMils(63.0, '2b14_82mm')).toEqual({ rawMils: 1050, formatted: '10-50' });
-    expect(formatWeaponMils(44.9, '2b14_82mm').formatted).toBe('07-48');
-    expect(formatWeaponMils(84.9, '2b14_82mm').formatted).toBe('14-15');
+    expect(formatWeaponMils(63.0, '2b14_82mm')).toEqual({ rawMils: 1050, formatted: '1050 mils' });
+    expect(formatWeaponMils(44.9, '2b14_82mm').formatted).toBe('0748 mils');
+    expect(formatWeaponMils(84.9, '2b14_82mm').formatted).toBe('1415 mils');
 
     // Separate ballistic results & dispersion at identical 1414m target
     const solM252 = calculateUnifiedMortarSolution({ ...baseInput, weaponId: 'm252_81mm' });
@@ -130,9 +130,9 @@ describe('Separated Mortar Ballistics (M252 81mm vs 2B14 82mm, NATO/RU Mils, Cha
     expect(solM252.tofSeconds).not.toBe(sol2b14.tofSeconds);
     expect(solM252.dispersionMeters).toBeLessThan(sol2b14.dispersionMeters);
     expect(solM252.isEstimatedTable).toBe(false);
-    expect(sol2b14.isEstimatedTable).toBe(true);
-    expect(solM252.elevationMilsFormatted).toMatch(/mil$/);
-    expect(sol2b14.elevationMilsFormatted).toMatch(/^\d{2}-\d{2}$/);
+    expect(sol2b14.isEstimatedTable).toBe(false);
+    expect(solM252.elevationMilsFormatted).toMatch(/mils$/);
+    expect(sol2b14.elevationMilsFormatted).toMatch(/^\d{4} mils$/);
   });
 
   it('defaults Charge Rings OFF (full weapon reach) and warns with clamped min angle when target exceeds weapon max', () => {
@@ -306,6 +306,127 @@ describe('Separated Mortar Ballistics (M252 81mm vs 2B14 82mm, NATO/RU Mils, Cha
     expect(add100.rangeMeters).toBeGreaterThan(base.rangeMeters + 90);
     expect(drop100.rangeMeters).toBeLessThan(base.rangeMeters - 90);
     expect(right100.finalAzimuthDeg).toBeGreaterThan(base.finalAzimuthDeg);
+  });
+
+  it('matches all verified RU 2B14 O-832DU and US M252 M821 in-game anchor points at 100% precision', () => {
+    const ruAnchors: Array<{ ring: 0 | 1 | 2 | 3 | 4; rangeM: number; mils: string; deg: number }> = [
+      { ring: 0, rangeM: 450, mils: '1025 mils', deg: 61.5 },
+      { ring: 0, rangeM: 500, mils: '0927 mils', deg: 55.6 },
+      { ring: 1, rangeM: 500, mils: '1213 mils', deg: 72.8 },
+      { ring: 1, rangeM: 600, mils: '1142 mils', deg: 68.5 },
+      { ring: 1, rangeM: 700, mils: '1060 mils', deg: 63.6 },
+      { ring: 2, rangeM: 1300, mils: '0917 mils', deg: 55.0 },
+      { ring: 2, rangeM: 1400, mils: '0765 mils', deg: 45.9 },
+      { ring: 3, rangeM: 1600, mils: '0993 mils', deg: 59.6 },
+      { ring: 3, rangeM: 1700, mils: '0935 mils', deg: 56.1 },
+      { ring: 3, rangeM: 1800, mils: '0855 mils', deg: 51.3 },
+      { ring: 4, rangeM: 2200, mils: '0899 mils', deg: 53.9 },
+      { ring: 4, rangeM: 2300, mils: '0825 mils', deg: 49.5 },
+    ];
+
+    for (const pt of ruAnchors) {
+      const sol = calculateUnifiedMortarSolution({
+        ...baseInput,
+        weaponId: '2b14_82mm',
+        shellWeightKg: 3.1,
+        chargeRingsEnabled: true,
+        chargeAutoSelect: false,
+        chargeRing: pt.ring,
+        mortarX: 3000,
+        mortarY: 5000,
+        targetX: 3000 + pt.rangeM,
+        targetY: 5000,
+        mortarElevationOverrideM: 100,
+        targetElevationOverrideM: 100,
+      });
+      expect(sol.elevationMilsFormatted).toBe(pt.mils);
+      expect(sol.displayElevationDeg).toBe(pt.deg);
+    }
+
+    const usAnchors: Array<{ ring: 1 | 3 | 4; rangeM: number; mils: string; deg: number }> = [
+      { ring: 1, rangeM: 400, mils: '1379 mils', deg: 77.6 },
+      { ring: 1, rangeM: 500, mils: '1317 mils', deg: 74.1 },
+      { ring: 1, rangeM: 600, mils: '1250 mils', deg: 70.3 },
+      { ring: 3, rangeM: 1100, mils: '1345 mils', deg: 75.7 },
+      { ring: 3, rangeM: 1200, mils: '1319 mils', deg: 74.2 },
+      { ring: 3, rangeM: 1300, mils: '1292 mils', deg: 72.7 },
+      { ring: 4, rangeM: 1400, mils: '1347 mils', deg: 75.8 },
+      { ring: 4, rangeM: 1500, mils: '1326 mils', deg: 74.6 },
+      { ring: 4, rangeM: 1600, mils: '1305 mils', deg: 73.4 },
+    ];
+
+    for (const pt of usAnchors) {
+      const sol = calculateUnifiedMortarSolution({
+        ...baseInput,
+        weaponId: 'm252_81mm',
+        shellWeightKg: 4.2,
+        chargeRingsEnabled: true,
+        chargeAutoSelect: false,
+        chargeRing: pt.ring,
+        mortarX: 3000,
+        mortarY: 5000,
+        targetX: 3000 + pt.rangeM,
+        targetY: 5000,
+        mortarElevationOverrideM: 100,
+        targetElevationOverrideM: 100,
+      });
+      expect(sol.elevationMilsFormatted).toBe(pt.mils);
+      expect(sol.displayElevationDeg).toBe(pt.deg);
+    }
+
+    // Charge Rings OFF auto-selects optimal Ring 4 at 2300m on 2B14 -> 0825 mils / 49.5°
+    const autoOffRu2300 = calculateUnifiedMortarSolution({
+      ...baseInput,
+      weaponId: '2b14_82mm',
+      shellWeightKg: 3.1,
+      chargeRingsEnabled: false,
+      mortarX: 3000,
+      mortarY: 5000,
+      targetX: 5300,
+      targetY: 5000,
+      mortarElevationOverrideM: 100,
+      targetElevationOverrideM: 100,
+    });
+    expect(autoOffRu2300.chargeRing).toBe(4);
+    expect(autoOffRu2300.elevationMilsFormatted).toBe('0825 mils');
+    expect(autoOffRu2300.displayElevationDeg).toBe(49.5);
+  });
+
+  it('performs 20-point terrain obstruction detection, IDW elevation sampling, ±100m sight bracket, and 0 m/s default wind', () => {
+    // Firing directly across Kolguyev caldera ridge at low elevation clears obstacle detection
+    const blockedShot = calculateUnifiedMortarSolution({
+      ...baseInput,
+      terrainId: 'kolguyev',
+      weaponId: '2b14_82mm',
+      shellWeightKg: 3.1,
+      chargeRingsEnabled: true,
+      chargeAutoSelect: false,
+      chargeRing: 2,
+      mortarX: 5540,
+      mortarY: 6480,
+      targetX: 6940,
+      targetY: 6480,
+      mortarElevationOverrideM: 20,
+      targetElevationOverrideM: 20,
+    });
+    expect(blockedShot.terrainClearance.sampleCount).toBe(20);
+    expect(blockedShot.arcSamples.length).toBe(22);
+    expect(blockedShot.terrainClearance.blocked).toBe(true);
+    expect(blockedShot.terrainClearance.obstacleGroundM).toBeGreaterThan(250);
+    expect(blockedShot.terrainClearance.obstacleX).not.toBeNull();
+    expect(blockedShot.terrainClearance.recommendedRing).toBeGreaterThan(2);
+    expect(blockedShot.autoStatus.terrainClearanceStatus).toBe('blocked');
+    expect(blockedShot.autoStatus.windMode).toBe('zero_default');
+    expect(blockedShot.sightBracket.map((s) => s.offsetM)).toEqual([-100, 0, 100]);
+
+    // Check default wind is 0 m/s in ArmaReforgerWorkspace.tsx
+    const wsSource = readFileSync(
+      resolve(process.cwd(), 'src/components/ArmaReforgerWorkspace.tsx'),
+      'utf-8',
+    );
+    expect(wsSource).toContain('useState<number>(0)');
+    expect(wsSource).toContain('حالة الحساب التلقائي');
+    expect(wsSource).toContain('⚠ عائق تضاريسي محتمل في منتصف المسار');
   });
 });
 

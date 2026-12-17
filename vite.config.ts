@@ -140,7 +140,7 @@ export default defineConfig(({ command }) => {
     },
     test: {
       setupFiles: ['./src/test/setup.ts'],
-      include: ['src/**/*.{test,spec}.{ts,tsx}'],
+      include: ['src/test/**/*.{test,spec}.{ts,tsx}'],
       exclude: ['backup_v2_17/**', 'node_modules/**', 'dist/**'],
     },
   };

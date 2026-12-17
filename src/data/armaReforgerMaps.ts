@@ -16,6 +16,7 @@ export interface ArmaLandmarkPoi {
   kind: 'town' | 'airfield' | 'peak' | 'base' | 'harbor' | 'valley' | 'resource';
   x: number; // meters
   y: number; // meters
+  elevM?: number; // real ASL elevation in meters from terrain catalog
   buildingHeightM?: number; // roof / tower offset if elevated position
 }
 
@@ -168,40 +169,40 @@ export const ARMA_REFORGER_MAPS: Record<ArmaTerrainId, ArmaTerrainSpec> = {
       { x: 4893, y: 11801, amplitude: -8, sigmaX: 900, sigmaY: 700 }, // Northern Airfield flatland
     ],
     pois: [
-      { id: 'ev_montfort', nameEn: 'Montfort Peak (Tower)', nameAr: 'قمة مونتفورت (البرج)', kind: 'peak', x: 4820, y: 7250, buildingHeightM: 18 },
-      { id: 'ev_montignac', nameEn: 'Montignac', nameAr: 'مونتينياك', kind: 'town', x: 4776, y: 7087, buildingHeightM: 10 },
-      { id: 'ev_entredeux', nameEn: 'Entre-Deux', nameAr: 'أونتر دو', kind: 'town', x: 5761, y: 7062, buildingHeightM: 12 },
-      { id: 'ev_saint_pierre', nameEn: 'St Pierre', nameAr: 'ميناء سانت بيير', kind: 'harbor', x: 9689, y: 1558, buildingHeightM: 9 },
-      { id: 'ev_morton', nameEn: 'Morton', nameAr: 'مورتون', kind: 'harbor', x: 5137, y: 4010, buildingHeightM: 8 },
-      { id: 'ev_tyrone', nameEn: 'Tyrone', nameAr: 'تايرون', kind: 'town', x: 4949, y: 9076, buildingHeightM: 8 },
-      { id: 'ev_figari', nameEn: 'Figari', nameAr: 'فيغاري', kind: 'town', x: 5256, y: 5341 },
-      { id: 'ev_provins', nameEn: 'Provins', nameAr: 'بروفان', kind: 'town', x: 5488, y: 6083 },
-      { id: 'ev_lamentin', nameEn: 'Lamentin', nameAr: 'لامانتان', kind: 'harbor', x: 1281, y: 5947 },
-      { id: 'ev_chotain', nameEn: 'Chotain', nameAr: 'شوتان', kind: 'town', x: 7088, y: 6012 },
-      { id: 'ev_levie', nameEn: 'Levie', nameAr: 'ليفي', kind: 'town', x: 7457, y: 4737, buildingHeightM: 10 },
-      { id: 'ev_regina', nameEn: 'Regina', nameAr: 'ريجينا', kind: 'town', x: 7188, y: 2312 },
-      { id: 'ev_durras', nameEn: 'Durras', nameAr: 'دوراس', kind: 'town', x: 8826, y: 2746 },
-      { id: 'ev_gravette', nameEn: 'Gravette', nameAr: 'غرافيت', kind: 'town', x: 4128, y: 7792 },
-      { id: 'ev_villeneuve', nameEn: 'Villeneuve', nameAr: 'فيلنوف', kind: 'town', x: 2847, y: 6340 },
-      { id: 'ev_camurac', nameEn: 'Camurac', nameAr: 'كاموراك', kind: 'town', x: 6594, y: 3117 },
-      { id: 'ev_kermovan', nameEn: 'Kermovan', nameAr: 'كيرموفان', kind: 'town', x: 6359, y: 9669 },
-      { id: 'ev_meaux', nameEn: 'Meaux', nameAr: 'مو (Meaux)', kind: 'town', x: 4518, y: 9468 },
-      { id: 'ev_st_phillipe', nameEn: 'St Phillipe', nameAr: 'سانت فيليب', kind: 'town', x: 4501, y: 10776 },
-      { id: 'ev_powerplant', nameEn: 'Power Plant', nameAr: 'محطة الطاقة', kind: 'base', x: 5827, y: 9787 },
-      { id: 'ev_andres', nameEn: 'Andres Beacon', nameAr: 'منارة أندريس', kind: 'peak', x: 6844, y: 8191, buildingHeightM: 14 },
-      { id: 'ev_quarry', nameEn: 'Quarry', nameAr: 'المقلع الصخري', kind: 'base', x: 8787, y: 3913 },
-      { id: 'ev_airfield', nameEn: 'Airport (North Airfield)', nameAr: 'المطار العسكري الشمالي', kind: 'airfield', x: 4893, y: 11801, buildingHeightM: 11 },
-      { id: 'ev_chotain_base', nameEn: 'Coastal Base Chotain', nameAr: 'قاعدة شوتان الساحلية', kind: 'base', x: 7444, y: 6698 },
-      { id: 'ev_levie_base', nameEn: 'Military Base Levie', nameAr: 'قاعدة ليفي العسكرية', kind: 'base', x: 7477, y: 4302 },
-      { id: 'ev_hospital', nameEn: 'Military Hospital', nameAr: 'المستشفى العسكري', kind: 'base', x: 3905, y: 8450 },
-      { id: 'ev_lamentin_base', nameEn: 'Coastal Base Lamentin', nameAr: 'قاعدة لامانتان الساحلية', kind: 'base', x: 1063, y: 6048 },
-      { id: 'ev_morton_base', nameEn: 'Coastal Base Morton', nameAr: 'قاعدة مورتون الساحلية', kind: 'base', x: 4957, y: 3876 },
-      { id: 'ev_res_farm', nameEn: 'Farm (Resource Depot)', nameAr: 'مستودع المزرعة (موارد)', kind: 'resource', x: 5010, y: 9964 },
-      { id: 'ev_res_gorey', nameEn: 'Gorey (Resource Depot)', nameAr: 'مستودع غوري (موارد)', kind: 'resource', x: 4845, y: 8089 },
-      { id: 'ev_res_sawmill', nameEn: 'Sawmill (Resource Depot)', nameAr: 'مستودع المنشرة (موارد)', kind: 'resource', x: 3114, y: 5222 },
-      { id: 'ev_res_chotain_ind', nameEn: 'Chotain Industrial (Resource Depot)', nameAr: 'مستودع شوتان الصناعي (موارد)', kind: 'resource', x: 6456, y: 6487 },
-      { id: 'ev_res_hillside', nameEn: 'Hillside (Resource Depot)', nameAr: 'مستودع التلة (موارد)', kind: 'resource', x: 6918, y: 4450 },
-      { id: 'ev_valley', nameEn: 'Central Reservoir Basin', nameAr: 'منخفض الوادي المركزي', kind: 'valley', x: 6350, y: 4950 },
+      { id: 'ev_montfort', nameEn: 'Montfort Peak (Tower)', nameAr: 'قمة مونتفورت (البرج)', kind: 'peak', x: 4820, y: 7250, elevM: 501, buildingHeightM: 18 },
+      { id: 'ev_montignac', nameEn: 'Montignac', nameAr: 'مونتينياك', kind: 'town', x: 4776, y: 7087, elevM: 498, buildingHeightM: 10 },
+      { id: 'ev_entredeux', nameEn: 'Entre-Deux', nameAr: 'أونتر دو', kind: 'town', x: 5761, y: 7062, elevM: 513, buildingHeightM: 12 },
+      { id: 'ev_saint_pierre', nameEn: 'St Pierre', nameAr: 'ميناء سانت بيير', kind: 'harbor', x: 9689, y: 1558, elevM: 15, buildingHeightM: 9 },
+      { id: 'ev_morton', nameEn: 'Morton', nameAr: 'مورتون', kind: 'harbor', x: 5137, y: 4010, elevM: 44, buildingHeightM: 8 },
+      { id: 'ev_tyrone', nameEn: 'Tyrone', nameAr: 'تايرون', kind: 'town', x: 4949, y: 9076, elevM: 189, buildingHeightM: 8 },
+      { id: 'ev_figari', nameEn: 'Figari', nameAr: 'فيغاري', kind: 'town', x: 5256, y: 5341, elevM: 184 },
+      { id: 'ev_provins', nameEn: 'Provins', nameAr: 'بروفان', kind: 'town', x: 5488, y: 6083, elevM: 399 },
+      { id: 'ev_lamentin', nameEn: 'Lamentin', nameAr: 'لامانتان', kind: 'harbor', x: 1281, y: 5947, elevM: 35 },
+      { id: 'ev_chotain', nameEn: 'Chotain', nameAr: 'شوتان', kind: 'town', x: 7088, y: 6012, elevM: 214 },
+      { id: 'ev_levie', nameEn: 'Levie', nameAr: 'ليفي', kind: 'town', x: 7457, y: 4737, elevM: 160, buildingHeightM: 10 },
+      { id: 'ev_regina', nameEn: 'Regina', nameAr: 'ريجينا', kind: 'town', x: 7188, y: 2312, elevM: 32 },
+      { id: 'ev_durras', nameEn: 'Durras', nameAr: 'دوراس', kind: 'town', x: 8826, y: 2746, elevM: 28 },
+      { id: 'ev_gravette', nameEn: 'Gravette', nameAr: 'غرافيت', kind: 'town', x: 4128, y: 7792, elevM: 308 },
+      { id: 'ev_villeneuve', nameEn: 'Villeneuve', nameAr: 'فيلنوف', kind: 'town', x: 2847, y: 6340, elevM: 72 },
+      { id: 'ev_camurac', nameEn: 'Camurac', nameAr: 'كاموراك', kind: 'town', x: 6594, y: 3117, elevM: 96 },
+      { id: 'ev_kermovan', nameEn: 'Kermovan', nameAr: 'كيرموفان', kind: 'town', x: 6359, y: 9669, elevM: 48 },
+      { id: 'ev_meaux', nameEn: 'Meaux', nameAr: 'مو (Meaux)', kind: 'town', x: 4518, y: 9468, elevM: 136 },
+      { id: 'ev_st_phillipe', nameEn: 'St Phillipe', nameAr: 'سانت فيليب', kind: 'town', x: 4501, y: 10776, elevM: 36 },
+      { id: 'ev_powerplant', nameEn: 'Power Plant', nameAr: 'محطة الطاقة', kind: 'base', x: 5827, y: 9787, elevM: 80 },
+      { id: 'ev_andres', nameEn: 'Andres Beacon', nameAr: 'منارة أندريس', kind: 'peak', x: 6844, y: 8191, elevM: 115, buildingHeightM: 14 },
+      { id: 'ev_quarry', nameEn: 'Quarry', nameAr: 'المقلع الصخري', kind: 'base', x: 8787, y: 3913, elevM: 74 },
+      { id: 'ev_airfield', nameEn: 'Airport (North Airfield)', nameAr: 'المطار العسكري الشمالي', kind: 'airfield', x: 4893, y: 11801, elevM: 18, buildingHeightM: 11 },
+      { id: 'ev_chotain_base', nameEn: 'Coastal Base Chotain', nameAr: 'قاعدة شوتان الساحلية', kind: 'base', x: 7444, y: 6698, elevM: 145 },
+      { id: 'ev_levie_base', nameEn: 'Military Base Levie', nameAr: 'قاعدة ليفي العسكرية', kind: 'base', x: 7477, y: 4302, elevM: 143 },
+      { id: 'ev_hospital', nameEn: 'Military Hospital', nameAr: 'المستشفى العسكري', kind: 'base', x: 3905, y: 8450, elevM: 190 },
+      { id: 'ev_lamentin_base', nameEn: 'Coastal Base Lamentin', nameAr: 'قاعدة لامانتان الساحلية', kind: 'base', x: 1063, y: 6048, elevM: 26 },
+      { id: 'ev_morton_base', nameEn: 'Coastal Base Morton', nameAr: 'قاعدة مورتون الساحلية', kind: 'base', x: 4957, y: 3876, elevM: 38 },
+      { id: 'ev_res_farm', nameEn: 'Farm (Resource Depot)', nameAr: 'مستودع المزرعة (موارد)', kind: 'resource', x: 5010, y: 9964, elevM: 58 },
+      { id: 'ev_res_gorey', nameEn: 'Gorey (Resource Depot)', nameAr: 'مستودع غوري (موارد)', kind: 'resource', x: 4845, y: 8089, elevM: 212 },
+      { id: 'ev_res_sawmill', nameEn: 'Sawmill (Resource Depot)', nameAr: 'مستودع المنشرة (موارد)', kind: 'resource', x: 3114, y: 5222, elevM: 88 },
+      { id: 'ev_res_chotain_ind', nameEn: 'Chotain Industrial (Resource Depot)', nameAr: 'مستودع شوتان الصناعي (موارد)', kind: 'resource', x: 6456, y: 6487, elevM: 195 },
+      { id: 'ev_res_hillside', nameEn: 'Hillside (Resource Depot)', nameAr: 'مستودع التلة (موارد)', kind: 'resource', x: 6918, y: 4450, elevM: 135 },
+      { id: 'ev_valley', nameEn: 'Central Reservoir Basin', nameAr: 'منخفض الوادي المركزي', kind: 'valley', x: 6350, y: 4950, elevM: 49 },
     ],
     optionalTileTemplate: {
       topo: 'https://reforger.recoil.org/map-tiles/everon/{z}/{x}/{y}/tile.jpg',
@@ -280,13 +281,13 @@ export const ARMA_REFORGER_MAPS: Record<ArmaTerrainId, ArmaTerrainSpec> = {
       { x: 2293, y: 1224, amplitude: -18, sigmaX: 280, sigmaY: 220 }, // Moss Hill basin
     ],
     pois: [
-      { id: 'ar_airfield', nameEn: 'Airport Base', nameAr: 'قاعدة مطار أرلاند', kind: 'airfield', x: 947, y: 2896, buildingHeightM: 14 },
-      { id: 'ar_arleville', nameEn: 'Arleville', nameAr: 'أرلفيل', kind: 'town', x: 2777, y: 1624, buildingHeightM: 8 },
-      { id: 'ar_beauregard', nameEn: 'Beauregard', nameAr: 'بورغارد', kind: 'town', x: 3169, y: 2796, buildingHeightM: 8 },
-      { id: 'ar_signal_hill', nameEn: 'Signal Hill', nameAr: 'تلة الإشارة', kind: 'peak', x: 2507, y: 2267, buildingHeightM: 6 },
-      { id: 'ar_training', nameEn: 'Military Training Base', nameAr: 'قاعدة التدريب العسكري', kind: 'base', x: 1413, y: 1858, buildingHeightM: 9 },
-      { id: 'ar_farm', nameEn: 'Farm', nameAr: 'المزرعة الشمالية', kind: 'town', x: 2209, y: 2909 },
-      { id: 'ar_moss_hill', nameEn: 'Moss Hill', nameAr: 'تلة موس', kind: 'valley', x: 2293, y: 1224 },
+      { id: 'ar_airfield', nameEn: 'Airport Base', nameAr: 'قاعدة مطار أرلاند', kind: 'airfield', x: 947, y: 2896, elevM: 18, buildingHeightM: 14 },
+      { id: 'ar_arleville', nameEn: 'Arleville', nameAr: 'أرلفيل', kind: 'town', x: 2777, y: 1624, elevM: 109, buildingHeightM: 8 },
+      { id: 'ar_beauregard', nameEn: 'Beauregard', nameAr: 'بورغارد', kind: 'town', x: 3169, y: 2796, elevM: 98, buildingHeightM: 8 },
+      { id: 'ar_signal_hill', nameEn: 'Signal Hill', nameAr: 'تلة الإشارة', kind: 'peak', x: 2507, y: 2267, elevM: 198, buildingHeightM: 6 },
+      { id: 'ar_training', nameEn: 'Military Training Base', nameAr: 'قاعدة التدريب العسكري', kind: 'base', x: 1413, y: 1858, elevM: 33, buildingHeightM: 9 },
+      { id: 'ar_farm', nameEn: 'Farm', nameAr: 'المزرعة الشمالية', kind: 'town', x: 2209, y: 2909, elevM: 135 },
+      { id: 'ar_moss_hill', nameEn: 'Moss Hill', nameAr: 'تلة موس', kind: 'valley', x: 2293, y: 1224, elevM: 30 },
     ],
     optionalTileTemplate: {
       topo: 'https://reforger.recoil.org/map-tiles/arland/{z}/{x}/{y}/tile.jpg',
@@ -380,15 +381,15 @@ export const ARMA_REFORGER_MAPS: Record<ArmaTerrainId, ArmaTerrainSpec> = {
       { x: 3640, y: 3260, amplitude: -18, sigmaX: 850, sigmaY: 700 }, // Airstrip tarmac
     ],
     pois: [
-      { id: 'kl_caldera_peak', nameEn: 'Mount Kolguyev Caldera Peak', nameAr: 'قمة فوهة بركان كولغوييف', kind: 'peak', x: 6240, y: 6480, buildingHeightM: 15 },
-      { id: 'kl_crater_basin', nameEn: 'Volcanic Crater Basin', nameAr: 'حوض الفوهة البركانية المنخفض', kind: 'valley', x: 6520, y: 5940 },
-      { id: 'kl_nogova_ridge', nameEn: 'Nogova Alpine Ridge', nameAr: 'سلسلة مرتفعات نوغوفا', kind: 'peak', x: 4380, y: 7420, buildingHeightM: 10 },
-      { id: 'kl_basalt_pass', nameEn: 'Black Basalt Pass', nameAr: 'ممر البازلت الأسود', kind: 'base', x: 4950, y: 5120, buildingHeightM: 6 },
-      { id: 'kl_port_north', nameEn: 'Port North Naval Pier', nameAr: 'الميناء الشمالي البحري', kind: 'harbor', x: 5180, y: 10750, buildingHeightM: 12 },
-      { id: 'kl_east_mine', nameEn: 'East Basalt Mining Complex', nameAr: 'مجمع التعدين الشرقي', kind: 'base', x: 9420, y: 6240, buildingHeightM: 18 },
-      { id: 'kl_south_plateau', nameEn: 'South Rocky Plateau', nameAr: 'الهضبة الصخرية الجنوبية', kind: 'town', x: 6820, y: 2380 },
-      { id: 'kl_thermal_valley', nameEn: 'Thermal Rift Valley', nameAr: 'وادي الصدع الحراري', kind: 'valley', x: 7940, y: 4420 },
-      { id: 'kl_airstrip', nameEn: 'Kolguyev Forward Airstrip', nameAr: 'مهبط كولغوييف الأمامي', kind: 'airfield', x: 3640, y: 3260, buildingHeightM: 10 },
+      { id: 'kl_caldera_peak', nameEn: 'Mount Kolguyev Caldera Peak', nameAr: 'قمة فوهة بركان كولغوييف', kind: 'peak', x: 6240, y: 6480, elevM: 484, buildingHeightM: 15 },
+      { id: 'kl_crater_basin', nameEn: 'Volcanic Crater Basin', nameAr: 'حوض الفوهة البركانية المنخفض', kind: 'valley', x: 6520, y: 5940, elevM: 233 },
+      { id: 'kl_nogova_ridge', nameEn: 'Nogova Alpine Ridge', nameAr: 'سلسلة مرتفعات نوغوفا', kind: 'peak', x: 4380, y: 7420, elevM: 522, buildingHeightM: 10 },
+      { id: 'kl_basalt_pass', nameEn: 'Black Basalt Pass', nameAr: 'ممر البازلت الأسود', kind: 'base', x: 4950, y: 5120, elevM: 485, buildingHeightM: 6 },
+      { id: 'kl_port_north', nameEn: 'Port North Naval Pier', nameAr: 'الميناء الشمالي البحري', kind: 'harbor', x: 5180, y: 10750, elevM: 16, buildingHeightM: 12 },
+      { id: 'kl_east_mine', nameEn: 'East Basalt Mining Complex', nameAr: 'مجمع التعدين الشرقي', kind: 'base', x: 9420, y: 6240, elevM: 247, buildingHeightM: 18 },
+      { id: 'kl_south_plateau', nameEn: 'South Rocky Plateau', nameAr: 'الهضبة الصخرية الجنوبية', kind: 'town', x: 6820, y: 2380, elevM: 196 },
+      { id: 'kl_thermal_valley', nameEn: 'Thermal Rift Valley', nameAr: 'وادي الصدع الحراري', kind: 'valley', x: 7940, y: 4420, elevM: 6 },
+      { id: 'kl_airstrip', nameEn: 'Kolguyev Forward Airstrip', nameAr: 'مهبط كولغوييف الأمامي', kind: 'airfield', x: 3640, y: 3260, elevM: 50, buildingHeightM: 10 },
     ],
     optionalTileTemplate: {
       topo: 'https://reforger.recoil.org/map-tiles/cain/{z}/{x}/{y}/tile.jpg',
@@ -423,30 +424,29 @@ export function isPointOnLand(terrainId: ArmaTerrainId, xMeters: number, yMeters
   return spec.coastlinePolygons.some((poly) => pointInPolygon(xMeters, yMeters, poly));
 }
 
-/**
- * Samples deterministic Above-Sea-Level (ASL) terrain height in meters at any (xMeters, yMeters)
- * for Everon, Arland, or Kolguyev — faithfully capturing mountain peaks, coastal plains,
- * craters, and lakes/valley depressions.
- */
-export function sampleTerrainElevationM(
-  terrainId: ArmaTerrainId,
-  xMeters: number,
-  yMeters: number,
+export interface TerrainElevationSample {
+  elevM: number;
+  method: 'idw' | 'sea' | 'baseline';
+  nearestPoiNameEn?: string;
+  nearestPoiNameAr?: string;
+  nearestDistM?: number;
+}
+
+function sampleBaselineTopographyM(
+  spec: ArmaTerrainSpec,
+  clampedX: number,
+  clampedY: number,
 ): number {
-  const spec = ARMA_REFORGER_MAPS[terrainId];
-  const clampedX = Math.max(0, Math.min(spec.worldSizeMeters, xMeters));
-  const clampedY = Math.max(0, Math.min(spec.worldSizeMeters, yMeters));
-
-  const onLand = isPointOnLand(terrainId, clampedX, clampedY);
-  if (!onLand) return 0; // Sea level
-
   let h = spec.baseLandElevationM;
 
   // Deterministic multi-feature topographic Gaussians (peaks + craters/valleys)
   for (const feat of spec.elevationFeatures) {
     const dx = clampedX - feat.x;
     const dy = clampedY - feat.y;
-    const exponent = -((dx * dx) / (2 * feat.sigmaX * feat.sigmaX) + (dy * dy) / (2 * feat.sigmaY * feat.sigmaY));
+    const exponent = -(
+      (dx * dx) / (2 * feat.sigmaX * feat.sigmaX) +
+      (dy * dy) / (2 * feat.sigmaY * feat.sigmaY)
+    );
     h += feat.amplitude * Math.exp(exponent);
   }
 
@@ -468,7 +468,86 @@ export function sampleTerrainElevationM(
     }
   }
 
-  return Math.max(0, Math.round(h));
+  return Math.max(0, h);
+}
+
+/**
+ * Samples deterministic Above-Sea-Level (ASL) terrain height in meters at any (xMeters, yMeters)
+ * using Inverse Distance Weighting (IDW, p = 2) over real Enfusion map elevation anchors blended
+ * smoothly with the island's topographic ridge/basin model.
+ */
+export function sampleTerrainElevationDetailed(
+  terrainId: ArmaTerrainId,
+  xMeters: number,
+  yMeters: number,
+  referencePois?: ArmaLandmarkPoi[],
+): TerrainElevationSample {
+  const spec = ARMA_REFORGER_MAPS[terrainId];
+  const clampedX = Math.max(0, Math.min(spec.worldSizeMeters, xMeters));
+  const clampedY = Math.max(0, Math.min(spec.worldSizeMeters, yMeters));
+
+  const onLand = isPointOnLand(terrainId, clampedX, clampedY);
+  if (!onLand) {
+    return { elevM: 0, method: 'sea' };
+  }
+
+  const baselineH = sampleBaselineTopographyM(spec, clampedX, clampedY);
+  const candidatePois = (
+    referencePois && referencePois.some((p) => typeof p.elevM === 'number' && Number.isFinite(p.elevM))
+      ? referencePois
+      : spec.pois
+  ).filter((p): p is ArmaLandmarkPoi & { elevM: number } => typeof p.elevM === 'number' && Number.isFinite(p.elevM));
+
+  if (candidatePois.length === 0) {
+    return { elevM: Math.max(0, Math.round(baselineH)), method: 'baseline' };
+  }
+
+  let weightedSum = 0;
+  let totalWeight = 0;
+  let nearestPoi: (ArmaLandmarkPoi & { elevM: number }) | null = null;
+  let nearestDist = Infinity;
+
+  for (const poi of candidatePois) {
+    const dist = Math.hypot(clampedX - poi.x, clampedY - poi.y);
+    if (dist < nearestDist) {
+      nearestDist = dist;
+      nearestPoi = poi;
+    }
+    if (dist < 1) {
+      return {
+        elevM: Math.max(0, Math.round(poi.elevM)),
+        method: 'idw',
+        nearestPoiNameEn: poi.nameEn,
+        nearestPoiNameAr: poi.nameAr,
+        nearestDistM: Math.round(dist),
+      };
+    }
+    const w = 1 / (dist * dist + 1600);
+    weightedSum += w * poi.elevM;
+    totalWeight += w;
+  }
+
+  const idwH = totalWeight > 0 ? weightedSum / totalWeight : baselineH;
+  const charRadius = Math.max(900, spec.worldSizeMeters * 0.16);
+  const idwConfidence = 1 / (1 + Math.pow(nearestDist / charRadius, 2));
+  const blendedH = idwH * idwConfidence + baselineH * (1 - idwConfidence);
+
+  return {
+    elevM: Math.max(0, Math.round(blendedH)),
+    method: 'idw',
+    nearestPoiNameEn: nearestPoi?.nameEn,
+    nearestPoiNameAr: nearestPoi?.nameAr,
+    nearestDistM: Math.round(nearestDist),
+  };
+}
+
+export function sampleTerrainElevationM(
+  terrainId: ArmaTerrainId,
+  xMeters: number,
+  yMeters: number,
+  referencePois?: ArmaLandmarkPoi[],
+): number {
+  return sampleTerrainElevationDetailed(terrainId, xMeters, yMeters, referencePois).elevM;
 }
 
 export function formatArmaGridCoord(xMeters: number, yMeters: number): {

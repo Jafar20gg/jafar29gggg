@@ -245,6 +245,11 @@ function extractPoisFromRecord(
 
       if (x === null || y === null) return;
       const buildingH = parseNumberOrMetric(item.buildingHeightM ?? item.roofHeight);
+      const elevVal =
+        parseNumberOrMetric(item.elevM ?? item.elevation ?? item.elevationM ?? item.alt ?? item.altitude) ??
+        (Array.isArray(item.position) && item.position.length >= 3
+          ? parseNumberOrMetric(item.position[1])
+          : null);
 
       combined.push({
         id: String(item.id || `${idPrefix}_poi_${idx}`),
@@ -262,6 +267,7 @@ function extractPoisFromRecord(
             : defaultKind,
         x: Math.round(x),
         y: Math.round(y),
+        ...(elevVal !== null ? { elevM: Math.round(elevVal) } : {}),
         ...(buildingH !== null && buildingH > 0 ? { buildingHeightM: Math.round(buildingH) } : {}),
       });
     });
@@ -669,6 +675,7 @@ export function buildCalibrationJsonPayload(entries: ArmaCatalogEntry[]): string
               kind: p.kind,
               x: p.x,
               y: p.y,
+              ...(typeof p.elevM === 'number' ? { elevM: p.elevM } : {}),
               ...(p.buildingHeightM ? { buildingHeightM: p.buildingHeightM } : {}),
             })),
           }

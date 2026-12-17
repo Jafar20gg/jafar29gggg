@@ -269,6 +269,7 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
               kind: item.kind || fallback?.kind || 'town',
               x: Math.round(item.gameCoords[0]),
               y: Math.round(item.gameCoords[1]),
+              elevM: typeof item.elevM === 'number' ? Math.round(item.elevM) : fallback?.elevM,
               buildingHeightM: fallback?.buildingHeightM,
             };
           });
@@ -288,6 +289,9 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
     if (calibratedPois && calibratedPois.length > 0) return calibratedPois;
     return jsonPois ?? terrain.pois;
   }, [calibratedPois, jsonPois, terrain.pois]);
+
+  const activePoisRef = useRef<ArmaLandmarkPoi[]>(activePois);
+  activePoisRef.current = activePois;
 
   const useEnfusionLodsCrs =
     resolvedMedia.kind === 'tiles' && Boolean(resolvedMedia.isEnfusionLods);
@@ -426,7 +430,12 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
         cal.invertY,
       );
       if (g.x >= 0 && g.x <= cal.worldSize && g.y >= 0 && g.y <= cal.worldSize) {
-        const elevM = sampleTerrainElevationM(terrainIdRef.current, g.x, g.y);
+        const elevM = sampleTerrainElevationM(
+          terrainIdRef.current,
+          g.x,
+          g.y,
+          activePoisRef.current,
+        );
         onHoverRef.current?.({ x: g.x, y: g.y, elevM });
       } else {
         onHoverRef.current?.(null);
@@ -818,7 +827,7 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
     };
 
     for (const poi of activePois) {
-      const elevM = sampleTerrainElevationM(terrain.id, poi.x, poi.y);
+      const elevM = sampleTerrainElevationM(terrain.id, poi.x, poi.y, activePois);
       const label = isAr ? poi.nameAr : poi.nameEn;
       const isSelected = clickedPoiId === poi.id;
       const showLabel = isSelected || showHighZoomLabels;
@@ -1021,11 +1030,52 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
     }
     L.polyline(curvePoints, {
       pane: 'armaBallisticPane',
-      color: '#D4AF37',
+      color: solution.terrainClearance.blocked ? '#F59E0B' : '#D4AF37',
       weight: 2.8,
       opacity: 0.95,
       interactive: false,
     }).addTo(group);
+
+    // Highlight highest terrain obstruction point along firing line when blocked
+    if (
+      solution.terrainClearance.blocked &&
+      solution.terrainClearance.obstacleX !== null &&
+      solution.terrainClearance.obstacleY !== null
+    ) {
+      const obsLL = gameCoordsToLatLng(
+        solution.terrainClearance.obstacleX,
+        solution.terrainClearance.obstacleY,
+        activeWorldSize,
+        calOffset,
+        activeInvertY,
+      );
+      L.circleMarker(obsLL, {
+        pane: 'armaTacticalPinsPane',
+        radius: 9,
+        color: '#EF4444',
+        weight: 2,
+        fillColor: '#F59E0B',
+        fillOpacity: 0.32,
+        interactive: false,
+      }).addTo(group);
+
+      const obsGround = solution.terrainClearance.obstacleGroundM ?? 0;
+      const obsArc = solution.terrainClearance.obstacleArcM ?? 0;
+      L.marker(obsLL, {
+        pane: 'armaTacticalPinsPane',
+        interactive: false,
+        zIndexOffset: 980,
+        icon: L.divIcon({
+          className: 'atlas-div-icon',
+          html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translateY(-13px);pointer-events:none;">
+            <div style="width:24px;height:24px;border-radius:9999px;background:#EF4444;border:2px solid #F59E0B;color:#0A0C10;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:900;box-shadow:0 0 12px rgba(239,68,68,0.65);">⚠</div>
+            <span style="margin-top:2px;padding:1px 5px;border-radius:4px;background:rgba(10,12,16,0.94);border:1px solid rgba(245,158,11,0.75);color:#F59E0B;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;white-space:nowrap;">▲ ${obsGround}m / Arc ${obsArc}m</span>
+          </div>`,
+          iconSize: [110, 44],
+          iconAnchor: [55, 22],
+        }),
+      }).addTo(group);
+    }
   }, [
     mortarPos,
     targetPos,

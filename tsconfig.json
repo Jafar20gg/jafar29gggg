@@ -23,5 +23,15 @@
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
-  }
+  },
+  "files": [
+    "src/main.tsx",
+    "server.ts"
+  ],
+  "include": [
+    "server/**/*.ts",
+    "functions/**/*.ts",
+    "src/test/**/*.ts",
+    "src/test/**/*.tsx"
+  ]
 }

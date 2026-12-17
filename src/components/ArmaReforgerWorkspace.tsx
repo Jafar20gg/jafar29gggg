@@ -273,19 +273,22 @@ const InteractiveWindCompass: React.FC<{
   );
 };
 
-/** Elevation Cross-Section Diagram ΔH (Spec 06) */
+/** Elevation Cross-Section Diagram ΔH + 20-Point Ground Silhouette (Spec 06) */
 const TerrainDeltaHChart: React.FC<{
   solution: MortarFiringSolution;
   isAr: boolean;
 }> = ({ solution, isAr }) => {
+  const groundSamples = solution.arcSamples.map((p) => p.groundM);
   const minAlt = Math.min(
     0,
     solution.mortarEffectiveElevM,
     solution.targetEffectiveElevM,
+    ...groundSamples,
   );
   const maxAlt = Math.max(
     solution.mortarEffectiveElevM + 100,
     solution.targetEffectiveElevM + 100,
+    ...groundSamples,
     ...solution.arcSamples.map((p) => p.altitudeM),
   );
   const altSpan = Math.max(120, maxAlt - minAlt);
@@ -298,8 +301,22 @@ const TerrainDeltaHChart: React.FC<{
     .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${toX(pt.distanceM).toFixed(1)} ${toY(pt.altitudeM).toFixed(1)}`)
     .join(' ');
 
+  const groundLinePath = solution.arcSamples
+    .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${toX(pt.distanceM).toFixed(1)} ${toY(pt.groundM).toFixed(1)}`)
+    .join(' ');
+
+  const groundPolygonPoints = [
+    `16,90`,
+    ...solution.arcSamples.map((pt) => `${toX(pt.distanceM).toFixed(1)},${toY(pt.groundM).toFixed(1)}`),
+    `284,90`,
+  ].join(' ');
+
   const my = toY(solution.mortarEffectiveElevM);
   const ty = toY(solution.targetEffectiveElevM);
+  const tc = solution.terrainClearance;
+  const obsX = tc.blocked && tc.obstacleDistM !== null ? toX(tc.obstacleDistM) : null;
+  const obsGroundY = tc.blocked && tc.obstacleGroundM !== null ? toY(tc.obstacleGroundM) : null;
+  const obsArcY = tc.blocked && tc.obstacleArcM !== null ? toY(tc.obstacleArcM) : null;
 
   return (
     <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-2.5 space-y-1.5">
@@ -307,15 +324,17 @@ const TerrainDeltaHChart: React.FC<{
         <span className="text-[#9CA3AF]">
           {isAr ? (
             <>
-              مقطع فرق الارتفاع (<span className="font-mono-telemetry">ΔH</span>)
+              مقطع التضاريس (<span className="font-mono-telemetry">ΔH · 20pt</span>)
             </>
           ) : (
-            'Terrain Profile (ΔH)'
+            'Terrain Profile (ΔH · 20pt)'
           )}
         </span>
         <span
           className={`font-bold flex items-center gap-1 ${
-            solution.deltaHMeters > 0
+            tc.blocked
+              ? 'text-[#F59E0B]'
+              : solution.deltaHMeters > 0
               ? 'text-[#F59E0B]'
               : solution.deltaHMeters < 0
               ? 'text-[#38BDF8]'
@@ -340,29 +359,64 @@ const TerrainDeltaHChart: React.FC<{
           </span>
         </span>
       </div>
-      <svg viewBox="0 0 300 96" className="w-full h-20">
-        <polygon
-          points={`16,90 16,${my.toFixed(1)} 284,${ty.toFixed(1)} 284,90`}
-          fill="rgba(212, 175, 55, 0.12)"
-        />
+      <svg viewBox="0 0 300 96" className="w-full h-22">
+        <polygon points={groundPolygonPoints} fill="rgba(212, 175, 55, 0.14)" />
+        <path d={groundLinePath} fill="none" stroke="#9CA3AF" strokeOpacity="0.65" strokeWidth="1.2" />
         <line
           x1="16"
           y1={my.toFixed(1)}
           x2="284"
           y2={ty.toFixed(1)}
           stroke="#9CA3AF"
-          strokeOpacity="0.45"
+          strokeOpacity="0.3"
           strokeDasharray="3 3"
         />
-        <path d={arcPath} fill="none" stroke="#D4AF37" strokeWidth="2.2" />
+        <path
+          d={arcPath}
+          fill="none"
+          stroke={tc.blocked ? '#F59E0B' : '#D4AF37'}
+          strokeWidth="2.2"
+        />
+        {obsX !== null && obsGroundY !== null && obsArcY !== null && (
+          <g>
+            <line
+              x1={obsX.toFixed(1)}
+              y1={obsGroundY.toFixed(1)}
+              x2={obsX.toFixed(1)}
+              y2={obsArcY.toFixed(1)}
+              stroke="#EF4444"
+              strokeWidth="1.6"
+              strokeDasharray="2 2"
+            />
+            <circle
+              cx={obsX.toFixed(1)}
+              cy={obsGroundY.toFixed(1)}
+              r="4.2"
+              fill="#EF4444"
+              stroke="#F59E0B"
+              strokeWidth="1.2"
+            />
+            <text
+              x={Math.min(248, Math.max(52, obsX)).toFixed(1)}
+              y={Math.max(22, obsGroundY - 6).toFixed(1)}
+              textAnchor="middle"
+              fill="#F59E0B"
+              fontSize="8.5"
+              fontWeight="700"
+              fontFamily="JetBrains Mono, monospace"
+            >
+              ⚠ {tc.obstacleGroundM}m
+            </text>
+          </g>
+        )}
         <circle cx="16" cy={my.toFixed(1)} r="4" fill="#EF4444" stroke="#F5F3EE" strokeWidth="1" />
         <circle cx="284" cy={ty.toFixed(1)} r="4" fill="#38BDF8" stroke="#F5F3EE" strokeWidth="1" />
-        <text x="16" y="13" fill="#F5F3EE" fontSize="9" fontFamily="JetBrains Mono, monospace">
+        <text x="16" y="12" fill="#F5F3EE" fontSize="9" fontFamily="JetBrains Mono, monospace">
           M {solution.mortarEffectiveElevM}m
         </text>
         <text
           x="284"
-          y="13"
+          y="12"
           textAnchor="end"
           fill="#D4AF37"
           fontSize="9"
@@ -420,9 +474,9 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   const [shellPreset, setShellPreset] = useState<ShellPresetId>('he');
   const [shellWeightKg, setShellWeightKg] = useState<number>(4.2);
 
-  // Wind controls
-  const [windSpeedMs, setWindSpeedMs] = useState<number>(4.2);
-  const [windDirectionDeg, setWindDirectionDeg] = useState<number>(315); // NW
+  // Wind controls (default 0 m/s until manually configured)
+  const [windSpeedMs, setWindSpeedMs] = useState<number>(0);
+  const [windDirectionDeg, setWindDirectionDeg] = useState<number>(0);
 
   // Forward Observer fire corrections (meters)
   const [foLateralMeters, setFoLateralMeters] = useState<number>(0);
@@ -522,6 +576,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         foLateralMeters,
         foRangeMeters,
         calibratedWorldSizeMeters: calibratedEntry.worldSizeMeters,
+        referencePois: activePoiList,
       }),
     [
       terrainId,
@@ -542,6 +597,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
       foLateralMeters,
       foRangeMeters,
       calibratedEntry.worldSizeMeters,
+      activePoiList,
     ],
   );
 
@@ -571,6 +627,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         foLateralMeters,
         foRangeMeters,
         calibratedWorldSizeMeters: calibratedEntry.worldSizeMeters,
+        referencePois: activePoiList,
       });
     });
   }, [
@@ -590,6 +647,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     foLateralMeters,
     foRangeMeters,
     calibratedEntry.worldSizeMeters,
+    activePoiList,
   ]);
 
   const handleSelectWeapon = (nextWeaponId: MortarWeaponId) => {
@@ -658,11 +716,17 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     setShotHistory((prev) => [entry, ...prev].slice(0, 20));
   };
 
-  const sampledMortarM = sampleTerrainElevationM(terrainId, mortarPos.x, mortarPos.y);
+  const sampledMortarM = sampleTerrainElevationM(
+    terrainId,
+    mortarPos.x,
+    mortarPos.y,
+    activePoiList,
+  );
   const sampledTargetM = sampleTerrainElevationM(
     terrainId,
     solution.correctedTargetX,
     solution.correctedTargetY,
+    activePoiList,
   );
 
   /** Separated Weapon Ammunition & Shell Selector */
@@ -1072,7 +1136,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   /** Separated Weapon Selector + Optional Charge Rings (0–4) Toggle (OFF by default) */
   const renderUnifiedWeaponAndCharges = () => {
     const minMilInfo =
-      weaponId === 'm252_81mm' ? '800–1515 mils' : '748–1415 mils';
+      weaponId === 'm252_81mm' ? '800–1515 mils' : '0748–1415 mils';
 
     return (
       <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-3 space-y-2.5">
@@ -1103,15 +1167,15 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
             {activeWeaponProfile.sightName} · {activeWeaponProfile.minElevDeg.toFixed(1)}°–{activeWeaponProfile.maxElevDeg.toFixed(1)}° ({minMilInfo})
           </span>
           <span className="text-[#D4AF37]">
-            {solution.ammoCode} ≤ {solution.weaponMaxRangeMeters}m
+            {solution.ammoCode} · Ch {solution.chargeRing} ≤ {solution.weaponMaxRangeMeters}m
           </span>
         </div>
 
         {solution.isEstimatedTable && (
           <div className="rounded-md bg-[#151922] border border-[#D4AF37]/25 px-2.5 py-1.5 text-[11px] text-[#D4AF37] font-arabic">
             {isAr
-              ? `ملاحظة: بيانات ${solution.ammoCode} (${solution.weaponMaxRangeMeters}م) هي جدول تقديري خاص بهاون 2B14 الروسي.`
-              : `Note: ${solution.ammoCode} (${solution.weaponMaxRangeMeters}m) uses an estimated RU 2B14 firing table.`}
+              ? `ملاحظة: بيانات ${solution.ammoCode} (${solution.weaponMaxRangeMeters}م) محسوبة عبر معادلة الوزن المخصصة.`
+              : `Note: ${solution.ammoCode} (${solution.weaponMaxRangeMeters}m) uses the custom shell mass scaling curve.`}
           </div>
         )}
 
@@ -1247,6 +1311,168 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     );
   };
 
+  /** ±100m Sight Bracket Strip mirroring the in-game Arma Reforger mortar sight */
+  const renderSightBracketStrip = () => (
+    <div
+      data-testid="sight-bracket-strip"
+      className="bg-[#11141B] border border-[#D4AF37]/25 rounded-lg p-2 space-y-1.5"
+    >
+      <div className="flex items-center justify-between text-[10px] text-[#9CA3AF]">
+        <span className="font-semibold">
+          {isAr ? 'سلم المسافات ±100م (منظار الهاون)' : 'Sight Distance Bracket (±100m)'}
+        </span>
+        <span className="font-mono-telemetry text-[#D4AF37]" dir="ltr">
+          Ch {solution.chargeRing} · {solution.sightName}
+        </span>
+      </div>
+      <div className="grid grid-cols-3 gap-1.5 font-mono-telemetry tabular-nums">
+        {solution.sightBracket.map((step) => {
+          const isCurrent = step.offsetM === 0;
+          return (
+            <div
+              key={step.offsetM}
+              className={`rounded-md px-2 py-1.5 border text-center ${
+                isCurrent
+                  ? 'bg-[#151922] border-[#D4AF37] text-[#D4AF37]'
+                  : step.inRange
+                  ? 'bg-[#0A0C10] border-[#D4AF37]/20 text-[#F5F3EE]'
+                  : 'bg-[#0A0C10]/60 border-[#D4AF37]/10 text-[#9CA3AF]/60'
+              }`}
+            >
+              <div className="text-[10px] opacity-85" dir="ltr">
+                {step.offsetM === 0 ? (isAr ? 'الحالي' : 'CURRENT') : `${step.offsetM > 0 ? '+100m' : '-100m'}`} · {step.rangeM}m
+              </div>
+              <div className="text-xs font-bold mt-0.5" dir="ltr">
+                {step.elevationDeg.toFixed(1)}°
+              </div>
+              <div className="text-[10px] text-[#38BDF8] font-semibold" dir="ltr">
+                {step.elevationMilsFormatted}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  /** 20-Point Mountain / Ridge Flight Arc Obstruction Alert */
+  const renderTerrainClearanceAlert = () => {
+    const tc = solution.terrainClearance;
+    if (!tc.blocked) return null;
+    return (
+      <div
+        data-testid="terrain-obstruction-alert"
+        className="rounded-lg bg-[#F59E0B]/12 border border-[#F59E0B]/60 p-2.5 space-y-1.5 text-[11px] font-arabic text-[#F59E0B]"
+      >
+        <div className="font-bold flex items-center justify-between gap-2">
+          <span>
+            {isAr
+              ? '⚠ عائق تضاريسي محتمل في منتصف المسار'
+              : '⚠ Potential Terrain Obstruction Mid-Flight'}
+          </span>
+          {tc.obstacleDistM !== null && (
+            <span className="font-mono-telemetry text-[10px]" dir="ltr">
+              @{tc.obstacleDistM}m
+            </span>
+          )}
+        </div>
+        <div className="text-[#F5F3EE]/90 leading-relaxed">
+          {isAr ? (
+            <>
+              أعلى قمة تعترض المسار بارتفاع{' '}
+              <span className="font-mono-telemetry font-bold text-[#F59E0B]" dir="ltr">
+                {tc.obstacleGroundM}m
+              </span>{' '}
+              مقابل ارتفاع القوس{' '}
+              <span className="font-mono-telemetry font-bold text-[#38BDF8]" dir="ltr">
+                {tc.obstacleArcM}m
+              </span>
+              . يُنصح برفع زاوية الرمي أو اختيار حشوة أعلى زاوية لتجاوز القمة.
+            </>
+          ) : (
+            <>
+              Ridge peak at {tc.obstacleGroundM}m ASL intercepts shell arc ({tc.obstacleArcM}m ASL). Use a higher elevation angle / steeper charge ring to clear the crest.
+            </>
+          )}
+        </div>
+        {tc.recommendedRing !== null && tc.recommendedElevDeg !== null && (
+          <button
+            type="button"
+            data-testid="switch-higher-ring-btn"
+            onClick={() => {
+              setChargeRingsEnabled(true);
+              setChargeAutoSelect(false);
+              setChargeRing(tc.recommendedRing!);
+            }}
+            className="w-full min-h-[34px] px-2.5 py-1 rounded bg-[#F59E0B] text-[#0A0C10] text-[11px] font-bold hover:bg-[#fbbf24] transition-colors"
+          >
+            {isAr
+              ? `تطبيق الحشوة ${tc.recommendedRing} (${tc.recommendedElevDeg.toFixed(1)}° · ${tc.recommendedElevMilsFormatted})`
+              : `Switch to Charge ${tc.recommendedRing} (${tc.recommendedElevDeg.toFixed(1)}° · ${tc.recommendedElevMilsFormatted})`}
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  /** Compact Auto Ballistics Engine Status Card beneath result */
+  const renderAutoStatusCard = () => {
+    const st = solution.autoStatus;
+    return (
+      <div
+        data-testid="auto-calculation-status"
+        className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-2.5 space-y-1.5 text-[11px] font-arabic"
+      >
+        <div className="flex items-center justify-between border-b border-[#D4AF37]/15 pb-1">
+          <span className="font-bold text-[#D4AF37]">
+            {isAr ? 'حالة الحساب التلقائي' : 'Auto Ballistics Status'}
+          </span>
+          <span className="font-mono-telemetry text-[10px] text-[#9CA3AF]" dir="ltr">
+            {activeTerrain.nameEn} · {st.mapWorldSizeM}m
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[10.5px]">
+          <div className="flex items-center justify-between">
+            <span className="text-[#9CA3AF]">{isAr ? 'المسافة والسمت:' : 'Dist & Az:'}</span>
+            <span className="text-[#22C55E] font-semibold">
+              {isAr ? 'تلقائي ✓' : 'Auto ✓'}
+            </span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[#9CA3AF]">{isAr ? 'التضاريس ΔH:' : 'Terrain ΔH:'}</span>
+            <span className="text-[#38BDF8] font-semibold">
+              {st.elevationSource === 'idw'
+                ? isAr
+                  ? 'IDW تلقائي'
+                  : 'Auto IDW'
+                : isAr
+                ? 'تعديل يدوي'
+                : 'Manual'}
+            </span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[#9CA3AF]">{isAr ? 'العوائق (20 نقطة):' : '20pt Arc:'}</span>
+            <span className={st.terrainClearanceStatus === 'blocked' ? 'text-[#F59E0B] font-bold' : 'text-[#22C55E] font-semibold'}>
+              {st.terrainClearanceStatus === 'blocked'
+                ? isAr
+                  ? '⚠ عائق تضاريسي'
+                  : '⚠ Blocked'
+                : isAr
+                ? `آمن (+${solution.terrainClearance.minClearanceM}m)`
+                : `Clear (+${solution.terrainClearance.minClearanceM}m)`}
+            </span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[#9CA3AF]">{isAr ? 'الرياح والحشوة:' : 'Wind & Ch:'}</span>
+            <span className="text-[#F5F3EE] font-mono-telemetry" dir="ltr">
+              {st.windMode === 'zero_default' ? '0 m/s' : `${windSpeedMs.toFixed(1)}m/s`} · Ch{solution.chargeRing}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div
       dir={isAr ? 'rtl' : 'ltr'}
@@ -1355,7 +1581,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               </option>
               {activePoiList.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {isAr ? p.nameAr : p.nameEn} ({sampleTerrainElevationM(terrainId, p.x, p.y)}m ASL)
+                  {isAr ? p.nameAr : p.nameEn} ({sampleTerrainElevationM(terrainId, p.x, p.y, activePoiList)}m ASL)
                 </option>
               ))}
             </select>
@@ -1467,8 +1693,11 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               <span className="inline-flex items-center gap-1">
                 <span>{isAr ? 'الرفع:' : 'ELEV:'}</span>
                 <strong className="font-mono-telemetry text-[#D4AF37]" dir="ltr">
-                  {solution.displayElevationDeg}°
+                  {solution.displayElevationDeg.toFixed(1)}°
                 </strong>
+                <span className="font-mono-telemetry text-[#38BDF8] text-[11px]" dir="ltr">
+                  ({solution.elevationMilsFormatted})
+                </span>
               </span>
               <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1">
@@ -1759,6 +1988,15 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                     </div>
                   </div>
 
+                  {/* ±100m Sight Distance Bracket Strip */}
+                  {renderSightBracketStrip()}
+
+                  {/* 20-Point Terrain Obstruction Alert */}
+                  {renderTerrainClearanceAlert()}
+
+                  {/* Auto-Calculation Status Card */}
+                  {renderAutoStatusCard()}
+
                   {/* Explicit Equations Strip (ΔH & Wind) */}
                   <div className="bg-[#11141B] border border-[#D4AF37]/20 rounded-lg p-2 text-[11px] font-mono-telemetry space-y-1">
                     <div className="text-[#D4AF37]">{solution.elevationEquation}</div>
@@ -2032,6 +2270,10 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               </strong>
             </span>
           </div>
+
+          {renderSightBracketStrip()}
+          {renderTerrainClearanceAlert()}
+          {renderAutoStatusCard()}
         </div>
 
         {/* Mobile Mode Switcher */}

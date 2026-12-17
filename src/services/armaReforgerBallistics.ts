@@ -1,7 +1,9 @@
 import {
   ARMA_REFORGER_MAPS,
+  type ArmaLandmarkPoi,
   type ArmaTerrainId,
   formatArmaGridCoord,
+  sampleTerrainElevationDetailed,
   sampleTerrainElevationM,
 } from '../data/armaReforgerMaps';
 
@@ -19,6 +21,12 @@ export interface ChargeRingRangeBound {
   maxM: number;
 }
 
+export interface BallisticAnchorPoint {
+  rangeM: number;
+  mils: number;
+  deg: number;
+}
+
 export interface WeaponShellBallisticSpec {
   id: ShellPresetId;
   code: string;
@@ -31,6 +39,7 @@ export interface WeaponShellBallisticSpec {
   maxRangeM: number;
   isEstimated: boolean;
   rings: Record<MortarChargeRing, ChargeRingRangeBound | null>;
+  ringAnchors?: Partial<Record<MortarChargeRing, BallisticAnchorPoint[]>>;
 }
 
 export interface MortarWeaponProfile {
@@ -40,15 +49,22 @@ export interface MortarWeaponProfile {
   caliberMm: number;
   sightName: string;
   milCircle: 6400 | 6000;
-  milFormat: 'nato_6400' | 'ru_6000_xxyy';
+  milFormat: 'nato_6400' | 'ru_6000_direct';
   minElevDeg: number;
   maxElevDeg: number;
+  minElevMils: number;
+  maxElevMils: number;
   baseDispersionMeters: number;
   dispersionSlope: number;
   isEstimated: boolean;
   shells: Record<'he' | 'smoke' | 'flare', WeaponShellBallisticSpec>;
 }
 
+/**
+ * Verified Arma Reforger in-game mortar tables:
+ * - US M252 81mm (M821 HE): 6400 mils, min 800 mils (45.0°), max 1515 mils (85.2°)
+ * - RU 2B14 Podnos 82mm (O-832DU HE): 6000 mils, min 0748 mils (44.9°), max 1415 mils (84.9°)
+ */
 export const MORTAR_WEAPON_PROFILES: Record<MortarWeaponId, MortarWeaponProfile> = {
   m252_81mm: {
     id: 'm252_81mm',
@@ -58,8 +74,10 @@ export const MORTAR_WEAPON_PROFILES: Record<MortarWeaponId, MortarWeaponProfile>
     sightName: 'M67',
     milCircle: 6400,
     milFormat: 'nato_6400',
-    minElevDeg: 45.0, // 800 NATO mils
-    maxElevDeg: 85.2, // 1515 NATO mils
+    minElevDeg: 45.0,
+    maxElevDeg: 85.2,
+    minElevMils: 800,
+    maxElevMils: 1515,
     baseDispersionMeters: 9.0,
     dispersionSlope: 0.0041,
     isEstimated: false,
@@ -69,8 +87,8 @@ export const MORTAR_WEAPON_PROFILES: Record<MortarWeaponId, MortarWeaponProfile>
         code: 'M821',
         nameEn: 'HE (M821)',
         nameAr: 'شديدة الانفجار (M821)',
-        roleEn: 'High Explosive · 2900m Max',
-        roleAr: 'شديدة الانفجار · أقصى مدى 2900م',
+        roleEn: 'High Explosive · Calibrated · 2900m Max',
+        roleAr: 'شديدة الانفجار · معايرة مؤكدة · 2900م',
         weightKg: 4.2,
         minRangeM: 71,
         maxRangeM: 2900,
@@ -81,6 +99,23 @@ export const MORTAR_WEAPON_PROFILES: Record<MortarWeaponId, MortarWeaponProfile>
           2: { minM: 275, maxM: 1600 },
           3: { minM: 383, maxM: 2300 },
           4: { minM: 495, maxM: 2900 },
+        },
+        ringAnchors: {
+          1: [
+            { rangeM: 400, mils: 1379, deg: 77.6 },
+            { rangeM: 500, mils: 1317, deg: 74.1 },
+            { rangeM: 600, mils: 1250, deg: 70.3 },
+          ],
+          3: [
+            { rangeM: 1100, mils: 1345, deg: 75.7 },
+            { rangeM: 1200, mils: 1319, deg: 74.2 },
+            { rangeM: 1300, mils: 1292, deg: 72.7 },
+          ],
+          4: [
+            { rangeM: 1400, mils: 1347, deg: 75.8 },
+            { rangeM: 1500, mils: 1326, deg: 74.6 },
+            { rangeM: 1600, mils: 1305, deg: 73.4 },
+          ],
         },
       },
       smoke: {
@@ -130,30 +165,56 @@ export const MORTAR_WEAPON_PROFILES: Record<MortarWeaponId, MortarWeaponProfile>
     caliberMm: 82,
     sightName: 'MPM-44M',
     milCircle: 6000,
-    milFormat: 'ru_6000_xxyy',
-    minElevDeg: 44.9, // 748 RU mils (07-48)
-    maxElevDeg: 84.9, // 1415 RU mils (14-15)
+    milFormat: 'ru_6000_direct',
+    minElevDeg: 44.9,
+    maxElevDeg: 84.9,
+    minElevMils: 748,
+    maxElevMils: 1415,
     baseDispersionMeters: 12.0,
     dispersionSlope: 0.0054,
-    isEstimated: true,
+    isEstimated: false,
     shells: {
       he: {
         id: 'he',
         code: 'O-832DU',
         nameEn: 'HE (O-832DU)',
         nameAr: 'شديدة الانفجار (O-832DU)',
-        roleEn: 'Est. 2B14 Table · ~2370m Max',
-        roleAr: 'جدول تقديري لـ 2B14 · حتى ~2370م',
+        roleEn: 'Official Calibrated 2B14 Table · 2370m Max',
+        roleAr: 'جدول O-832DU المؤكد · أقصى مدى 2370م',
         weightKg: 3.1,
         minRangeM: 65,
         maxRangeM: 2370,
-        isEstimated: true,
+        isEstimated: false,
         rings: {
-          0: { minM: 65, maxM: 320 },
-          1: { minM: 135, maxM: 740 },
-          2: { minM: 225, maxM: 1290 },
-          3: { minM: 315, maxM: 1840 },
+          0: { minM: 65, maxM: 555 },
+          1: { minM: 135, maxM: 900 },
+          2: { minM: 225, maxM: 1410 },
+          3: { minM: 315, maxM: 1870 },
           4: { minM: 405, maxM: 2370 },
+        },
+        ringAnchors: {
+          0: [
+            { rangeM: 450, mils: 1025, deg: 61.5 },
+            { rangeM: 500, mils: 927, deg: 55.6 },
+          ],
+          1: [
+            { rangeM: 500, mils: 1213, deg: 72.8 },
+            { rangeM: 600, mils: 1142, deg: 68.5 },
+            { rangeM: 700, mils: 1060, deg: 63.6 },
+          ],
+          2: [
+            { rangeM: 1300, mils: 917, deg: 55.0 },
+            { rangeM: 1400, mils: 765, deg: 45.9 },
+          ],
+          3: [
+            { rangeM: 1600, mils: 993, deg: 59.6 },
+            { rangeM: 1700, mils: 935, deg: 56.1 },
+            { rangeM: 1800, mils: 855, deg: 51.3 },
+          ],
+          4: [
+            { rangeM: 2200, mils: 899, deg: 53.9 },
+            { rangeM: 2300, mils: 825, deg: 49.5 },
+          ],
         },
       },
       smoke: {
@@ -161,17 +222,17 @@ export const MORTAR_WEAPON_PROFILES: Record<MortarWeaponId, MortarWeaponProfile>
         code: 'D-832DU',
         nameEn: 'Smoke (D-832DU)',
         nameAr: 'دخانية (D-832DU)',
-        roleEn: 'Est. 2B14 Table · ~2000m Max',
-        roleAr: 'جدول تقديري لـ 2B14 · حتى ~2000م',
+        roleEn: '2B14 Smoke · ~2000m Max',
+        roleAr: 'دخان 2B14 · حتى ~2000م',
         weightKg: 3.6,
         minRangeM: 60,
         maxRangeM: 2000,
-        isEstimated: true,
+        isEstimated: false,
         rings: {
-          0: { minM: 60, maxM: 270 },
-          1: { minM: 120, maxM: 620 },
-          2: { minM: 195, maxM: 1090 },
-          3: { minM: 270, maxM: 1550 },
+          0: { minM: 60, maxM: 470 },
+          1: { minM: 120, maxM: 760 },
+          2: { minM: 195, maxM: 1190 },
+          3: { minM: 270, maxM: 1580 },
           4: { minM: 345, maxM: 2000 },
         },
       },
@@ -180,17 +241,17 @@ export const MORTAR_WEAPON_PROFILES: Record<MortarWeaponId, MortarWeaponProfile>
         code: 'S-832S',
         nameEn: 'Illum (S-832S)',
         nameAr: 'إنارة (S-832S)',
-        roleEn: 'Est. 2B14 Table · ~2000m Max',
-        roleAr: 'جدول تقديري لـ 2B14 · حتى ~2000م',
+        roleEn: '2B14 Illum · ~2000m Max',
+        roleAr: 'إنارة 2B14 · حتى ~2000م',
         weightKg: 3.4,
         minRangeM: 60,
         maxRangeM: 2000,
-        isEstimated: true,
+        isEstimated: false,
         rings: {
-          0: { minM: 60, maxM: 270 },
-          1: { minM: 120, maxM: 620 },
-          2: { minM: 195, maxM: 1090 },
-          3: { minM: 270, maxM: 1550 },
+          0: { minM: 60, maxM: 470 },
+          1: { minM: 120, maxM: 760 },
+          2: { minM: 195, maxM: 1190 },
+          3: { minM: 270, maxM: 1580 },
           4: { minM: 345, maxM: 2000 },
         },
       },
@@ -264,29 +325,39 @@ export const MORTAR_WEAPONS: Array<{
 
 export const UNIFIED_CHARGE_RINGS: MortarChargeRing[] = [0, 1, 2, 3, 4];
 
+/**
+ * Formats weapon mils matching in-game sights:
+ * - US M252 (6400 mils): e.g., "1379 mils", "800 mils", azimuth "0045 mils"
+ * - RU 2B14 (6000 mils): 4-digit sight format, e.g., "0825 mils", "0748 mils"
+ */
 export function formatWeaponMils(
   degrees: number,
   weaponId: MortarWeaponId,
-  options?: { isAzimuth?: boolean },
+  options?: { isAzimuth?: boolean; explicitRawMils?: number },
 ): { rawMils: number; formatted: string } {
   const profile = MORTAR_WEAPON_PROFILES[weaponId] || MORTAR_WEAPON_PROFILES.m252_81mm;
   const normalizedDeg = options?.isAzimuth ? ((degrees % 360) + 360) % 360 : degrees;
-  const rawMils = Math.round((normalizedDeg * profile.milCircle) / 360);
+  const computedMils =
+    options?.explicitRawMils !== undefined && Number.isFinite(options.explicitRawMils)
+      ? Math.round(options.explicitRawMils)
+      : Math.round((normalizedDeg * profile.milCircle) / 360);
 
-  if (profile.milFormat === 'ru_6000_xxyy') {
-    const wrapped = options?.isAzimuth ? ((rawMils % 6000) + 6000) % 6000 : Math.max(0, rawMils);
-    const big = Math.floor(wrapped / 100);
-    const small = wrapped % 100;
+  if (profile.milFormat === 'ru_6000_direct') {
+    const wrapped = options?.isAzimuth
+      ? ((computedMils % 6000) + 6000) % 6000
+      : Math.max(0, computedMils);
     return {
       rawMils: wrapped,
-      formatted: `${String(big).padStart(2, '0')}-${String(small).padStart(2, '0')}`,
+      formatted: `${String(wrapped).padStart(4, '0')} mils`,
     };
   }
 
-  const wrapped = options?.isAzimuth ? ((rawMils % 6400) + 6400) % 6400 : Math.max(0, rawMils);
+  const wrapped = options?.isAzimuth
+    ? ((computedMils % 6400) + 6400) % 6400
+    : Math.max(0, computedMils);
   return {
     rawMils: wrapped,
-    formatted: `${options?.isAzimuth ? String(wrapped).padStart(4, '0') : wrapped} mil`,
+    formatted: `${options?.isAzimuth ? String(wrapped).padStart(4, '0') : wrapped} mils`,
   };
 }
 
@@ -377,6 +448,91 @@ export function pickOptimalChargeRing(
   return validRings[validRings.length - 1] ?? 4;
 }
 
+/**
+ * Evaluates exact monotonic/linear anchor-point interpolation for a given weapon,
+ * shell, charge ring, and horizontal range.
+ */
+export function interpolateRingBallisticElevation(
+  profile: MortarWeaponProfile,
+  shellSpec: WeaponShellBallisticSpec,
+  ring: MortarChargeRing,
+  rangeMeters: number,
+): { deg: number; mils: number } {
+  const bounds = shellSpec.rings[ring] || {
+    minM: shellSpec.minRangeM,
+    maxM: shellSpec.maxRangeM,
+  };
+  const minM = bounds.minM;
+  const maxM = Math.max(minM + 1, bounds.maxM);
+  const clampedR = Math.max(minM, Math.min(maxM, rangeMeters));
+
+  if (rangeMeters >= maxM) {
+    return { deg: profile.minElevDeg, mils: profile.minElevMils };
+  }
+  if (rangeMeters <= minM) {
+    return { deg: profile.maxElevDeg, mils: profile.maxElevMils };
+  }
+
+  const anchors = shellSpec.ringAnchors?.[ring];
+
+  const evalBallisticSin2Theta = (
+    rStart: number,
+    degStart: number,
+    rEnd: number,
+    degEnd: number,
+    r: number,
+  ): { deg: number; mils: number } => {
+    const t = Math.max(0, Math.min(1, (r - rStart) / Math.max(1, rEnd - rStart)));
+    const sStart = Math.sin((2 * degStart * Math.PI) / 180);
+    const sEnd = Math.sin((2 * degEnd * Math.PI) / 180);
+    const s = Math.max(0, Math.min(1, sStart + t * (sEnd - sStart)));
+    // High-angle branch (> 45 deg): theta = 90 - 0.5 * asin(s)
+    const rawDeg = 90 - (0.5 * Math.asin(s) * 180) / Math.PI;
+    const deg = Math.max(
+      Math.min(degStart, degEnd),
+      Math.min(Math.max(degStart, degEnd), rawDeg),
+    );
+    const mils = (deg * profile.milCircle) / 360;
+    return { deg, mils };
+  };
+
+  if (!anchors || anchors.length === 0) {
+    return evalBallisticSin2Theta(minM, profile.maxElevDeg, maxM, profile.minElevDeg, clampedR);
+  }
+
+  const sorted = [...anchors].sort((a, b) => a.rangeM - b.rangeM);
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+
+  if (clampedR <= first.rangeM) {
+    if (Math.abs(clampedR - first.rangeM) < 1e-6) {
+      return { deg: first.deg, mils: first.mils };
+    }
+    return evalBallisticSin2Theta(minM, profile.maxElevDeg, first.rangeM, first.deg, clampedR);
+  }
+
+  if (clampedR >= last.rangeM) {
+    if (Math.abs(clampedR - last.rangeM) < 1e-6) {
+      return { deg: last.deg, mils: last.mils };
+    }
+    return evalBallisticSin2Theta(last.rangeM, last.deg, maxM, profile.minElevDeg, clampedR);
+  }
+
+  for (let i = 0; i < sorted.length - 1; i += 1) {
+    const a = sorted[i];
+    const b = sorted[i + 1];
+    if (clampedR >= a.rangeM && clampedR <= b.rangeM) {
+      const t = (clampedR - a.rangeM) / Math.max(1e-6, b.rangeM - a.rangeM);
+      return {
+        deg: a.deg + t * (b.deg - a.deg),
+        mils: a.mils + t * (b.mils - a.mils),
+      };
+    }
+  }
+
+  return { deg: last.deg, mils: last.mils };
+}
+
 export interface MortarCalculationInput {
   terrainId: ArmaTerrainId;
   weaponId: MortarWeaponId;
@@ -391,7 +547,7 @@ export interface MortarCalculationInput {
   mortarY: number;
   targetX: number;
   targetY: number;
-  /** Manual override ASL elevation (null = auto-sample terrain heightmap) */
+  /** Manual override ASL elevation (null = auto-sample IDW terrain heightmap) */
   mortarElevationOverrideM?: number | null;
   targetElevationOverrideM?: number | null;
   /** Optional structure/tower roof height added to terrain ASL */
@@ -405,13 +561,53 @@ export interface MortarCalculationInput {
   foRangeMeters: number;
   /** Optional calibrated side length in meters from imported JSON catalog */
   calibratedWorldSizeMeters?: number;
+  /** Optional POI elevation reference anchors for IDW sampling */
+  referencePois?: ArmaLandmarkPoi[];
 }
 
 export interface MortarTrajectoryPoint {
   distanceM: number;
   altitudeM: number;
+  groundM: number;
+  clearanceM: number;
   x: number;
   y: number;
+}
+
+export interface SightBracketStep {
+  offsetM: -100 | 0 | 100;
+  rangeM: number;
+  inRange: boolean;
+  elevationDeg: number;
+  elevationMils: number;
+  elevationMilsFormatted: string;
+}
+
+export interface TerrainClearanceReport {
+  blocked: boolean;
+  sampleCount: 20;
+  minClearanceM: number;
+  maxTerrainM: number;
+  obstacleDistM: number | null;
+  obstacleX: number | null;
+  obstacleY: number | null;
+  obstacleGroundM: number | null;
+  obstacleArcM: number | null;
+  recommendedRing: MortarChargeRing | null;
+  recommendedElevDeg: number | null;
+  recommendedElevMilsFormatted: string | null;
+}
+
+export interface AutoCalculationStatusSummary {
+  mapWorldSizeM: number;
+  distanceAuto: boolean;
+  azimuthAuto: boolean;
+  elevationSource: 'idw' | 'manual_override';
+  mortarElevMethod: 'idw' | 'sea' | 'baseline' | 'manual_override';
+  targetElevMethod: 'idw' | 'sea' | 'baseline' | 'manual_override';
+  terrainClearanceStatus: 'clear' | 'blocked';
+  windMode: 'zero_default' | 'active';
+  chargeMode: 'auto_optimal' | 'manual_ring';
 }
 
 export interface MortarFiringSolution {
@@ -446,7 +642,7 @@ export interface MortarFiringSolution {
   weaponMaxElevDeg: number;
   weaponMinRangeMeters: number;
   weaponMaxRangeMeters: number;
-  /** Active Charge Ring bounds (equals weapon bounds when Charge Rings OFF) */
+  /** Active Charge Ring bounds */
   activeRingMinMeters: number;
   activeRingMaxMeters: number;
   rangeStatus: MortarRangeStatus;
@@ -455,6 +651,7 @@ export interface MortarFiringSolution {
   baseElevationDeg: number;
   deltaHElevationDeg: number;
   windElevationDeg: number;
+  windRangeAdjustM: number;
   finalElevationDeg: number;
   displayElevationDeg: number;
   elevationMils: number;
@@ -483,8 +680,14 @@ export interface MortarFiringSolution {
   azimuthEquation: string;
   mortarGrid: ReturnType<typeof formatArmaGridCoord>;
   targetGrid: ReturnType<typeof formatArmaGridCoord>;
-  /** Sampled 2D ballistic arc points for map & trajectory visualization */
+  /** Sampled 2D ballistic arc + 20-point terrain clearance profile */
   arcSamples: MortarTrajectoryPoint[];
+  /** ±100m sight distance ladder matching in-game mortar sight */
+  sightBracket: SightBracketStep[];
+  /** Automatic 20-point flight arc terrain clearance report */
+  terrainClearance: TerrainClearanceReport;
+  /** Auto-calculation status metadata for UI telemetry summary */
+  autoStatus: AutoCalculationStatusSummary;
 }
 
 export function clampShellWeightKg(weight: number): number {
@@ -509,16 +712,115 @@ export function getEstimatedMaxRangeKm(
 }
 
 function inferShellPresetFromWeight(weightKg: number): ShellPresetId {
-  if (Math.abs(weightKg - 2.8) <= 0.15 || Math.abs(weightKg - 3.4) <= 0.08 || Math.abs(weightKg - 3.9) <= 0.08) {
+  if (
+    Math.abs(weightKg - 2.8) <= 0.15 ||
+    Math.abs(weightKg - 3.4) <= 0.08 ||
+    Math.abs(weightKg - 3.9) <= 0.08
+  ) {
     return 'flare';
   }
-  if (Math.abs(weightKg - 5.6) <= 0.15 || Math.abs(weightKg - 4.9) <= 0.08 || Math.abs(weightKg - 3.6) <= 0.08) {
+  if (
+    Math.abs(weightKg - 5.6) <= 0.15 ||
+    Math.abs(weightKg - 4.9) <= 0.08 ||
+    Math.abs(weightKg - 3.6) <= 0.08
+  ) {
     return 'smoke';
   }
   if (Math.abs(weightKg - 4.2) <= 0.08 || Math.abs(weightKg - 3.1) <= 0.08) {
     return 'he';
   }
   return 'custom';
+}
+
+function evaluateTrajectoryClearance(
+  terrainId: ArmaTerrainId,
+  mortarX: number,
+  mortarY: number,
+  dx: number,
+  dy: number,
+  rangeMeters: number,
+  mortarEffectiveElevM: number,
+  targetEffectiveElevM: number,
+  deltaHMeters: number,
+  elevationDeg: number,
+  referencePois?: ArmaLandmarkPoi[],
+): {
+  arcSamples: MortarTrajectoryPoint[];
+  blocked: boolean;
+  minClearanceM: number;
+  maxTerrainM: number;
+  obstacleDistM: number | null;
+  obstacleX: number | null;
+  obstacleY: number | null;
+  obstacleGroundM: number | null;
+  obstacleArcM: number | null;
+} {
+  const elevRad = (Math.max(40, Math.min(86, elevationDeg)) * Math.PI) / 180;
+  // Parabolic arc matching launch tangent tan(θ) above chord
+  const arcLiftPeak = Math.max(
+    18,
+    (rangeMeters * Math.tan(elevRad) - deltaHMeters) * 0.25,
+  );
+
+  const interiorPoints = 20;
+  const totalSteps = interiorPoints + 1; // indices 0..21 => 20 interior clearance points (1..20)
+  const arcSamples: MortarTrajectoryPoint[] = [];
+
+  let minClearanceM = Infinity;
+  let maxTerrainM = Math.max(mortarEffectiveElevM, targetEffectiveElevM);
+  let worstIdx = -1;
+
+  for (let i = 0; i <= totalSteps; i += 1) {
+    const t = i / totalSteps;
+    const x = mortarX + dx * t;
+    const y = mortarY + dy * t;
+    const groundM =
+      i === 0
+        ? mortarEffectiveElevM
+        : i === totalSteps
+        ? targetEffectiveElevM
+        : sampleTerrainElevationM(terrainId, x, y, referencePois);
+    const groundLinear = mortarEffectiveElevM + deltaHMeters * t;
+    const arcLift = 4 * t * (1 - t) * arcLiftPeak;
+    const altitudeM = Math.round(groundLinear + arcLift);
+    const clearanceM = altitudeM - groundM;
+
+    if (groundM > maxTerrainM) {
+      maxTerrainM = groundM;
+    }
+
+    if (i >= 1 && i <= interiorPoints) {
+      if (clearanceM < minClearanceM) {
+        minClearanceM = clearanceM;
+        worstIdx = i;
+      }
+    }
+
+    arcSamples.push({
+      distanceM: Math.round(rangeMeters * t),
+      altitudeM,
+      groundM,
+      clearanceM,
+      x,
+      y,
+    });
+  }
+
+  const safeMinClearance = Number.isFinite(minClearanceM) ? Math.round(minClearanceM) : 0;
+  const blocked = safeMinClearance <= 5;
+  const worstPt = worstIdx >= 0 ? arcSamples[worstIdx] : null;
+
+  return {
+    arcSamples,
+    blocked,
+    minClearanceM: safeMinClearance,
+    maxTerrainM,
+    obstacleDistM: blocked && worstPt ? worstPt.distanceM : null,
+    obstacleX: blocked && worstPt ? Math.round(worstPt.x) : null,
+    obstacleY: blocked && worstPt ? Math.round(worstPt.y) : null,
+    obstacleGroundM: blocked && worstPt ? worstPt.groundM : null,
+    obstacleArcM: blocked && worstPt ? worstPt.altitudeM : null,
+  };
 }
 
 export function calculateUnifiedMortarSolution(
@@ -579,23 +881,36 @@ export function calculateUnifiedMortarSolution(
   const rawBearingDeg = (Math.atan2(dx, dy) * 180) / Math.PI;
   const baseAzimuthDeg = ((rawBearingDeg % 360) + 360) % 360;
 
-  // Terrain elevation ASL (sampled or manually overridden) + optional building height
-  const sampledMortarM = sampleTerrainElevationM(terrain.id, mortarX, mortarY);
-  const sampledTargetM = sampleTerrainElevationM(terrain.id, correctedTargetX, correctedTargetY);
+  // IDW Terrain elevation ASL (or manual override) + optional building height
+  const sampledMortar = sampleTerrainElevationDetailed(
+    terrain.id,
+    mortarX,
+    mortarY,
+    input.referencePois,
+  );
+  const sampledTarget = sampleTerrainElevationDetailed(
+    terrain.id,
+    correctedTargetX,
+    correctedTargetY,
+    input.referencePois,
+  );
 
-  const mortarGroundElevM =
+  const hasMortarOverride =
     input.mortarElevationOverrideM !== null &&
     input.mortarElevationOverrideM !== undefined &&
-    Number.isFinite(input.mortarElevationOverrideM)
-      ? Math.round(input.mortarElevationOverrideM)
-      : sampledMortarM;
-
-  const targetGroundElevM =
+    Number.isFinite(input.mortarElevationOverrideM);
+  const hasTargetOverride =
     input.targetElevationOverrideM !== null &&
     input.targetElevationOverrideM !== undefined &&
-    Number.isFinite(input.targetElevationOverrideM)
-      ? Math.round(input.targetElevationOverrideM)
-      : sampledTargetM;
+    Number.isFinite(input.targetElevationOverrideM);
+
+  const mortarGroundElevM = hasMortarOverride
+    ? Math.round(input.mortarElevationOverrideM as number)
+    : sampledMortar.elevM;
+
+  const targetGroundElevM = hasTargetOverride
+    ? Math.round(input.targetElevationOverrideM as number)
+    : sampledTarget.elevM;
 
   const mortarBldM = Math.max(0, Number(input.mortarBuildingHeightM) || 0);
   const targetBldM = Math.max(0, Number(input.targetBuildingHeightM) || 0);
@@ -606,16 +921,11 @@ export function calculateUnifiedMortarSolution(
   // ΔH = Target Effective Elevation - Mortar Effective Elevation
   const deltaHMeters = targetEffectiveElevM - mortarEffectiveElevM;
 
-  // Charge Ring resolution (OFF by default -> uses full weapon+shell envelope)
+  // Charge Ring resolution (OFF by default -> Auto-selects optimal verified ring)
   const chargeRingsEnabled = Boolean(input.chargeRingsEnabled);
+  const isAutoChargeMode = !chargeRingsEnabled || Boolean(input.chargeAutoSelect);
   let activeRing: MortarChargeRing = input.chargeRing;
-  if (chargeRingsEnabled) {
-    if (input.chargeAutoSelect) {
-      activeRing = pickOptimalChargeRing(shellSpec, rangeMeters);
-    } else if (!shellSpec.rings[activeRing]) {
-      activeRing = pickOptimalChargeRing(shellSpec, rangeMeters);
-    }
-  } else {
+  if (isAutoChargeMode || !shellSpec.rings[activeRing]) {
     activeRing = pickOptimalChargeRing(shellSpec, rangeMeters);
   }
 
@@ -624,8 +934,8 @@ export function calculateUnifiedMortarSolution(
     maxM: shellSpec.maxRangeM,
   };
 
-  const activeRingMinMeters = chargeRingsEnabled ? ringBounds.minM : shellSpec.minRangeM;
-  const activeRingMaxMeters = chargeRingsEnabled ? ringBounds.maxM : shellSpec.maxRangeM;
+  const activeRingMinMeters = ringBounds.minM;
+  const activeRingMaxMeters = ringBounds.maxM;
 
   let rangeStatus: MortarRangeStatus = 'in_range';
   if (chargeRingsEnabled) {
@@ -636,37 +946,17 @@ export function calculateUnifiedMortarSolution(
     } else if (rangeMeters > activeRingMaxMeters) {
       rangeStatus = 'above_ring_max';
     }
-  } else if (rangeMeters > shellSpec.maxRangeM) {
-    rangeStatus = 'above_weapon_max';
+  } else {
+    if (rangeMeters > shellSpec.maxRangeM) {
+      rangeStatus = 'above_weapon_max';
+    } else if (rangeMeters < activeRingMinMeters) {
+      rangeStatus = 'below_ring_min';
+    }
   }
 
   const inRange = rangeStatus === 'in_range';
 
-  // Weapon-specific ballistic elevation curve within [minElevDeg, maxElevDeg]
-  const elevSpan = profile.maxElevDeg - profile.minElevDeg;
-  const envMin = activeRingMinMeters;
-  const envMax = Math.max(envMin + 1, activeRingMaxMeters);
-  const clampedRangeForCurve = Math.max(envMin, Math.min(envMax, rangeMeters));
-  const u = (clampedRangeForCurve - envMin) / (envMax - envMin);
-  const curveExponent = profile.id === 'm252_81mm' ? 0.78 : 0.74;
-  const rawBaseElev =
-    rangeMeters > envMax
-      ? profile.minElevDeg
-      : rangeMeters < envMin
-      ? profile.maxElevDeg
-      : profile.maxElevDeg - elevSpan * Math.pow(u, curveExponent);
-  const baseElevationDeg = Number(
-    Math.max(profile.minElevDeg, Math.min(profile.maxElevDeg, rawBaseElev)).toFixed(2),
-  );
-
-  // Elevation Difference ΔH adjustment (uphill +ΔH raises elevation, downhill -ΔH lowers elevation)
-  const rawDeltaHElev =
-    ((Math.atan2(deltaHMeters, Math.max(rangeMeters, 150)) * 180) / Math.PI) * 0.65;
-  const deltaHElevationDeg = Number(
-    Math.max(-10, Math.min(10, rawDeltaHElev)).toFixed(2),
-  );
-
-  // Wind decomposition relative to firing azimuth
+  // Wind decomposition relative to firing azimuth (0 m/s default)
   const windSpeedMs = Math.max(0, Math.min(30, Number(input.windSpeedMs) || 0));
   const windDirectionDeg = (((Number(input.windDirectionDeg) || 0) % 360) + 360) % 360;
   let angleDiffDeg = windDirectionDeg - baseAzimuthDeg;
@@ -677,43 +967,173 @@ export function calculateUnifiedMortarSolution(
   const headwindMs = Number((windSpeedMs * Math.cos(angleDiffRad)).toFixed(2));
   const crosswindMs = Number((windSpeedMs * Math.sin(angleDiffRad)).toFixed(2));
 
-  // Headwind modifies Elevation (°), Crosswind modifies Azimuth (°)
   const referenceMass = profile.id === 'm252_81mm' ? 4.2 : 3.1;
   const weaponWindScale = profile.id === 'm252_81mm' ? 1.0 : 1.08;
   const massDriftSensitivity = Math.pow(referenceMass / m, 0.42) * weaponWindScale;
-  const windElevationDeg = Number((headwindMs * 0.16 * massDriftSensitivity).toFixed(2));
-  const windAzimuthDeg = Number((crosswindMs * 0.32 * massDriftSensitivity).toFixed(2));
 
-  const finalElevationDeg = Number(
-    Math.max(
-      profile.minElevDeg,
-      Math.min(profile.maxElevDeg, baseElevationDeg + deltaHElevationDeg + windElevationDeg),
-    ).toFixed(2),
+  // Compute elevation + ΔH + wind for any range on any ring
+  const computeRingSolutionAtRange = (ring: MortarChargeRing, rMeters: number) => {
+    const ringSpec = shellSpec.rings[ring] || {
+      minM: shellSpec.minRangeM,
+      maxM: shellSpec.maxRangeM,
+    };
+    const baseEval = interpolateRingBallisticElevation(profile, shellSpec, ring, rMeters);
+    const baseDeg = Number(
+      Math.max(profile.minElevDeg, Math.min(profile.maxElevDeg, baseEval.deg)).toFixed(2),
+    );
+
+    const rawDeltaHElev =
+      ((Math.atan2(deltaHMeters, Math.max(rMeters, 150)) * 180) / Math.PI) * 0.65;
+    const deltaHElevDeg = Number(Math.max(-10, Math.min(10, rawDeltaHElev)).toFixed(2));
+
+    // Estimate baseline TOF from ring max velocity v0 = sqrt(R_max * g)
+    const v0Ring = Math.sqrt(Math.max(200, ringSpec.maxM) * 9.81);
+    const baseSin = Math.max(0.65, Math.sin((baseDeg * Math.PI) / 180));
+    const baseTof =
+      ((2 * v0Ring * baseSin) / 9.81) * Math.pow(m / referenceMass, 0.18);
+
+    // Headwind modifies effective firing distance and elevation
+    const windRangeAdjM =
+      windSpeedMs > 0
+        ? Number((headwindMs * baseTof * 0.18 * massDriftSensitivity).toFixed(1))
+        : 0;
+    const windAdjustedEval =
+      windRangeAdjM !== 0
+        ? interpolateRingBallisticElevation(profile, shellSpec, ring, rMeters + windRangeAdjM)
+        : baseEval;
+    const windElevDeg =
+      windSpeedMs > 0
+        ? Number(
+            (
+              windAdjustedEval.deg -
+              baseEval.deg +
+              headwindMs * 0.14 * massDriftSensitivity
+            ).toFixed(2),
+          )
+        : 0;
+
+    const finalDeg = Number(
+      Math.max(
+        profile.minElevDeg,
+        Math.min(profile.maxElevDeg, baseDeg + deltaHElevDeg + windElevDeg),
+      ).toFixed(2),
+    );
+
+    const isExactPureAnchor =
+      Math.abs(deltaHElevDeg) < 1e-6 &&
+      Math.abs(windElevDeg) < 1e-6 &&
+      rMeters >= ringSpec.minM &&
+      rMeters <= ringSpec.maxM;
+    const exactRawMils = isExactPureAnchor
+      ? Math.round(baseEval.mils)
+      : Math.round((finalDeg * profile.milCircle) / 360);
+
+    const finalSin = Math.max(0.65, Math.sin((finalDeg * Math.PI) / 180));
+    const tofDeltaDeltaH = -deltaHMeters / Math.max(30, v0Ring * finalSin);
+    const tof = Number(
+      Math.max(
+        1.2,
+        ((2 * v0Ring * finalSin) / 9.81) * Math.pow(m / referenceMass, 0.18) + tofDeltaDeltaH,
+      ).toFixed(1),
+    );
+
+    return {
+      baseDeg,
+      deltaHElevDeg,
+      windElevDeg,
+      windRangeAdjM,
+      finalDeg,
+      exactRawMils,
+      tof,
+    };
+  };
+
+  let activeComputed = computeRingSolutionAtRange(activeRing, rangeMeters);
+
+  // 20-Point Flight Arc Terrain Clearance Check
+  let clearance = evaluateTrajectoryClearance(
+    terrain.id,
+    mortarX,
+    mortarY,
+    mapDx,
+    mapDy,
+    rangeMeters,
+    mortarEffectiveElevM,
+    targetEffectiveElevM,
+    deltaHMeters,
+    activeComputed.finalDeg,
+    input.referencePois,
   );
+
+  // Search higher-angle rings (larger ring number that keeps target in range) if blocked
+  let recommendedRing: MortarChargeRing | null = null;
+  let recommendedElevDeg: number | null = null;
+  let recommendedElevMilsFormatted: string | null = null;
+
+  if (clearance.blocked) {
+    for (const candidateRing of UNIFIED_CHARGE_RINGS) {
+      if (candidateRing <= activeRing) continue;
+      const b = shellSpec.rings[candidateRing];
+      if (!b || rangeMeters < b.minM || rangeMeters > b.maxM) continue;
+      const candSol = computeRingSolutionAtRange(candidateRing, rangeMeters);
+      if (candSol.finalDeg <= activeComputed.finalDeg + 1.0) continue;
+      const candClear = evaluateTrajectoryClearance(
+        terrain.id,
+        mortarX,
+        mortarY,
+        mapDx,
+        mapDy,
+        rangeMeters,
+        mortarEffectiveElevM,
+        targetEffectiveElevM,
+        deltaHMeters,
+        candSol.finalDeg,
+        input.referencePois,
+      );
+      if (!candClear.blocked || candClear.minClearanceM > clearance.minClearanceM + 10) {
+        recommendedRing = candidateRing;
+        recommendedElevDeg = Number(candSol.finalDeg.toFixed(1));
+        recommendedElevMilsFormatted = formatWeaponMils(candSol.finalDeg, profile.id, {
+          explicitRawMils: candSol.exactRawMils,
+        }).formatted;
+
+        // When Auto Ring is active and a higher-angle ring cleanly clears the mountain, adopt it automatically
+        if (isAutoChargeMode && !candClear.blocked) {
+          activeRing = candidateRing;
+          activeComputed = candSol;
+          clearance = candClear;
+          recommendedRing = null;
+          recommendedElevDeg = null;
+          recommendedElevMilsFormatted = null;
+        }
+        break;
+      }
+    }
+  }
+
+  const finalRingBounds = shellSpec.rings[activeRing] || {
+    minM: shellSpec.minRangeM,
+    maxM: shellSpec.maxRangeM,
+  };
+
+  const windAzimuthDeg =
+    windSpeedMs > 0
+      ? Number((crosswindMs * 0.32 * massDriftSensitivity).toFixed(2))
+      : 0;
   const finalAzimuthDeg = Number(
     (((baseAzimuthDeg + windAzimuthDeg) % 360 + 360) % 360).toFixed(2),
   );
 
-  const displayElevationDeg = Number(finalElevationDeg.toFixed(1));
+  const displayElevationDeg = Number(activeComputed.finalDeg.toFixed(1));
   const displayAzimuthInt = ((Math.round(finalAzimuthDeg) % 360) + 360) % 360;
   const displayAzimuthDeg = String(displayAzimuthInt).padStart(3, '0');
 
-  const elevMil = formatWeaponMils(finalElevationDeg, profile.id);
+  const elevMil = formatWeaponMils(activeComputed.finalDeg, profile.id, {
+    explicitRawMils: activeComputed.exactRawMils,
+  });
   const azMil = formatWeaponMils(finalAzimuthDeg, profile.id, { isAzimuth: true });
 
-  // Time of Flight driven by range, arc, weapon muzzle velocity, and shell mass
-  const baseSin = Math.max(0.7, Math.sin((finalElevationDeg * Math.PI) / 180));
-  const velocityFactor = profile.id === 'm252_81mm' ? 68.0 : 61.5;
-  const chargeSpeedFactor = chargeRingsEnabled ? 0.72 + activeRing * 0.08 : 1.0;
-  const tofSeconds = Number(
-    (
-      (Math.min(rangeMeters, shellSpec.maxRangeM * 1.15) / (velocityFactor * chargeSpeedFactor)) *
-      baseSin *
-      Math.pow(m / referenceMass, 0.25)
-    ).toFixed(1),
-  );
-
-  const ringDispersionBoost = chargeRingsEnabled ? activeRing * 1.4 : 3.2;
+  const ringDispersionBoost = chargeRingsEnabled ? activeRing * 1.4 : 2.8;
   const dispersionMeters = Number(
     (
       profile.baseDispersionMeters +
@@ -725,28 +1145,31 @@ export function calculateUnifiedMortarSolution(
   const moaEstimate = Number((0.6 + windSpeedMs * 0.05 + (m - 2.8) * 0.07).toFixed(1));
 
   const formatSignedDeg = (v: number) => `${v >= 0 ? '+' : '-'}${Math.abs(v).toFixed(1)}°`;
-  const elevationEquation = `${baseElevationDeg.toFixed(1)}° ${formatSignedDeg(deltaHElevationDeg)} (ΔH) ${formatSignedDeg(windElevationDeg)} (Wind) = ${finalElevationDeg.toFixed(1)}°`;
+  const elevationEquation = `${activeComputed.baseDeg.toFixed(1)}° ${formatSignedDeg(activeComputed.deltaHElevDeg)} (ΔH) ${formatSignedDeg(activeComputed.windElevDeg)} (Wind) = ${activeComputed.finalDeg.toFixed(1)}°`;
   const azimuthEquation = `${String(Math.round(baseAzimuthDeg)).padStart(3, '0')}° ${formatSignedDeg(windAzimuthDeg)} (Crosswind) = ${displayAzimuthDeg}°`;
 
-  // Generate 17 ballistic trajectory arc samples (for map elevation profile & golden arc)
-  const arcSamples: MortarTrajectoryPoint[] = [];
-  const apexAltM =
-    Math.max(mortarEffectiveElevM, targetEffectiveElevM) +
-    Math.max(120, rangeMeters * Math.tan((finalElevationDeg * Math.PI) / 180) * 0.25);
-  const steps = 16;
-  for (let i = 0; i <= steps; i += 1) {
-    const t = i / steps;
-    const x = mortarX + dx * t;
-    const y = mortarY + dy * t;
-    const groundLinear = mortarEffectiveElevM + deltaHMeters * t;
-    const arcLift = 4 * t * (1 - t) * (apexAltM - (mortarEffectiveElevM + targetEffectiveElevM) / 2);
-    arcSamples.push({
-      distanceM: Math.round(rangeMeters * t),
-      altitudeM: Math.round(groundLinear + arcLift),
-      x,
-      y,
+  // ±100m Sight Ladder (previous -100m, current 0m, next +100m)
+  const sightBracket: SightBracketStep[] = ([-100, 0, 100] as const).map((offsetM) => {
+    const stepRange = Math.max(10, rangeMeters + offsetM);
+    const stepInRange =
+      stepRange >= finalRingBounds.minM && stepRange <= finalRingBounds.maxM;
+    const stepComputed =
+      offsetM === 0 ? activeComputed : computeRingSolutionAtRange(activeRing, stepRange);
+    const stepMil = formatWeaponMils(stepComputed.finalDeg, profile.id, {
+      explicitRawMils: stepComputed.exactRawMils,
     });
-  }
+    return {
+      offsetM,
+      rangeM: stepRange,
+      inRange: stepInRange,
+      elevationDeg: Number(stepComputed.finalDeg.toFixed(1)),
+      elevationMils: stepMil.rawMils,
+      elevationMilsFormatted: stepMil.formatted,
+    };
+  });
+
+  const elevationSource: 'idw' | 'manual_override' =
+    hasMortarOverride || hasTargetOverride ? 'manual_override' : 'idw';
 
   return {
     terrainId: terrain.id,
@@ -775,14 +1198,15 @@ export function calculateUnifiedMortarSolution(
     weaponMaxElevDeg: profile.maxElevDeg,
     weaponMinRangeMeters: shellSpec.minRangeM,
     weaponMaxRangeMeters: shellSpec.maxRangeM,
-    activeRingMinMeters,
-    activeRingMaxMeters,
+    activeRingMinMeters: finalRingBounds.minM,
+    activeRingMaxMeters: finalRingBounds.maxM,
     rangeStatus,
     inRange,
-    baseElevationDeg,
-    deltaHElevationDeg,
-    windElevationDeg,
-    finalElevationDeg,
+    baseElevationDeg: activeComputed.baseDeg,
+    deltaHElevationDeg: activeComputed.deltaHElevDeg,
+    windElevationDeg: activeComputed.windElevDeg,
+    windRangeAdjustM: activeComputed.windRangeAdjM,
+    finalElevationDeg: activeComputed.finalDeg,
     displayElevationDeg,
     elevationMils: elevMil.rawMils,
     elevationMilsFormatted: elevMil.formatted,
@@ -795,7 +1219,7 @@ export function calculateUnifiedMortarSolution(
     angleDiffDeg: Number(angleDiffDeg.toFixed(1)),
     headwindMs,
     crosswindMs,
-    tofSeconds: Math.max(1.2, tofSeconds),
+    tofSeconds: activeComputed.tof,
     dispersionMeters,
     moaEstimate,
     estimatedMaxRangeKm: Number((shellSpec.maxRangeM / 1000).toFixed(2)),
@@ -803,6 +1227,32 @@ export function calculateUnifiedMortarSolution(
     azimuthEquation,
     mortarGrid: formatArmaGridCoord(mortarX, mortarY),
     targetGrid: formatArmaGridCoord(correctedTargetX, correctedTargetY),
-    arcSamples,
+    arcSamples: clearance.arcSamples,
+    sightBracket,
+    terrainClearance: {
+      blocked: clearance.blocked,
+      sampleCount: 20,
+      minClearanceM: clearance.minClearanceM,
+      maxTerrainM: clearance.maxTerrainM,
+      obstacleDistM: clearance.obstacleDistM,
+      obstacleX: clearance.obstacleX,
+      obstacleY: clearance.obstacleY,
+      obstacleGroundM: clearance.obstacleGroundM,
+      obstacleArcM: clearance.obstacleArcM,
+      recommendedRing,
+      recommendedElevDeg,
+      recommendedElevMilsFormatted,
+    },
+    autoStatus: {
+      mapWorldSizeM: calibratedMaxWorld,
+      distanceAuto: true,
+      azimuthAuto: true,
+      elevationSource,
+      mortarElevMethod: hasMortarOverride ? 'manual_override' : sampledMortar.method,
+      targetElevMethod: hasTargetOverride ? 'manual_override' : sampledTarget.method,
+      terrainClearanceStatus: clearance.blocked ? 'blocked' : 'clear',
+      windMode: windSpeedMs > 0 ? 'active' : 'zero_default',
+      chargeMode: isAutoChargeMode ? 'auto_optimal' : 'manual_ring',
+    },
   };
 }
