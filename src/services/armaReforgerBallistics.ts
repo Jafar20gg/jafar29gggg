@@ -489,15 +489,35 @@ export function getShellPresetsForWeapon(weaponId: MortarWeaponId): ShellPresetC
 export function pickOptimalChargeRing(
   spec: WeaponShellBallisticSpec,
   rangeMeters: number,
+  previousRing?: MortarChargeRing,
 ): MortarChargeRing {
   const validRings = UNIFIED_CHARGE_RINGS.filter((r) => spec.rings[r] !== null);
+  let naturalRing: MortarChargeRing = validRings[validRings.length - 1] ?? 4;
   for (const ring of validRings) {
     const bounds = spec.rings[ring];
     if (bounds && rangeMeters <= bounds.maxM) {
-      return ring;
+      naturalRing = ring;
+      break;
     }
   }
-  return validRings[validRings.length - 1] ?? 4;
+
+  if (previousRing !== undefined && spec.rings[previousRing] !== null) {
+    const prevBounds = spec.rings[previousRing]!;
+    if (rangeMeters >= prevBounds.minM && rangeMeters <= prevBounds.maxM) {
+      if (previousRing <= naturalRing) {
+        return previousRing;
+      }
+      const naturalBounds = spec.rings[naturalRing];
+      const downshiftThresholdM = naturalBounds
+        ? Math.max(prevBounds.minM + 25, naturalBounds.maxM - 85)
+        : prevBounds.minM + 25;
+      if (rangeMeters >= downshiftThresholdM) {
+        return previousRing;
+      }
+    }
+  }
+
+  return naturalRing;
 }
 
 /**
@@ -593,6 +613,8 @@ export interface MortarCalculationInput {
   chargeRingsEnabled?: boolean;
   /** When chargeRingsEnabled is true, automatically choose the matching ring */
   chargeAutoSelect?: boolean;
+  /** Previous active charge ring for hysteresis during smooth dragging */
+  previousChargeRing?: MortarChargeRing;
   shellPreset?: ShellPresetId;
   shellWeightKg: number;
   mortarX: number;
@@ -657,6 +679,8 @@ export interface AutoCalculationStatusSummary {
   elevationSource: 'idw' | 'manual_override';
   mortarElevMethod: 'idw' | 'sea' | 'baseline' | 'manual_override';
   targetElevMethod: 'idw' | 'sea' | 'baseline' | 'manual_override';
+  mortarElevIsEstimated: boolean;
+  targetElevIsEstimated: boolean;
   terrainClearanceStatus: 'clear' | 'blocked';
   windMode: 'zero_default' | 'active';
   chargeMode: 'auto_optimal' | 'manual_ring';
@@ -862,7 +886,7 @@ function evaluateTrajectoryClearance(
   }
 
   const safeMinClearance = Number.isFinite(minClearanceM) ? Math.round(minClearanceM) : 0;
-  const blocked = safeMinClearance <= 5;
+  const blocked = safeMinClearance < 0;
   const worstPt = worstIdx >= 0 ? arcSamples[worstIdx] : null;
 
   return {
@@ -981,12 +1005,12 @@ export function calculateUnifiedMortarSolution(
   // ΔH = Target Effective Elevation - Mortar Effective Elevation
   const deltaHMeters = targetEffectiveElevM - mortarEffectiveElevM;
 
-  // Charge Ring resolution (OFF by default -> Auto-selects optimal verified ring)
+  // Charge Ring resolution (OFF by default -> Auto-selects optimal verified ring with hysteresis)
   const chargeRingsEnabled = Boolean(input.chargeRingsEnabled);
   const isAutoChargeMode = !chargeRingsEnabled || Boolean(input.chargeAutoSelect);
   let activeRing: MortarChargeRing = input.chargeRing;
   if (isAutoChargeMode || !shellSpec.rings[activeRing]) {
-    activeRing = pickOptimalChargeRing(shellSpec, rangeMeters);
+    activeRing = pickOptimalChargeRing(shellSpec, rangeMeters, input.previousChargeRing);
   }
 
   const ringBounds = shellSpec.rings[activeRing] || {
@@ -1157,8 +1181,13 @@ export function calculateUnifiedMortarSolution(
           explicitRawMils: candSol.exactRawMils,
         }).formatted;
 
-        // When Auto Ring is active and a higher-angle ring cleanly clears the mountain, adopt it automatically
-        if (isAutoChargeMode && !candClear.blocked) {
+        // When Auto Ring is active and a genuine ridge crest collides (>5m obstruction), climb to a higher-angle ring
+        if (
+          isAutoChargeMode &&
+          clearance.minClearanceM < -5 &&
+          !candClear.blocked &&
+          candClear.minClearanceM > 15
+        ) {
           activeRing = candidateRing;
           activeComputed = candSol;
           clearance = candClear;
@@ -1310,6 +1339,8 @@ export function calculateUnifiedMortarSolution(
       elevationSource,
       mortarElevMethod: hasMortarOverride ? 'manual_override' : sampledMortar.method,
       targetElevMethod: hasTargetOverride ? 'manual_override' : sampledTarget.method,
+      mortarElevIsEstimated: !hasMortarOverride && sampledMortar.isEstimatedElevation,
+      targetElevIsEstimated: !hasTargetOverride && sampledTarget.isEstimatedElevation,
       terrainClearanceStatus: clearance.blocked ? 'blocked' : 'clear',
       windMode: windSpeedMs > 0 ? 'active' : 'zero_default',
       chargeMode: isAutoChargeMode ? 'auto_optimal' : 'manual_ring',

@@ -4,6 +4,7 @@ import {
   ARMA_REFORGER_MAPS,
   type ArmaLandmarkPoi,
   type ArmaTerrainId,
+  clampGameCoordsToWorld,
   sampleTerrainElevationM,
 } from '../data/armaReforgerMaps';
 import {
@@ -161,6 +162,12 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
   const poiGroupRef = useRef<L.LayerGroup | null>(null);
   const ballisticGroupRef = useRef<L.LayerGroup | null>(null);
   const pinGroupRef = useRef<L.LayerGroup | null>(null);
+  const mortarMarkerRef = useRef<L.Marker | null>(null);
+  const targetMarkerRef = useRef<L.Marker | null>(null);
+  const correctedMarkerRef = useRef<L.Marker | null>(null);
+  const draggingPinRef = useRef<'mortar' | 'target' | null>(null);
+  const dragThrottleTimerRef = useRef<number | null>(null);
+  const pendingDragCoordsRef = useRef<{ pin: 'mortar' | 'target'; x: number; y: number } | null>(null);
 
   const [currentZoom, setCurrentZoom] = useState<number>(0);
   const [clickedPoiId, setClickedPoiId] = useState<string | null>(null);
@@ -323,7 +330,7 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
   useEffect(() => {
     if (!containerRef.current) return;
     const maxW = activeWorldSize;
-    const pad = Math.round(maxW * 0.14);
+    const pad = Math.round(maxW * 0.04);
 
     let activeCrs: L.CRS;
     let mapMinZoom = -1;
@@ -409,14 +416,13 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
         cal.offset,
         cal.invertY,
       );
-      const x = Math.max(0, Math.min(cal.worldSize, g.x));
-      const y = Math.max(0, Math.min(cal.worldSize, g.y));
+      const clamped = clampGameCoordsToWorld(terrainIdRef.current, g.x, g.y, cal.worldSize);
       setClickedPoiId(null);
       onSelectPoiRef.current?.(null);
       if (placementTargetRef.current === 'mortar') {
-        onSetMortarRef.current(x, y, 0);
+        onSetMortarRef.current(clamped.x, clamped.y, 0);
       } else {
-        onSetTargetRef.current(x, y, 0);
+        onSetTargetRef.current(clamped.x, clamped.y, 0);
       }
     });
 
@@ -496,6 +502,15 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
     return () => {
       cancelAnimationFrame(rafId);
       window.clearTimeout(timerId);
+      if (dragThrottleTimerRef.current !== null) {
+        window.clearTimeout(dragThrottleTimerRef.current);
+        dragThrottleTimerRef.current = null;
+      }
+      pendingDragCoordsRef.current = null;
+      draggingPinRef.current = null;
+      mortarMarkerRef.current = null;
+      targetMarkerRef.current = null;
+      correctedMarkerRef.current = null;
       window.removeEventListener('resize', invalidate);
       ro?.disconnect();
       map.remove();
@@ -1087,83 +1102,170 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
     activeInvertY,
   ]);
 
-  // 6. Render Draggable (M) Mortar & (T) Target Pins in Top-Most Dedicated Tactical Pane
+  // 6. Render Draggable (M) Mortar & (T) Target Pins in Top-Most Dedicated Tactical Pane with 40ms Real-Time Clamped Drag
   useEffect(() => {
     const group = pinGroupRef.current;
     if (!group) return;
-    group.clearLayers();
 
     const calOffset = { x: activeOffsetX, y: activeOffsetY };
+    const clampedM = clampGameCoordsToWorld(terrainId, mortarPos.x, mortarPos.y, activeWorldSize);
+    const clampedT = clampGameCoordsToWorld(terrainId, targetPos.x, targetPos.y, activeWorldSize);
 
-    const mortarMarker = L.marker(
-      gameCoordsToLatLng(mortarPos.x, mortarPos.y, activeWorldSize, calOffset, activeInvertY),
-      {
+    const buildPinIcon = (pin: 'M' | 'T', elevM: number) => {
+      const bg = pin === 'M' ? '#991B1B' : '#0F4C81';
+      const glow = pin === 'M' ? 'rgba(212,175,55,0.5)' : 'rgba(56,189,248,0.5)';
+      const labelColor = pin === 'M' ? '#F5F3EE' : '#D4AF37';
+      return L.divIcon({
+        className: 'atlas-div-icon',
+        html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translateY(-14px);">
+          <div style="width:32px;height:32px;border-radius:9999px;background:${bg};border:2.5px solid #D4AF37;color:#F5F3EE;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:800;box-shadow:0 0 14px ${glow};">${pin}</div>
+          <span data-pin-elev style="margin-top:2px;padding:1px 5px;border-radius:4px;background:rgba(10,12,16,0.92);border:1px solid rgba(212,175,55,0.55);color:${labelColor};font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;white-space:nowrap;">${elevM}m ASL</span>
+        </div>`,
+        iconSize: [68, 52],
+        iconAnchor: [34, 30],
+      });
+    };
+
+    const flushPendingDrag = () => {
+      if (dragThrottleTimerRef.current !== null) {
+        window.clearTimeout(dragThrottleTimerRef.current);
+        dragThrottleTimerRef.current = null;
+      }
+      const pending = pendingDragCoordsRef.current;
+      if (!pending) return;
+      pendingDragCoordsRef.current = null;
+      if (pending.pin === 'mortar') {
+        onSetMortarRef.current(pending.x, pending.y, 0);
+      } else {
+        onSetTargetRef.current(pending.x, pending.y, 0);
+      }
+    };
+
+    const scheduleThrottledDrag = (pin: 'mortar' | 'target', x: number, y: number) => {
+      pendingDragCoordsRef.current = { pin, x, y };
+      if (dragThrottleTimerRef.current !== null) return;
+      dragThrottleTimerRef.current = window.setTimeout(() => {
+        dragThrottleTimerRef.current = null;
+        const latest = pendingDragCoordsRef.current;
+        if (!latest) return;
+        pendingDragCoordsRef.current = null;
+        if (latest.pin === 'mortar') {
+          onSetMortarRef.current(latest.x, latest.y, 0);
+        } else {
+          onSetTargetRef.current(latest.x, latest.y, 0);
+        }
+      }, 40);
+    };
+
+    const handleLiveMarkerDrag = (pin: 'mortar' | 'target', marker: L.Marker) => {
+      const cal = calibrationRef.current;
+      const ll = marker.getLatLng();
+      const raw = latLngToGameCoords(ll.lat, ll.lng, cal.worldSize, cal.offset, cal.invertY);
+      const clamped = clampGameCoordsToWorld(terrainIdRef.current, raw.x, raw.y, cal.worldSize);
+      if (clamped.x !== raw.x || clamped.y !== raw.y) {
+        marker.setLatLng(
+          gameCoordsToLatLng(clamped.x, clamped.y, cal.worldSize, cal.offset, cal.invertY),
+        );
+      }
+      scheduleThrottledDrag(pin, clamped.x, clamped.y);
+    };
+
+    const handleMarkerDragEnd = (pin: 'mortar' | 'target', marker: L.Marker) => {
+      const cal = calibrationRef.current;
+      const ll = marker.getLatLng();
+      const raw = latLngToGameCoords(ll.lat, ll.lng, cal.worldSize, cal.offset, cal.invertY);
+      const clamped = clampGameCoordsToWorld(terrainIdRef.current, raw.x, raw.y, cal.worldSize);
+      marker.setLatLng(
+        gameCoordsToLatLng(clamped.x, clamped.y, cal.worldSize, cal.offset, cal.invertY),
+      );
+      pendingDragCoordsRef.current = { pin, x: clamped.x, y: clamped.y };
+      flushPendingDrag();
+      draggingPinRef.current = null;
+    };
+
+    const mortarLatLng = gameCoordsToLatLng(
+      clampedM.x,
+      clampedM.y,
+      activeWorldSize,
+      calOffset,
+      activeInvertY,
+    );
+    if (!mortarMarkerRef.current || !group.hasLayer(mortarMarkerRef.current)) {
+      const marker = L.marker(mortarLatLng, {
         pane: 'armaTacticalPinsPane',
         draggable: true,
         zIndexOffset: 1000,
-        icon: L.divIcon({
-          className: 'atlas-div-icon',
-          html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translateY(-14px);">
-          <div style="width:32px;height:32px;border-radius:9999px;background:#991B1B;border:2.5px solid #D4AF37;color:#F5F3EE;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:800;box-shadow:0 0 14px rgba(212,175,55,0.5);">M</div>
-          <span style="margin-top:2px;padding:1px 5px;border-radius:4px;background:rgba(10,12,16,0.92);border:1px solid rgba(212,175,55,0.55);color:#F5F3EE;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;white-space:nowrap;">${solution.mortarEffectiveElevM}m ASL</span>
-        </div>`,
-          iconSize: [68, 52],
-          iconAnchor: [34, 30],
-        }),
-      },
-    );
-    mortarMarker.on('dragend', () => {
-      const ll = mortarMarker.getLatLng();
-      const g = latLngToGameCoords(ll.lat, ll.lng, activeWorldSize, calOffset, activeInvertY);
-      onSetMortarRef.current(
-        Math.max(0, Math.min(activeWorldSize, g.x)),
-        Math.max(0, Math.min(activeWorldSize, g.y)),
-        0,
-      );
-    });
-    mortarMarker.addTo(group);
+        icon: buildPinIcon('M', solution.mortarEffectiveElevM),
+      });
+      marker.on('dragstart', () => {
+        draggingPinRef.current = 'mortar';
+      });
+      marker.on('drag', () => {
+        handleLiveMarkerDrag('mortar', marker);
+      });
+      marker.on('dragend', () => {
+        handleMarkerDragEnd('mortar', marker);
+      });
+      marker.addTo(group);
+      mortarMarkerRef.current = marker;
+    } else if (draggingPinRef.current !== 'mortar') {
+      mortarMarkerRef.current.setLatLng(mortarLatLng);
+      mortarMarkerRef.current.setIcon(buildPinIcon('M', solution.mortarEffectiveElevM));
+    } else {
+      const elevSpan = mortarMarkerRef.current.getElement()?.querySelector('[data-pin-elev]');
+      if (elevSpan) {
+        elevSpan.textContent = `${solution.mortarEffectiveElevM}m ASL`;
+      }
+    }
 
-    const targetMarker = L.marker(
-      gameCoordsToLatLng(targetPos.x, targetPos.y, activeWorldSize, calOffset, activeInvertY),
-      {
+    const targetLatLng = gameCoordsToLatLng(
+      clampedT.x,
+      clampedT.y,
+      activeWorldSize,
+      calOffset,
+      activeInvertY,
+    );
+    if (!targetMarkerRef.current || !group.hasLayer(targetMarkerRef.current)) {
+      const marker = L.marker(targetLatLng, {
         pane: 'armaTacticalPinsPane',
         draggable: true,
         zIndexOffset: 1050,
-        icon: L.divIcon({
-          className: 'atlas-div-icon',
-          html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translateY(-14px);">
-          <div style="width:32px;height:32px;border-radius:9999px;background:#0F4C81;border:2.5px solid #D4AF37;color:#F5F3EE;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:800;box-shadow:0 0 14px rgba(56,189,248,0.5);">T</div>
-          <span style="margin-top:2px;padding:1px 5px;border-radius:4px;background:rgba(10,12,16,0.92);border:1px solid rgba(212,175,55,0.55);color:#D4AF37;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;white-space:nowrap;">${solution.targetEffectiveElevM}m ASL</span>
-        </div>`,
-          iconSize: [68, 52],
-          iconAnchor: [34, 30],
-        }),
-      },
-    );
-    targetMarker.on('dragend', () => {
-      const ll = targetMarker.getLatLng();
-      const g = latLngToGameCoords(ll.lat, ll.lng, activeWorldSize, calOffset, activeInvertY);
-      onSetTargetRef.current(
-        Math.max(0, Math.min(activeWorldSize, g.x)),
-        Math.max(0, Math.min(activeWorldSize, g.y)),
-        0,
-      );
-    });
-    targetMarker.addTo(group);
+        icon: buildPinIcon('T', solution.targetEffectiveElevM),
+      });
+      marker.on('dragstart', () => {
+        draggingPinRef.current = 'target';
+      });
+      marker.on('drag', () => {
+        handleLiveMarkerDrag('target', marker);
+      });
+      marker.on('dragend', () => {
+        handleMarkerDragEnd('target', marker);
+      });
+      marker.addTo(group);
+      targetMarkerRef.current = marker;
+    } else if (draggingPinRef.current !== 'target') {
+      targetMarkerRef.current.setLatLng(targetLatLng);
+      targetMarkerRef.current.setIcon(buildPinIcon('T', solution.targetEffectiveElevM));
+    } else {
+      const elevSpan = targetMarkerRef.current.getElement()?.querySelector('[data-pin-elev]');
+      if (elevSpan) {
+        elevSpan.textContent = `${solution.targetEffectiveElevM}m ASL`;
+      }
+    }
 
-    if (
-      Math.abs(targetPos.x - solution.correctedTargetX) > 2 ||
-      Math.abs(targetPos.y - solution.correctedTargetY) > 2
-    ) {
-      L.marker(
-        gameCoordsToLatLng(
-          solution.correctedTargetX,
-          solution.correctedTargetY,
-          activeWorldSize,
-          calOffset,
-          activeInvertY,
-        ),
-        {
+    const hasFoPin =
+      Math.abs(clampedT.x - solution.correctedTargetX) > 2 ||
+      Math.abs(clampedT.y - solution.correctedTargetY) > 2;
+    if (hasFoPin) {
+      const foLatLng = gameCoordsToLatLng(
+        solution.correctedTargetX,
+        solution.correctedTargetY,
+        activeWorldSize,
+        calOffset,
+        activeInvertY,
+      );
+      if (!correctedMarkerRef.current || !group.hasLayer(correctedMarkerRef.current)) {
+        const foMarker = L.marker(foLatLng, {
           pane: 'armaTacticalPinsPane',
           interactive: false,
           zIndexOffset: 1080,
@@ -1173,10 +1275,17 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
             iconSize: [26, 26],
             iconAnchor: [13, 13],
           }),
-        },
-      ).addTo(group);
+        });
+        foMarker.addTo(group);
+        correctedMarkerRef.current = foMarker;
+      } else {
+        correctedMarkerRef.current.setLatLng(foLatLng);
+      }
+    } else if (correctedMarkerRef.current) {
+      group.removeLayer(correctedMarkerRef.current);
+      correctedMarkerRef.current = null;
     }
-  }, [mortarPos, targetPos, solution, activeWorldSize, activeOffsetX, activeOffsetY, activeInvertY]);
+  }, [terrainId, mortarPos, targetPos, solution, activeWorldSize, activeOffsetX, activeOffsetY, activeInvertY]);
 
   return (
     <div className="relative w-full h-full bg-[#0A0C10]">

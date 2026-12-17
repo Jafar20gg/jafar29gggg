@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import {
   ARMA_REFORGER_MAPS,
   ARMA_TERRAIN_LIST,
+  clampGameCoordsToWorld,
   formatArmaGridCoord,
+  isPointOnLand,
+  sampleTerrainElevationDetailed,
   sampleTerrainElevationM,
 } from '../data/armaReforgerMaps';
 import {
@@ -885,6 +888,144 @@ describe('ARMOZE-Map-Editor & EnfusionMapMaker Calibration + Tile Priority + COR
     ).toBe('./data/maps/everon/LODS/2/1/3/tile.jpg');
   });
 });
+
+describe('Everon Airfield Field Fixes: World Clamping, Runway ASL Smoothing, Hysteresis & Mobile Badges', () => {
+  it('strictly clamps (M) and (T) within [0, worldSizeMeters] and keeps default (M)/(T) inland', () => {
+    expect(clampGameCoordsToWorld('everon', 4500, 12855)).toEqual({ x: 4500, y: 12800 });
+    expect(clampGameCoordsToWorld('everon', -35, 13010)).toEqual({ x: 0, y: 12800 });
+    expect(clampGameCoordsToWorld('kolguyev', 12999, -20)).toEqual({ x: 12800, y: 0 });
+    expect(clampGameCoordsToWorld('arland', 4500, 4200)).toEqual({ x: 4096, y: 4096 });
+
+    for (const mapSpec of ARMA_TERRAIN_LIST) {
+      expect(mapSpec.defaultMortar.x).toBeGreaterThanOrEqual(0);
+      expect(mapSpec.defaultMortar.x).toBeLessThanOrEqual(mapSpec.worldSizeMeters);
+      expect(mapSpec.defaultMortar.y).toBeGreaterThanOrEqual(0);
+      expect(mapSpec.defaultMortar.y).toBeLessThanOrEqual(mapSpec.worldSizeMeters);
+      expect(isPointOnLand(mapSpec.id, mapSpec.defaultMortar.x, mapSpec.defaultMortar.y)).toBe(true);
+      expect(isPointOnLand(mapSpec.id, mapSpec.defaultTarget.x, mapSpec.defaultTarget.y)).toBe(true);
+    }
+
+    // Everon northern airfield tarmac stays on land (not sea 0m)
+    expect(isPointOnLand('everon', 4850, 11850)).toBe(true);
+    expect(sampleTerrainElevationM('everon', 4850, 11850)).toBeGreaterThan(5);
+  });
+
+  it('produces smooth graded ASL elevations along Everon Airfield runway and flags estimated vs manual ASL', () => {
+    const samples: number[] = [];
+    for (let i = 0; i <= 8; i += 1) {
+      const t = i / 8;
+      const x = 4480 + (5280 - 4480) * t;
+      const y = 11860 + (11740 - 11860) * t;
+      const detail = sampleTerrainElevationDetailed('everon', x, y);
+      expect(detail.isEstimatedElevation).toBe(true);
+      samples.push(detail.elevM);
+    }
+
+    for (let i = 1; i < samples.length; i += 1) {
+      expect(Math.abs(samples[i] - samples[i - 1])).toBeLessThanOrEqual(6);
+    }
+
+    const estSol = calculateUnifiedMortarSolution({
+      terrainId: 'everon',
+      weaponId: 'm252_81mm',
+      chargeRing: 1,
+      chargeRingsEnabled: false,
+      shellPreset: 'he',
+      shellWeightKg: 4.5,
+      mortarX: 4300,
+      mortarY: 11300,
+      targetX: 4950,
+      targetY: 11800,
+      windSpeedMs: 0,
+      windDirectionDeg: 0,
+      foLateralMeters: 0,
+      foRangeMeters: 0,
+    });
+    expect(estSol.autoStatus.mortarElevIsEstimated).toBe(true);
+    expect(estSol.autoStatus.targetElevIsEstimated).toBe(true);
+    expect(estSol.terrainClearance.blocked).toBe(false);
+
+    const manualSol = calculateUnifiedMortarSolution({
+      terrainId: 'everon',
+      weaponId: 'm252_81mm',
+      chargeRing: 1,
+      chargeRingsEnabled: false,
+      shellPreset: 'he',
+      shellWeightKg: 4.5,
+      mortarX: 4300,
+      mortarY: 11300,
+      targetX: 4950,
+      targetY: 11800,
+      mortarElevationOverrideM: 18,
+      targetElevationOverrideM: 18,
+      windSpeedMs: 0,
+      windDirectionDeg: 0,
+      foLateralMeters: 0,
+      foRangeMeters: 0,
+    });
+    expect(manualSol.autoStatus.mortarElevIsEstimated).toBe(false);
+    expect(manualSol.autoStatus.targetElevIsEstimated).toBe(false);
+  });
+
+  it('keeps elevation strictly monotonic within a ring across 546m..1008m and applies hysteresis near ring boundaries', () => {
+    const m252He = getWeaponShellSpec('m252_81mm', 'he');
+    expect(pickOptimalChargeRing(m252He, 880, 1)).toBe(1);
+    // Once promoted to Ring 2 past 900m, slight backward drag to 860m stays on Ring 2 (hysteresis)
+    expect(pickOptimalChargeRing(m252He, 860, 2)).toBe(2);
+    // Further drag well below overlap returns smoothly to Ring 1
+    expect(pickOptimalChargeRing(m252He, 780, 2)).toBe(1);
+
+    // Smooth monotonic decrease along runway 546m..1008m inside Ring 2 on M252 M821
+    let prevDeg = 90;
+    for (let dist = 546; dist <= 1008; dist += 42) {
+      const sol = calculateUnifiedMortarSolution({
+        terrainId: 'everon',
+        weaponId: 'm252_81mm',
+        chargeRing: 2,
+        chargeRingsEnabled: true,
+        chargeAutoSelect: false,
+        shellPreset: 'he',
+        shellWeightKg: 4.5,
+        mortarX: 4400,
+        mortarY: 11800,
+        targetX: 4400 + dist,
+        targetY: 11800,
+        mortarElevationOverrideM: 18,
+        targetElevationOverrideM: 18,
+        windSpeedMs: 0,
+        windDirectionDeg: 0,
+        foLateralMeters: 0,
+        foRangeMeters: 0,
+      });
+      expect(sol.terrainClearance.blocked).toBe(false);
+      expect(sol.finalElevationDeg).toBeLessThanOrEqual(prevDeg);
+      prevDeg = sol.finalElevationDeg;
+    }
+  });
+
+  it('wires mobile weapon/ammo/charge badge, Est. ASL indicator, 1-click inline ASL edit, and real-time drag throttling', () => {
+    const wsSource = readFileSync(
+      resolve(process.cwd(), 'src/components/ArmaReforgerWorkspace.tsx'),
+      'utf-8',
+    );
+    expect(wsSource).toContain('data-testid="mobile-weapon-ammo-badge"');
+    expect(wsSource).toContain('data-testid="telemetry-weapon-ammo-badge"');
+    expect(wsSource).toContain("'موحد'");
+    expect(wsSource).toContain("'تقديري ✎'");
+    expect(wsSource).toContain('inline-asl-input-');
+    expect(wsSource).toContain('prevChargeHysteresisRef');
+
+    const canvasSource = readFileSync(
+      resolve(process.cwd(), 'src/components/ArmaReforgerMapCanvas.tsx'),
+      'utf-8',
+    );
+    expect(canvasSource).toContain('clampGameCoordsToWorld');
+    expect(canvasSource).toContain('draggingPinRef');
+    expect(canvasSource).toContain('scheduleThrottledDrag');
+    expect(canvasSource).toContain('}, 40);');
+  });
+});
+
 
 
 

@@ -20,6 +20,8 @@ import {
   ARMA_REFORGER_MAPS,
   ARMA_TERRAIN_LIST,
   type ArmaTerrainId,
+  clampGameCoordsToWorld,
+  sampleTerrainElevationDetailed,
   sampleTerrainElevationM,
 } from '../data/armaReforgerMaps';
 import type { TranslationMessages } from '../i18n';
@@ -454,18 +456,27 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   const [showPois, setShowPois] = useState(true);
   const [placementTarget, setPlacementTarget] = useState<ArmaPlacementTarget>('target');
 
-  const [mortarPos, setMortarPos] = useState<{ x: number; y: number }>(
-    () => ARMA_REFORGER_MAPS.everon.defaultMortar,
+  const [mortarPos, setMortarPos] = useState<{ x: number; y: number }>(() =>
+    clampGameCoordsToWorld(
+      'everon',
+      ARMA_REFORGER_MAPS.everon.defaultMortar.x,
+      ARMA_REFORGER_MAPS.everon.defaultMortar.y,
+    ),
   );
-  const [targetPos, setTargetPos] = useState<{ x: number; y: number }>(
-    () => ARMA_REFORGER_MAPS.everon.defaultTarget,
+  const [targetPos, setTargetPos] = useState<{ x: number; y: number }>(() =>
+    clampGameCoordsToWorld(
+      'everon',
+      ARMA_REFORGER_MAPS.everon.defaultTarget.x,
+      ARMA_REFORGER_MAPS.everon.defaultTarget.y,
+    ),
   );
 
-  // Manual ASL elevation overrides (null = auto-sampled terrain ASL) + building roof offsets
+  // Manual ASL elevation overrides (null = auto-sampled terrain ASL) + building roof offsets + 1-click inline edit
   const [mortarElevOverride, setMortarElevOverride] = useState<number | null>(null);
   const [targetElevOverride, setTargetElevOverride] = useState<number | null>(null);
   const [mortarBuildingM, setMortarBuildingM] = useState<number>(0);
   const [targetBuildingM, setTargetBuildingM] = useState<number>(0);
+  const [editingAslTarget, setEditingAslTarget] = useState<'mortar' | 'target' | null>(null);
 
   // Separated Weapon Profiles (M252 81mm vs 2B14 82mm), Optional Charge Rings (OFF by default), and Shell Preset
   const [weaponId, setWeaponId] = useState<MortarWeaponId>('m252_81mm');
@@ -532,12 +543,17 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   const handleSelectTerrain = (nextId: ArmaTerrainId) => {
     const nextSpec = ARMA_REFORGER_MAPS[nextId];
     setTerrainId(nextId);
-    setMortarPos(nextSpec.defaultMortar);
-    setTargetPos(nextSpec.defaultTarget);
+    setMortarPos(
+      clampGameCoordsToWorld(nextId, nextSpec.defaultMortar.x, nextSpec.defaultMortar.y),
+    );
+    setTargetPos(
+      clampGameCoordsToWorld(nextId, nextSpec.defaultTarget.x, nextSpec.defaultTarget.y),
+    );
     setMortarElevOverride(null);
     setTargetElevOverride(null);
     setMortarBuildingM(0);
     setTargetBuildingM(0);
+    setEditingAslTarget(null);
     setFoLateralMeters(0);
     setFoRangeMeters(0);
     setSelectedPoi(null);
@@ -557,53 +573,67 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     [weaponId],
   );
 
-  const solution = useMemo(
-    () =>
-      calculateUnifiedMortarSolution({
-        terrainId,
-        weaponId,
-        chargeRing,
-        chargeRingsEnabled,
-        chargeAutoSelect,
-        shellPreset,
-        shellWeightKg,
-        mortarX: mortarPos.x,
-        mortarY: mortarPos.y,
-        targetX: targetPos.x,
-        targetY: targetPos.y,
-        mortarElevationOverrideM: mortarElevOverride,
-        targetElevationOverrideM: targetElevOverride,
-        mortarBuildingHeightM: mortarBuildingM,
-        targetBuildingHeightM: targetBuildingM,
-        windSpeedMs,
-        windDirectionDeg,
-        foLateralMeters,
-        foRangeMeters,
-        calibratedWorldSizeMeters: calibratedEntry.worldSizeMeters,
-        referencePois: activePoiList,
-      }),
-    [
+  const prevChargeHysteresisRef = useRef<{ key: string; ring: MortarChargeRing } | null>(null);
+  const hysteresisContextKey = `${terrainId}:${weaponId}:${shellPreset}:${formatWeightKg(shellWeightKg)}:${chargeRingsEnabled ? '1' : '0'}:${chargeAutoSelect ? '1' : '0'}`;
+
+  const solution = useMemo(() => {
+    const previousChargeRing =
+      prevChargeHysteresisRef.current?.key === hysteresisContextKey
+        ? prevChargeHysteresisRef.current.ring
+        : undefined;
+    return calculateUnifiedMortarSolution({
       terrainId,
       weaponId,
       chargeRing,
       chargeRingsEnabled,
       chargeAutoSelect,
+      previousChargeRing,
       shellPreset,
       shellWeightKg,
-      mortarPos,
-      targetPos,
-      mortarElevOverride,
-      targetElevOverride,
-      mortarBuildingM,
-      targetBuildingM,
+      mortarX: mortarPos.x,
+      mortarY: mortarPos.y,
+      targetX: targetPos.x,
+      targetY: targetPos.y,
+      mortarElevationOverrideM: mortarElevOverride,
+      targetElevationOverrideM: targetElevOverride,
+      mortarBuildingHeightM: mortarBuildingM,
+      targetBuildingHeightM: targetBuildingM,
       windSpeedMs,
       windDirectionDeg,
       foLateralMeters,
       foRangeMeters,
-      calibratedEntry.worldSizeMeters,
-      activePoiList,
-    ],
-  );
+      calibratedWorldSizeMeters: calibratedEntry.worldSizeMeters,
+      referencePois: activePoiList,
+    });
+  }, [
+    terrainId,
+    weaponId,
+    chargeRing,
+    chargeRingsEnabled,
+    chargeAutoSelect,
+    hysteresisContextKey,
+    shellPreset,
+    shellWeightKg,
+    mortarPos,
+    targetPos,
+    mortarElevOverride,
+    targetElevOverride,
+    mortarBuildingM,
+    targetBuildingM,
+    windSpeedMs,
+    windDirectionDeg,
+    foLateralMeters,
+    foRangeMeters,
+    calibratedEntry.worldSizeMeters,
+    activePoiList,
+  ]);
+
+  useEffect(() => {
+    prevChargeHysteresisRef.current = {
+      key: hysteresisContextKey,
+      ring: solution.chargeRing,
+    };
+  }, [hysteresisContextKey, solution.chargeRing]);
 
   const getEffectivePresetWeight = (
     wId: MortarWeaponId,
@@ -738,13 +768,15 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   };
 
   const handleSetMortarPos = (x: number, y: number, buildingHeightM = 0) => {
-    setMortarPos({ x, y });
+    const clamped = clampGameCoordsToWorld(terrainId, x, y, calibratedEntry.worldSizeMeters);
+    setMortarPos(clamped);
     setMortarElevOverride(null);
     setMortarBuildingM(buildingHeightM);
   };
 
   const handleSetTargetPos = (x: number, y: number, buildingHeightM = 0) => {
-    setTargetPos({ x, y });
+    const clamped = clampGameCoordsToWorld(terrainId, x, y, calibratedEntry.worldSizeMeters);
+    setTargetPos(clamped);
     setTargetElevOverride(null);
     setTargetBuildingM(buildingHeightM);
     setFoLateralMeters(0);
@@ -1572,9 +1604,149 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     );
   };
 
+  const weaponShortCode = weaponId === 'm252_81mm' ? 'M252' : '2B14';
+  const activeChargeTag = chargeRingsEnabled
+    ? `R${solution.chargeRing}`
+    : isAr
+    ? 'موحد'
+    : 'Unified';
+  const compactWeaponAmmoBadge = `${weaponShortCode} · ${solution.ammoCode} ${formatWeightKg(solution.shellWeightKg)}kg · ${activeChargeTag}`;
+
+  const hoverElevEstimated = hoverTelemetry
+    ? sampleTerrainElevationDetailed(
+        terrainId,
+        hoverTelemetry.x,
+        hoverTelemetry.y,
+        activePoiList,
+      ).isEstimatedElevation
+    : false;
+
+  /** 1-Click Inline ASL Bar for immediate Mortar (M) & Target (T) ASL overrides + Est. indicator */
+  const renderInlineAslControls = (scope: 'desktop' | 'mobile') => {
+    const renderPinAslButton = (pin: 'mortar' | 'target') => {
+      const isMortar = pin === 'mortar';
+      const labelCode = isMortar ? 'M' : 'T';
+      const currentVal = isMortar ? solution.mortarGroundElevM : solution.targetGroundElevM;
+      const overrideVal = isMortar ? mortarElevOverride : targetElevOverride;
+      const setOverride = isMortar ? setMortarElevOverride : setTargetElevOverride;
+      const isEstimated = isMortar
+        ? solution.autoStatus.mortarElevIsEstimated
+        : solution.autoStatus.targetElevIsEstimated;
+      const isManual = overrideVal !== null;
+      const isEditing = editingAslTarget === pin;
+
+      if (isEditing) {
+        return (
+          <div
+            key={pin}
+            className="flex items-center gap-1 rounded-md bg-[#0A0C10] border border-[#D4AF37] px-1.5 py-1"
+          >
+            <span className="font-mono-telemetry text-[11px] font-bold text-[#D4AF37]">
+              {labelCode}:
+            </span>
+            <input
+              type="number"
+              dir="ltr"
+              autoFocus
+              data-testid={`inline-asl-input-${pin}-${scope}`}
+              value={overrideVal ?? currentVal}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (Number.isFinite(n)) setOverride(Math.round(n));
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === 'Escape') {
+                  setEditingAslTarget(null);
+                }
+              }}
+              aria-label={
+                isMortar
+                  ? isAr
+                    ? 'تعديل ارتفاع الهاون الفوري'
+                    : 'Edit Mortar ASL'
+                  : isAr
+                  ? 'تعديل ارتفاع الهدف الفوري'
+                  : 'Edit Target ASL'
+              }
+              className="w-16 min-h-[28px] px-1.5 rounded bg-[#11141B] border border-[#D4AF37]/40 font-mono-telemetry text-xs font-bold text-[#F5F3EE] focus:outline-none focus:border-[#D4AF37]"
+            />
+            <span className="font-mono-telemetry text-[10px] text-[#9CA3AF]">m</span>
+            {isManual && (
+              <button
+                type="button"
+                title={isAr ? 'استعادة التقدير التلقائي' : 'Reset to auto'}
+                onClick={() => {
+                  setOverride(null);
+                  setEditingAslTarget(null);
+                }}
+                className="min-h-[28px] px-1.5 rounded bg-[#151922] text-[10px] text-[#38BDF8] font-bold hover:text-[#D4AF37]"
+              >
+                {isAr ? 'تلقائي' : 'Auto'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setEditingAslTarget(null)}
+              className="min-h-[28px] px-1.5 rounded bg-[#D4AF37] text-[#0A0C10] text-[10px] font-extrabold"
+            >
+              ✓
+            </button>
+          </div>
+        );
+      }
+
+      return (
+        <button
+          key={pin}
+          type="button"
+          data-testid={`inline-asl-btn-${pin}-${scope}`}
+          onClick={() => setEditingAslTarget(pin)}
+          className={`min-h-[34px] px-2 py-1 rounded-md border text-start transition-colors flex items-center justify-between gap-1.5 ${
+            isManual
+              ? 'bg-[#151922] border-[#38BDF8]/55 text-[#F5F3EE]'
+              : 'bg-[#0A0C10] border-[#D4AF37]/25 hover:border-[#D4AF37] text-[#F5F3EE]'
+          }`}
+        >
+          <span className="font-mono-telemetry text-[11px] font-bold tabular-nums" dir="ltr">
+            <span className={isMortar ? 'text-[#EF4444]' : 'text-[#38BDF8]'}>{labelCode}:</span>{' '}
+            {currentVal}m ASL
+          </span>
+          <span
+            className={`text-[10px] font-arabic font-semibold ${
+              isManual ? 'text-[#38BDF8]' : isEstimated ? 'text-[#F59E0B]' : 'text-[#9CA3AF]'
+            }`}
+          >
+            {isManual
+              ? isAr
+                ? 'يدوي ✎'
+                : 'Manual ✎'
+              : isEstimated
+              ? isAr
+                ? 'تقديري ✎'
+                : 'Est. ✎'
+              : isAr
+              ? 'تعديل ✎'
+              : 'Edit ✎'}
+          </span>
+        </button>
+      );
+    };
+
+    return (
+      <div
+        data-testid={`inline-asl-bar-${scope}`}
+        className="grid grid-cols-2 gap-1.5"
+      >
+        {renderPinAslButton('mortar')}
+        {renderPinAslButton('target')}
+      </div>
+    );
+  };
+
   /** Compact Auto Ballistics Engine Status Card beneath result */
   const renderAutoStatusCard = () => {
     const st = solution.autoStatus;
+    const anyEstimated = st.mortarElevIsEstimated || st.targetElevIsEstimated;
     return (
       <div
         data-testid="auto-calculation-status"
@@ -1599,7 +1771,11 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
             <span className="text-[#9CA3AF]">{isAr ? 'التضاريس ΔH:' : 'Terrain ΔH:'}</span>
             <span className="text-[#38BDF8] font-semibold">
               {st.elevationSource === 'idw'
-                ? isAr
+                ? anyEstimated
+                  ? isAr
+                    ? 'IDW تقديري'
+                    : 'Auto Est.'
+                  : isAr
                   ? 'IDW تلقائي'
                   : 'Auto IDW'
                 : isAr
@@ -1622,7 +1798,8 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
           <div className="flex items-center justify-between">
             <span className="text-[#9CA3AF]">{isAr ? 'الرياح والحشوة:' : 'Wind & Ch:'}</span>
             <span className="text-[#F5F3EE] font-mono-telemetry" dir="ltr">
-              {st.windMode === 'zero_default' ? '0 m/s' : `${windSpeedMs.toFixed(1)}m/s`} · Ch{solution.chargeRing}
+              {st.windMode === 'zero_default' ? '0 m/s' : `${windSpeedMs.toFixed(1)}m/s`} ·{' '}
+              {activeChargeTag}
             </span>
           </div>
         </div>
@@ -1839,7 +2016,14 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
             data-testid="arma-fixed-telemetry-bar"
             className="bg-[#11141B] border border-[#D4AF37]/35 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-arabic"
           >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#F5F3EE]">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[#F5F3EE]">
+              <span
+                data-testid="telemetry-weapon-ammo-badge"
+                dir="ltr"
+                className="inline-flex items-center gap-1 rounded-md bg-[#0A0C10] border border-[#D4AF37]/45 px-2 py-0.5 text-[11px] font-mono-telemetry font-bold text-[#D4AF37] whitespace-nowrap"
+              >
+                {compactWeaponAmmoBadge}
+              </span>
               <span className="inline-flex items-center gap-1">
                 <span>{isAr ? 'المسافة:' : 'DIST:'}</span>
                 <strong className="font-mono-telemetry text-[#D4AF37]" dir="ltr">
@@ -1897,9 +2081,16 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                   </span>
                 </span>
               ) : hoverTelemetry ? (
-                <span className="font-mono-telemetry" dir="ltr">
-                  X {hoverTelemetry.x}m / Y {hoverTelemetry.y}m ·{' '}
-                  <strong className="text-[#D4AF37]">{hoverTelemetry.elevM}m ASL</strong>
+                <span className="inline-flex items-center gap-1">
+                  <span className="font-mono-telemetry" dir="ltr">
+                    X {hoverTelemetry.x}m / Y {hoverTelemetry.y}m ·{' '}
+                    <strong className="text-[#D4AF37]">{hoverTelemetry.elevM}m ASL</strong>
+                  </span>
+                  {hoverElevEstimated && (
+                    <span className="text-[#F59E0B] font-arabic text-[10px]">
+                      ({isAr ? 'تقديري' : 'Est.'})
+                    </span>
+                  )}
                 </span>
               ) : (
                 <span className="font-mono-telemetry" dir="ltr">
@@ -2144,6 +2335,9 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                       </div>
                     </div>
                   </div>
+
+                  {/* 1-Click Inline Mortar/Target ASL Override Bar */}
+                  {renderInlineAslControls('desktop')}
 
                   {/* ±100m Sight Distance Bracket Strip */}
                   {renderSightBracketStrip()}
@@ -2441,6 +2635,20 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
       <section className="lg:hidden space-y-3">
         {/* Clean Prominent Mobile Telemetry Card (Degrees Primary + Mils Secondary) */}
         <div className="bg-[#11141B] border border-[#D4AF37]/45 rounded-xl p-3.5 space-y-2.5">
+          {/* Compact Weapon / Ammo / Charge Badge */}
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#D4AF37]/20">
+            <span
+              data-testid="mobile-weapon-ammo-badge"
+              dir="ltr"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#0A0C10] border border-[#D4AF37]/45 px-2.5 py-1 text-[11px] font-mono-telemetry font-bold text-[#D4AF37]"
+            >
+              {compactWeaponAmmoBadge}
+            </span>
+            <span className="text-[10.5px] font-mono-telemetry text-[#9CA3AF]" dir="ltr">
+              {solution.sightName} · {solution.milCircle} mils
+            </span>
+          </div>
+
           <div className="grid grid-cols-2 gap-2 text-center divide-x divide-x-reverse divide-[#D4AF37]/25">
             <div>
               <div className="font-mono-telemetry text-4xl font-extrabold text-[#D4AF37] tabular-nums">
@@ -2484,6 +2692,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
             </span>
           </div>
 
+          {renderInlineAslControls('mobile')}
           {renderSightBracketStrip()}
           {renderTerrainClearanceAlert()}
           {renderAutoStatusCard()}

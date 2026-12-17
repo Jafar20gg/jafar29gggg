@@ -89,9 +89,10 @@ export const ARMA_REFORGER_MAPS: Record<ArmaTerrainId, ArmaTerrainSpec> = {
         [1350, 7250],
         [2400, 8850],
         [3700, 10200],
-        [4350, 11880],
-        [5250, 12050],
-        [5720, 11250],
+        [4150, 12020],
+        [4950, 12280],
+        [5620, 12120],
+        [5850, 11250],
         [6500, 9950],
         [7550, 9100],
         [8100, 7650],
@@ -229,7 +230,7 @@ export const ARMA_REFORGER_MAPS: Record<ArmaTerrainId, ArmaTerrainSpec> = {
       east: '4,096m E',
       west: '0m W',
     },
-    defaultMortar: { x: 947, y: 2896 }, // Arland Airport Base (EnfusionMapMaker)
+    defaultMortar: { x: 1413, y: 1858 }, // Military Training Base (inland center of Arland)
     defaultTarget: { x: 2777, y: 1624 }, // Arleville (EnfusionMapMaker)
     maxPeakM: 172,
     baseLandElevationM: 22,
@@ -424,9 +425,45 @@ export function isPointOnLand(terrainId: ArmaTerrainId, xMeters: number, yMeters
   return spec.coastlinePolygons.some((poly) => pointInPolygon(xMeters, yMeters, poly));
 }
 
+export function clampGameCoordsToWorld(
+  terrainId: ArmaTerrainId,
+  xMeters: number,
+  yMeters: number,
+  worldSizeOverride?: number,
+): { x: number; y: number } {
+  const spec = ARMA_REFORGER_MAPS[terrainId] || ARMA_REFORGER_MAPS.everon;
+  const maxWorld =
+    worldSizeOverride && Number.isFinite(worldSizeOverride) && worldSizeOverride > 0
+      ? worldSizeOverride
+      : spec.worldSizeMeters;
+  const safeX = Number.isFinite(xMeters) ? xMeters : spec.defaultMortar.x;
+  const safeY = Number.isFinite(yMeters) ? yMeters : spec.defaultMortar.y;
+  return {
+    x: Math.max(0, Math.min(maxWorld, Math.round(safeX))),
+    y: Math.max(0, Math.min(maxWorld, Math.round(safeY))),
+  };
+}
+
+function pointToSegmentDistance(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  const abx = bx - ax;
+  const aby = by - ay;
+  const lenSq = abx * abx + aby * aby;
+  if (lenSq <= 1e-6) return Math.hypot(px - ax, py - ay);
+  const t = Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / lenSq));
+  return Math.hypot(px - (ax + t * abx), py - (ay + t * aby));
+}
+
 export interface TerrainElevationSample {
   elevM: number;
   method: 'idw' | 'sea' | 'baseline';
+  isEstimatedElevation: boolean;
   nearestPoiNameEn?: string;
   nearestPoiNameAr?: string;
   nearestDistM?: number;
@@ -450,14 +487,11 @@ function sampleBaselineTopographyM(
     h += feat.amplitude * Math.exp(exponent);
   }
 
-  // Subtle natural terrain micro-undulation seeded by spatial harmonics
-  const freqScale = spec.worldSizeMeters / 12800;
-  const ripple =
-    Math.sin(clampedX / (520 * Math.max(0.45, freqScale))) *
-      Math.cos(clampedY / (480 * Math.max(0.45, freqScale))) *
-      4.5 +
-    Math.sin((clampedX + clampedY) / (940 * Math.max(0.45, freqScale))) * 3.0;
-  h += ripple;
+  // Gentle long-wavelength terrain undulation without artificial short-range spikes
+  const freqScale = Math.max(0.45, spec.worldSizeMeters / 12800);
+  const gentleRoll =
+    Math.sin(clampedX / (1450 * freqScale)) * Math.cos(clampedY / (1350 * freqScale)) * 1.4;
+  h += gentleRoll;
 
   // Water/depression basins pull elevation closer to basin floor
   for (const basin of spec.waterBasins) {
@@ -473,8 +507,8 @@ function sampleBaselineTopographyM(
 
 /**
  * Samples deterministic Above-Sea-Level (ASL) terrain height in meters at any (xMeters, yMeters)
- * using Inverse Distance Weighting (IDW, p = 2) over real Enfusion map elevation anchors blended
- * smoothly with the island's topographic ridge/basin model.
+ * using smooth Inverse Distance Weighting (IDW) over terrain elevation anchors, blended with
+ * graded flat airfield runway corridors and the island's topographic ridge/basin model.
  */
 export function sampleTerrainElevationDetailed(
   terrainId: ArmaTerrainId,
@@ -488,7 +522,7 @@ export function sampleTerrainElevationDetailed(
 
   const onLand = isPointOnLand(terrainId, clampedX, clampedY);
   if (!onLand) {
-    return { elevM: 0, method: 'sea' };
+    return { elevM: 0, method: 'sea', isEstimatedElevation: false };
   }
 
   const baselineH = sampleBaselineTopographyM(spec, clampedX, clampedY);
@@ -499,8 +533,16 @@ export function sampleTerrainElevationDetailed(
   ).filter((p): p is ArmaLandmarkPoi & { elevM: number } => typeof p.elevM === 'number' && Number.isFinite(p.elevM));
 
   if (candidatePois.length === 0) {
-    return { elevM: Math.max(0, Math.round(baselineH)), method: 'baseline' };
+    return {
+      elevM: Math.max(0, Math.round(baselineH)),
+      method: 'baseline',
+      isEstimatedElevation: true,
+    };
   }
+
+  // Smooth IDW floor prevents sudden artificial cliffs while preserving valley & peak anchor accuracy
+  const smoothR = Math.max(85, spec.worldSizeMeters * 0.007);
+  const smoothRSq = smoothR * smoothR;
 
   let weightedSum = 0;
   let totalWeight = 0;
@@ -513,28 +555,61 @@ export function sampleTerrainElevationDetailed(
       nearestDist = dist;
       nearestPoi = poi;
     }
-    if (dist < 1) {
-      return {
-        elevM: Math.max(0, Math.round(poi.elevM)),
-        method: 'idw',
-        nearestPoiNameEn: poi.nameEn,
-        nearestPoiNameAr: poi.nameAr,
-        nearestDistM: Math.round(dist),
-      };
-    }
-    const w = 1 / (dist * dist + 1600);
+    const w = 1 / (dist * dist + smoothRSq);
     weightedSum += w * poi.elevM;
     totalWeight += w;
   }
 
   const idwH = totalWeight > 0 ? weightedSum / totalWeight : baselineH;
-  const charRadius = Math.max(900, spec.worldSizeMeters * 0.16);
+  const charRadius = Math.max(950, spec.worldSizeMeters * 0.16);
   const idwConfidence = 1 / (1 + Math.pow(nearestDist / charRadius, 2));
-  const blendedH = idwH * idwConfidence + baselineH * (1 - idwConfidence);
+  let blendedH = idwH * idwConfidence + baselineH * (1 - idwConfidence);
+
+  // Grade flat airfield runways smoothly to prevent sudden height jumps along flat tarmac
+  const runwayRoads = spec.roads.filter((r) => r.kind === 'runway' && r.points.length >= 2);
+  if (runwayRoads.length > 0) {
+    let minRunwayDist = Infinity;
+    let runwayMidX = clampedX;
+    let runwayMidY = clampedY;
+    for (const road of runwayRoads) {
+      for (let i = 0; i < road.points.length - 1; i += 1) {
+        const [ax, ay] = road.points[i];
+        const [bx, by] = road.points[i + 1];
+        const d = pointToSegmentDistance(clampedX, clampedY, ax, ay, bx, by);
+        if (d < minRunwayDist) {
+          minRunwayDist = d;
+          runwayMidX = (ax + bx) / 2;
+          runwayMidY = (ay + by) / 2;
+        }
+      }
+    }
+
+    if (minRunwayDist < 550) {
+      const airfieldPois = candidatePois.filter((p) => p.kind === 'airfield');
+      const targetAnchorPool = airfieldPois.length > 0 ? airfieldPois : candidatePois;
+      let closestAirfield = targetAnchorPool[0];
+      let closestAirfieldDist = Infinity;
+      for (const ap of targetAnchorPool) {
+        const d = Math.hypot(runwayMidX - ap.x, runwayMidY - ap.y);
+        if (d < closestAirfieldDist) {
+          closestAirfieldDist = d;
+          closestAirfield = ap;
+        }
+      }
+      const corridorHalfWidth = 110;
+      const taperSigma = 240;
+      const flatAlpha =
+        minRunwayDist <= corridorHalfWidth
+          ? 1
+          : Math.exp(-Math.pow((minRunwayDist - corridorHalfWidth) / taperSigma, 2));
+      blendedH = closestAirfield.elevM * flatAlpha + blendedH * (1 - flatAlpha);
+    }
+  }
 
   return {
     elevM: Math.max(0, Math.round(blendedH)),
     method: 'idw',
+    isEstimatedElevation: true,
     nearestPoiNameEn: nearestPoi?.nameEn,
     nearestPoiNameAr: nearestPoi?.nameAr,
     nearestDistM: Math.round(nearestDist),
