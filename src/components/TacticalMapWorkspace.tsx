@@ -69,23 +69,6 @@ interface TacticalMapWorkspaceProps {
 type FilterDockPosition = 'top' | 'side';
 type SidePanelTab = 'details' | 'directory';
 
-function getFallbackPreviewForGta6Kind(kind: string): string {
-  if (kind === 'bank' || kind === 'safe' || kind === 'towatm') {
-    return getCategoryPreviewImage('bank');
-  }
-  if (kind === 'vehicle' || kind === 'car') return getCategoryPreviewImage('car');
-  if (kind === 'doubloon' || kind === 'watch' || kind === 'loot' || kind === 'gold') {
-    return getCategoryPreviewImage('gold');
-  }
-  if (kind === 'treasure' || kind === 'package' || kind === 'chest') {
-    return getCategoryPreviewImage('treasure');
-  }
-  if (kind === 'hunting' || kind === 'fishing' || kind === 'flamingo' || kind === 'wildlife') {
-    return getCategoryPreviewImage('wildlife');
-  }
-  return getCategoryPreviewImage('landmark');
-}
-
 export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
   t,
   locale,
@@ -118,6 +101,7 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
   const [filterDock, setFilterDock] = useState<FilterDockPosition>('top');
   const [sideTab, setSideTab] = useState<SidePanelTab>('details');
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | PinCategory>('all');
   const [discoveredFilter, setDiscoveredFilter] = useState<DiscoveredFilterMode>('all');
@@ -152,7 +136,6 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
     lng: activeGame.id === 'gta6_leonida' ? 512 : activeGame.defaultMap.lng,
     zoom: activeGame.id === 'gta6_leonida' ? 1 : activeGame.defaultMap.zoom,
   });
-  const [mobileSheetExpanded, setMobileSheetExpanded] = useState(true);
 
   useEffect(() => {
     if (!isOpenGta6 || gta6Dataset) return;
@@ -359,7 +342,9 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
     setSelectedPinId(pin.id);
     setSideTab('details');
     setMobileFilterOpen(false);
-    setMobileSheetExpanded(true);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileDetailsOpen(true);
+    }
     setFlyTarget((prev) => ({
       lat: pin.lat,
       lng: pin.lng,
@@ -372,7 +357,9 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
     setSelectedGta6Id(item.id);
     setSideTab('details');
     setMobileFilterOpen(false);
-    setMobileSheetExpanded(true);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileDetailsOpen(true);
+    }
     setFlyTarget((prev) => ({
       lat: item.lat,
       lng: item.lng,
@@ -385,9 +372,7 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
     ? selectedPin.previewImage || getCategoryPreviewImage(selectedPin.category)
     : '';
 
-  const selectedGta6PreviewSrc = selectedGta6Item
-    ? selectedGta6Item.screenshotUrl || getFallbackPreviewForGta6Kind(selectedGta6Item.kind)
-    : '';
+  const selectedGta6PreviewSrc = selectedGta6Item?.screenshotUrl;
 
   // Shared Auto-Detected Category Buttons (works cleanly in Top Horizontal Bar or Side Panel)
   const renderAutoDetectedCategoryChips = (compactHorizontal: boolean) => {
@@ -790,10 +775,12 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
       return (
         <div className="flex-1 flex flex-col justify-between overflow-y-auto min-h-0">
           <div>
-            <div className="relative h-40 w-full bg-[#0A0C10] overflow-hidden border-b border-[#D4AF37]/20 shrink-0">
+            <div className="relative h-44 w-full bg-[#0A0C10] overflow-hidden border-b border-[#D4AF37]/20 shrink-0">
               <SafeImage
                 src={selectedGta6PreviewSrc}
                 alt={displayTitle}
+                fallbackLabel={`${getGta6KindLabel(selectedGta6Item.kind, selectedGta6Item.kindLabel, locale)} · ${displayArea}`}
+                fallbackIcon={<span className="text-2xl">{selectedGta6Item.icon}</span>}
                 className="w-full h-full object-cover"
               />
               <div
@@ -818,31 +805,59 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
                     {bucketMeta.icon} {bucketMeta.label}
                   </span>
                   <span className="text-[#9CA3AF]">
-                    {getGta6GroupLabel(selectedGta6Item.group, locale)}
+                    {getGta6GroupLabel(selectedGta6Item.group, 'ar')} /{' '}
+                    {getGta6GroupLabel(selectedGta6Item.group, 'en')}
                   </span>
                 </div>
                 <h3 className="font-display text-base font-bold text-[#F5F3EE] leading-snug">
                   {displayTitle}
                 </h3>
-                {isAr && selectedGta6Item.name !== displayTitle && (
-                  <p className="text-[11px] text-[#9CA3AF]">{selectedGta6Item.name}</p>
-                )}
+                <p className="text-[11px] text-[#9CA3AF]">
+                  {isAr ? selectedGta6Item.name : selectedGta6Item.nameAr} ·{' '}
+                  {isAr
+                    ? selectedGta6Item.kindLabel
+                    : getGta6KindLabel(selectedGta6Item.kind, selectedGta6Item.kindLabel, 'ar')}
+                </p>
               </div>
 
-              {displayDesc && (
-                <p className="text-xs text-[#F5F3EE]/85 leading-relaxed">{displayDesc}</p>
-              )}
+              {/* Bilingual Detailed Description & Access Route */}
+              <div className="bg-[#0A0C10]/75 border border-[#D4AF37]/20 rounded-lg p-3 space-y-1.5">
+                <div className="text-[11px] font-semibold text-[#D4AF37]">
+                  {isAr ? 'الشرح وطريقة الوصول' : 'Intel & Access Guide'}
+                </div>
+                <p className="text-xs text-[#F5F3EE]/90 leading-relaxed">{displayDesc}</p>
+                {selectedGta6Item.description &&
+                  displayDesc !== selectedGta6Item.description && (
+                    <p className="text-[11px] text-[#9CA3AF] leading-relaxed border-t border-[#D4AF37]/10 pt-1.5">
+                      {isAr ? selectedGta6Item.description : selectedGta6Item.descriptionAr}
+                    </p>
+                  )}
+              </div>
 
-              {/* Timing & Metadata Block */}
+              {/* Timing & Inline Day/Night Switcher */}
               <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-3 space-y-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[#9CA3AF] flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-[#D4AF37]" />
-                    {isAr ? 'التوقيت' : 'Availability'}
+                    {isAr ? 'التوقيت وظروف الظهور' : 'Spawn Timing'}
                   </span>
-                  <span className="text-[#F5F3EE] font-medium">
-                    {isAr ? selectedGta6Item.timingAr : selectedGta6Item.timingEn}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTimeMode((prev) => (prev === 'day' ? 'night' : 'day'))}
+                    className="px-2 py-0.5 rounded bg-[#151922] border border-[#D4AF37]/40 text-[11px] text-[#D4AF37] hover:border-[#D4AF37] flex items-center gap-1"
+                  >
+                    {timeMode === 'night' ? (
+                      <Moon className="w-3 h-3" />
+                    ) : (
+                      <Sun className="w-3 h-3" />
+                    )}
+                    <span>{timeMode === 'night' ? t.map.nightMode : t.map.dayMode}</span>
+                  </button>
+                </div>
+                <div className="text-[#F5F3EE] font-medium">
+                  {isAr
+                    ? `${selectedGta6Item.timingAr} · ${selectedGta6Item.timingEn}`
+                    : `${selectedGta6Item.timingEn} · ${selectedGta6Item.timingAr}`}
                 </div>
                 {displayRegion && (
                   <div className="flex items-center justify-between gap-2">
@@ -1272,39 +1287,50 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
         )}
       </section>
 
-      {/* Mobile Slide-Over Filter Drawer */}
+      {/* Mobile Filter Drawer (z-9999 modal + z-1000 backdrop so Leaflet never overlaps) */}
       {mobileFilterOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-start">
-          <div className="w-[88%] max-w-sm h-full bg-[#11141B] border-e border-[#D4AF37]/40 p-4 flex flex-col gap-3 overflow-hidden">
-            <div className="flex items-center justify-between shrink-0">
-              <span className="font-display text-sm font-bold text-[#D4AF37]">
-                {t.map.filtersTitle}
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.map.filtersTitle}
+          className="lg:hidden fixed inset-0 z-[9999] overflow-y-auto flex items-start justify-center p-3 sm:p-4"
+        >
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileFilterOpen(false)}
+            className="fixed inset-0 z-[1000] bg-black/80 backdrop-blur-sm"
+          />
+          <div className="relative z-[9999] w-full max-w-md my-1 bg-[#11141B] border border-[#D4AF37]/50 rounded-2xl p-4 shadow-2xl flex flex-col gap-3 max-h-[calc(100vh-24px)] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-[#D4AF37]/20 pb-2.5 shrink-0">
+              <span className="font-display text-sm font-bold text-[#D4AF37] flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4" />
+                <span>{t.map.filtersTitle}</span>
               </span>
               <button
                 type="button"
-                aria-label="Close filters"
+                aria-label={isAr ? 'إغلاق الفلاتر' : 'Close filters'}
                 onClick={() => setMobileFilterOpen(false)}
-                className="min-h-[42px] min-w-[42px] rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#F5F3EE] flex items-center justify-center"
+                className="min-h-[42px] min-w-[42px] rounded-lg bg-[#0A0C10] border border-[#D4AF37]/45 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="flex-1 min-h-0 overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-y-auto">
               {renderDirectoryAndFiltersBody()}
             </div>
           </div>
         </div>
       )}
 
-      {/* MAIN WORKSPACE GRID: Locked Map Container + Fixed Side Panel */}
+      {/* MAIN WORKSPACE GRID: Locked Map Container (z-index: 1, isolation: isolate) + Fixed Side Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Optional Left Side Filter Panel (only when filterDock === 'side') */}
         {filterDock === 'side' && (
           <aside
             className="hidden lg:flex lg:col-span-3 flex-col bg-[#11141B] border border-[#D4AF37]/25 rounded-xl p-3.5 overflow-hidden"
             style={{
-              height: 'calc(100vh - 160px)',
-              minHeight: '540px',
+              height: 'calc(100vh - 170px)',
+              minHeight: '520px',
             }}
           >
             <div className="flex items-center justify-between border-b border-[#D4AF37]/20 pb-2.5 mb-3 shrink-0">
@@ -1324,7 +1350,7 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
           </aside>
         )}
 
-        {/* LOCKED MAP CONTAINER COLUMN — Strict Fixed Dimensions, Overflow Hidden, No Jumping */}
+        {/* LOCKED MAP CONTAINER COLUMN — Strict Isolation & Fixed Dimensions */}
         <div
           className={`${
             filterDock === 'side' ? 'lg:col-span-6' : 'lg:col-span-8'
@@ -1334,10 +1360,12 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
             data-testid="locked-map-container"
             className="rounded-xl border border-[#D4AF37]/35 bg-[#0A0C10]"
             style={{
+              isolation: 'isolate',
               position: 'relative',
+              zIndex: 1,
               width: '100%',
-              height: 'calc(100vh - 160px)',
-              minHeight: '540px',
+              height: 'calc(100vh - 170px)',
+              minHeight: '520px',
               overflow: 'hidden',
             }}
           >
@@ -1357,7 +1385,9 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
                 onSelectItem={(id) => {
                   setSelectedGta6Id(id);
                   setSideTab('details');
-                  setMobileSheetExpanded(true);
+                                if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                    setMobileDetailsOpen(true);
+                  }
                 }}
                 onViewportTelemetry={setTelemetry}
                 mapControlRef={mapControlRef}
@@ -1382,7 +1412,9 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
                 onSelectPin={(id) => {
                   setSelectedPinId(id);
                   setSideTab('details');
-                  setMobileSheetExpanded(true);
+                                if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                    setMobileDetailsOpen(true);
+                  }
                 }}
                 onViewportTelemetry={setTelemetry}
                 mapControlRef={mapControlRef}
@@ -1417,8 +1449,8 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
             filterDock === 'side' ? 'lg:col-span-3' : 'lg:col-span-4'
           } flex-col bg-[#11141B] border border-[#D4AF37]/30 rounded-xl overflow-hidden`}
           style={{
-            height: 'calc(100vh - 160px)',
-            minHeight: '540px',
+            height: 'calc(100vh - 170px)',
+            minHeight: '520px',
           }}
         >
           {/* Side Panel Header Tabs: Pin Details | Results & Sub-Filters */}
@@ -1465,197 +1497,110 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
         </aside>
       </div>
 
-      {/* MOBILE BOTTOM SHEET (Open GTA 6) */}
-      {isOpenGta6 && selectedGta6Item && (
-        <section className="lg:hidden bg-[#11141B] border border-[#D4AF37]/45 rounded-t-2xl rounded-b-xl overflow-hidden">
-          <div className="w-10 h-1 bg-[#D4AF37]/40 rounded-full mx-auto my-2" />
-          <div className="px-4 pb-3 flex items-center justify-between gap-3">
-            <div className="min-w-0 flex items-center gap-3">
-              <div className="w-12 h-12 rounded-lg overflow-hidden border border-[#D4AF37]/40 bg-[#0A0C10] shrink-0">
-                <SafeImage
-                  src={selectedGta6PreviewSrc}
-                  alt={isAr ? selectedGta6Item.nameAr : selectedGta6Item.name}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs text-[#D4AF37] font-mono-telemetry truncate">
-                  {selectedGta6Item.icon}{' '}
-                  {getGta6KindLabel(selectedGta6Item.kind, selectedGta6Item.kindLabel, locale)} ·{' '}
-                  {isAr ? selectedGta6Item.areaAr : selectedGta6Item.area}
-                </div>
-                <h3 className="font-display text-base font-bold text-[#F5F3EE] truncate">
-                  {isAr ? selectedGta6Item.nameAr : selectedGta6Item.name}
-                </h3>
-                <div className="text-[11px] text-[#9CA3AF] truncate">
-                  {isAr ? selectedGta6Item.timingAr : selectedGta6Item.timingEn}
-                </div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setMobileSheetExpanded((v) => !v)}
-              className="min-h-[44px] min-w-[44px] px-3 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/30 text-sm font-semibold text-[#D4AF37] shrink-0"
-            >
-              {mobileSheetExpanded ? '−' : '+'}
-            </button>
-          </div>
-
-          {mobileSheetExpanded && (
-            <div className="px-4 pb-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-[#D4AF37] font-medium">
-                  {getBucketDescriptor(selectedGta6Item.bucket, locale).label}
-                </span>
-                <span className="font-mono-telemetry text-[#9CA3AF] tabular-nums">
-                  X {selectedGta6Item.x.toFixed(1)}, Y {selectedGta6Item.y.toFixed(1)}
-                </span>
-              </div>
-
-              {(isAr ? selectedGta6Item.descriptionAr : selectedGta6Item.description) && (
-                <div className="bg-[#0A0C10] border border-[#D4AF37]/20 rounded-lg p-3 text-xs text-[#F5F3EE]/90 leading-relaxed">
-                  {isAr ? selectedGta6Item.descriptionAr : selectedGta6Item.description}
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setRouteGta6Id((prev) =>
-                      prev === selectedGta6Item.id ? null : selectedGta6Item.id,
-                    )
-                  }
-                  className="min-h-[44px] px-3 rounded-lg bg-[#D4AF37] text-[#0A0C10] text-xs font-bold flex items-center justify-center gap-1.5"
-                >
-                  <Navigation className="w-3.5 h-3.5" />
-                  <span>
-                    {routeGta6Id === selectedGta6Item.id ? t.map.routeMarked : t.map.markRoute}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleToggleGta6Discovered(selectedGta6Item.id)}
-                  className={`min-h-[44px] px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 ${
-                    gta6DiscoveredIds.has(selectedGta6Item.id)
-                      ? 'border-[#22C55E] bg-[#22C55E]/15 text-[#22C55E]'
-                      : 'border-[#D4AF37]/40 bg-[#0A0C10] text-[#F5F3EE]'
-                  }`}
-                >
-                  <CheckCircle2
-                    className={`w-3.5 h-3.5 ${
-                      gta6DiscoveredIds.has(selectedGta6Item.id)
-                        ? 'text-[#22C55E]'
-                        : 'text-[#9CA3AF]'
-                    }`}
+      {/* MOBILE COMPACT QUICK-VIEW BAR (stays cleanly below map; opens z-[9999] Elevated Details Modal) */}
+      {(isOpenGta6 ? selectedGta6Item : selectedPin) && (
+        <section className="lg:hidden bg-[#11141B] border border-[#D4AF37]/45 rounded-xl p-3 flex items-center justify-between gap-3">
+          {isOpenGta6 && selectedGta6Item ? (
+            <>
+              <div className="min-w-0 flex items-center gap-3">
+                <div className="w-12 h-12 rounded-lg overflow-hidden border border-[#D4AF37]/40 bg-[#0A0C10] shrink-0">
+                  <SafeImage
+                    src={selectedGta6PreviewSrc}
+                    alt={isAr ? selectedGta6Item.nameAr : selectedGta6Item.name}
+                    fallbackIcon={<span className="text-lg">{selectedGta6Item.icon}</span>}
+                    className="w-full h-full object-cover"
                   />
-                  <span>
-                    {gta6DiscoveredIds.has(selectedGta6Item.id)
-                      ? t.map.discoveredState
-                      : t.map.markDiscovered}
-                  </span>
-                </button>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] text-[#D4AF37] font-mono-telemetry truncate">
+                    {selectedGta6Item.icon}{' '}
+                    {getGta6KindLabel(selectedGta6Item.kind, selectedGta6Item.kindLabel, locale)}
+                  </div>
+                  <h3 className="font-display text-sm font-bold text-[#F5F3EE] truncate">
+                    {isAr ? selectedGta6Item.nameAr : selectedGta6Item.name}
+                  </h3>
+                </div>
               </div>
-            </div>
+              <button
+                type="button"
+                onClick={() => setMobileDetailsOpen(true)}
+                className="min-h-[42px] px-3.5 rounded-lg bg-[#D4AF37] text-[#0A0C10] text-xs font-bold whitespace-nowrap shrink-0"
+              >
+                {isAr ? 'التفاصيل' : 'Details'}
+              </button>
+            </>
+          ) : (
+            selectedPin && (
+              <>
+                <div className="min-w-0 flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-lg overflow-hidden border border-[#D4AF37]/40 bg-[#0A0C10] shrink-0">
+                    <SafeImage
+                      src={selectedPreviewSrc}
+                      alt={isAr ? selectedPin.title.ar : selectedPin.title.en}
+                      fallbackIcon={
+                        <TacticalCategoryIcon category={selectedPin.category} className="w-5 h-5" />
+                      }
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-[#D4AF37] font-mono-telemetry truncate">
+                      {t.map.categories[selectedPin.category]} · {selectedPin.sectorLabel}
+                    </div>
+                    <h3 className="font-display text-sm font-bold text-[#F5F3EE] truncate">
+                      {isAr ? selectedPin.title.ar : selectedPin.title.en}
+                    </h3>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileDetailsOpen(true)}
+                  className="min-h-[42px] px-3.5 rounded-lg bg-[#D4AF37] text-[#0A0C10] text-xs font-bold whitespace-nowrap shrink-0"
+                >
+                  {isAr ? 'التفاصيل' : 'Details'}
+                </button>
+              </>
+            )
           )}
         </section>
       )}
 
-      {/* MOBILE BOTTOM SHEET (Non-GTA6 Worlds) */}
-      {!isOpenGta6 && selectedPin && (
-        <section className="lg:hidden bg-[#11141B] border border-[#D4AF37]/45 rounded-t-2xl rounded-b-xl overflow-hidden">
-          <div className="w-10 h-1 bg-[#D4AF37]/40 rounded-full mx-auto my-2" />
-          <div className="px-4 pb-3 flex items-center justify-between gap-3">
-            <div className="min-w-0 flex items-center gap-3">
-              <div className="w-12 h-12 rounded-lg overflow-hidden border border-[#D4AF37]/40 bg-[#0A0C10] shrink-0">
-                <SafeImage
-                  src={selectedPreviewSrc}
-                  alt={isAr ? selectedPin.title.ar : selectedPin.title.en}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs text-[#D4AF37] font-mono-telemetry truncate">
-                  {t.map.categories[selectedPin.category]} · {selectedPin.sectorLabel}
-                </div>
-                <h3 className="font-display text-base font-bold text-[#F5F3EE] truncate">
-                  {isAr ? selectedPin.title.ar : selectedPin.title.en}
-                </h3>
-                <div className="text-[11px] text-[#9CA3AF] truncate">
-                  {isAr ? selectedPin.title.en : selectedPin.title.ar}
-                </div>
-              </div>
+      {/* MOBILE ELEVATED PIN DETAILS MODAL (z-9999 + Backdrop z-1000 + Top X Close Button) */}
+      {mobileDetailsOpen && (isOpenGta6 ? selectedGta6Item : selectedPin) && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={isAr ? 'تفاصيل الموقع السري' : 'Location Details'}
+          className="lg:hidden fixed inset-0 z-[9999] overflow-y-auto flex items-end sm:items-center justify-center p-2.5 sm:p-4"
+        >
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileDetailsOpen(false)}
+            className="fixed inset-0 z-[1000] bg-black/80 backdrop-blur-sm"
+          />
+          <div className="relative z-[9999] w-full max-w-md bg-[#11141B] border border-[#D4AF37]/50 rounded-2xl shadow-2xl overflow-hidden max-h-[calc(100vh-24px)] flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[#D4AF37]/20 bg-[#0A0C10]/80 shrink-0">
+              <span className="font-display text-sm font-bold text-[#D4AF37] truncate">
+                {isOpenGta6 && selectedGta6Item
+                  ? `${selectedGta6Item.icon} ${isAr ? selectedGta6Item.nameAr : selectedGta6Item.name}`
+                  : selectedPin
+                  ? isAr
+                    ? selectedPin.title.ar
+                    : selectedPin.title.en
+                  : ''}
+              </span>
+              <button
+                type="button"
+                aria-label={isAr ? 'إغلاق التفاصيل' : 'Close details'}
+                onClick={() => setMobileDetailsOpen(false)}
+                className="min-h-[40px] min-w-[40px] rounded-lg bg-[#11141B] border border-[#D4AF37]/45 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setMobileSheetExpanded((v) => !v)}
-              className="min-h-[44px] min-w-[44px] px-3 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/30 text-sm font-semibold text-[#D4AF37] shrink-0"
-            >
-              {mobileSheetExpanded ? '−' : '+'}
-            </button>
+            {renderDesktopDossierBody()}
           </div>
-
-          {mobileSheetExpanded && (
-            <div className="px-4 pb-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-[#D4AF37] font-medium">
-                  {isAr
-                    ? selectedPin.spawnTiming.timingLabel.ar
-                    : selectedPin.spawnTiming.timingLabel.en}
-                </span>
-                <span className="font-mono-telemetry text-[#9CA3AF] tabular-nums">
-                  X {selectedPin.lng.toFixed(1)}, Y {selectedPin.lat.toFixed(1)}
-                </span>
-              </div>
-
-              <div className="bg-[#0A0C10] border border-[#D4AF37]/20 rounded-lg p-3 space-y-2 text-xs">
-                <p className="text-[#F5F3EE]/90 leading-relaxed">
-                  <strong className="text-[#D4AF37]">{t.map.accessRouteLabel}: </strong>
-                  {isAr ? selectedPin.guide.accessRoute.ar : selectedPin.guide.accessRoute.en}
-                </p>
-                <p className="text-[#9CA3AF] leading-relaxed">
-                  <strong className="text-[#F59E0B]">{t.map.hazardsLabel}: </strong>
-                  {isAr ? selectedPin.guide.hazards.ar : selectedPin.guide.hazards.en}
-                </p>
-                <p className="text-[#22C55E] leading-relaxed">
-                  <strong>{t.map.expectedRewardLabel}: </strong>
-                  {isAr ? selectedPin.guide.expectedReward.ar : selectedPin.guide.expectedReward.en}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setRoutePinId((prev) => (prev === selectedPin.id ? null : selectedPin.id))
-                  }
-                  className="min-h-[44px] px-3 rounded-lg bg-[#D4AF37] text-[#0A0C10] text-xs font-bold flex items-center justify-center gap-1.5"
-                >
-                  <Navigation className="w-3.5 h-3.5" />
-                  <span>{routePinId === selectedPin.id ? t.map.routeMarked : t.map.markRoute}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onToggleDiscovered(selectedPin.id)}
-                  className={`min-h-[44px] px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 ${
-                    selectedPin.discovered
-                      ? 'border-[#22C55E] bg-[#22C55E]/15 text-[#22C55E]'
-                      : 'border-[#D4AF37]/40 bg-[#0A0C10] text-[#F5F3EE]'
-                  }`}
-                >
-                  <CheckCircle2
-                    className={`w-3.5 h-3.5 ${
-                      selectedPin.discovered ? 'text-[#22C55E]' : 'text-[#9CA3AF]'
-                    }`}
-                  />
-                  <span>
-                    {selectedPin.discovered ? t.map.discoveredState : t.map.markDiscovered}
-                  </span>
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
+        </div>
       )}
     </div>
   );

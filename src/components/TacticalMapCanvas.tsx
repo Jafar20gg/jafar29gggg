@@ -538,9 +538,15 @@ export const TacticalMapCanvas: React.FC<TacticalMapCanvasProps> = ({
 
   return (
     <div
-      className={`relative w-full h-full rounded-xl overflow-hidden border border-[#D4AF37]/35 bg-[#0A0C10] ${
+      className={`w-full h-full rounded-xl border border-[#D4AF37]/35 bg-[#0A0C10] ${
         placementMode ? 'cursor-crosshair' : ''
       }`}
+      style={{
+        isolation: 'isolate',
+        position: 'relative',
+        zIndex: 1,
+        overflow: 'hidden',
+      }}
     >
       <div
         ref={containerRef}

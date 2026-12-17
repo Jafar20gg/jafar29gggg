@@ -648,6 +648,29 @@ export function loadOpenGta6Dataset(): Promise<OpenGta6Dataset> {
       const typeEn = raw.type || meta?.name || kindKey;
       const nameEn = raw.name || meta?.name || kindKey;
       const isNightOnly = kindKey === 'flamingo' || kindKey === 'gang' || kindKey === 'smash';
+      const isDayOnly = kindKey === 'hoop' || kindKey === 'fishing' || kindKey === 'meditation';
+      const timingAr = isNightOnly
+        ? 'ليلاً فقط (ذروة الظهور الليلي)'
+        : isDayOnly
+          ? 'نهاري (أفضل ظهور في ضوء النهار)'
+          : '24 ساعة (متاح ليلاً ونهاراً)';
+      const timingEn = isNightOnly
+        ? 'Night Only (Night Spawn)'
+        : isDayOnly
+          ? 'Daytime (Best Daylight Spawn)'
+          : '24 Hours (Day & Night)';
+
+      const rawShot = raw.screenshot?.trim();
+      const screenshotUrl = rawShot
+        ? rawShot.startsWith('http')
+          ? rawShot
+          : `${REMOTE_BASE}/${rawShot.replace(/^\/+/, '')}`
+        : undefined;
+
+      const areaArText = translateTermToAr(areaEn);
+      const kindArText = getGta6KindLabel(kindKey, translateTermToAr(typeEn), 'ar');
+      const fallbackDescEn = `${nameEn} — ${typeEn} located in ${areaEn}${raw.edition ? ` (${raw.edition} edition)` : ''}.`;
+      const fallbackDescAr = `${translateTermToAr(nameEn)} — ${kindArText} في منطقة ${areaArText}${raw.edition ? ` (نسخة ${raw.edition})` : ''}.`;
 
       return {
         id: isPlace ? `place_${raw.id}` : String(raw.id),
@@ -660,22 +683,20 @@ export function loadOpenGta6Dataset(): Promise<OpenGta6Dataset> {
         name: nameEn,
         nameAr: translateTermToAr(nameEn),
         type: typeEn,
-        typeAr: getGta6KindLabel(kindKey, translateTermToAr(typeEn), 'ar'),
-        description: raw.description || '',
-        descriptionAr: raw.description ? translateTermToAr(raw.description) : '',
-        screenshotUrl: raw.screenshot
-          ? `${REMOTE_BASE}/${raw.screenshot.replace(/^\/+/, '')}`
-          : undefined,
+        typeAr: kindArText,
+        description: raw.description || fallbackDescEn,
+        descriptionAr: raw.description ? translateTermToAr(raw.description) : fallbackDescAr,
+        screenshotUrl,
         area: areaEn,
-        areaAr: translateTermToAr(areaEn),
+        areaAr: areaArText,
         region: raw.region,
         regionAr: raw.region ? translateTermToAr(raw.region) : undefined,
         realLife: raw.real_life,
         service: raw.service,
         serviceAr: raw.service ? translateTermToAr(raw.service) : undefined,
         edition: raw.edition,
-        timingAr: isNightOnly ? 'ليلي (الذروة المسائية)' : 'متاح دائماً (نهاري / ليلي)',
-        timingEn: isNightOnly ? 'Night Spawn Peak' : 'Available Day / Night',
+        timingAr,
+        timingEn,
         group: groupName,
         colour: meta?.colour || '#D4AF37',
         icon: meta?.icon || '📍',

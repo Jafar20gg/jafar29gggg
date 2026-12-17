@@ -388,6 +388,15 @@ describe('Open GTA 6 Map Local Dataset & Localization', () => {
     expect(vehicles?.totalCount).toBe(2);
     expect(custom?.totalCount).toBe(1);
     expect(custom?.isCustom).toBe(true);
+
+    const dataDir = path.resolve(process.cwd(), 'public/data/gta6');
+    const locations = JSON.parse(fs.readFileSync(path.join(dataDir, 'locations.json'), 'utf8'));
+    const withShot = locations.find((l: { screenshot?: string }) => Boolean(l.screenshot));
+    expect(withShot?.screenshot).toBeTruthy();
+    const resolved = withShot.screenshot.startsWith('http')
+      ? withShot.screenshot
+      : `https://gta6.fbritoferreira.com/${withShot.screenshot.replace(/^\/+/, '')}`;
+    expect(resolved).toMatch(/^https:\/\/gta6\.fbritoferreira\.com\//);
   });
 });
 
