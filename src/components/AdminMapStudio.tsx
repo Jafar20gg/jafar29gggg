@@ -24,6 +24,7 @@ import type {
   SpawnAvailability,
   TacticalPin,
 } from '../types';
+import { ArmaCatalogImporterPanel } from './ArmaCatalogImporterPanel';
 import { ALL_PIN_CATEGORIES, TacticalCategoryIcon } from './TacticalIcons';
 import { TacticalMapCanvas } from './TacticalMapCanvas';
 
@@ -76,7 +77,7 @@ export const AdminMapStudio: React.FC<AdminMapStudioProps> = ({
     [games, selectedGameId],
   );
 
-  const [subTab, setSubTab] = useState<'studio' | 'merge' | 'customMap' | 'pins'>('studio');
+  const [subTab, setSubTab] = useState<'studio' | 'merge' | 'customMap' | 'pins' | 'armaCatalog'>('studio');
   const [placementMode, setPlacementMode] = useState(true);
   const [rawImportPayload, setRawImportPayload] = useState('');
   const [importStatus, setImportStatus] = useState<{ ok: boolean; msg: string } | null>(null);
@@ -366,6 +367,7 @@ export const AdminMapStudio: React.FC<AdminMapStudioProps> = ({
             [
               ['studio', t.admin.mapStudio.subtabs.studio],
               ['merge', t.admin.mapStudio.subtabs.mapMerge],
+              ['armaCatalog', isAr ? 'استيراد كتالوج خرائط JSON' : 'Import Maps JSON Catalog'],
               ['customMap', t.admin.mapStudio.subtabs.customMap],
               ['pins', t.admin.mapStudio.subtabs.tacticalPins],
             ] as const
@@ -467,6 +469,11 @@ export const AdminMapStudio: React.FC<AdminMapStudioProps> = ({
           </div>
         )}
       </div>
+
+      {/* Arma Reforger Reference Maps JSON Catalog Importer */}
+      {(subTab === 'armaCatalog' || subTab === 'merge' || activeGame.id === 'arma_reforger') && (
+        <ArmaCatalogImporterPanel locale={locale} />
+      )}
 
       {/* Custom Map Image & Owner PMTiles Archive Binding */}
       {subTab === 'customMap' && (

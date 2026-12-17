@@ -1,0 +1,120 @@
+{
+  "sourceReference": "https://github.com/nickludlam/EnfusionMapMaker",
+  "terrainId": "kolguyev",
+  "name": "Kolguyev (Update 1.6)",
+  "nameAr": "كولغوييف (تحديث 1.6)",
+  "worldBoundsMeters": [
+    [
+      0,
+      0
+    ],
+    [
+      12800,
+      12800
+    ]
+  ],
+  "tileTemplate": "./data/maps/kolguyev/LODS/{z}/{x}/{y}/tile.jpg",
+  "labeledTownLocations": [
+    {
+      "id": "kl_caldera_peak",
+      "name": "Mount Kolguyev Caldera Peak",
+      "nameAr": "قمة فوهة بركان كولغوييف",
+      "kind": "peak",
+      "gameCoords": [
+        6240,
+        6480
+      ],
+      "elevM": 484
+    },
+    {
+      "id": "kl_nogova_ridge",
+      "name": "Nogova Alpine Ridge",
+      "nameAr": "سلسلة مرتفعات نوغوفا",
+      "kind": "peak",
+      "gameCoords": [
+        4380,
+        7420
+      ],
+      "elevM": 522
+    },
+    {
+      "id": "kl_port_north",
+      "name": "Port North Naval Pier",
+      "nameAr": "الميناء الشمالي البحري",
+      "kind": "harbor",
+      "gameCoords": [
+        5180,
+        10750
+      ],
+      "elevM": 16
+    },
+    {
+      "id": "kl_south_plateau",
+      "name": "South Rocky Plateau",
+      "nameAr": "الهضبة الصخرية الجنوبية",
+      "kind": "town",
+      "gameCoords": [
+        6820,
+        2380
+      ],
+      "elevM": 196
+    },
+    {
+      "id": "kl_airstrip",
+      "name": "Kolguyev Forward Airstrip",
+      "nameAr": "مهبط كولغوييف الأمامي",
+      "kind": "airfield",
+      "gameCoords": [
+        3640,
+        3260
+      ],
+      "elevM": 50
+    }
+  ],
+  "labeledMilitaryBaseLocations": [
+    {
+      "id": "kl_crater_basin",
+      "name": "Volcanic Crater Basin",
+      "nameAr": "حوض الفوهة البركانية المنخفض",
+      "kind": "valley",
+      "gameCoords": [
+        6520,
+        5940
+      ],
+      "elevM": 233
+    },
+    {
+      "id": "kl_basalt_pass",
+      "name": "Black Basalt Pass",
+      "nameAr": "ممر البازلت الأسود",
+      "kind": "base",
+      "gameCoords": [
+        4950,
+        5120
+      ],
+      "elevM": 485
+    },
+    {
+      "id": "kl_east_mine",
+      "name": "East Basalt Mining Complex",
+      "nameAr": "مجمع التعدين الشرقي",
+      "kind": "base",
+      "gameCoords": [
+        9420,
+        6240
+      ],
+      "elevM": 247
+    },
+    {
+      "id": "kl_thermal_valley",
+      "name": "Thermal Rift Valley",
+      "nameAr": "وادي الصدع الحراري",
+      "kind": "valley",
+      "gameCoords": [
+        7940,
+        4420
+      ],
+      "elevM": 6
+    }
+  ]
+}

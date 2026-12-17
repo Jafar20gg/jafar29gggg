@@ -49,6 +49,7 @@ import type {
   PinCategory,
   TacticalPin,
 } from '../types';
+import { ArmaReforgerWorkspace } from './ArmaReforgerWorkspace';
 import { OpenGta6MapCanvas } from './OpenGta6MapCanvas';
 import { SafeImage } from './SafeImage';
 import { ALL_PIN_CATEGORIES, TacticalCategoryIcon } from './TacticalIcons';
@@ -1115,6 +1116,18 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
       </div>
     );
   };
+
+  if (activeGame.id === 'arma_reforger') {
+    return (
+      <ArmaReforgerWorkspace
+        t={t}
+        locale={locale}
+        games={games}
+        activeGameId={activeGame.id}
+        onChangeGame={handleGameSwitch}
+      />
+    );
+  }
 
   return (
     <div

@@ -1,876 +1,1984 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { TERRAINS } from '../data/maps';
-import { WEAPONS, calculateFiringSolution } from '../data/ballistics';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  TerrainId,
-  MapLayerType,
-  TileDiagnostics,
-  WeaponConfig,
-  AppCustomizationSettings,
-  MapOverlaySettings,
-  WeatherSettings,
-  CustomMapMarker,
-  CustomMortarConfig,
-  WeaponTuning,
-  AiSettings,
-  WeaponTunings,
-  AppExportData,
-} from '../types';
-import { GameThemeTokens, PlatformLocale, PlatformSearchResult } from '../types';
-import { getThemeCssVariables, resolveGameTheme } from '../services/gameThemeService';
-import { applyTuningToCharges } from '../services/ballisticsCalculator';
-import { StorageService } from '../services/storageService';
-import { useStorageConsent, grantStorage, denyStorage } from '../services/storageConsent';
-import { flushWidgetLayout } from '../services/widgetLayout';
-import { Header } from './Header';
-import { TacticalMap } from './TacticalMap';
-import { FireControlPanel } from './FireControlPanel';
-import { DiagnosticsModal } from './DiagnosticsModal';
-import { HelpModal } from './HelpModal';
-import { SettingsModal } from './SettingsModal';
-import { CustomMarkerModal } from './CustomMarkerModal';
-import { MortarInformationSystem } from './MortarInformationSystem';
-import { MobileBottomBar } from './MobileBottomBar';
+  Compass,
+  Crosshair,
+  History,
+  Layers,
+  LocateFixed,
+  MapPin,
+  Minus,
+  Mountain,
+  Navigation,
+  Plus,
+  RotateCcw,
+  SlidersHorizontal,
+  Target,
+  Wind,
+  X,
+} from 'lucide-react';
+import {
+  ARMA_REFORGER_MAPS,
+  ARMA_TERRAIN_LIST,
+  type ArmaTerrainId,
+  sampleTerrainElevationM,
+} from '../data/armaReforgerMaps';
+import type { TranslationMessages } from '../i18n';
+import {
+  calculateUnifiedMortarSolution,
+  clampShellWeightKg,
+  getEstimatedMaxRangeKm,
+  MORTAR_WEAPONS,
+  type MortarChargeRing,
+  type MortarFiringSolution,
+  type MortarWeaponId,
+  SHELL_PRESETS,
+  type ShellPresetId,
+  UNIFIED_CHARGE_RINGS,
+} from '../services/armaReforgerBallistics';
+import {
+  ARMA_CATALOG_EVENT,
+  getCalibratedCatalogForTerrain,
+  hydrateCatalogFromPublicCalibration,
+} from '../services/armaCatalogService';
+import type { ResolvedTerrainMedia } from '../services/armaPreviewDb';
+import type { GameEntry, LocaleCode } from '../types';
+import {
+  type ArmaBasemapStyle,
+  type ArmaPlacementTarget,
+  ArmaReforgerMapCanvas,
+} from './ArmaReforgerMapCanvas';
 
 interface ArmaReforgerWorkspaceProps {
-  langOverride?: 'en' | 'ar';
-  onLanguageChange?: (lang: 'en' | 'ar') => void;
-  platformLang?: PlatformLocale;
-  onSelectPlatformLang?: (next: PlatformLocale) => void;
-  themeTokens?: GameThemeTokens;
-  externalTerrainId?: TerrainId;
-  onTerrainChange?: (id: TerrainId) => void;
-  focusRequest?: { x: number; z: number; seq: number } | null;
-  onSearchItemsChange?: (items: PlatformSearchResult[]) => void;
-  onBack?: () => void;
-  onOpenGameHub?: () => void;
+  t: TranslationMessages;
+  locale: LocaleCode;
+  games: GameEntry[];
+  activeGameId: string;
+  onChangeGame: (gameId: string) => void;
 }
 
-export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
-  langOverride,
-  onLanguageChange,
-  platformLang,
-  onSelectPlatformLang,
-  themeTokens: externalThemeTokens,
-  externalTerrainId,
-  onTerrainChange,
-  focusRequest,
-  onSearchItemsChange,
-  onBack,
-  onOpenGameHub,
+type DesktopPanelTab = 'solution' | 'ammo_wind' | 'observer';
+type MobileBottomTab = 'calculator' | 'ammo' | 'observer' | 'history';
+
+interface ShotHistoryEntry {
+  id: string;
+  timestamp: string;
+  terrainId: ArmaTerrainId;
+  weaponId: MortarWeaponId;
+  shellWeightKg: number;
+  rangeMeters: number;
+  elevationDeg: number;
+  azimuthDeg: string;
+  tofSeconds: number;
+  deltaHMeters: number;
+}
+
+const SHOT_HISTORY_KEY = 'atlas_arma_mortar_history_v1';
+
+function loadShotHistory(): ShotHistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(SHOT_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, 20) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveShotHistory(entries: ShotHistoryEntry[]): void {
+  try {
+    localStorage.setItem(SHOT_HISTORY_KEY, JSON.stringify(entries.slice(0, 20)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+/** Clean Semi-Circular Degree Gauge (45°–88° high-angle mortar arc, strictly degrees — Spec 02) */
+const ElevationArcGauge: React.FC<{ degrees: number }> = ({ degrees }) => {
+  const clamped = Math.max(45, Math.min(88, degrees));
+  const ratio = (clamped - 45) / (88 - 45);
+  const currentAngle = Math.PI - ratio * Math.PI;
+  const cx = 64;
+  const cy = 58;
+  const r = 46;
+  const endX = cx + r * Math.cos(currentAngle);
+  const endY = cy - r * Math.sin(currentAngle);
+  const needleX = cx + (r - 6) * Math.cos(currentAngle);
+  const needleY = cy - (r - 6) * Math.sin(currentAngle);
+
+  return (
+    <svg viewBox="0 0 128 68" className="w-28 h-16 shrink-0" aria-hidden="true">
+      <path
+        d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
+        fill="none"
+        stroke="#272D3B"
+        strokeWidth="8"
+        strokeLinecap="round"
+      />
+      <path
+        d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${endX.toFixed(1)} ${endY.toFixed(1)}`}
+        fill="none"
+        stroke="#D4AF37"
+        strokeWidth="8"
+        strokeLinecap="round"
+      />
+      <line
+        x1={cx}
+        y1={cy}
+        x2={needleX.toFixed(1)}
+        y2={needleY.toFixed(1)}
+        stroke="#F5F3EE"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+      <circle cx={cx} cy={cy} r="4" fill="#D4AF37" />
+      <text x="12" y="66" fill="#9CA3AF" fontSize="8" fontFamily="JetBrains Mono, monospace">
+        45°
+      </text>
+      <text x="103" y="66" fill="#9CA3AF" fontSize="8" fontFamily="JetBrains Mono, monospace">
+        88°
+      </text>
+      <title>{`${Math.round(clamped)}°`}</title>
+    </svg>
+  );
+};
+
+/** Interactive SVG Wind Compass allowing click/drag angle selection (Spec 05) */
+const InteractiveWindCompass: React.FC<{
+  windDirectionDeg: number;
+  firingAzimuthDeg: number;
+  windSpeedMs: number;
+  onChangeWindDirection: (deg: number) => void;
+  isAr: boolean;
+}> = ({
+  windDirectionDeg,
+  firingAzimuthDeg,
+  windSpeedMs,
+  onChangeWindDirection,
+  isAr,
 }) => {
-  // 1. Persistent Storage State (Isolated strictly to arma_reforger_fcs_* keys)
-  const [settings, setSettings] = useState<AppCustomizationSettings>(() => StorageService.loadSettings());
-  const [overlays, setOverlays] = useState<MapOverlaySettings>(() => StorageService.loadOverlays());
-  const [weather, setWeather] = useState<WeatherSettings>(() => StorageService.loadWeather());
-  const [customMarkers, setCustomMarkers] = useState<CustomMapMarker[]>(() => StorageService.loadMarkers());
-  const [customMortars, setCustomMortars] = useState<CustomMortarConfig[]>(() => StorageService.loadCustomMortars());
-  const [aiSettings, setAiSettings] = useState<AiSettings>(() => StorageService.loadAi());
-  const handleUpdateAi = useCallback((patch: Partial<AiSettings>) => {
-    setAiSettings((prev) => {
-      const next = { ...prev, ...patch };
-      StorageService.saveAi(next);
-      return next;
-    });
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  const handlePointer = (clientX: number, clientY: number) => {
+    if (!svgRef.current) return;
+    const rect = svgRef.current.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const dx = clientX - cx;
+    const dy = cy - clientY; // Y up
+    const deg = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+    onChangeWindDirection(Math.round(deg));
+  };
+
+  const windRad = ((windDirectionDeg - 90) * Math.PI) / 180;
+  const azRad = ((firingAzimuthDeg - 90) * Math.PI) / 180;
+  const wx = 72 + 46 * Math.cos(windRad);
+  const wy = 72 + 46 * Math.sin(windRad);
+  const ax = 72 + 42 * Math.cos(azRad);
+  const ay = 72 + 42 * Math.sin(azRad);
+
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <svg
+        ref={svgRef}
+        viewBox="0 0 144 144"
+        onClick={(e) => handlePointer(e.clientX, e.clientY)}
+        onPointerMove={(e) => {
+          if (e.buttons === 1) handlePointer(e.clientX, e.clientY);
+        }}
+        role="slider"
+        aria-label={isAr ? 'بوصلة اتجاه الرياح' : 'Wind Direction Compass'}
+        aria-valuemin={0}
+        aria-valuemax={359}
+        aria-valuenow={windDirectionDeg}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight') onChangeWindDirection((windDirectionDeg + 5) % 360);
+          if (e.key === 'ArrowLeft') onChangeWindDirection((windDirectionDeg + 355) % 360);
+        }}
+        className="w-36 h-36 cursor-pointer select-none touch-none"
+      >
+        <circle cx="72" cy="72" r="64" fill="#0A0C10" stroke="#D4AF37" strokeOpacity="0.4" strokeWidth="1.5" />
+        <circle cx="72" cy="72" r="46" fill="none" stroke="#D4AF37" strokeOpacity="0.18" strokeDasharray="3 3" />
+        <text x="72" y="20" textAnchor="middle" fill="#D4AF37" fontSize="10" fontWeight="700">
+          N
+        </text>
+        <text x="128" y="75" textAnchor="middle" fill="#9CA3AF" fontSize="9">
+          E
+        </text>
+        <text x="72" y="132" textAnchor="middle" fill="#9CA3AF" fontSize="9">
+          S
+        </text>
+        <text x="16" y="75" textAnchor="middle" fill="#9CA3AF" fontSize="9">
+          W
+        </text>
+
+        {/* Firing Azimuth Line */}
+        <line
+          x1="72"
+          y1="72"
+          x2={ax.toFixed(1)}
+          y2={ay.toFixed(1)}
+          stroke="#9CA3AF"
+          strokeWidth="2"
+          strokeDasharray="4 3"
+        />
+        <circle cx={ax.toFixed(1)} cy={ay.toFixed(1)} r="3.5" fill="#9CA3AF" />
+
+        {/* Wind Vector Arrow */}
+        <line
+          x1="72"
+          y1="72"
+          x2={wx.toFixed(1)}
+          y2={wy.toFixed(1)}
+          stroke="#38BDF8"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <circle cx={wx.toFixed(1)} cy={wy.toFixed(1)} r="5.5" fill="#38BDF8" stroke="#0A0C10" strokeWidth="1.5" />
+        <circle cx="72" cy="72" r="4" fill="#D4AF37" />
+      </svg>
+      <div className="text-[11px] font-mono-telemetry text-[#9CA3AF] text-center">
+        {isAr
+          ? `انقر على البوصلة · رياح ${windSpeedMs.toFixed(1)} م/ث من ${windDirectionDeg}°`
+          : `Click compass · Wind ${windSpeedMs.toFixed(1)} m/s from ${windDirectionDeg}°`}
+      </div>
+    </div>
+  );
+};
+
+/** Elevation Cross-Section Diagram ΔH (Spec 06) */
+const TerrainDeltaHChart: React.FC<{
+  solution: MortarFiringSolution;
+  isAr: boolean;
+}> = ({ solution, isAr }) => {
+  const minAlt = Math.min(
+    0,
+    solution.mortarEffectiveElevM,
+    solution.targetEffectiveElevM,
+  );
+  const maxAlt = Math.max(
+    solution.mortarEffectiveElevM + 100,
+    solution.targetEffectiveElevM + 100,
+    ...solution.arcSamples.map((p) => p.altitudeM),
+  );
+  const altSpan = Math.max(120, maxAlt - minAlt);
+  const distSpan = Math.max(100, solution.rangeMeters);
+
+  const toX = (d: number) => 16 + (d / distSpan) * 268;
+  const toY = (a: number) => 84 - ((a - minAlt) / altSpan) * 68;
+
+  const arcPath = solution.arcSamples
+    .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${toX(pt.distanceM).toFixed(1)} ${toY(pt.altitudeM).toFixed(1)}`)
+    .join(' ');
+
+  const my = toY(solution.mortarEffectiveElevM);
+  const ty = toY(solution.targetEffectiveElevM);
+
+  return (
+    <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-2.5 space-y-1.5">
+      <div className="flex items-center justify-between text-[11px] font-mono-telemetry">
+        <span className="text-[#9CA3AF]">
+          {isAr ? 'مقطع فرق الارتفاع (ΔH)' : 'Terrain Profile (ΔH)'}
+        </span>
+        <span
+          className={`font-bold ${
+            solution.deltaHMeters > 0
+              ? 'text-[#F59E0B]'
+              : solution.deltaHMeters < 0
+              ? 'text-[#38BDF8]'
+              : 'text-[#22C55E]'
+          }`}
+        >
+          ΔH {solution.deltaHMeters >= 0 ? `+${solution.deltaHMeters}` : solution.deltaHMeters} m
+          {solution.deltaHMeters > 0
+            ? isAr
+              ? ' (صعود ▲)'
+              : ' (Uphill ▲)'
+            : solution.deltaHMeters < 0
+            ? isAr
+              ? ' (نزول ▼)'
+              : ' (Downhill ▼)'
+            : isAr
+            ? ' (مستوٍ)'
+            : ' (Level)'}
+        </span>
+      </div>
+      <svg viewBox="0 0 300 96" className="w-full h-20">
+        <polygon
+          points={`16,90 16,${my.toFixed(1)} 284,${ty.toFixed(1)} 284,90`}
+          fill="rgba(212, 175, 55, 0.12)"
+        />
+        <line
+          x1="16"
+          y1={my.toFixed(1)}
+          x2="284"
+          y2={ty.toFixed(1)}
+          stroke="#9CA3AF"
+          strokeOpacity="0.45"
+          strokeDasharray="3 3"
+        />
+        <path d={arcPath} fill="none" stroke="#D4AF37" strokeWidth="2.2" />
+        <circle cx="16" cy={my.toFixed(1)} r="4" fill="#EF4444" stroke="#F5F3EE" strokeWidth="1" />
+        <circle cx="284" cy={ty.toFixed(1)} r="4" fill="#38BDF8" stroke="#F5F3EE" strokeWidth="1" />
+        <text x="16" y="13" fill="#F5F3EE" fontSize="9" fontFamily="JetBrains Mono, monospace">
+          M {solution.mortarEffectiveElevM}m
+        </text>
+        <text
+          x="284"
+          y="13"
+          textAnchor="end"
+          fill="#D4AF37"
+          fontSize="9"
+          fontFamily="JetBrains Mono, monospace"
+        >
+          T {solution.targetEffectiveElevM}m
+        </text>
+      </svg>
+    </div>
+  );
+};
+
+export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
+  t,
+  locale,
+  games,
+  activeGameId,
+  onChangeGame,
+}) => {
+  const isAr = locale === 'ar';
+  const mapControlRef = useRef<{
+    zoomIn: () => void;
+    zoomOut: () => void;
+    fitIsland: () => void;
+    focusSolution: () => void;
+    flyToPoint: (x: number, y: number) => void;
+  } | null>(null);
+
+  const [terrainId, setTerrainId] = useState<ArmaTerrainId>('everon');
+  const activeTerrain = ARMA_REFORGER_MAPS[terrainId];
+
+  const [basemap, setBasemap] = useState<ArmaBasemapStyle>('topographic');
+  const [showGrid, setShowGrid] = useState(true);
+  const [showPois, setShowPois] = useState(true);
+  const [placementTarget, setPlacementTarget] = useState<ArmaPlacementTarget>('target');
+
+  const [mortarPos, setMortarPos] = useState<{ x: number; y: number }>(
+    () => ARMA_REFORGER_MAPS.everon.defaultMortar,
+  );
+  const [targetPos, setTargetPos] = useState<{ x: number; y: number }>(
+    () => ARMA_REFORGER_MAPS.everon.defaultTarget,
+  );
+
+  // Manual ASL elevation overrides (null = auto-sampled terrain ASL) + building roof offsets
+  const [mortarElevOverride, setMortarElevOverride] = useState<number | null>(null);
+  const [targetElevOverride, setTargetElevOverride] = useState<number | null>(null);
+  const [mortarBuildingM, setMortarBuildingM] = useState<number>(0);
+  const [targetBuildingM, setTargetBuildingM] = useState<number>(0);
+
+  // Unified Weapon, Charge Rings (0..4), and Shell Weight
+  const [weaponId, setWeaponId] = useState<MortarWeaponId>('2b14_82mm');
+  const [chargeRing, setChargeRing] = useState<MortarChargeRing>(1);
+  const [shellPreset, setShellPreset] = useState<ShellPresetId>('he');
+  const [shellWeightKg, setShellWeightKg] = useState<number>(4.2);
+
+  // Wind controls
+  const [windSpeedMs, setWindSpeedMs] = useState<number>(4.2);
+  const [windDirectionDeg, setWindDirectionDeg] = useState<number>(315); // NW
+
+  // Forward Observer fire corrections (meters)
+  const [foLateralMeters, setFoLateralMeters] = useState<number>(0);
+  const [foRangeMeters, setFoRangeMeters] = useState<number>(0);
+
+  // UI tabs & z-[9999] drawers
+  const [desktopTab, setDesktopTab] = useState<DesktopPanelTab>('solution');
+  const [mobileTab, setMobileTab] = useState<MobileBottomTab>('calculator');
+  const [windDrawerOpen, setWindDrawerOpen] = useState(false);
+  const [hoverTelemetry, setHoverTelemetry] = useState<{
+    x: number;
+    y: number;
+    elevM: number;
+  } | null>(null);
+  const [selectedPoi, setSelectedPoi] = useState<{
+    name: string;
+    elevM: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [shotHistory, setShotHistory] = useState<ShotHistoryEntry[]>(() => loadShotHistory());
+  const [catalogRevision, setCatalogRevision] = useState(0);
+
+  const [resolvedMedia, setResolvedMedia] = useState<ResolvedTerrainMedia>(() => ({
+    kind: 'missing',
+    expectedFiles: [`./data/maps/${terrainId}.webp`, `./data/maps/${terrainId}.png`],
+  }));
+
+  useEffect(() => {
+    void hydrateCatalogFromPublicCalibration();
+    const onCatalogUpdate = () => setCatalogRevision((prev) => prev + 1);
+    window.addEventListener(ARMA_CATALOG_EVENT, onCatalogUpdate);
+    return () => window.removeEventListener(ARMA_CATALOG_EVENT, onCatalogUpdate);
   }, []);
-  const [tunings, setTunings] = useState<WeaponTunings>(() => StorageService.loadTunings());
 
-  // Sync external language override if changed from outer shell
-  useEffect(() => {
-    if (langOverride && langOverride !== settings.language) {
-      setSettings((prev) => {
-        const next = { ...prev, language: langOverride };
-        StorageService.saveSettings(next);
-        return next;
-      });
-    }
-  }, [langOverride, settings.language]);
-
-  // Permission to save data in this browser (nothing is written until the user allows it)
-  const storageConsent = useStorageConsent();
-  const handleSetStorage = useCallback(
-    (allow: boolean) => {
-      if (allow) {
-        grantStorage();
-        StorageService.saveSettings(settings);
-        StorageService.saveOverlays(overlays);
-        StorageService.saveWeather(weather);
-        StorageService.saveMarkers(customMarkers);
-        StorageService.saveCustomMortars(customMortars);
-        StorageService.saveTunings(tunings);
-        StorageService.saveAi(aiSettings);
-        flushWidgetLayout();
-      } else {
-        denyStorage();
-      }
-    },
-    [settings, overlays, weather, customMarkers, customMortars, tunings, aiSettings],
+  const calibratedEntry = useMemo(
+    () => getCalibratedCatalogForTerrain(terrainId),
+    [terrainId, catalogRevision],
+  );
+  const activePoiList = useMemo(
+    () =>
+      calibratedEntry.calibratedPois && calibratedEntry.calibratedPois.length > 0
+        ? calibratedEntry.calibratedPois
+        : activeTerrain.pois,
+    [calibratedEntry.calibratedPois, activeTerrain.pois],
   );
 
-  // 2. Modals & Menu State
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isThreeDotOpen, setIsThreeDotOpen] = useState(false);
-  const [isMarkerModalOpen, setIsMarkerModalOpen] = useState(false);
-  const [markerModalCoords, setMarkerModalCoords] = useState<{ x: number; z: number }>({ x: 0, z: 0 });
-  const [isDiagnosticsOpen, setIsDiagnosticsOpen] = useState(false);
-  const [isHelpOpen, setIsHelpOpen] = useState(false);
-  const [isMortarInfoOpen, setIsMortarInfoOpen] = useState(false);
-  const [fitMissionTrigger, setFitMissionTrigger] = useState<number>(0);
-  const [isRulerActive, setIsRulerActive] = useState<boolean>(false);
+  // Switch between ONLY the 3 official Arma Reforger terrains cleanly
+  const handleSelectTerrain = (nextId: ArmaTerrainId) => {
+    const nextSpec = ARMA_REFORGER_MAPS[nextId];
+    setTerrainId(nextId);
+    setMortarPos(nextSpec.defaultMortar);
+    setTargetPos(nextSpec.defaultTarget);
+    setMortarElevOverride(null);
+    setTargetElevOverride(null);
+    setMortarBuildingM(0);
+    setTargetBuildingM(0);
+    setFoLateralMeters(0);
+    setFoRangeMeters(0);
+    setSelectedPoi(null);
+  };
 
-  // 3. Operational Map & Weapon State (auto-restored & silently persisted in localStorage)
-  const [savedMission] = useState(() => StorageService.loadMissionState());
-  const initialTerrainId: TerrainId = externalTerrainId || savedMission?.terrainId || 'everon';
-
-  const [activeTerrainId, setActiveTerrainId] = useState<TerrainId>(initialTerrainId);
-  const [activeLayer, setActiveLayer] = useState<MapLayerType>(() => {
-    const layer = savedMission?.activeLayer || 'topo';
-    return initialTerrainId === 'kolguyev' && layer === 'drawn' ? 'topo' : layer;
-  });
-
-  const [customMortarWeaponsSeed] = useState<WeaponConfig[]>(() => {
-    const customs: WeaponConfig[] = customMortars.map((cm) => {
-      const base = cm.milsPerCircle === 6000 ? WEAPONS[1] : WEAPONS[0];
-      return {
-        id: cm.id,
-        name: cm.name,
-        shortName: cm.shortName,
-        faction: cm.milsPerCircle === 6000 ? 'Soviet Army' : 'US Army',
-        caliber: cm.caliber,
-        milSystem: cm.milSystem,
-        milsPerCircle: cm.milsPerCircle,
-        minElevation: cm.minElevation,
-        maxElevation: cm.maxElevation,
-        minElevationDeg: cm.minElevationDeg,
-        maxElevationDeg: cm.maxElevationDeg,
-        verificationStatus: cm.verificationStatus,
-        sourceInfo: cm.sourceInfo,
-        description: cm.description,
-        charges: base.charges,
-        ammunition: base.ammunition,
-      };
-    });
-    return [...WEAPONS, ...customs];
-  });
-
-  const [selectedWeapon, setSelectedWeapon] = useState<WeaponConfig>(() => {
-    if (savedMission?.weaponId) {
-      const match = customMortarWeaponsSeed.find((w) => w.id === savedMission.weaponId);
-      if (match) return match;
-    }
-    return WEAPONS[0];
-  });
-  const [selectedAmmoId, setSelectedAmmoId] = useState<string>(() => {
-    if (savedMission?.ammoId) return savedMission.ammoId;
-    return WEAPONS[0].ammunition?.[0]?.id || 'M821_HE';
-  });
-  const [selectedCharge, setSelectedCharge] = useState<number>(() =>
-    savedMission ? savedMission.charge : -1,
-  );
-  const [reloadTrigger, setReloadTrigger] = useState<number>(0);
-  const [terrainNotice, setTerrainNotice] = useState<string | null>(null);
-
-  const currentTerrain = TERRAINS[activeTerrainId];
-
-  const [gunPos, setGunPos] = useState<{ x: number; z: number; alt: number }>(() => {
-    if (
-      savedMission &&
-      savedMission.gunPos.x >= 0 &&
-      savedMission.gunPos.x <= TERRAINS[initialTerrainId].worldSize &&
-      savedMission.gunPos.z >= 0 &&
-      savedMission.gunPos.z <= TERRAINS[initialTerrainId].worldSize
-    ) {
-      return savedMission.gunPos;
-    }
-    return {
-      x: TERRAINS[initialTerrainId].defaultWeapon[0],
-      z: TERRAINS[initialTerrainId].defaultWeapon[1],
-      alt: 65,
-    };
-  });
-
-  const [targetPos, setTargetPos] = useState<{ x: number; z: number; alt: number }>(() => {
-    if (
-      savedMission &&
-      savedMission.targetPos.x >= 0 &&
-      savedMission.targetPos.x <= TERRAINS[initialTerrainId].worldSize &&
-      savedMission.targetPos.z >= 0 &&
-      savedMission.targetPos.z <= TERRAINS[initialTerrainId].worldSize
-    ) {
-      return savedMission.targetPos;
-    }
-    return {
-      x: TERRAINS[initialTerrainId].defaultTarget[0],
-      z: TERRAINS[initialTerrainId].defaultTarget[1],
-      alt: 72,
-    };
-  });
-
-  const [diagnostics, setDiagnostics] = useState<TileDiagnostics>({
-    terrainId: initialTerrainId,
-    urlTemplate: currentTerrain.layers.topo,
-    currentZoom: 2,
-    loadedCount: 0,
-    failedCount: 0,
-    lastError: null,
-    isReachable: null,
-    pingMs: null,
-    httpStatus: null,
-  });
-
-  // Silent automatic persistence of Arma calculator & map positions in localStorage
   useEffect(() => {
-    if (storageConsent === 'denied') return;
-    StorageService.saveMissionState({
-      terrainId: activeTerrainId,
-      activeLayer,
-      weaponId: selectedWeapon.id,
-      ammoId: selectedAmmoId,
-      charge: selectedCharge,
-      gunPos,
+    saveShotHistory(shotHistory);
+  }, [shotHistory]);
+
+  const solution = useMemo(
+    () =>
+      calculateUnifiedMortarSolution({
+        terrainId,
+        weaponId,
+        chargeRing,
+        shellWeightKg,
+        mortarX: mortarPos.x,
+        mortarY: mortarPos.y,
+        targetX: targetPos.x,
+        targetY: targetPos.y,
+        mortarElevationOverrideM: mortarElevOverride,
+        targetElevationOverrideM: targetElevOverride,
+        mortarBuildingHeightM: mortarBuildingM,
+        targetBuildingHeightM: targetBuildingM,
+        windSpeedMs,
+        windDirectionDeg,
+        foLateralMeters,
+        foRangeMeters,
+        calibratedWorldSizeMeters: calibratedEntry.worldSizeMeters,
+      }),
+    [
+      terrainId,
+      weaponId,
+      chargeRing,
+      shellWeightKg,
+      mortarPos,
       targetPos,
-    });
+      mortarElevOverride,
+      targetElevOverride,
+      mortarBuildingM,
+      targetBuildingM,
+      windSpeedMs,
+      windDirectionDeg,
+      foLateralMeters,
+      foRangeMeters,
+      calibratedEntry.worldSizeMeters,
+    ],
+  );
+
+  // Spec 03 Comparison across shell weights at current distance & ΔH (charge fixed)
+  const shellWeightComparison = useMemo(() => {
+    return [2.8, 4.2, 5.6].map((w) =>
+      calculateUnifiedMortarSolution({
+        terrainId,
+        weaponId,
+        chargeRing,
+        shellWeightKg: w,
+        mortarX: mortarPos.x,
+        mortarY: mortarPos.y,
+        targetX: targetPos.x,
+        targetY: targetPos.y,
+        mortarElevationOverrideM: mortarElevOverride,
+        targetElevationOverrideM: targetElevOverride,
+        mortarBuildingHeightM: mortarBuildingM,
+        targetBuildingHeightM: targetBuildingM,
+        windSpeedMs,
+        windDirectionDeg,
+        foLateralMeters,
+        foRangeMeters,
+        calibratedWorldSizeMeters: calibratedEntry.worldSizeMeters,
+      }),
+    );
   }, [
-    storageConsent,
-    activeTerrainId,
-    activeLayer,
-    selectedWeapon.id,
-    selectedAmmoId,
-    selectedCharge,
-    gunPos,
+    terrainId,
+    weaponId,
+    chargeRing,
+    mortarPos,
     targetPos,
+    mortarElevOverride,
+    targetElevOverride,
+    mortarBuildingM,
+    targetBuildingM,
+    windSpeedMs,
+    windDirectionDeg,
+    foLateralMeters,
+    foRangeMeters,
+    calibratedEntry.worldSizeMeters,
   ]);
 
-  const allWeapons: WeaponConfig[] = useMemo(() => {
-    if (customMortars.length === 0) return WEAPONS;
-
-    const convertedCustoms: WeaponConfig[] = customMortars.map((cm) => {
-      const base = cm.milsPerCircle === 6000 ? WEAPONS[1] : WEAPONS[0];
-      return {
-        id: cm.id,
-        name: cm.name,
-        shortName: cm.shortName,
-        faction: cm.milsPerCircle === 6000 ? 'Soviet Army' : 'US Army',
-        caliber: cm.caliber,
-        milSystem: cm.milSystem,
-        milsPerCircle: cm.milsPerCircle,
-        minElevation: cm.minElevation,
-        maxElevation: cm.maxElevation,
-        minElevationDeg: cm.minElevationDeg,
-        maxElevationDeg: cm.maxElevationDeg,
-        verificationStatus: cm.verificationStatus,
-        sourceInfo: cm.sourceInfo,
-        description: cm.description,
-        charges: base.charges,
-        ammunition: base.ammunition,
-      };
-    });
-
-    return [...WEAPONS, ...convertedCustoms];
-  }, [customMortars]);
-
-  const handleUpdateSettings = useCallback(
-    (partial: Partial<AppCustomizationSettings>) => {
-      setSettings((prev) => {
-        const next = { ...prev, ...partial };
-        StorageService.saveSettings(next);
-        if (partial.language && onLanguageChange) {
-          onLanguageChange(partial.language);
-        }
-        return next;
-      });
-    },
-    [onLanguageChange],
-  );
-
-  const handleUpdateOverlays = useCallback((partial: Partial<MapOverlaySettings>) => {
-    setOverlays((prev) => {
-      const next = { ...prev, ...partial };
-      StorageService.saveOverlays(next);
-      return next;
-    });
-  }, []);
-
-  const handleUpdateWeather = useCallback((partial: Partial<WeatherSettings>) => {
-    setWeather((prev) => {
-      const next = { ...prev, ...partial };
-      StorageService.saveWeather(next);
-      return next;
-    });
-  }, []);
-
-  const handleAddMarker = useCallback((marker: CustomMapMarker) => {
-    setCustomMarkers((prev) => {
-      const next = [...prev, marker];
-      StorageService.saveMarkers(next);
-      return next;
-    });
-  }, []);
-
-  const handleDeleteMarker = useCallback((id: string) => {
-    setCustomMarkers((prev) => {
-      const next = prev.filter((m) => m.id !== id);
-      StorageService.saveMarkers(next);
-      return next;
-    });
-  }, []);
-
-  const handleAddMortar = useCallback((mortar: CustomMortarConfig) => {
-    setCustomMortars((prev) => {
-      const next = [...prev, mortar];
-      StorageService.saveCustomMortars(next);
-      return next;
-    });
-  }, []);
-
-  const handleDeleteMortar = useCallback((id: string) => {
-    setCustomMortars((prev) => {
-      const next = prev.filter((m) => m.id !== id);
-      StorageService.saveCustomMortars(next);
-      return next;
-    });
-  }, []);
-
-  const handleUpdateTuning = useCallback((weaponId: string, tuning: WeaponTuning | null) => {
-    setTunings((prev) => {
-      const next = { ...prev };
-      if (!tuning || (tuning.rangeScalePct === 0 && tuning.elevationOffsetMils === 0)) delete next[weaponId];
-      else next[weaponId] = tuning;
-      StorageService.saveTunings(next);
-      return next;
-    });
-  }, []);
-
-  const handleImportBackup = useCallback((backup: AppExportData) => {
-    if (backup.settings) {
-      setSettings(backup.settings);
-      StorageService.saveSettings(backup.settings);
+  const handleSelectShellPreset = (presetId: ShellPresetId) => {
+    setShellPreset(presetId);
+    const match = SHELL_PRESETS.find((s) => s.id === presetId);
+    if (match && presetId !== 'custom') {
+      setShellWeightKg(match.weightKg);
     }
-    if (backup.overlaySettings) {
-      setOverlays(backup.overlaySettings);
-      StorageService.saveOverlays(backup.overlaySettings);
-    }
-    if (backup.weatherSettings) {
-      setWeather(backup.weatherSettings);
-      StorageService.saveWeather(backup.weatherSettings);
-    }
-    if (backup.customMarkers) {
-      setCustomMarkers(backup.customMarkers);
-      StorageService.saveMarkers(backup.customMarkers);
-    }
-    if (backup.weaponTunings) {
-      setTunings(backup.weaponTunings);
-      StorageService.saveTunings(backup.weaponTunings);
-    }
-    if (backup.customMortars) {
-      setCustomMortars(backup.customMortars);
-      StorageService.saveCustomMortars(backup.customMortars);
-    }
-  }, []);
+  };
 
-  const handleResetSection = useCallback((section: 'appearance' | 'map' | 'mortar' | 'language' | 'all' | 'userData' | 'factory' | 'visibility') => {
-    if (section === 'appearance') {
-      setSettings((prev) => StorageService.resetAppearance(prev));
-    } else if (section === 'map') {
-      setOverlays(StorageService.resetMapDisplay());
-    } else if (section === 'mortar') {
-      setSettings((prev) => StorageService.resetMortarDisplay(prev));
-    } else if (section === 'language') {
-      setSettings((prev) => StorageService.resetLanguage(prev));
-    } else if (section === 'all') {
-      setSettings(StorageService.resetAllSettings());
-      setOverlays(StorageService.resetMapDisplay());
-      setWeather(StorageService.loadWeather());
-      setTunings({});
-    } else if (section === 'userData') {
-      const { markers, mortars } = StorageService.clearUserData();
-      setCustomMarkers(markers);
-      setCustomMortars(mortars);
-    } else if (section === 'visibility') {
-      setSettings((prev) => StorageService.resetVisibility(prev));
-    } else if (section === 'factory') {
-      StorageService.factoryReset();
-      setSettings(StorageService.loadSettings());
-      setOverlays(StorageService.loadOverlays());
-      setWeather(StorageService.loadWeather());
-      setCustomMarkers([]);
-      setCustomMortars([]);
-      setTunings({});
-      setAiSettings(StorageService.loadAi());
-    }
-  }, []);
+  const handleCustomWeightChange = (nextWeight: number) => {
+    setShellPreset('custom');
+    setShellWeightKg(clampShellWeightKg(nextWeight));
+  };
 
-  const handleQuickMapOnly = useCallback(() => {
-    setSettings((prev) => StorageService.setMapOnly(prev));
-  }, []);
+  const handleSetMortarPos = (x: number, y: number, buildingHeightM = 0) => {
+    setMortarPos({ x, y });
+    setMortarElevOverride(null);
+    setMortarBuildingM(buildingHeightM);
+  };
 
-  const handleQuickShowAll = useCallback(() => {
-    setSettings((prev) => StorageService.setShowAll(prev));
-  }, []);
+  const handleSetTargetPos = (x: number, y: number, buildingHeightM = 0) => {
+    setTargetPos({ x, y });
+    setTargetElevOverride(null);
+    setTargetBuildingM(buildingHeightM);
+    setFoLateralMeters(0);
+    setFoRangeMeters(0);
+  };
 
-  const handleQuickRestoreDefault = useCallback(() => {
-    setSettings((prev) => StorageService.resetVisibility(prev));
-  }, []);
+  const handleResetAll = () => {
+    setFoLateralMeters(0);
+    setFoRangeMeters(0);
+    setMortarElevOverride(null);
+    setTargetElevOverride(null);
+    setMortarBuildingM(0);
+    setTargetBuildingM(0);
+  };
 
-  const handleFitMission = useCallback(() => {
-    setFitMissionTrigger((v) => v + 1);
-  }, []);
-
-  const toggleLang = useCallback(() => {
-    const nextLang = settings.language === 'en' ? 'ar' : 'en';
-    handleUpdateSettings({ language: nextLang });
-  }, [settings.language, handleUpdateSettings]);
-
-  const handleSelectWeapon = useCallback((weapon: WeaponConfig) => {
-    setSelectedWeapon(weapon);
-    setSelectedCharge(-1);
-    if (weapon.ammunition && weapon.ammunition.length > 0) {
-      setSelectedAmmoId(weapon.ammunition[0].id);
-    }
-  }, []);
-
-  const handleSelectTerrain = useCallback((id: TerrainId) => {
-    setActiveTerrainId(id);
-    onTerrainChange?.(id);
-    const newTerrain = TERRAINS[id];
-
-    const gunInside = gunPos.x >= 0 && gunPos.x <= newTerrain.worldSize && gunPos.z >= 0 && gunPos.z <= newTerrain.worldSize;
-    const targetInside = targetPos.x >= 0 && targetPos.x <= newTerrain.worldSize && targetPos.z >= 0 && targetPos.z <= newTerrain.worldSize;
-
-    if (!gunInside || !targetInside) {
-      setGunPos({
-        x: newTerrain.defaultWeapon[0],
-        z: newTerrain.defaultWeapon[1],
-        alt: 50,
-      });
-      setTargetPos({
-        x: newTerrain.defaultTarget[0],
-        z: newTerrain.defaultTarget[1],
-        alt: 60,
-      });
-      setTerrainNotice('Markers repositioned within new terrain bounds');
-      setTimeout(() => setTerrainNotice(null), 3500);
-    }
-
-    if (id === 'kolguyev' && activeLayer === 'drawn') {
-      setActiveLayer('topo');
-    }
-  }, [activeLayer, gunPos.x, gunPos.z, onTerrainChange, targetPos.x, targetPos.z]);
-
-  // Sync external terrain selection from Game Hub Drawer
-  useEffect(() => {
-    if (externalTerrainId && externalTerrainId !== activeTerrainId) {
-      handleSelectTerrain(externalTerrainId);
-    }
-  }, [externalTerrainId, activeTerrainId, handleSelectTerrain]);
-
-  // Publish POIs & tactical markers to Top Bar Quick Search
-  useEffect(() => {
-    if (!onSearchItemsChange) return;
-    const poiItems: PlatformSearchResult[] = currentTerrain.pois.map((p, idx) => ({
-      id: `poi_${currentTerrain.id}_${idx}`,
-      title: settings.language === 'ar' && p.nameAr ? `${p.nameAr} (${p.name})` : p.name,
-      subtitle: `${currentTerrain.name} · ${p.kind}`,
-      x: p.x,
-      z: p.z,
-      kind: 'poi',
-    }));
-    const markerItems: PlatformSearchResult[] = customMarkers.map((m) => ({
-      id: `tac_${m.id}`,
-      title: m.name,
-      subtitle: `${currentTerrain.name} · ${m.category}`,
-      x: m.x,
-      z: m.z,
-      kind: 'tactical_marker',
-    }));
-    onSearchItemsChange([...markerItems, ...poiItems]);
-  }, [currentTerrain, customMarkers, settings.language, onSearchItemsChange]);
-
-  const handleDiagnosticsUpdate = useCallback((partial: Partial<TileDiagnostics>) => {
-    setDiagnostics((prev) => ({ ...prev, ...partial }));
-  }, []);
-
-  const solution = useMemo(() => {
-    return calculateFiringSolution(selectedWeapon, gunPos, targetPos, selectedCharge, selectedAmmoId, tunings[selectedWeapon.id]);
-  }, [selectedWeapon, gunPos, targetPos, selectedCharge, selectedAmmoId, tunings]);
-
-  const activeAmmo = selectedWeapon.ammunition?.find((a) => a.id === selectedAmmoId) || selectedWeapon.ammunition?.[0];
-  const activeCharges = activeAmmo ? activeAmmo.charges : selectedWeapon.charges;
-  const tunedCharges = applyTuningToCharges(selectedWeapon, activeCharges, tunings[selectedWeapon.id]);
-  const currentChargeObj = tunedCharges.find((c) => c.charge === solution.charge) || tunedCharges[0];
-  const chargeMinRange = currentChargeObj?.minRange || 0;
-  const chargeMaxRange = currentChargeObj?.maxRange || 0;
-
-  const handleRetry = useCallback(() => {
-    setReloadTrigger((v) => v + 1);
-  }, []);
-
-  const [mobileTab, setMobileTab] = useState<'map' | 'calc'>('map');
-  const [placementMode, setPlacementMode] = useState<'none' | 'gun' | 'target' | 'marker'>('none');
-  const [historyStack, setHistoryStack] = useState<Array<{ gun: { x: number; z: number; alt: number }; target: { x: number; z: number; alt: number } }>>([]);
-  const lastPosBeforeChangeRef = React.useRef<{ gun: { x: number; z: number; alt: number }; target: { x: number; z: number; alt: number } } | null>(null);
-
-  const handleCommitPosition = useCallback(() => {
-    setHistoryStack((prev) => [
-      ...prev.slice(-19),
-      lastPosBeforeChangeRef.current || { gun: { ...gunPos }, target: { ...targetPos } },
-    ]);
-    lastPosBeforeChangeRef.current = null;
-  }, [gunPos, targetPos]);
-
-  const handleUndo = useCallback(() => {
-    setHistoryStack((prev) => {
-      if (prev.length === 0) return prev;
-      const last = prev[prev.length - 1];
-      setGunPos(last.gun);
-      setTargetPos(last.target);
-      return prev.slice(0, prev.length - 1);
-    });
-  }, []);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-        const tag = (e.target as HTMLElement)?.tagName;
-        if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
-          e.preventDefault();
-          handleUndo();
-        }
-      }
+  const handleRecordShot = () => {
+    const entry: ShotHistoryEntry = {
+      id: `shot_${Date.now().toString(36)}`,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      terrainId,
+      weaponId,
+      shellWeightKg: solution.shellWeightKg,
+      rangeMeters: solution.rangeMeters,
+      elevationDeg: solution.displayElevationDeg,
+      azimuthDeg: solution.displayAzimuthDeg,
+      tofSeconds: solution.tofSeconds,
+      deltaHMeters: solution.deltaHMeters,
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleUndo]);
+    setShotHistory((prev) => [entry, ...prev].slice(0, 20));
+  };
 
-  const handleOpenMarkerModal = useCallback((coords: { x: number; z: number }) => {
-    setMarkerModalCoords(coords);
-    setIsMarkerModalOpen(true);
-  }, []);
-
-  const themeClass = settings.theme === 'night_ops'
-    ? 'theme-night-ops'
-    : settings.theme === 'forest_slate'
-    ? 'theme-forest'
-    : settings.theme === 'desert_camo'
-    ? 'theme-desert'
-    : settings.theme === 'high_contrast'
-    ? 'theme-high-contrast'
-    : 'theme-dark-tactical';
-
-  const isAr = settings.language === 'ar';
-
-  useEffect(() => {
-    document.documentElement.lang = settings.language;
-    document.documentElement.dir = isAr ? 'rtl' : 'ltr';
-  }, [settings.language, isAr]);
-
-  const armaTheme = useMemo(
-    () =>
-      externalThemeTokens ||
-      resolveGameTheme({
-        id: 'arma_reforger',
-        mode: 'tactical_fcs',
-        accentColor: '#38bdf8',
-        themePreset: 'arma_tactical',
-      }),
-    [externalThemeTokens],
+  const sampledMortarM = sampleTerrainElevationM(terrainId, mortarPos.x, mortarPos.y);
+  const sampledTargetM = sampleTerrainElevationM(
+    terrainId,
+    solution.correctedTargetX,
+    solution.correctedTargetY,
   );
-  const armaThemeVars = useMemo(() => getThemeCssVariables(armaTheme), [armaTheme]);
+
+  /** Shared Ammunition & Shell Weight 4-Card Selector (Spec 10) */
+  const renderShellSelectorCards = () => (
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-semibold text-[#D4AF37]">
+          {isAr ? 'محدد القذيفة ووزن الحشوة (kg)' : 'Ammunition & Shell Weight Selector'}
+        </span>
+        <span className="font-mono-telemetry text-[#9CA3AF]">
+          {isAr ? 'العامل الوحيد للوزن' : 'Sole Mass Factor'}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {SHELL_PRESETS.map((preset) => {
+          const active = shellPreset === preset.id;
+          const displayW = preset.id === 'custom' && active ? shellWeightKg : preset.weightKg;
+          const reachKm = getEstimatedMaxRangeKm(displayW);
+
+          if (preset.id === 'custom') {
+            return (
+              <div
+                key={preset.id}
+                onClick={() => handleSelectShellPreset('custom')}
+                className={`p-3 rounded-lg border transition-colors cursor-pointer space-y-2 ${
+                  active
+                    ? 'bg-[#151922] border-[#D4AF37]'
+                    : 'bg-[#0A0C10] border-[#D4AF37]/25 hover:border-[#D4AF37]/60'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-[#F5F3EE]">
+                      {isAr ? preset.nameAr : preset.nameEn}
+                    </div>
+                    <div className="text-[11px] text-[#9CA3AF]">
+                      {isAr ? preset.roleAr : preset.roleEn}
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-mono-telemetry text-[#D4AF37]">
+                    {reachKm} km
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    aria-label={isAr ? 'إنقاص الوزن' : 'Decrease weight'}
+                    onClick={() => handleCustomWeightChange(shellWeightKg - 0.1)}
+                    className="min-h-[38px] min-w-[38px] rounded bg-[#11141B] border border-[#D4AF37]/40 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <input
+                    type="number"
+                    min={2.0}
+                    max={8.0}
+                    step={0.1}
+                    value={shellWeightKg}
+                    onChange={(e) => handleCustomWeightChange(Number(e.target.value))}
+                    aria-label={isAr ? 'وزن القذيفة بالكيلوجرام' : 'Shell weight in kg'}
+                    className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/40 text-center font-mono-telemetry text-xs font-bold text-[#D4AF37] focus:outline-none focus:border-[#D4AF37]"
+                  />
+                  <button
+                    type="button"
+                    aria-label={isAr ? 'زيادة الوزن' : 'Increase weight'}
+                    onClick={() => handleCustomWeightChange(shellWeightKg + 0.1)}
+                    className="min-h-[38px] min-w-[38px] rounded bg-[#11141B] border border-[#D4AF37]/40 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <input
+                  type="range"
+                  min={2.0}
+                  max={8.0}
+                  step={0.1}
+                  value={shellWeightKg}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => handleCustomWeightChange(Number(e.target.value))}
+                  aria-label={isAr ? 'شريط وزن القذيفة' : 'Shell weight slider'}
+                  className="w-full accent-[#D4AF37]"
+                />
+              </div>
+            );
+          }
+
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => handleSelectShellPreset(preset.id)}
+              className={`p-3 rounded-lg border text-start transition-colors space-y-1.5 min-h-[44px] ${
+                active
+                  ? 'bg-[#151922] border-[#D4AF37]'
+                  : 'bg-[#0A0C10] border-[#D4AF37]/25 hover:border-[#D4AF37]/60'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#F5F3EE]">
+                  {isAr ? preset.nameAr : preset.nameEn}
+                </span>
+                <span className="font-mono-telemetry text-xs font-bold text-[#D4AF37]">
+                  {preset.weightKg.toFixed(1)} kg
+                </span>
+              </div>
+              <div className="text-[11px] text-[#9CA3AF]">
+                {isAr ? preset.roleAr : preset.roleEn}
+              </div>
+              <div className="flex items-center justify-between text-[11px] font-mono-telemetry pt-1">
+                <span className="text-[#9CA3AF]">
+                  {isAr ? 'أقصى مدى' : 'Max Reach'}
+                </span>
+                <span className="text-[#F5F3EE]">{reachKm} km</span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Live Weight Impact Table (Spec 03) */}
+      <div className="bg-[#0A0C10] border border-[#D4AF37]/20 rounded-lg p-2.5 space-y-1.5">
+        <div className="text-[11px] font-semibold text-[#9CA3AF]">
+          {isAr
+            ? `تأثير الوزن عند مسافة ${solution.rangeMeters} م (نفس الشحنة)`
+            : `Shell Weight Ballistics at ${solution.rangeMeters}m (Fixed Charge)`}
+        </div>
+        <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono-telemetry">
+          {shellWeightComparison.map((cmp) => (
+            <div
+              key={cmp.shellWeightKg}
+              className={`p-1.5 rounded border text-center ${
+                Math.abs(cmp.shellWeightKg - solution.shellWeightKg) < 0.05
+                  ? 'border-[#D4AF37] bg-[#151922] text-[#D4AF37]'
+                  : 'border-[#D4AF37]/15 bg-[#11141B] text-[#F5F3EE]'
+              }`}
+            >
+              <div className="font-bold">{cmp.shellWeightKg.toFixed(1)} kg</div>
+              <div>{cmp.displayElevationDeg}°</div>
+              <div className="text-[#9CA3AF]">{cmp.tofSeconds}s</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  /** Shared Wind Vector & Compass Panel (Spec 05) */
+  const renderWindPanelBody = () => (
+    <div className="space-y-3">
+      <InteractiveWindCompass
+        windDirectionDeg={windDirectionDeg}
+        firingAzimuthDeg={solution.baseAzimuthDeg}
+        windSpeedMs={windSpeedMs}
+        onChangeWindDirection={setWindDirectionDeg}
+        isAr={isAr}
+      />
+
+      <div className="grid grid-cols-2 gap-2.5 text-xs">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[#9CA3AF]">
+            <span>{isAr ? 'سرعة الرياح' : 'Wind Speed'}</span>
+            <span className="font-mono-telemetry text-[#D4AF37] font-bold">
+              {windSpeedMs.toFixed(1)} m/s
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={25}
+            step={0.2}
+            value={windSpeedMs}
+            onChange={(e) => setWindSpeedMs(Number(e.target.value))}
+            aria-label={isAr ? 'سرعة الرياح' : 'Wind Speed'}
+            className="w-full accent-[#D4AF37]"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[#9CA3AF]">
+            <span>{isAr ? 'اتجاه الرياح' : 'Wind Bearing'}</span>
+            <span className="font-mono-telemetry text-[#38BDF8] font-bold">
+              {String(windDirectionDeg).padStart(3, '0')}°
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={359}
+            step={1}
+            value={windDirectionDeg}
+            onChange={(e) => setWindDirectionDeg(Number(e.target.value))}
+            aria-label={isAr ? 'اتجاه الرياح' : 'Wind Bearing'}
+            className="w-full accent-[#38BDF8]"
+          />
+        </div>
+      </div>
+
+      {/* Explicit Headwind / Crosswind Equations (Spec 05) */}
+      <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-3 space-y-1.5 text-[11px] font-mono-telemetry">
+        <div className="flex items-center justify-between">
+          <span className="text-[#9CA3AF]">Headwind = V·cos(Δθ)</span>
+          <span className="text-[#F5F3EE] font-semibold">
+            {solution.headwindMs >= 0 ? `+${solution.headwindMs}` : solution.headwindMs} m/s (
+            {solution.windElevationDeg >= 0
+              ? `+${solution.windElevationDeg}`
+              : solution.windElevationDeg}
+            ° Elev)
+          </span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-[#9CA3AF]">Crosswind = V·sin(Δθ)</span>
+          <span className="text-[#F5F3EE] font-semibold">
+            {solution.crosswindMs >= 0 ? `+${solution.crosswindMs}` : solution.crosswindMs} m/s (
+            {solution.windAzimuthDeg >= 0
+              ? `+${solution.windAzimuthDeg}`
+              : solution.windAzimuthDeg}
+            ° Az)
+          </span>
+        </div>
+        <div className="pt-1.5 border-t border-[#D4AF37]/15 text-[#D4AF37]">
+          <div>{solution.elevationEquation}</div>
+          <div>{solution.azimuthEquation}</div>
+        </div>
+      </div>
+    </div>
+  );
+
+  /** Shared Forward Observer Fire Correction Panel (Spec 07) */
+  const renderForwardObserverPanel = () => (
+    <div className="space-y-3">
+      <div className="bg-[#0A0C10] border border-[#D4AF37]/45 rounded-xl p-3 text-center space-y-1">
+        <div className="text-[11px] font-semibold text-[#9CA3AF]">
+          {isAr ? 'لوحة تصحيح الراصد الأمامي' : 'Forward Observer Fire Correction'}
+        </div>
+        <div className="font-mono-telemetry text-base font-bold text-[#D4AF37]">
+          {isAr
+            ? `الزاوية ${solution.displayElevationDeg}° • السمت ${solution.displayAzimuthDeg}° • المدى ${solution.rangeMeters}م`
+            : `ANGLE ${solution.displayElevationDeg}° • AZIMUTH ${solution.displayAzimuthDeg}° • RANGE ${solution.rangeMeters}m`}
+        </div>
+        <div className="text-[11px] font-mono-telemetry text-[#9CA3AF]">
+          {isAr
+            ? `انحراف جانبي: ${foLateralMeters >= 0 ? `+${foLateralMeters}` : foLateralMeters}م · تعديل مدى: ${foRangeMeters >= 0 ? `+${foRangeMeters}` : foRangeMeters}م`
+            : `Lateral: ${foLateralMeters >= 0 ? `+${foLateralMeters}` : foLateralMeters}m · Range Shift: ${foRangeMeters >= 0 ? `+${foRangeMeters}` : foRangeMeters}m`}
+        </div>
+      </div>
+
+      {/* Lateral Shift Buttons */}
+      <div className="space-y-1.5">
+        <div className="text-xs font-semibold text-[#D4AF37]">
+          {isAr ? 'الإزاحة الجانبية (يسار / يمين)' : 'Lateral Shift (Left / Right)'}
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {[
+            { label: isAr ? 'يسار -100م' : 'LEFT -100m', delta: -100 },
+            { label: isAr ? 'يسار -50م' : 'LEFT -50m', delta: -50 },
+            { label: isAr ? 'يمين +50م' : 'RIGHT +50m', delta: 50 },
+            { label: isAr ? 'يمين +100م' : 'RIGHT +100m', delta: 100 },
+          ].map((btn) => (
+            <button
+              key={btn.label}
+              type="button"
+              onClick={() => setFoLateralMeters((prev) => prev + btn.delta)}
+              className="min-h-[46px] px-2.5 py-2 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 hover:border-[#D4AF37] text-xs font-mono-telemetry font-bold text-[#F5F3EE] transition-colors"
+            >
+              {btn.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Range Adjustment Buttons */}
+      <div className="space-y-1.5">
+        <div className="text-xs font-semibold text-[#D4AF37]">
+          {isAr ? 'تصحيح المدى (إضافة / إنقاص)' : 'Range Adjustments (Add / Drop)'}
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {[
+            { label: isAr ? 'إضافة +100م' : 'ADD +100m', delta: 100 },
+            { label: isAr ? 'إضافة +50م' : 'ADD +50m', delta: 50 },
+            { label: isAr ? 'إنقاص -50م' : 'DROP -50m', delta: -50 },
+            { label: isAr ? 'إنقاص -100م' : 'DROP -100m', delta: -100 },
+          ].map((btn) => (
+            <button
+              key={btn.label}
+              type="button"
+              onClick={() => setFoRangeMeters((prev) => prev + btn.delta)}
+              className="min-h-[46px] px-2.5 py-2 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 hover:border-[#D4AF37] text-xs font-mono-telemetry font-bold text-[#F5F3EE] transition-colors"
+            >
+              {btn.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 pt-1">
+        <button
+          type="button"
+          onClick={handleResetAll}
+          className="min-h-[44px] px-4 py-2 rounded-lg border border-[#D4AF37]/40 bg-[#151922] text-xs font-bold text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center gap-2"
+        >
+          <RotateCcw className="w-4 h-4 text-[#D4AF37]" />
+          <span>{isAr ? 'إعادة ضبط (Reset)' : 'Reset'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleRecordShot}
+          className="min-h-[44px] px-4 py-2 rounded-lg bg-[#D4AF37] text-[#0A0C10] text-xs font-bold hover:bg-[#e2be4b] flex items-center justify-center gap-2"
+        >
+          <Target className="w-4 h-4" />
+          <span>{isAr ? 'تسجيل الرمية' : 'Log Shot'}</span>
+        </button>
+      </div>
+
+      {shotHistory.length > 0 && (
+        <div className="space-y-1.5 pt-2 border-t border-[#D4AF37]/20">
+          <div className="flex items-center justify-between text-xs text-[#9CA3AF]">
+            <span className="flex items-center gap-1.5">
+              <History className="w-3.5 h-3.5 text-[#D4AF37]" />
+              {isAr ? 'سجل الرمايات المحفوظ' : 'Saved Fire Log'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShotHistory([])}
+              className="text-[11px] text-[#D4AF37] hover:underline"
+            >
+              {isAr ? 'مسح السجل' : 'Clear'}
+            </button>
+          </div>
+          <div className="space-y-1.5 max-h-36 overflow-y-auto">
+            {shotHistory.map((item) => (
+              <div
+                key={item.id}
+                className="p-2 rounded bg-[#0A0C10] border border-[#D4AF37]/20 flex items-center justify-between text-[11px] font-mono-telemetry"
+              >
+                <span className="text-[#9CA3AF]">
+                  {item.timestamp} · {ARMA_REFORGER_MAPS[item.terrainId].nameEn}
+                </span>
+                <span className="text-[#F5F3EE] font-semibold">
+                  {item.elevationDeg}° / {item.azimuthDeg}° · {item.rangeMeters}m
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  /** Unified Weapons + Charge Rings Selector (Spec 04) */
+  const renderUnifiedWeaponAndCharges = () => (
+    <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-3 space-y-2.5">
+      <div className="grid grid-cols-2 gap-2">
+        {MORTAR_WEAPONS.map((w) => {
+          const active = weaponId === w.id;
+          return (
+            <button
+              key={w.id}
+              type="button"
+              onClick={() => setWeaponId(w.id)}
+              className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                active
+                  ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
+                  : 'bg-[#11141B] text-[#F5F3EE] border-[#D4AF37]/25 hover:border-[#D4AF37]'
+              }`}
+            >
+              {isAr ? w.labelAr : w.labelEn}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-[11px]">
+          <span className="text-[#9CA3AF]">
+            {isAr ? 'حلقات الشحن الموحدة (0–4)' : 'Unified Charge Rings (0–4)'}
+          </span>
+          <span className="text-[#22C55E] font-mono-telemetry">
+            {isAr ? 'مدى موحد بدون حظر' : 'Unified · No Range Lock'}
+          </span>
+        </div>
+        <div className="grid grid-cols-5 gap-1.5">
+          {UNIFIED_CHARGE_RINGS.map((ring) => {
+            const active = chargeRing === ring;
+            return (
+              <button
+                key={ring}
+                type="button"
+                onClick={() => setChargeRing(ring)}
+                className={`min-h-[42px] rounded-lg font-mono-telemetry text-xs font-bold border transition-colors ${
+                  active
+                    ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
+                    : 'bg-[#11141B] text-[#F5F3EE] border-[#D4AF37]/25 hover:border-[#D4AF37]'
+                }`}
+              >
+                Ch {ring}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div
-      style={armaThemeVars}
-      className={`flex flex-col flex-1 min-h-0 h-full w-full overflow-hidden bg-[#0B1018] font-sans ${themeClass}`}
       dir={isAr ? 'rtl' : 'ltr'}
+      className="max-w-[1600px] mx-auto px-3 sm:px-6 py-3 space-y-3 pb-24 md:pb-6"
     >
-      <Header
-        terrains={TERRAINS}
-        activeTerrainId={activeTerrainId}
-        onSelectTerrain={handleSelectTerrain}
-        solution={solution}
-        selectedWeapon={selectedWeapon}
-        lang={settings.language}
-        visibility={settings.visibility}
-        onBack={onBack}
-        onOpenGameHub={onOpenGameHub}
-      />
-
-      {settings.visibility.showMobileTabs && (
-        <div className="lg:hidden flex items-center justify-between bg-[#101826] border-b border-white/10 px-3 py-1.5 shrink-0 z-20">
-          <div className="flex bg-[#0B1018] p-0.5 rounded-lg border border-white/10">
-            <button
-              onClick={() => setMobileTab('map')}
-              className={`px-3 py-1 text-xs font-bold rounded transition-all ${
-                isAr ? 'font-sans' : 'font-mono'
-              } ${
-                mobileTab === 'map'
-                  ? 'bg-amber-400 text-[#0B1018] shadow'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              {isAr ? 'الخارطة التكتيكية' : 'Tactical Map'}
-            </button>
-            <button
-              onClick={() => setMobileTab('calc')}
-              className={`px-3 py-1 text-xs font-bold rounded transition-all ${
-                isAr ? 'font-sans' : 'font-mono'
-              } ${
-                mobileTab === 'calc'
-                  ? 'bg-amber-400 text-[#0B1018] shadow'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              {isAr ? 'الحاسبة والحل' : 'Calculator & Sol'}
-            </button>
-          </div>
-
-          {settings.visibility.showLiveSolutionPill && (
-            <div
-              onClick={() => setMobileTab('calc')}
-              className="flex items-center gap-2 cursor-pointer font-mono tabular-nums text-[11px] bg-[#0B1018]/90 px-2.5 py-1 rounded-md border border-white/10 hover:border-amber-400/50"
-            >
-              <span className="text-amber-400 font-bold">AZ: {solution.azimuthMils}</span>
-              <span className="text-slate-600">|</span>
-              <span className="text-emerald-400 font-bold">
-                EL: {solution.elevationDeg !== null ? `${solution.elevationDeg.toFixed(1)}°` : '---'}
-              </span>
-              <span className="text-slate-600">|</span>
-              <span className="text-slate-300">Ring {solution.charge}</span>
-            </div>
-          )}
-        </div>
-      )}
-
-
-
-      <div
-        className={`flex-1 flex min-h-0 overflow-hidden relative ${
-          settings.panelPosition === 'left' ? 'flex-col lg:flex-row-reverse' : 'flex-col lg:flex-row'
-        }`}
+      {/* ZONE 2: INDEPENDENT MAP SELECTOR & FILTER BAR (Always outside locked map container) */}
+      <section
+        aria-label={isAr ? 'شريط خرائط وإعدادات أرما ريفورجر' : 'Arma Reforger Map Controls'}
+        className="relative z-30 bg-[#11141B] border border-[#D4AF37]/35 rounded-xl p-3 space-y-2.5"
       >
-        <div className="flex-1 h-full relative block">
-          <TacticalMap
-            terrain={currentTerrain}
-            activeLayer={activeLayer}
-            onLayerChange={setActiveLayer}
-            gunPos={gunPos}
-            targetPos={targetPos}
-            onGunChange={(newGun) => {
-              if (!lastPosBeforeChangeRef.current) {
-                lastPosBeforeChangeRef.current = { gun: { ...gunPos }, target: { ...targetPos } };
-              }
-              setGunPos(newGun);
-            }}
-            onTargetChange={(newTarget) => {
-              if (!lastPosBeforeChangeRef.current) {
-                lastPosBeforeChangeRef.current = { gun: { ...gunPos }, target: { ...targetPos } };
-              }
-              setTargetPos(newTarget);
-            }}
-            placementMode={placementMode}
-            onSetPlacementMode={setPlacementMode}
-            onCommitPosition={handleCommitPosition}
-            isRulerActive={isRulerActive}
-            onSetRulerActive={setIsRulerActive}
-            chargeMinRange={chargeMinRange}
-            chargeMaxRange={chargeMaxRange}
-            inRange={solution.inRange}
-            onDiagnosticsUpdate={handleDiagnosticsUpdate}
-            reloadTrigger={reloadTrigger}
-            onRetry={handleRetry}
-            terrainNotice={terrainNotice}
-            overlays={overlays}
-            settings={settings}
-            customMarkers={customMarkers}
-            onAddCustomMarker={handleAddMarker}
-            onDeleteCustomMarker={handleDeleteMarker}
-            onOpenMarkerModal={handleOpenMarkerModal}
-            weather={weather}
-            onToggleWeather={() => handleUpdateSettings({ weatherPanelOpen: !settings.weatherPanelOpen })}
-            onHideCompass={() => handleUpdateOverlays({ showCompass: false })}
-            lang={settings.language}
-            fitMissionTrigger={fitMissionTrigger}
-            focusRequest={focusRequest}
-          />
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Switch back to GTA 6 or other portal worlds seamlessly */}
+            <label className="sr-only" htmlFor="arma-portal-game-select">
+              {t.map.activeGame}
+            </label>
+            <select
+              id="arma-portal-game-select"
+              value={activeGameId}
+              onChange={(e) => onChangeGame(e.target.value)}
+              className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/40 text-xs sm:text-sm font-semibold text-[#F5F3EE] focus:outline-none focus:border-[#D4AF37]"
+            >
+              {games.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {isAr ? g.title.ar : g.title.en}
+                </option>
+              ))}
+            </select>
 
-
-
-          <MobileBottomBar
-            solution={solution}
-            selectedWeapon={selectedWeapon}
-            selectedCharge={selectedCharge}
-            onSelectCharge={setSelectedCharge}
-            weapons={allWeapons}
-            onSelectWeapon={handleSelectWeapon}
-            gunPos={gunPos}
-            targetPos={targetPos}
-            onGunChange={setGunPos}
-            onTargetChange={setTargetPos}
-            terrain={currentTerrain}
-            activeLayer={activeLayer}
-            onLayerChange={setActiveLayer}
-            placementMode={placementMode === 'marker' ? 'none' : placementMode}
-            onSetPlacementMode={(m) => setPlacementMode(m)}
-            canUndo={historyStack.length > 0}
-            onUndo={handleUndo}
-            onFitMission={handleFitMission}
-            onToggleFullPanel={() => setMobileTab((t) => (t === 'calc' ? 'map' : 'calc'))}
-            isFullPanelOpen={mobileTab === 'calc'}
-            weather={weather}
-            lang={settings.language}
-          />
-        </div>
-
-        {settings.fcsPanelOpen && (
-          <div
-            style={{ width: `${settings.panelWidth}px` }}
-            className="w-full h-full shrink-0 z-10 shadow-2xl transition-all duration-200 hidden lg:flex"
-          >
-            <FireControlPanel
-              terrain={currentTerrain}
-              weapons={allWeapons}
-              selectedWeapon={selectedWeapon}
-              onSelectWeapon={handleSelectWeapon}
-              selectedAmmoId={selectedAmmoId}
-              onSelectAmmo={setSelectedAmmoId}
-              tuning={tunings[selectedWeapon.id]}
-              aiSettings={aiSettings}
-              weather={weather}
-              selectedCharge={selectedCharge}
-              onSelectCharge={setSelectedCharge}
-              gunPos={gunPos}
-              targetPos={targetPos}
-              onGunChange={(newGun) => {
-                handleCommitPosition();
-                setGunPos(newGun);
-              }}
-              onTargetChange={(newTarget) => {
-                handleCommitPosition();
-                setTargetPos(newTarget);
-              }}
-              solution={solution}
-              lang={settings.language}
-            />
-          </div>
-        )}
-
-        {mobileTab === 'calc' && (
-          <div className="lg:hidden fixed inset-0 z-[1050] bg-[#0B1018]/85 backdrop-blur-sm flex flex-col justify-end animate-in fade-in duration-200">
-            <div className="bg-[#0B1018] border-t border-white/15 h-[88vh] max-h-[88vh] flex flex-col rounded-t-2xl shadow-2xl overflow-hidden pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]">
-              <div className="h-12 bg-[#101826] border-b border-white/10 px-4 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                  <h3
-                    className={`text-xs font-bold text-white ${
-                      isAr ? 'font-sans' : 'font-mono tracking-wider uppercase'
+            {/* STRICTLY 3 OFFICIAL ARMA REFORGER MAPS */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {ARMA_TERRAIN_LIST.map((mapSpec) => {
+                const active = terrainId === mapSpec.id;
+                return (
+                  <button
+                    key={mapSpec.id}
+                    type="button"
+                    onClick={() => handleSelectTerrain(mapSpec.id)}
+                    className={`min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-colors whitespace-nowrap shrink-0 flex items-center gap-2 ${
+                      active
+                        ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
+                        : 'bg-[#0A0C10] text-[#F5F3EE] border-[#D4AF37]/30 hover:border-[#D4AF37]'
                     }`}
                   >
-                    {isAr ? 'حاسبة الرماية الشاملة' : 'Fire Control Center'}
-                  </h3>
-                </div>
-                <button
-                  onClick={() => setMobileTab('map')}
-                  className="px-3 py-1 rounded-lg bg-amber-400 text-[#0B1018] font-bold text-xs hover:bg-amber-300 transition-all flex items-center gap-1 cursor-pointer"
-                >
-                  <span>{isAr ? 'العودة للخريطة' : 'Back to Map'}</span>
-                </button>
-              </div>
+                    <span>{isAr ? mapSpec.nameAr : mapSpec.nameEn}</span>
+                    <span
+                      className={`font-mono-telemetry text-[11px] ${
+                        active ? 'text-[#0A0C10]/80' : 'text-[#D4AF37]'
+                      }`}
+                    >
+                      {mapSpec.landAreaKm2} km²
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-              <div className="flex-1 overflow-y-auto">
-                <FireControlPanel
-                  terrain={currentTerrain}
-                  weapons={allWeapons}
-                  selectedWeapon={selectedWeapon}
-                  onSelectWeapon={handleSelectWeapon}
-                  selectedAmmoId={selectedAmmoId}
-                  onSelectAmmo={setSelectedAmmoId}
-                  tuning={tunings[selectedWeapon.id]}
-                  aiSettings={aiSettings}
-                  weather={weather}
-                  selectedCharge={selectedCharge}
-                  onSelectCharge={setSelectedCharge}
-                  gunPos={gunPos}
-                  targetPos={targetPos}
-                  onGunChange={(newGun) => {
-                    handleCommitPosition();
-                    setGunPos(newGun);
-                  }}
-                  onTargetChange={(newTarget) => {
-                    handleCommitPosition();
-                    setTargetPos(newTarget);
-                  }}
-                  solution={solution}
-                  lang={settings.language}
-                />
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Click-to-place mode selector: Target (T) vs Mortar (M) */}
+            <div className="flex items-center gap-1 p-1 bg-[#0A0C10] border border-[#D4AF37]/30 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setPlacementTarget('mortar')}
+                className={`min-h-[38px] px-2.5 rounded text-xs font-bold transition-colors whitespace-nowrap ${
+                  placementTarget === 'mortar'
+                    ? 'bg-[#991B1B] text-[#F5F3EE] border border-[#D4AF37]'
+                    : 'text-[#9CA3AF] hover:text-[#F5F3EE]'
+                }`}
+              >
+                {isAr ? 'وضع الهاون (M)' : 'Set Mortar (M)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlacementTarget('target')}
+                className={`min-h-[38px] px-2.5 rounded text-xs font-bold transition-colors whitespace-nowrap ${
+                  placementTarget === 'target'
+                    ? 'bg-[#0F4C81] text-[#F5F3EE] border border-[#D4AF37]'
+                    : 'text-[#9CA3AF] hover:text-[#F5F3EE]'
+                }`}
+              >
+                {isAr ? 'وضع الهدف (T)' : 'Set Target (T)'}
+              </button>
+            </div>
+
+            {/* Quick POI Selector on Active Terrain */}
+            <select
+              aria-label={isAr ? 'انتقال إلى معلم رسمي' : 'Jump to Landmark'}
+              value=""
+              onChange={(e) => {
+                const poi = activePoiList.find((p) => p.id === e.target.value);
+                if (!poi) return;
+                if (placementTarget === 'mortar') {
+                  handleSetMortarPos(poi.x, poi.y, poi.buildingHeightM || 0);
+                } else {
+                  handleSetTargetPos(poi.x, poi.y, poi.buildingHeightM || 0);
+                }
+                mapControlRef.current?.flyToPoint(poi.x, poi.y);
+              }}
+              className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-xs text-[#F5F3EE] focus:outline-none focus:border-[#D4AF37]"
+            >
+              <option value="">
+                {isAr
+                  ? `معالم ${activeTerrain.nameAr} (${activePoiList.length})`
+                  : `${activeTerrain.nameEn} Landmarks (${activePoiList.length})`}
+              </option>
+              {activePoiList.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {isAr ? p.nameAr : p.nameEn} ({sampleTerrainElevationM(terrainId, p.x, p.y)}m ASL)
+                </option>
+              ))}
+            </select>
+
+            {/* Basemap Style Toggle */}
+            <div className="hidden xl:flex items-center gap-1">
+              {(
+                [
+                  ['topographic', isAr ? 'طبوغرافية' : 'Topo'],
+                  ['tactical_dark', isAr ? 'تكتيكية' : 'Tactical'],
+                  ['satellite', isAr ? 'تضاريس قمرية' : 'Terrain'],
+                ] as Array<[ArmaBasemapStyle, string]>
+              ).map(([styleKey, label]) => (
+                <button
+                  key={styleKey}
+                  type="button"
+                  onClick={() => setBasemap(styleKey)}
+                  className={`min-h-[42px] px-2.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap flex items-center gap-1 ${
+                    basemap === styleKey
+                      ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
+                      : 'bg-[#0A0C10] text-[#F5F3EE]/85 border-[#D4AF37]/25 hover:border-[#D4AF37]'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowGrid((prev) => !prev)}
+              className={`min-h-[42px] px-2.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                showGrid
+                  ? 'bg-[#151922] text-[#D4AF37] border-[#D4AF37]'
+                  : 'bg-[#0A0C10] text-[#9CA3AF] border-[#D4AF37]/25'
+              }`}
+            >
+              {isAr ? 'شبكة 1كم' : '1km Grid'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowPois((prev) => !prev)}
+              className={`min-h-[42px] px-2.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                showPois
+                  ? 'bg-[#151922] text-[#D4AF37] border-[#D4AF37]'
+                  : 'bg-[#0A0C10] text-[#9CA3AF] border-[#D4AF37]/25'
+              }`}
+            >
+              {isAr ? 'المعالم' : 'POIs'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setWindDrawerOpen(true)}
+              className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#151922] border border-[#D4AF37]/50 text-xs font-bold text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#0A0C10] transition-colors flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Wind className="w-4 h-4" />
+              <span>{isAr ? 'الرياح و ΔH والتصحيح' : 'Wind · ΔH · FO'}</span>
+            </button>
+
+            <button
+              type="button"
+              aria-label={isAr ? 'تكبير' : 'Zoom in'}
+              onClick={() => mapControlRef.current?.zoomIn()}
+              className="min-h-[44px] min-w-[44px] rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              aria-label={isAr ? 'تصغير' : 'Zoom out'}
+              onClick={() => mapControlRef.current?.zoomOut()}
+              className="min-h-[44px] min-w-[44px] rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+            >
+              <Minus className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              aria-label={isAr ? 'تمركز على الحل' : 'Focus Solution'}
+              onClick={() => mapControlRef.current?.focusSolution()}
+              className="min-h-[44px] px-3 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#D4AF37] hover:border-[#D4AF37] flex items-center gap-1 text-xs font-semibold"
+            >
+              <LocateFixed className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{isAr ? 'تمركز' : 'Fit'}</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* MAIN RESPONSIVE WORKSPACE GRID */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* ZONE 3: LOCKED MAP CONTAINER + FIXED TOP TELEMETRY BAR OUTSIDE MAP */}
+        <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-2">
+          {/* Fixed Firing Telemetry Bar ABOVE the map (keeps M & T pins 100% unobstructed) */}
+          <div
+            data-testid="arma-fixed-telemetry-bar"
+            className="bg-[#11141B] border border-[#D4AF37]/35 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-telemetry tabular-nums"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#F5F3EE]">
+              <span>
+                {isAr ? 'المسافة:' : 'DIST:'}{' '}
+                <strong className="text-[#D4AF37]">{solution.rangeMeters} m</strong>
+              </span>
+              <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
+              <span>
+                {isAr ? 'الرفع:' : 'ELEV:'}{' '}
+                <strong className="text-[#D4AF37]">{solution.displayElevationDeg}°</strong>
+              </span>
+              <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
+              <span>
+                {isAr ? 'السمت:' : 'AZ:'}{' '}
+                <strong className="text-[#F5F3EE]">{solution.displayAzimuthDeg}°</strong>
+              </span>
+              <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
+              <span>
+                TOF: <strong className="text-[#F5F3EE]">{solution.tofSeconds}s</strong>
+              </span>
+              <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
+              <span>
+                ΔH:{' '}
+                <strong
+                  className={
+                    solution.deltaHMeters > 0
+                      ? 'text-[#F59E0B]'
+                      : solution.deltaHMeters < 0
+                      ? 'text-[#38BDF8]'
+                      : 'text-[#22C55E]'
+                  }
+                >
+                  {solution.deltaHMeters >= 0
+                    ? `+${solution.deltaHMeters}`
+                    : solution.deltaHMeters}m
+                </strong>
+              </span>
+            </div>
+
+            <div className="text-[11px] text-[#9CA3AF] truncate max-w-full">
+              {selectedPoi ? (
+                <span className="text-[#D4AF37]">
+                  {selectedPoi.name} · {selectedPoi.elevM}m ASL
+                </span>
+              ) : hoverTelemetry ? (
+                <span>
+                  X {hoverTelemetry.x}m / Y {hoverTelemetry.y}m ·{' '}
+                  <strong className="text-[#D4AF37]">{hoverTelemetry.elevM}m ASL</strong>
+                </span>
+              ) : (
+                <span>
+                  M {solution.mortarGrid.gridKmLabel} → T {solution.targetGrid.gridKmLabel}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div
+            data-testid="arma-locked-map-container"
+            className="w-full h-[460px] md:h-[600px] rounded-xl border border-[#D4AF37]/40 bg-[#0A0C10]"
+            style={{
+              isolation: 'isolate',
+              position: 'relative',
+              zIndex: 1,
+              width: '100%',
+              overflow: 'hidden',
+            }}
+          >
+            <ArmaReforgerMapCanvas
+              locale={locale}
+              terrainId={terrainId}
+              basemap={basemap}
+              showGrid={showGrid}
+              showPois={showPois}
+              placementTarget={placementTarget}
+              mortarPos={mortarPos}
+              targetPos={targetPos}
+              solution={solution}
+              calibratedWorldSizeMeters={calibratedEntry.worldSizeMeters}
+              originOffset={calibratedEntry.originOffset}
+              invertY={calibratedEntry.invertY}
+              gridSizeMeters={calibratedEntry.gridSizeMeters}
+              calibratedPois={calibratedEntry.calibratedPois}
+              tileUrlTemplate={calibratedEntry.tileUrlTemplate}
+              mediaRevision={catalogRevision}
+              onMediaResolved={setResolvedMedia}
+              onSetMortarPos={handleSetMortarPos}
+              onSetTargetPos={handleSetTargetPos}
+              onHoverCoords={setHoverTelemetry}
+              onSelectPoi={setSelectedPoi}
+              mapControlRef={mapControlRef}
+            />
+          </div>
+
+          {/* Unboxed Calibrated Map Metadata & 5-Layer Status Strip */}
+          <div className="bg-[#11141B] border border-[#D4AF37]/25 rounded-xl px-3.5 py-2.5 space-y-1.5 text-xs font-mono-telemetry text-[#9CA3AF]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[#F5F3EE] font-semibold">
+                  {isAr
+                    ? calibratedEntry.nameAr || activeTerrain.nameAr
+                    : calibratedEntry.name || activeTerrain.nameEn}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{calibratedEntry.author}</span>
+                <span aria-hidden="true">·</span>
+                <span className="text-[#D4AF37]">
+                  {calibratedEntry.sizeKm} km ({calibratedEntry.worldSizeMeters}m)
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Grid {calibratedEntry.gridSizeMeters}m / {Math.round(calibratedEntry.gridSizeMeters / 10)}m
+                  {calibratedEntry.invertY ? ' · InvertY' : ''}
+                </span>
+              </div>
+              <div className="text-[11px] text-[#9CA3AF]">
+                {resolvedMedia.kind === 'tiles'
+                  ? isAr
+                    ? 'بلاطات متدرجة محلية (LODS / tiles)'
+                    : 'Multi-Zoom Tile Pyramid (L.CRS.Simple)'
+                  : resolvedMedia.kind === 'static'
+                  ? isAr
+                    ? 'صورة عامة 1:1 (PNG/WebP)'
+                    : 'Public Full-Res Image (1:1 PNG/WebP)'
+                  : resolvedMedia.kind === 'owner_preview'
+                  ? isAr
+                    ? 'معاينة مالك مؤقتة (IndexedDB)'
+                    : 'Temporary Owner Preview (IndexedDB)'
+                  : resolvedMedia.kind === 'external_url'
+                  ? isAr
+                    ? 'رابط صورة مباشر (HTTPS/CORS)'
+                    : 'Direct HTTPS CORS Image'
+                  : resolvedMedia.kind === 'cors_error'
+                  ? isAr
+                    ? 'حظر CORS على الرابط الخارجي'
+                    : 'CORS Blocked External Image'
+                  : isAr
+                  ? 'شبكة داكنة فارغة (بانتظار الصورة)'
+                  : 'Dark Coordinate Grid (Awaiting Image)'}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1.5 border-t border-[#D4AF37]/15 text-[11px]">
+              {(
+                [
+                  ['contourLines', isAr ? 'خطوط الكنتور' : 'Contour Lines'],
+                  ['hillshade', isAr ? 'تظليل التضاريس' : 'Hillshade'],
+                  ['slope', isAr ? 'الانحدار' : 'Slope'],
+                  ['roadNetwork', isAr ? 'شبكة الطرق' : 'Road Network'],
+                  ['waterLevels', isAr ? 'مستويات المياه' : 'Water Levels'],
+                ] as const
+              ).map(([layerKey, label]) => {
+                const available = calibratedEntry.layers[layerKey];
+                return (
+                  <span
+                    key={layerKey}
+                    className={`inline-flex items-center gap-1 ${
+                      available ? 'text-[#F5F3EE]' : 'text-[#9CA3AF]/70'
+                    }`}
+                  >
+                    <span className={available ? 'text-[#22C55E]' : 'text-[#EF4444]'}>
+                      {available ? '✓' : '✕'}
+                    </span>
+                    <span>{label}</span>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* DESKTOP FIRING SOLUTION & CALCULATOR PANEL (Specs 01, 02, 03, 04, 05, 06, 07, 10) */}
+        <aside
+          className="hidden lg:flex lg:col-span-5 xl:col-span-4 flex-col bg-[#11141B] border border-[#D4AF37]/35 rounded-xl overflow-hidden lg:h-[648px]"
+        >
+          {/* Panel Sub-Navigation Tabs */}
+          <div className="p-2.5 border-b border-[#D4AF37]/20 grid grid-cols-3 gap-1.5 shrink-0 bg-[#0A0C10]/70">
+            {(
+              [
+                ['solution', isAr ? 'الحل التكتيكي' : 'Firing Solution', Crosshair],
+                ['ammo_wind', isAr ? 'الذخيرة والرياح' : 'Ammo & Wind', Wind],
+                ['observer', isAr ? 'تصحيح الراصد' : 'Observer FO', Compass],
+              ] as const
+            ).map(([tabKey, label, Icon]) => (
+              <button
+                key={tabKey}
+                type="button"
+                onClick={() => setDesktopTab(tabKey)}
+                className={`min-h-[40px] px-2 rounded-lg text-xs font-bold border transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                  desktopTab === tabKey
+                    ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
+                    : 'bg-[#11141B] text-[#F5F3EE]/85 border-[#D4AF37]/25 hover:border-[#D4AF37]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{label}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 min-h-0">
+            {desktopTab === 'solution' && (
+              <>
+                {/* Spec 01 & 02: Primary Degrees Elevation & 3-Digit Azimuth */}
+                <div className="bg-[#0A0C10] border border-[#D4AF37]/45 rounded-xl p-3.5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[11px] font-semibold text-[#9CA3AF]">
+                        {isAr ? 'زاوية الرفع (درجة)' : 'ELEVATION (DEGREES)'}
+                      </div>
+                      <div className="font-mono-telemetry text-4xl font-extrabold text-[#D4AF37] leading-none mt-1">
+                        {solution.displayElevationDeg}°
+                      </div>
+                      <div className="text-[11px] font-mono-telemetry text-[#9CA3AF] mt-1">
+                        {solution.finalElevationDeg.toFixed(1)}° exact
+                      </div>
+                    </div>
+
+                    <ElevationArcGauge degrees={solution.finalElevationDeg} />
+
+                    <div className="text-end">
+                      <div className="text-[11px] font-semibold text-[#9CA3AF]">
+                        {isAr ? 'السمت (الاتجاه)' : 'AZIMUTH'}
+                      </div>
+                      <div className="font-mono-telemetry text-4xl font-extrabold text-[#F5F3EE] leading-none mt-1">
+                        {solution.displayAzimuthDeg}°
+                      </div>
+                      <div className="text-[11px] font-mono-telemetry text-[#38BDF8] mt-1">
+                        {solution.finalAzimuthDeg.toFixed(1)}° true
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Secondary Key Metrics */}
+                  <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-[#D4AF37]/20 text-center font-mono-telemetry">
+                    <div className="bg-[#11141B] rounded-lg p-2 border border-[#D4AF37]/20">
+                      <div className="text-[10px] text-[#9CA3AF]">
+                        {isAr ? 'المسافة' : 'DISTANCE'}
+                      </div>
+                      <div className="text-sm font-bold text-[#F5F3EE]">
+                        {solution.rangeMeters} m
+                      </div>
+                    </div>
+                    <div className="bg-[#11141B] rounded-lg p-2 border border-[#D4AF37]/20">
+                      <div className="text-[10px] text-[#9CA3AF]">
+                        {isAr ? 'زمن الطيران' : 'TOF'}
+                      </div>
+                      <div className="text-sm font-bold text-[#D4AF37]">
+                        {solution.tofSeconds} s
+                      </div>
+                    </div>
+                    <div className="bg-[#11141B] rounded-lg p-2 border border-[#D4AF37]/20">
+                      <div className="text-[10px] text-[#9CA3AF]">
+                        {isAr ? 'التشتت' : 'SPREAD'}
+                      </div>
+                      <div className="text-sm font-bold text-[#F5F3EE]">
+                        ±{solution.dispersionMeters} m
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Explicit Equations Strip (Spec 05 & 06) */}
+                  <div className="bg-[#11141B] border border-[#D4AF37]/20 rounded-lg p-2 text-[11px] font-mono-telemetry space-y-1">
+                    <div className="text-[#D4AF37]">{solution.elevationEquation}</div>
+                    <div className="text-[#9CA3AF]">{solution.azimuthEquation}</div>
+                  </div>
+                </div>
+
+                {/* Quick Shell Weight Pill Switcher */}
+                <div className="grid grid-cols-4 gap-1.5">
+                  {SHELL_PRESETS.map((p) => {
+                    const active = shellPreset === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => handleSelectShellPreset(p.id)}
+                        className={`min-h-[42px] px-1.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                          active
+                            ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
+                            : 'bg-[#0A0C10] text-[#F5F3EE] border-[#D4AF37]/25 hover:border-[#D4AF37]'
+                        }`}
+                      >
+                        <div>
+                          {p.id === 'flare'
+                            ? isAr
+                              ? 'إنارة'
+                              : 'Flare'
+                            : p.id === 'he'
+                            ? 'HE'
+                            : p.id === 'smoke'
+                            ? isAr
+                              ? 'دخان'
+                              : 'Smoke'
+                            : isAr
+                            ? 'مخصصة'
+                            : 'Custom'}
+                        </div>
+                        <div className="font-mono-telemetry text-[10px] opacity-85">
+                          {(p.id === 'custom' && active ? shellWeightKg : p.weightKg).toFixed(1)}kg
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {shellPreset === 'custom' && (
+                  <div className="bg-[#0A0C10] border border-[#D4AF37]/45 rounded-lg p-2.5 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-[#D4AF37]">
+                        {isAr ? 'وزن القذيفة المخصصة (kg)' : 'Custom Shell Weight (kg)'}
+                      </span>
+                      <span className="font-mono-telemetry text-[11px] text-[#9CA3AF]">
+                        {isAr ? `أقصى مدى ${solution.estimatedMaxRangeKm} كم` : `Max ${solution.estimatedMaxRangeKm} km`}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        aria-label={isAr ? 'إنقاص الوزن' : 'Decrease custom weight'}
+                        onClick={() => handleCustomWeightChange(shellWeightKg - 0.1)}
+                        className="min-h-[40px] min-w-[40px] rounded bg-[#11141B] border border-[#D4AF37]/40 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <input
+                        type="number"
+                        min={2.0}
+                        max={8.0}
+                        step={0.1}
+                        value={shellWeightKg}
+                        onChange={(e) => handleCustomWeightChange(Number(e.target.value))}
+                        aria-label={isAr ? 'تعديل وزن القذيفة المخصصة بالكيلوجرام' : 'Custom shell weight kg'}
+                        className="w-full min-h-[40px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/45 text-center font-mono-telemetry text-xs font-bold text-[#D4AF37]"
+                      />
+                      <button
+                        type="button"
+                        aria-label={isAr ? 'زيادة الوزن' : 'Increase custom weight'}
+                        onClick={() => handleCustomWeightChange(shellWeightKg + 0.1)}
+                        className="min-h-[40px] min-w-[40px] rounded bg-[#11141B] border border-[#D4AF37]/40 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <input
+                      type="range"
+                      min={2.0}
+                      max={8.0}
+                      step={0.1}
+                      value={shellWeightKg}
+                      onChange={(e) => handleCustomWeightChange(Number(e.target.value))}
+                      aria-label={isAr ? 'شريط وزن القذيفة المخصصة' : 'Custom shell slider'}
+                      className="w-full accent-[#D4AF37]"
+                    />
+                  </div>
+                )}
+
+                {/* Unified Weapon + Charge 0..4 */}
+                {renderUnifiedWeaponAndCharges()}
+
+                {/* Terrain Elevation Cross-Section & Manual ASL Controls (Spec 06) */}
+                <TerrainDeltaHChart solution={solution} isAr={isAr} />
+
+                <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-3 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-[#D4AF37] flex items-center gap-1.5">
+                      <Mountain className="w-3.5 h-3.5" />
+                      {isAr ? 'ارتفاع التضاريس والمباني (ASL)' : 'Terrain & Building ASL (m)'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMortarElevOverride(null);
+                        setTargetElevOverride(null);
+                      }}
+                      className="text-[11px] text-[#9CA3AF] hover:text-[#D4AF37] underline"
+                    >
+                      {isAr ? 'أخذ من الخريطة تلقائياً' : 'Auto Sample'}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 font-mono-telemetry text-[11px]">
+                    <div className="space-y-1">
+                      <label className="block text-[#9CA3AF]">
+                        {isAr ? 'ارتفاع الهاون (م)' : 'Mortar ASL (m)'}
+                      </label>
+                      <input
+                        type="number"
+                        value={mortarElevOverride ?? sampledMortarM}
+                        onChange={(e) => setMortarElevOverride(Number(e.target.value))}
+                        className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/30 text-[#F5F3EE]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[#9CA3AF]">
+                        {isAr ? 'ارتفاع الهدف (م)' : 'Target ASL (m)'}
+                      </label>
+                      <input
+                        type="number"
+                        value={targetElevOverride ?? sampledTargetM}
+                        onChange={(e) => setTargetElevOverride(Number(e.target.value))}
+                        className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/30 text-[#F5F3EE]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[#9CA3AF]">
+                        {isAr ? 'علو مبنى الهاون (+م)' : 'Mortar Roof (+m)'}
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={80}
+                        value={mortarBuildingM}
+                        onChange={(e) => setMortarBuildingM(Math.max(0, Number(e.target.value)))}
+                        className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/30 text-[#F5F3EE]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[#9CA3AF]">
+                        {isAr ? 'علو مبنى الهدف (+م)' : 'Target Roof (+m)'}
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={80}
+                        value={targetBuildingM}
+                        onChange={(e) => setTargetBuildingM(Math.max(0, Number(e.target.value)))}
+                        className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/30 text-[#F5F3EE]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Primary Actions */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={handleRecordShot}
+                    className="min-h-[44px] px-3 py-2 rounded-lg bg-[#D4AF37] text-[#0A0C10] text-xs font-bold hover:bg-[#e2be4b] flex items-center justify-center gap-1.5"
+                  >
+                    <Navigation className="w-4 h-4" />
+                    <span>{isAr ? 'تسجيل الإحداثية' : 'Log Firing Data'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDesktopTab('observer')}
+                    className="min-h-[44px] px-3 py-2 rounded-lg bg-[#151922] border border-[#D4AF37]/40 text-xs font-bold text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center gap-1.5"
+                  >
+                    <Compass className="w-4 h-4 text-[#D4AF37]" />
+                    <span>{isAr ? 'تصحيح الراصد' : 'Observer Shift'}</span>
+                  </button>
+                </div>
+              </>
+            )}
+
+            {desktopTab === 'ammo_wind' && (
+              <>
+                {renderShellSelectorCards()}
+                <div className="border-t border-[#D4AF37]/20 pt-3">{renderWindPanelBody()}</div>
+              </>
+            )}
+
+            {desktopTab === 'observer' && renderForwardObserverPanel()}
+          </div>
+        </aside>
+      </div>
+
+      {/* MOBILE STACKED CALCULATOR DECK (< lg — Exact Compliance with Spec 08) */}
+      <section className="lg:hidden space-y-3">
+        {/* Clean Prominent Mobile Telemetry Card (65° / 042°) */}
+        <div className="bg-[#11141B] border border-[#D4AF37]/45 rounded-xl p-3.5 space-y-2.5">
+          <div className="grid grid-cols-2 gap-2 text-center divide-x divide-x-reverse divide-[#D4AF37]/25">
+            <div>
+              <div className="font-mono-telemetry text-4xl font-extrabold text-[#D4AF37]">
+                {solution.displayElevationDeg}°
+              </div>
+              <div className="text-[11px] font-semibold text-[#9CA3AF]">
+                {isAr ? 'زاوية الرفع (DEG)' : 'ELEVATION'}
+              </div>
+            </div>
+            <div>
+              <div className="font-mono-telemetry text-4xl font-extrabold text-[#F5F3EE]">
+                {solution.displayAzimuthDeg}°
+              </div>
+              <div className="text-[11px] font-semibold text-[#9CA3AF]">
+                {isAr ? 'السمت (AZIMUTH)' : 'AZIMUTH'}
               </div>
             </div>
           </div>
+
+          <div className="flex items-center justify-between text-xs font-mono-telemetry pt-2 border-t border-[#D4AF37]/20 text-[#9CA3AF]">
+            <span>
+              TOF: <strong className="text-[#F5F3EE]">{solution.tofSeconds}s</strong>
+            </span>
+            <span>
+              RANGE: <strong className="text-[#D4AF37]">{solution.rangeMeters}m</strong>
+            </span>
+            <span>
+              ΔH:{' '}
+              <strong className="text-[#F5F3EE]">
+                {solution.deltaHMeters >= 0 ? `+${solution.deltaHMeters}` : solution.deltaHMeters}m
+              </strong>
+            </span>
+          </div>
+        </div>
+
+        {/* Mobile Mode Switcher */}
+        <div className="grid grid-cols-4 gap-1.5">
+          {(
+            [
+              ['calculator', isAr ? 'الحاسبة' : 'Calc', Crosshair],
+              ['ammo', isAr ? 'القذيفة' : 'Shell', Layers],
+              ['observer', isAr ? 'الراصد' : 'Observer', Compass],
+              ['history', isAr ? 'السجل' : 'History', History],
+            ] as const
+          ).map(([tabKey, label, Icon]) => (
+            <button
+              key={tabKey}
+              type="button"
+              onClick={() => setMobileTab(tabKey)}
+              className={`min-h-[44px] px-2 rounded-lg text-xs font-bold border flex items-center justify-center gap-1 ${
+                mobileTab === tabKey
+                  ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
+                  : 'bg-[#11141B] text-[#F5F3EE] border-[#D4AF37]/25'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+
+        {mobileTab === 'calculator' && (
+          <div className="bg-[#11141B] border border-[#D4AF37]/30 rounded-xl p-3.5 space-y-3">
+            {/* Shell Weight Dropdown + Custom Shell Weight Controls */}
+            <div className="space-y-2">
+              <label
+                htmlFor="mobile-shell-select"
+                className="block text-xs font-semibold text-[#D4AF37]"
+              >
+                {isAr ? 'نوع ووزن القذيفة (kg)' : 'Shell Type & Weight (kg)'}
+              </label>
+              <select
+                id="mobile-shell-select"
+                value={shellPreset}
+                onChange={(e) => handleSelectShellPreset(e.target.value as ShellPresetId)}
+                className="w-full min-h-[44px] px-3 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/40 text-xs font-bold text-[#F5F3EE]"
+              >
+                {SHELL_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {isAr ? p.nameAr : p.nameEn} (
+                    {(p.id === 'custom' && shellPreset === 'custom'
+                      ? shellWeightKg
+                      : p.weightKg
+                    ).toFixed(1)}{' '}
+                    kg)
+                  </option>
+                ))}
+              </select>
+
+              {shellPreset === 'custom' && (
+                <div className="bg-[#0A0C10] border border-[#D4AF37]/40 rounded-lg p-2.5 space-y-2">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-[#D4AF37]">
+                      {isAr ? 'تعديل الوزن اليدوي (kg)' : 'Manual Custom Weight (kg)'}
+                    </span>
+                    <span className="font-mono-telemetry text-[#9CA3AF]">
+                      {solution.estimatedMaxRangeKm} km
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-label={isAr ? 'إنقاص الوزن' : 'Decrease custom weight'}
+                      onClick={() => handleCustomWeightChange(shellWeightKg - 0.1)}
+                      className="min-h-[44px] min-w-[44px] rounded bg-[#11141B] border border-[#D4AF37]/40 text-[#F5F3EE] flex items-center justify-center"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </button>
+                    <input
+                      type="number"
+                      min={2.0}
+                      max={8.0}
+                      step={0.1}
+                      value={shellWeightKg}
+                      onChange={(e) => handleCustomWeightChange(Number(e.target.value))}
+                      aria-label={isAr ? 'وزن القذيفة المخصصة بالموبايل' : 'Mobile custom shell kg'}
+                      className="w-full min-h-[44px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/45 text-center font-mono-telemetry text-xs font-bold text-[#D4AF37]"
+                    />
+                    <button
+                      type="button"
+                      aria-label={isAr ? 'زيادة الوزن' : 'Increase custom weight'}
+                      onClick={() => handleCustomWeightChange(shellWeightKg + 0.1)}
+                      className="min-h-[44px] min-w-[44px] rounded bg-[#11141B] border border-[#D4AF37]/40 text-[#F5F3EE] flex items-center justify-center"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <input
+                    type="range"
+                    min={2.0}
+                    max={8.0}
+                    step={0.1}
+                    value={shellWeightKg}
+                    onChange={(e) => handleCustomWeightChange(Number(e.target.value))}
+                    aria-label={isAr ? 'شريط وزن القذيفة المخصصة' : 'Custom shell slider'}
+                    className="w-full accent-[#D4AF37]"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Wind Speed Slider */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-[#9CA3AF]">
+                  {isAr ? 'الرياح والاتجاه' : 'Wind Speed & Direction'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setWindDrawerOpen(true)}
+                  className="font-mono-telemetry text-[#38BDF8] font-bold underline"
+                >
+                  {windSpeedMs.toFixed(1)} m/s · {String(windDirectionDeg).padStart(3, '0')}°
+                </button>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={25}
+                step={0.2}
+                value={windSpeedMs}
+                onChange={(e) => setWindSpeedMs(Number(e.target.value))}
+                aria-label={isAr ? 'سرعة الرياح' : 'Wind Speed'}
+                className="w-full accent-[#D4AF37]"
+              />
+            </div>
+
+            {renderUnifiedWeaponAndCharges()}
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={handleRecordShot}
+                className="min-h-[46px] px-4 py-2 rounded-lg bg-[#D4AF37] text-[#0A0C10] text-xs font-extrabold uppercase tracking-wide"
+              >
+                {isAr ? 'احسب واحفظ' : 'CALCULATE'}
+              </button>
+              <button
+                type="button"
+                onClick={handleResetAll}
+                className="min-h-[46px] px-4 py-2 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/45 text-xs font-bold text-[#F5F3EE]"
+              >
+                {isAr ? 'إعادة ضبط' : 'RESET'}
+              </button>
+            </div>
+          </div>
         )}
-      </div>
 
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        settings={settings}
-        onUpdateSettings={handleUpdateSettings}
-        overlays={overlays}
-        onUpdateOverlays={handleUpdateOverlays}
-        weather={weather}
-        onUpdateWeather={handleUpdateWeather}
-        customMarkers={customMarkers}
-        onAddMarker={handleAddMarker}
-        onDeleteMarker={handleDeleteMarker}
-        customMortars={customMortars}
-        tunableWeapons={allWeapons}
-        aiSettings={aiSettings}
-        onUpdateAi={handleUpdateAi}
-        tunings={tunings}
-        onUpdateTuning={handleUpdateTuning}
-        onAddMortar={handleAddMortar}
-        onDeleteMortar={handleDeleteMortar}
-        onImportBackup={handleImportBackup}
-        onResetSection={handleResetSection}
-        onQuickMapOnly={handleQuickMapOnly}
-        onQuickShowAll={handleQuickShowAll}
-        onQuickRestoreDefault={handleQuickRestoreDefault}
-        onOpenMortarInfo={() => setIsMortarInfoOpen(true)}
-      />
+        {mobileTab === 'ammo' && (
+          <div className="bg-[#11141B] border border-[#D4AF37]/30 rounded-xl p-3.5 space-y-3">
+            {renderShellSelectorCards()}
+          </div>
+        )}
 
-      <CustomMarkerModal
-        isOpen={isMarkerModalOpen}
-        onClose={() => setIsMarkerModalOpen(false)}
-        onSave={handleAddMarker}
-        defaultCoords={markerModalCoords}
-        lang={settings.language}
-      />
+        {mobileTab === 'observer' && (
+          <div className="bg-[#11141B] border border-[#D4AF37]/30 rounded-xl p-3.5">
+            {renderForwardObserverPanel()}
+          </div>
+        )}
 
-      <DiagnosticsModal
-        isOpen={isDiagnosticsOpen}
-        onClose={() => setIsDiagnosticsOpen(false)}
-        diagnostics={diagnostics}
-        terrain={currentTerrain}
-        activeLayer={activeLayer}
-        onRetry={handleRetry}
-      />
+        {mobileTab === 'history' && (
+          <div className="bg-[#11141B] border border-[#D4AF37]/30 rounded-xl p-3.5 space-y-2.5">
+            <TerrainDeltaHChart solution={solution} isAr={isAr} />
+            {shotHistory.length === 0 ? (
+              <p className="text-xs text-[#9CA3AF] text-center py-4">
+                {isAr ? 'لا توجد رمايات مسجلة بعد.' : 'No logged shots yet.'}
+              </p>
+            ) : (
+              shotHistory.map((item) => (
+                <div
+                  key={item.id}
+                  className="p-2.5 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/25 flex items-center justify-between text-xs font-mono-telemetry"
+                >
+                  <span className="text-[#9CA3AF]">
+                    {item.timestamp} · {ARMA_REFORGER_MAPS[item.terrainId].nameEn}
+                  </span>
+                  <span className="text-[#D4AF37] font-bold">
+                    {item.elevationDeg}° / {item.azimuthDeg}° · {item.rangeMeters}m
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </section>
 
-      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
-
-      {isMortarInfoOpen && (
+      {/* ZONE 4: ELEVATED WIND COMPASS & ASL OVERRIDE DRAWER (z-index: 9999 + Backdrop z-index: 1000 — Spec 09) */}
+      {windDrawerOpen && (
         <div
-          className="fixed inset-0 z-[1060] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-y-auto animate-in fade-in duration-150"
-          onClick={() => setIsMortarInfoOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={isAr ? 'بوصلة الرياح ومعايرة الارتفاع' : 'Wind Compass & ASL Drawer'}
+          className="fixed inset-0 z-[9999] overflow-y-auto flex items-center justify-end p-3 sm:p-5"
         >
           <div
-            className="w-full max-w-4xl max-h-[92vh] overflow-hidden rounded-2xl shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <MortarInformationSystem
-              currentWeapon={selectedWeapon}
-              onSelectWeapon={handleSelectWeapon}
-              availableWeapons={allWeapons}
-              lang={settings.language}
-              onClose={() => setIsMortarInfoOpen(false)}
-            />
+            aria-hidden="true"
+            onClick={() => setWindDrawerOpen(false)}
+            className="fixed inset-0 z-[1000] bg-black/75 backdrop-blur-sm"
+          />
+          <div className="relative z-[9999] w-full max-w-md bg-[#11141B] border border-[#D4AF37]/55 rounded-2xl p-4 shadow-2xl space-y-4 max-h-[calc(100vh-32px)] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-[#D4AF37]/20 pb-2.5">
+              <span className="font-display text-sm font-bold text-[#D4AF37] flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4" />
+                <span>
+                  {isAr ? 'بوصلة الرياح ومعايرة التضاريس' : 'Wind Compass & ASL Settings'}
+                </span>
+              </span>
+              <button
+                type="button"
+                aria-label={isAr ? 'إغلاق' : 'Close'}
+                onClick={() => setWindDrawerOpen(false)}
+                className="min-h-[40px] min-w-[40px] rounded-lg bg-[#0A0C10] border border-[#D4AF37]/45 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {renderWindPanelBody()}
+
+            <div className="border-t border-[#D4AF37]/20 pt-3 space-y-2.5">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#D4AF37]">
+                <span className="flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5" />
+                  {isAr ? 'معايرة ارتفاع الهاون والهدف (ASL)' : 'Manual ASL Elevation Override'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMortarElevOverride(null);
+                    setTargetElevOverride(null);
+                  }}
+                  className="text-[11px] text-[#9CA3AF] hover:text-[#D4AF37] underline"
+                >
+                  {isAr ? 'تلقائي' : 'Auto'}
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs font-mono-telemetry">
+                <div>
+                  <label className="block text-[#9CA3AF] mb-1">
+                    {isAr ? 'الهاون (M) م' : 'Mortar (M) ASL m'}
+                  </label>
+                  <input
+                    type="number"
+                    value={mortarElevOverride ?? sampledMortarM}
+                    onChange={(e) => setMortarElevOverride(Number(e.target.value))}
+                    className="w-full min-h-[40px] px-2.5 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#F5F3EE]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[#9CA3AF] mb-1">
+                    {isAr ? 'الهدف (T) م' : 'Target (T) ASL m'}
+                  </label>
+                  <input
+                    type="number"
+                    value={targetElevOverride ?? sampledTargetM}
+                    onChange={(e) => setTargetElevOverride(Number(e.target.value))}
+                    className="w-full min-h-[40px] px-2.5 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#F5F3EE]"
+                  />
+                </div>
+              </div>
+              <TerrainDeltaHChart solution={solution} isAr={isAr} />
+            </div>
+
+            <div className="border-t border-[#D4AF37]/20 pt-3">
+              {renderForwardObserverPanel()}
+            </div>
           </div>
         </div>
       )}

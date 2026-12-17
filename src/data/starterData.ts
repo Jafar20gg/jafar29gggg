@@ -429,6 +429,70 @@ export const STARTER_GAMES: GameEntry[] = [
     },
     featured: false,
   },
+  {
+    id: 'arma_reforger',
+    title: {
+      ar: 'Arma Reforger — خرائط وحاسبة الهاون (Everon · Arland · Kolguyev)',
+      en: 'Arma Reforger — Official Maps & Mortar Calculator',
+    },
+    subtitle: {
+      ar: 'الخرائط الرسمية الثلاثة (Everon · Arland · Kolguyev 1.6) مع حاسبة هاون موحدة وتصحيح الرياح و ΔH',
+      en: 'Everon, Arland & Kolguyev 1.6 calibrated maps with unified M252/2B14 mortar solver, wind & ΔH',
+    },
+    genre: 'shooter',
+    genreLabel: { ar: 'تكتيك ومحاكاة عسكرية', en: 'Tactical Mil-Sim' },
+    heroImage: './assets/previews/hero_maps.jpg',
+    gallery: ['./assets/previews/hero_maps.jpg', ASSET_IMAGES.citadelTopo],
+    overview: {
+      ar: 'نظام خرائط وحاسبة هاون تكتيكية دقيقة لثلاث خرائط رسمية فقط: Everon و Arland و Kolguyev (تحديث 1.6)، مع قياس ارتفاع التضاريس ASL وحساب ΔH والرياح وتصحيحات الراصد بالدرجات المبسطة.',
+      en: 'Dedicated ballistic mortar suite covering the 3 official Arma Reforger maps (Everon, Arland, Kolguyev 1.6) with terrain ASL sampling, ΔH elevation physics, wind compass, and Forward Observer fire corrections.',
+    },
+    keyFeatures: {
+      ar: [
+        'الخرائط الرسمية الثلاثة فقط: Everon (51 كم²) و Arland (10 كم²) و Kolguyev 1.6 (50 كم²)',
+        'محرك موحد لمدفعي M252 (81 ملم) و 2B14 (82 ملم) مع توحيد الشحنات 0–4 بدون حظر مدى',
+        'قراءة الرفع والسمت بالدرجات المبسطة فقط وحساب ΔH وتصحيح الرياح بالمعادلة الكاملة',
+        'محدد القذيفة بالوزن (2.8 / 4.2 / 5.6 كغ ومود مخصص) ولوحة تصحيح الراصد الأمامي',
+      ],
+      en: [
+        'Calibrated 3 official maps only: Everon (51 km²), Arland (10 km²), Kolguyev 1.6 (50 km²)',
+        'Unified US M252 (81mm) & RU 2B14 (82mm) engine with Charge 0–4 parity and zero range locks',
+        'Simple degree elevation/azimuth readouts, ΔH terrain math, and interactive wind compass',
+        '4-card shell weight selector (Flare/HE/Smoke/Custom) and Forward Observer Left/Right/Add/Drop shift panel',
+      ],
+    },
+    requirements: {
+      minimum: {
+        os: 'Windows 10 64-bit',
+        cpu: 'Intel Core i5-4460 / AMD FX-8350',
+        ram: '8 GB',
+        gpu: 'GTX 1650 / RX 570',
+        storage: '20 GB SSD',
+      },
+      recommended: {
+        os: 'Windows 11 64-bit',
+        cpu: 'Intel Core i7-9700K / Ryzen 5 5600X',
+        ram: '16 GB',
+        gpu: 'RTX 3060 / RX 6600 XT',
+        storage: '25 GB NVMe SSD',
+      },
+    },
+    communityPulse: {
+      activeExplorers: '26,400',
+      mappedPins: 34,
+      latestPatch: '1.6.0',
+    },
+    defaultMap: {
+      lat: 500,
+      lng: 500,
+      zoom: 0,
+      pitch: 0,
+      regionName: { ar: 'إيفرون · أرلاند · كولغوييف', en: 'Everon · Arland · Kolguyev' },
+      satelliteImage: ASSET_IMAGES.citadelTopo,
+      topoImage: ASSET_IMAGES.citadelTopo,
+    },
+    featured: true,
+  },
 ];
 
 export const STARTER_ARTICLES: NewsArticle[] = [

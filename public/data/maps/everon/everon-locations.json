@@ -1,0 +1,285 @@
+{
+  "sourceReference": "https://github.com/nickludlam/EnfusionMapMaker",
+  "terrainId": "everon",
+  "name": "Everon",
+  "nameAr": "إيفرون (Everon)",
+  "worldBoundsMeters": [
+    [
+      0,
+      0
+    ],
+    [
+      12800,
+      12800
+    ]
+  ],
+  "tileTemplate": "./data/maps/everon/LODS/{z}/{x}/{y}/tile.jpg",
+  "labeledTownLocations": [
+    {
+      "id": "ev_montfort",
+      "name": "Montfort Peak (Tower)",
+      "nameAr": "قمة مونتفورت (البرج)",
+      "kind": "peak",
+      "gameCoords": [
+        4820,
+        7250
+      ],
+      "elevM": 501
+    },
+    {
+      "id": "ev_montignac",
+      "name": "Montignac",
+      "nameAr": "مونتينياك",
+      "kind": "town",
+      "gameCoords": [
+        4776,
+        7087
+      ],
+      "elevM": 498
+    },
+    {
+      "id": "ev_entredeux",
+      "name": "Entre-Deux",
+      "nameAr": "أونتر دو",
+      "kind": "town",
+      "gameCoords": [
+        5761,
+        7062
+      ],
+      "elevM": 513
+    },
+    {
+      "id": "ev_saint_pierre",
+      "name": "St Pierre",
+      "nameAr": "ميناء سانت بيير",
+      "kind": "harbor",
+      "gameCoords": [
+        9689,
+        1558
+      ],
+      "elevM": 15
+    },
+    {
+      "id": "ev_morton",
+      "name": "Morton",
+      "nameAr": "مورتون",
+      "kind": "harbor",
+      "gameCoords": [
+        5137,
+        4010
+      ],
+      "elevM": 44
+    },
+    {
+      "id": "ev_tyrone",
+      "name": "Tyrone",
+      "nameAr": "تايرون",
+      "kind": "town",
+      "gameCoords": [
+        4949,
+        9076
+      ],
+      "elevM": 189
+    },
+    {
+      "id": "ev_figari",
+      "name": "Figari",
+      "nameAr": "فيغاري",
+      "kind": "town",
+      "gameCoords": [
+        5256,
+        5341
+      ],
+      "elevM": 184
+    },
+    {
+      "id": "ev_provins",
+      "name": "Provins",
+      "nameAr": "بروفان",
+      "kind": "town",
+      "gameCoords": [
+        5488,
+        6083
+      ],
+      "elevM": 399
+    },
+    {
+      "id": "ev_lamentin",
+      "name": "Lamentin",
+      "nameAr": "لامانتان",
+      "kind": "harbor",
+      "gameCoords": [
+        1281,
+        5947
+      ],
+      "elevM": 35
+    },
+    {
+      "id": "ev_chotain",
+      "name": "Chotain",
+      "nameAr": "شوتان",
+      "kind": "town",
+      "gameCoords": [
+        7088,
+        6012
+      ],
+      "elevM": 214
+    },
+    {
+      "id": "ev_levie",
+      "name": "Levie",
+      "nameAr": "ليفي",
+      "kind": "town",
+      "gameCoords": [
+        7457,
+        4737
+      ],
+      "elevM": 160
+    },
+    {
+      "id": "ev_regina",
+      "name": "Regina",
+      "nameAr": "ريجينا",
+      "kind": "town",
+      "gameCoords": [
+        7188,
+        2312
+      ],
+      "elevM": 32
+    },
+    {
+      "id": "ev_durras",
+      "name": "Durras",
+      "nameAr": "دوراس",
+      "kind": "town",
+      "gameCoords": [
+        8826,
+        2746
+      ],
+      "elevM": 28
+    },
+    {
+      "id": "ev_gravette",
+      "name": "Gravette",
+      "nameAr": "غرافيت",
+      "kind": "town",
+      "gameCoords": [
+        4128,
+        7792
+      ],
+      "elevM": 308
+    },
+    {
+      "id": "ev_meaux",
+      "name": "Meaux",
+      "nameAr": "مو (Meaux)",
+      "kind": "town",
+      "gameCoords": [
+        4518,
+        9468
+      ],
+      "elevM": 136
+    },
+    {
+      "id": "ev_st_phillipe",
+      "name": "St Phillipe",
+      "nameAr": "سانت فيليب",
+      "kind": "town",
+      "gameCoords": [
+        4501,
+        10776
+      ],
+      "elevM": 36
+    },
+    {
+      "id": "ev_andres",
+      "name": "Andres Beacon",
+      "nameAr": "منارة أندريس",
+      "kind": "peak",
+      "gameCoords": [
+        6844,
+        8191
+      ],
+      "elevM": 115
+    },
+    {
+      "id": "ev_airfield",
+      "name": "Airport (North Airfield)",
+      "nameAr": "المطار العسكري الشمالي",
+      "kind": "airfield",
+      "gameCoords": [
+        4893,
+        11801
+      ],
+      "elevM": 18
+    }
+  ],
+  "labeledMilitaryBaseLocations": [
+    {
+      "id": "ev_powerplant",
+      "name": "Power Plant",
+      "nameAr": "محطة الطاقة",
+      "kind": "base",
+      "gameCoords": [
+        5827,
+        9787
+      ],
+      "elevM": 80
+    },
+    {
+      "id": "ev_quarry",
+      "name": "Quarry",
+      "nameAr": "المقلع الصخري",
+      "kind": "base",
+      "gameCoords": [
+        8787,
+        3913
+      ],
+      "elevM": 74
+    },
+    {
+      "id": "ev_chotain_base",
+      "name": "Coastal Base Chotain",
+      "nameAr": "قاعدة شوتان الساحلية",
+      "kind": "base",
+      "gameCoords": [
+        7444,
+        6698
+      ],
+      "elevM": 145
+    },
+    {
+      "id": "ev_levie_base",
+      "name": "Military Base Levie",
+      "nameAr": "قاعدة ليفي العسكرية",
+      "kind": "base",
+      "gameCoords": [
+        7477,
+        4302
+      ],
+      "elevM": 143
+    },
+    {
+      "id": "ev_hospital",
+      "name": "Military Hospital",
+      "nameAr": "المستشفى العسكري",
+      "kind": "base",
+      "gameCoords": [
+        3905,
+        8450
+      ],
+      "elevM": 190
+    },
+    {
+      "id": "ev_valley",
+      "name": "Central Reservoir Basin",
+      "nameAr": "منخفض الوادي المركزي",
+      "kind": "valley",
+      "gameCoords": [
+        6350,
+        4950
+      ],
+      "elevM": 49
+    }
+  ]
+}

@@ -1,0 +1,986 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import L from 'leaflet';
+import {
+  ARMA_REFORGER_MAPS,
+  type ArmaLandmarkPoi,
+  type ArmaTerrainId,
+  sampleTerrainElevationM,
+} from '../data/armaReforgerMaps';
+import type { ArmaOriginOffset } from '../services/armaCatalogService';
+import {
+  type ResolvedTerrainMedia,
+  resolveTerrainMapMedia,
+} from '../services/armaPreviewDb';
+import type { MortarFiringSolution } from '../services/armaReforgerBallistics';
+import type { LocaleCode } from '../types';
+
+export type ArmaBasemapStyle = 'topographic' | 'tactical_dark' | 'satellite';
+export type ArmaPlacementTarget = 'target' | 'mortar';
+
+interface ArmaReforgerMapCanvasProps {
+  locale: LocaleCode;
+  terrainId: ArmaTerrainId;
+  basemap: ArmaBasemapStyle;
+  showGrid: boolean;
+  showPois: boolean;
+  placementTarget: ArmaPlacementTarget;
+  mortarPos: { x: number; y: number };
+  targetPos: { x: number; y: number };
+  solution: MortarFiringSolution;
+  calibratedWorldSizeMeters?: number;
+  originOffset?: ArmaOriginOffset;
+  invertY?: boolean;
+  gridSizeMeters?: number;
+  calibratedPois?: ArmaLandmarkPoi[];
+  tileUrlTemplate?: string;
+  mediaRevision?: number;
+  onMediaResolved?: (media: ResolvedTerrainMedia) => void;
+  onSetMortarPos: (x: number, y: number, buildingHeightM?: number) => void;
+  onSetTargetPos: (x: number, y: number, buildingHeightM?: number) => void;
+  onHoverCoords?: (coords: { x: number; y: number; elevM: number } | null) => void;
+  onSelectPoi?: (poi: { name: string; elevM: number; x: number; y: number } | null) => void;
+  mapControlRef?: React.MutableRefObject<{
+    zoomIn: () => void;
+    zoomOut: () => void;
+    fitIsland: () => void;
+    focusSolution: () => void;
+    flyToPoint: (x: number, y: number) => void;
+  } | null>;
+}
+
+interface EnfusionJsonLocation {
+  id: string;
+  name: string;
+  nameAr?: string;
+  kind?: ArmaLandmarkPoi['kind'];
+  gameCoords: [number, number];
+  elevM?: number;
+}
+
+interface EnfusionLocationsFile {
+  labeledTownLocations?: EnfusionJsonLocation[];
+  labeledMilitaryBaseLocations?: EnfusionJsonLocation[];
+}
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * ARMOZE-Map-Editor & EnfusionMapMaker Calibration Helpers:
+ * Maps metric game coordinates (gx, gy) <-> Leaflet CRS.Simple [lat, lng]
+ * honoring worldSize, originOffset (ox, oy), and invertY.
+ */
+export function gameCoordsToLatLng(
+  gx: number,
+  gy: number,
+  worldSize: number,
+  originOffset: ArmaOriginOffset,
+  invertY: boolean,
+): [number, number] {
+  const lng = originOffset.x + gx;
+  const lat = invertY ? originOffset.y + (worldSize - gy) : originOffset.y + gy;
+  return [lat, lng];
+}
+
+export function latLngToGameCoords(
+  lat: number,
+  lng: number,
+  worldSize: number,
+  originOffset: ArmaOriginOffset,
+  invertY: boolean,
+): { x: number; y: number } {
+  const gx = Math.round(lng - originOffset.x);
+  const gy = Math.round(invertY ? originOffset.y + worldSize - lat : lat - originOffset.y);
+  return { x: gx, y: gy };
+}
+
+export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
+  locale,
+  terrainId,
+  basemap,
+  showGrid,
+  showPois,
+  placementTarget,
+  mortarPos,
+  targetPos,
+  solution,
+  calibratedWorldSizeMeters,
+  originOffset = { x: 0, y: 0 },
+  invertY = false,
+  gridSizeMeters = 1000,
+  calibratedPois,
+  tileUrlTemplate,
+  mediaRevision = 0,
+  onMediaResolved,
+  onSetMortarPos,
+  onSetTargetPos,
+  onHoverCoords,
+  onSelectPoi,
+  mapControlRef,
+}) => {
+  const isAr = locale === 'ar';
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+
+  const imageOverlayRef = useRef<L.ImageOverlay | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const gridGroupRef = useRef<L.LayerGroup | null>(null);
+  const poiGroupRef = useRef<L.LayerGroup | null>(null);
+  const ballisticGroupRef = useRef<L.LayerGroup | null>(null);
+  const pinGroupRef = useRef<L.LayerGroup | null>(null);
+
+  const [currentZoom, setCurrentZoom] = useState<number>(0);
+  const [clickedPoiId, setClickedPoiId] = useState<string | null>(null);
+  const [jsonPois, setJsonPois] = useState<ArmaLandmarkPoi[] | null>(null);
+  const [resolvedMedia, setResolvedMedia] = useState<ResolvedTerrainMedia>(() => ({
+    kind: 'missing',
+    expectedFiles: [`./data/maps/${terrainId}.webp`, `./data/maps/${terrainId}.png`],
+  }));
+
+  const terrain = useMemo(
+    () => ARMA_REFORGER_MAPS[terrainId] || ARMA_REFORGER_MAPS.everon,
+    [terrainId],
+  );
+
+  const activeWorldSize =
+    calibratedWorldSizeMeters && calibratedWorldSizeMeters > 0
+      ? calibratedWorldSizeMeters
+      : terrain.worldSizeMeters;
+  const activeOffsetX = Number.isFinite(originOffset?.x) ? originOffset.x : 0;
+  const activeOffsetY = Number.isFinite(originOffset?.y) ? originOffset.y : 0;
+  const activeInvertY = Boolean(invertY);
+  const activeGridStep =
+    gridSizeMeters && gridSizeMeters >= 100 ? gridSizeMeters : terrain.metersPerMajorGrid;
+
+  const worldBounds = useMemo(
+    () =>
+      L.latLngBounds(
+        [activeOffsetY, activeOffsetX],
+        [activeOffsetY + activeWorldSize, activeOffsetX + activeWorldSize],
+      ),
+    [activeOffsetX, activeOffsetY, activeWorldSize],
+  );
+
+  const placementTargetRef = useRef(placementTarget);
+  const onSetMortarRef = useRef(onSetMortarPos);
+  const onSetTargetRef = useRef(onSetTargetPos);
+  const onHoverRef = useRef(onHoverCoords);
+  const onSelectPoiRef = useRef(onSelectPoi);
+  const onMediaResolvedRef = useRef(onMediaResolved);
+  const terrainIdRef = useRef(terrainId);
+  const mortarPosRef = useRef(mortarPos);
+  const targetPosRef = useRef(targetPos);
+  const calibrationRef = useRef({
+    worldSize: activeWorldSize,
+    offset: { x: activeOffsetX, y: activeOffsetY },
+    invertY: activeInvertY,
+  });
+
+  placementTargetRef.current = placementTarget;
+  onSetMortarRef.current = onSetMortarPos;
+  onSetTargetRef.current = onSetTargetPos;
+  onHoverRef.current = onHoverCoords;
+  onSelectPoiRef.current = onSelectPoi;
+  onMediaResolvedRef.current = onMediaResolved;
+  terrainIdRef.current = terrainId;
+  mortarPosRef.current = mortarPos;
+  targetPosRef.current = targetPos;
+  calibrationRef.current = {
+    worldSize: activeWorldSize,
+    offset: { x: activeOffsetX, y: activeOffsetY },
+    invertY: activeInvertY,
+  };
+
+  // Load EnfusionMapMaker JSON locations from /public/data/maps/<terrainId>/<terrainId>-locations.json
+  useEffect(() => {
+    let active = true;
+    setClickedPoiId(null);
+    setJsonPois(null);
+
+    if (calibratedPois && calibratedPois.length > 0) {
+      setJsonPois(calibratedPois);
+      return () => {
+        active = false;
+      };
+    }
+
+    fetch(`./data/maps/${terrain.id}/${terrain.id}-locations.json`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: EnfusionLocationsFile | null) => {
+        if (!active || !data) return;
+        const mergedRaw = [
+          ...(data.labeledTownLocations || []),
+          ...(data.labeledMilitaryBaseLocations || []),
+        ];
+        if (mergedRaw.length === 0) return;
+
+        const baseById = new Map(terrain.pois.map((p) => [p.id, p]));
+        const parsed: ArmaLandmarkPoi[] = mergedRaw.map((item, idx) => {
+          const fallback = baseById.get(item.id);
+          return {
+            id: item.id || `${terrain.id}_json_${idx}`,
+            nameEn: item.name,
+            nameAr: item.nameAr || fallback?.nameAr || item.name,
+            kind: item.kind || fallback?.kind || 'town',
+            x: Math.round(item.gameCoords[0]),
+            y: Math.round(item.gameCoords[1]),
+            buildingHeightM: fallback?.buildingHeightM,
+          };
+        });
+        setJsonPois(parsed);
+      })
+      .catch(() => {
+        // Fallback smoothly to embedded terrain.pois when running offline or in unit tests
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [terrain, calibratedPois]);
+
+  const activePois = useMemo(() => {
+    if (calibratedPois && calibratedPois.length > 0) return calibratedPois;
+    return jsonPois ?? terrain.pois;
+  }, [calibratedPois, jsonPois, terrain.pois]);
+
+  // 1. Initialize Leaflet with Deep Crisp Zoom (-2..5) & L.CRS.Simple calibrated to Enfusion/ARMOZE
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const maxW = activeWorldSize;
+    const pad = Math.round(maxW * 0.14);
+
+    // At zoom=0, world span = 512px (allowing smooth zoom from -2 overview to +5 close inspection)
+    const basePxPerMeter = 512 / maxW;
+    const enfusionCrs = L.Util.extend({}, L.CRS.Simple, {
+      transformation: new L.Transformation(basePxPerMeter, 0, -basePxPerMeter, 0),
+    }) as L.CRS;
+
+    const map = L.map(containerRef.current, {
+      crs: enfusionCrs,
+      minZoom: -2,
+      maxZoom: 5,
+      zoomSnap: 0.25,
+      zoomDelta: 0.5,
+      attributionControl: false,
+      zoomControl: false,
+      maxBounds: L.latLngBounds(
+        [activeOffsetY - pad, activeOffsetX - pad],
+        [activeOffsetY + maxW + pad, activeOffsetX + maxW + pad],
+      ),
+      maxBoundsViscosity: 0.85,
+    });
+
+    // Dedicated z-index panes: Base map at 200 (crisp rendering), (M) & (T) on top at 750
+    const baseImagePane = map.createPane('armaBaseImagePane');
+    baseImagePane.style.zIndex = '200';
+    baseImagePane.classList.add('arma-crisp-pane');
+
+    const gridPane = map.createPane('armaGridPane');
+    gridPane.style.zIndex = '360';
+    gridPane.style.pointerEvents = 'none';
+
+    const poiPane = map.createPane('armaPoiPane');
+    poiPane.style.zIndex = '460';
+
+    const ballisticPane = map.createPane('armaBallisticPane');
+    ballisticPane.style.zIndex = '540';
+    ballisticPane.style.pointerEvents = 'none';
+
+    const tacticalPinsPane = map.createPane('armaTacticalPinsPane');
+    tacticalPinsPane.style.zIndex = '750';
+
+    mapRef.current = map;
+    gridGroupRef.current = L.layerGroup().addTo(map);
+    poiGroupRef.current = L.layerGroup().addTo(map);
+    ballisticGroupRef.current = L.layerGroup().addTo(map);
+    pinGroupRef.current = L.layerGroup().addTo(map);
+
+    map.fitBounds(worldBounds, { padding: [0, 0] });
+    setCurrentZoom(map.getZoom());
+
+    map.on('zoomend', () => {
+      setCurrentZoom(map.getZoom());
+    });
+
+    map.on('click', (ev: L.LeafletMouseEvent) => {
+      const cal = calibrationRef.current;
+      const g = latLngToGameCoords(
+        ev.latlng.lat,
+        ev.latlng.lng,
+        cal.worldSize,
+        cal.offset,
+        cal.invertY,
+      );
+      const x = Math.max(0, Math.min(cal.worldSize, g.x));
+      const y = Math.max(0, Math.min(cal.worldSize, g.y));
+      setClickedPoiId(null);
+      onSelectPoiRef.current?.(null);
+      if (placementTargetRef.current === 'mortar') {
+        onSetMortarRef.current(x, y, 0);
+      } else {
+        onSetTargetRef.current(x, y, 0);
+      }
+    });
+
+    map.on('mousemove', (ev: L.LeafletMouseEvent) => {
+      const cal = calibrationRef.current;
+      const g = latLngToGameCoords(
+        ev.latlng.lat,
+        ev.latlng.lng,
+        cal.worldSize,
+        cal.offset,
+        cal.invertY,
+      );
+      if (g.x >= 0 && g.x <= cal.worldSize && g.y >= 0 && g.y <= cal.worldSize) {
+        const elevM = sampleTerrainElevationM(terrainIdRef.current, g.x, g.y);
+        onHoverRef.current?.({ x: g.x, y: g.y, elevM });
+      } else {
+        onHoverRef.current?.(null);
+      }
+    });
+
+    map.on('mouseout', () => {
+      onHoverRef.current?.(null);
+    });
+
+    if (mapControlRef) {
+      mapControlRef.current = {
+        zoomIn: () => map.zoomIn(0.5),
+        zoomOut: () => map.zoomOut(0.5),
+        fitIsland: () => map.fitBounds(worldBounds, { padding: [10, 10], animate: true }),
+        focusSolution: () => {
+          const cal = calibrationRef.current;
+          const mLL = gameCoordsToLatLng(
+            mortarPosRef.current.x,
+            mortarPosRef.current.y,
+            cal.worldSize,
+            cal.offset,
+            cal.invertY,
+          );
+          const tLL = gameCoordsToLatLng(
+            targetPosRef.current.x,
+            targetPosRef.current.y,
+            cal.worldSize,
+            cal.offset,
+            cal.invertY,
+          );
+          const bounds = L.latLngBounds(mLL, tLL).pad(0.35);
+          map.fitBounds(bounds, { padding: [36, 36], maxZoom: 3, animate: true });
+        },
+        flyToPoint: (x, y) => {
+          const cal = calibrationRef.current;
+          const pt = gameCoordsToLatLng(x, y, cal.worldSize, cal.offset, cal.invertY);
+          map.setView(pt, Math.max(map.getZoom(), 2.5), { animate: true });
+        },
+      };
+    }
+
+    const invalidate = () => {
+      if (mapRef.current) {
+        mapRef.current.invalidateSize({ animate: false });
+      }
+    };
+    const rafId = requestAnimationFrame(invalidate);
+    const timerId = window.setTimeout(invalidate, 150);
+    window.addEventListener('resize', invalidate);
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      ro = new ResizeObserver(() => invalidate());
+      ro.observe(containerRef.current);
+    }
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(timerId);
+      window.removeEventListener('resize', invalidate);
+      ro?.disconnect();
+      map.remove();
+      mapRef.current = null;
+      imageOverlayRef.current = null;
+      tileLayerRef.current = null;
+    };
+  }, [terrain.id, activeWorldSize, activeOffsetX, activeOffsetY, worldBounds, mapControlRef]);
+
+  // 2. Resolve Tile Pyramid First -> Static Image (.webp/.png) -> Owner IndexedDB Preview -> External CORS URL -> Dark Grid
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    let cancelled = false;
+
+    const clearBaseLayers = () => {
+      if (imageOverlayRef.current) {
+        map.removeLayer(imageOverlayRef.current);
+        imageOverlayRef.current = null;
+      }
+      if (tileLayerRef.current) {
+        map.removeLayer(tileLayerRef.current);
+        tileLayerRef.current = null;
+      }
+    };
+
+    const applyFilter = (el: HTMLElement | null | undefined) => {
+      if (!el) return;
+      // Preserve crisp building, road, and contour legibility with zero heavy darkening veil
+      if (basemap === 'tactical_dark') {
+        el.style.filter = 'contrast(1.08) brightness(0.9)';
+      } else if (basemap === 'satellite') {
+        el.style.filter = 'saturate(1.08) contrast(1.04)';
+      } else {
+        el.style.filter = 'none';
+      }
+    };
+
+    void resolveTerrainMapMedia(terrain.id, { tileTemplate: tileUrlTemplate }).then((media) => {
+      if (cancelled || mapRef.current !== map) return;
+      clearBaseLayers();
+      setResolvedMedia(media);
+      onMediaResolvedRef.current?.(media);
+
+      if (
+        media.kind === 'static' ||
+        media.kind === 'owner_preview' ||
+        media.kind === 'external_url'
+      ) {
+        const overlay = L.imageOverlay(media.url, worldBounds, {
+          pane: 'armaBaseImagePane',
+          opacity: 1,
+          ...(media.kind === 'external_url' ? { crossOrigin: 'anonymous' } : {}),
+        });
+        overlay.on('error', () => {
+          if (cancelled || mapRef.current !== map) return;
+          clearBaseLayers();
+          const fallbackState: ResolvedTerrainMedia =
+            media.kind === 'external_url'
+              ? {
+                  kind: 'cors_error',
+                  url: media.url,
+                  error:
+                    'External image blocked by CORS or failed to render. Save locally in public/data/maps/.',
+                }
+              : {
+                  kind: 'missing',
+                  expectedFiles: [`./data/maps/${terrain.id}.webp`, `./data/maps/${terrain.id}.png`],
+                };
+          setResolvedMedia(fallbackState);
+          onMediaResolvedRef.current?.(fallbackState);
+        });
+        overlay.on('load', () => {
+          applyFilter(overlay.getElement());
+        });
+        overlay.addTo(map);
+        imageOverlayRef.current = overlay;
+        applyFilter(overlay.getElement());
+      } else if (media.kind === 'tiles') {
+        // Support both standard slippy tiles (tiles/{z}/{x}/{y}) & EnfusionMapMaker inverted-Y LODS
+        const TileCls = L.TileLayer.extend({
+          getTileUrl(coords: L.Coords) {
+            const z = coords.z;
+            const maxTileIndex = Math.max(0, Math.pow(2, Math.max(0, z)) - 1);
+            const yCoord = media.isEnfusionLods ? maxTileIndex - coords.y : coords.y;
+            return L.Util.template(media.tileTemplate, {
+              z: String(Math.max(0, z)),
+              x: String(coords.x),
+              y: String(yCoord),
+            });
+          },
+        });
+        const layer = new (TileCls as unknown as new (
+          url: string,
+          opts: L.TileLayerOptions,
+        ) => L.TileLayer)(media.tileTemplate, {
+          pane: 'armaBaseImagePane',
+          minZoom: -2,
+          maxZoom: 5,
+          minNativeZoom: 0,
+          maxNativeZoom: 4,
+          tileSize: 256,
+          zoomReverse: media.isEnfusionLods,
+          bounds: worldBounds,
+          noWrap: true,
+        }).addTo(map);
+        tileLayerRef.current = layer;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [terrain.id, worldBounds, tileUrlTemplate, mediaRevision, basemap]);
+
+  // 3. Render Major 1km Grid + Auto 100m Sub-Grid at High Zoom (>= 2.25) + Spaced Edge Coordinates
+  useEffect(() => {
+    const group = gridGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+    if (!showGrid) return;
+
+    const maxW = activeWorldSize;
+    const majorStep = activeGridStep;
+    const minorStep = Math.max(50, Math.round(majorStep / 10));
+    const showMinorSubGrid = currentZoom >= 2.25;
+    const labelEveryMeters = maxW >= 10000 ? (currentZoom >= 1.75 ? majorStep : majorStep * 2) : majorStep;
+
+    L.rectangle(worldBounds, {
+      pane: 'armaGridPane',
+      color: '#D4AF37',
+      weight: 1.4,
+      opacity: 0.55,
+      fill: false,
+      interactive: false,
+    }).addTo(group);
+
+    // Auto 100m sub-grid strictly when zoomed in high so overview stays pristine
+    if (showMinorSubGrid) {
+      for (let m = minorStep; m < maxW; m += minorStep) {
+        if (m % majorStep === 0) continue;
+        L.polyline(
+          [
+            gameCoordsToLatLng(m, 0, maxW, { x: activeOffsetX, y: activeOffsetY }, activeInvertY),
+            gameCoordsToLatLng(m, maxW, maxW, { x: activeOffsetX, y: activeOffsetY }, activeInvertY),
+          ],
+          {
+            pane: 'armaGridPane',
+            color: '#D4AF37',
+            weight: 0.45,
+            opacity: 0.16,
+            dashArray: '2 4',
+            interactive: false,
+          },
+        ).addTo(group);
+
+        L.polyline(
+          [
+            gameCoordsToLatLng(0, m, maxW, { x: activeOffsetX, y: activeOffsetY }, activeInvertY),
+            gameCoordsToLatLng(maxW, m, maxW, { x: activeOffsetX, y: activeOffsetY }, activeInvertY),
+          ],
+          {
+            pane: 'armaGridPane',
+            color: '#D4AF37',
+            weight: 0.45,
+            opacity: 0.16,
+            dashArray: '2 4',
+            interactive: false,
+          },
+        ).addTo(group);
+      }
+    }
+
+    for (let v = majorStep; v < maxW; v += majorStep) {
+      L.polyline(
+        [
+          gameCoordsToLatLng(v, 0, maxW, { x: activeOffsetX, y: activeOffsetY }, activeInvertY),
+          gameCoordsToLatLng(v, maxW, maxW, { x: activeOffsetX, y: activeOffsetY }, activeInvertY),
+        ],
+        {
+          pane: 'armaGridPane',
+          color: '#D4AF37',
+          weight: 0.85,
+          opacity: 0.28,
+          dashArray: '3 5',
+          interactive: false,
+        },
+      ).addTo(group);
+
+      L.polyline(
+        [
+          gameCoordsToLatLng(0, v, maxW, { x: activeOffsetX, y: activeOffsetY }, activeInvertY),
+          gameCoordsToLatLng(maxW, v, maxW, { x: activeOffsetX, y: activeOffsetY }, activeInvertY),
+        ],
+        {
+          pane: 'armaGridPane',
+          color: '#D4AF37',
+          weight: 0.85,
+          opacity: 0.28,
+          dashArray: '3 5',
+          interactive: false,
+        },
+      ).addTo(group);
+
+      if (v % labelEveryMeters === 0) {
+        const labelKm = String(Math.floor(v / 100)).padStart(3, '0');
+        const edgeMargin = Math.round(maxW * 0.022);
+
+        L.marker(
+          gameCoordsToLatLng(
+            v,
+            edgeMargin,
+            maxW,
+            { x: activeOffsetX, y: activeOffsetY },
+            activeInvertY,
+          ),
+          {
+            pane: 'armaGridPane',
+            interactive: false,
+            icon: L.divIcon({
+              className: 'atlas-sector-icon',
+              html: `<span style="display:inline-block;color:#D4AF37;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:0.04em;background:rgba(10,12,16,0.85);padding:1px 4px;border-radius:3px;pointer-events:none;">${labelKm}</span>`,
+              iconSize: [28, 14],
+              iconAnchor: [14, 7],
+            }),
+          },
+        ).addTo(group);
+
+        L.marker(
+          gameCoordsToLatLng(
+            edgeMargin,
+            v,
+            maxW,
+            { x: activeOffsetX, y: activeOffsetY },
+            activeInvertY,
+          ),
+          {
+            pane: 'armaGridPane',
+            interactive: false,
+            icon: L.divIcon({
+              className: 'atlas-sector-icon',
+              html: `<span style="display:inline-block;color:#D4AF37;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:0.04em;background:rgba(10,12,16,0.85);padding:1px 4px;border-radius:3px;pointer-events:none;">${labelKm}</span>`,
+              iconSize: [28, 14],
+              iconAnchor: [14, 7],
+            }),
+          },
+        ).addTo(group);
+      }
+    }
+  }, [
+    showGrid,
+    worldBounds,
+    currentZoom,
+    activeWorldSize,
+    activeOffsetX,
+    activeOffsetY,
+    activeInvertY,
+    activeGridStep,
+  ]);
+
+  // 4. Render Clean 8px POI Dots (Name + ASL Only on Click or High Zoom >= 2.25)
+  useEffect(() => {
+    const group = poiGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+    if (!showPois) return;
+
+    const showHighZoomLabels = currentZoom >= 2.25;
+
+    const handlePoiClick = (poi: ArmaLandmarkPoi, elevM: number) => {
+      setClickedPoiId(poi.id);
+      onSelectPoiRef.current?.({
+        name: isAr ? poi.nameAr : poi.nameEn,
+        elevM,
+        x: poi.x,
+        y: poi.y,
+      });
+      if (placementTargetRef.current === 'mortar') {
+        onSetMortarRef.current(poi.x, poi.y, poi.buildingHeightM || 0);
+      } else {
+        onSetTargetRef.current(poi.x, poi.y, poi.buildingHeightM || 0);
+      }
+    };
+
+    for (const poi of activePois) {
+      const elevM = sampleTerrainElevationM(terrain.id, poi.x, poi.y);
+      const label = isAr ? poi.nameAr : poi.nameEn;
+      const isSelected = clickedPoiId === poi.id;
+      const showLabel = isSelected || showHighZoomLabels;
+
+      const dotColor =
+        poi.kind === 'peak'
+          ? '#F59E0B'
+          : poi.kind === 'valley' || poi.kind === 'harbor'
+          ? '#38BDF8'
+          : poi.kind === 'airfield'
+          ? '#D4AF37'
+          : '#F5F3EE';
+
+      const dotSize = isSelected ? 10 : 8;
+      const markerLatLng = gameCoordsToLatLng(
+        poi.x,
+        poi.y,
+        activeWorldSize,
+        { x: activeOffsetX, y: activeOffsetY },
+        activeInvertY,
+      );
+      const marker = L.marker(markerLatLng, {
+        pane: 'armaPoiPane',
+        icon: L.divIcon({
+          className: 'atlas-sector-icon',
+          html: `<div style="position:relative;width:${dotSize}px;height:${dotSize}px;cursor:pointer;">
+            <span style="display:block;width:${dotSize}px;height:${dotSize}px;border-radius:9999px;background:${dotColor};border:1.5px solid #0A0C10;box-shadow:0 0 0 1px rgba(212,175,55,0.55),0 2px 4px rgba(0,0,0,0.65);"></span>
+            ${
+              showLabel
+                ? `<span style="position:absolute;left:12px;top:-5px;white-space:nowrap;padding:1px 6px;border-radius:4px;background:rgba(10,12,16,0.92);border:1px solid rgba(212,175,55,0.45);color:${dotColor};font-size:10px;font-weight:600;line-height:1.3;box-shadow:0 2px 6px rgba(0,0,0,0.6);pointer-events:none;">${escapeHtml(label)} · <span style="color:#D4AF37;font-family:'JetBrains Mono',monospace;">${elevM}m ASL</span></span>`
+                : ''
+            }
+          </div>`,
+          iconSize: [dotSize, dotSize],
+          iconAnchor: [dotSize / 2, dotSize / 2],
+        }),
+      });
+
+      marker.on('click', (ev) => {
+        L.DomEvent.stopPropagation(ev);
+        handlePoiClick(poi, elevM);
+      });
+      marker.addTo(group);
+    }
+  }, [
+    terrain.id,
+    activePois,
+    showPois,
+    isAr,
+    currentZoom,
+    clickedPoiId,
+    activeWorldSize,
+    activeOffsetX,
+    activeOffsetY,
+    activeInvertY,
+  ]);
+
+  // 5. Render Range Rings & Golden Trajectory Arc
+  useEffect(() => {
+    const group = ballisticGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+
+    const calOffset = { x: activeOffsetX, y: activeOffsetY };
+    const mx = mortarPos.x;
+    const my = mortarPos.y;
+    const tx = solution.correctedTargetX;
+    const ty = solution.correctedTargetY;
+
+    const mLatLng = gameCoordsToLatLng(mx, my, activeWorldSize, calOffset, activeInvertY);
+    const tRawLatLng = gameCoordsToLatLng(
+      targetPos.x,
+      targetPos.y,
+      activeWorldSize,
+      calOffset,
+      activeInvertY,
+    );
+    const tLatLng = gameCoordsToLatLng(tx, ty, activeWorldSize, calOffset, activeInvertY);
+
+    const scaleRatio = activeWorldSize / terrain.worldSizeMeters;
+    const ringRadii = activeWorldSize <= 5000 ? [500, 1000, 1500, 2500] : [1000, 2000, 4000, 6000];
+    for (const r of ringRadii) {
+      L.circle(mLatLng, {
+        pane: 'armaBallisticPane',
+        radius: r / scaleRatio,
+        color: '#D4AF37',
+        weight: 1,
+        opacity: r === 1000 || r === 2000 ? 0.34 : 0.18,
+        dashArray: '4 6',
+        fill: false,
+        interactive: false,
+      }).addTo(group);
+    }
+
+    const hasFoOffset = Math.abs(targetPos.x - tx) > 2 || Math.abs(targetPos.y - ty) > 2;
+    if (hasFoOffset) {
+      L.polyline([tRawLatLng, tLatLng], {
+        pane: 'armaBallisticPane',
+        color: '#38BDF8',
+        weight: 2,
+        dashArray: '4 4',
+        opacity: 0.9,
+        interactive: false,
+      }).addTo(group);
+    }
+
+    L.polyline([mLatLng, tLatLng], {
+      pane: 'armaBallisticPane',
+      color: '#D4AF37',
+      weight: 1.5,
+      dashArray: '6 5',
+      opacity: 0.5,
+      interactive: false,
+    }).addTo(group);
+
+    const dx = tx - mx;
+    const dy = ty - my;
+    const dist = Math.hypot(dx, dy);
+    const curvePoints: Array<[number, number]> = [];
+    const arcBow = Math.min(activeWorldSize * 0.12, Math.max(80, dist * 0.16));
+    const midX = (mx + tx) / 2;
+    const midY = (my + ty) / 2 + arcBow;
+    const segs = 24;
+    for (let i = 0; i <= segs; i += 1) {
+      const t = i / segs;
+      const px = (1 - t) * (1 - t) * mx + 2 * (1 - t) * t * midX + t * t * tx;
+      const py = (1 - t) * (1 - t) * my + 2 * (1 - t) * t * midY + t * t * ty;
+      curvePoints.push(
+        gameCoordsToLatLng(px, py, activeWorldSize, calOffset, activeInvertY),
+      );
+    }
+    L.polyline(curvePoints, {
+      pane: 'armaBallisticPane',
+      color: '#D4AF37',
+      weight: 2.8,
+      opacity: 0.95,
+      interactive: false,
+    }).addTo(group);
+  }, [
+    mortarPos,
+    targetPos,
+    solution,
+    terrain.worldSizeMeters,
+    activeWorldSize,
+    activeOffsetX,
+    activeOffsetY,
+    activeInvertY,
+  ]);
+
+  // 6. Render Draggable (M) Mortar & (T) Target Pins in Top-Most Dedicated Tactical Pane
+  useEffect(() => {
+    const group = pinGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+
+    const calOffset = { x: activeOffsetX, y: activeOffsetY };
+
+    const mortarMarker = L.marker(
+      gameCoordsToLatLng(mortarPos.x, mortarPos.y, activeWorldSize, calOffset, activeInvertY),
+      {
+        pane: 'armaTacticalPinsPane',
+        draggable: true,
+        zIndexOffset: 1000,
+        icon: L.divIcon({
+          className: 'atlas-div-icon',
+          html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translateY(-14px);">
+          <div style="width:32px;height:32px;border-radius:9999px;background:#991B1B;border:2.5px solid #D4AF37;color:#F5F3EE;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:800;box-shadow:0 0 14px rgba(212,175,55,0.5);">M</div>
+          <span style="margin-top:2px;padding:1px 5px;border-radius:4px;background:rgba(10,12,16,0.92);border:1px solid rgba(212,175,55,0.55);color:#F5F3EE;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;white-space:nowrap;">${solution.mortarEffectiveElevM}m ASL</span>
+        </div>`,
+          iconSize: [68, 52],
+          iconAnchor: [34, 30],
+        }),
+      },
+    );
+    mortarMarker.on('dragend', () => {
+      const ll = mortarMarker.getLatLng();
+      const g = latLngToGameCoords(ll.lat, ll.lng, activeWorldSize, calOffset, activeInvertY);
+      onSetMortarRef.current(
+        Math.max(0, Math.min(activeWorldSize, g.x)),
+        Math.max(0, Math.min(activeWorldSize, g.y)),
+        0,
+      );
+    });
+    mortarMarker.addTo(group);
+
+    const targetMarker = L.marker(
+      gameCoordsToLatLng(targetPos.x, targetPos.y, activeWorldSize, calOffset, activeInvertY),
+      {
+        pane: 'armaTacticalPinsPane',
+        draggable: true,
+        zIndexOffset: 1050,
+        icon: L.divIcon({
+          className: 'atlas-div-icon',
+          html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translateY(-14px);">
+          <div style="width:32px;height:32px;border-radius:9999px;background:#0F4C81;border:2.5px solid #D4AF37;color:#F5F3EE;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:800;box-shadow:0 0 14px rgba(56,189,248,0.5);">T</div>
+          <span style="margin-top:2px;padding:1px 5px;border-radius:4px;background:rgba(10,12,16,0.92);border:1px solid rgba(212,175,55,0.55);color:#D4AF37;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;white-space:nowrap;">${solution.targetEffectiveElevM}m ASL</span>
+        </div>`,
+          iconSize: [68, 52],
+          iconAnchor: [34, 30],
+        }),
+      },
+    );
+    targetMarker.on('dragend', () => {
+      const ll = targetMarker.getLatLng();
+      const g = latLngToGameCoords(ll.lat, ll.lng, activeWorldSize, calOffset, activeInvertY);
+      onSetTargetRef.current(
+        Math.max(0, Math.min(activeWorldSize, g.x)),
+        Math.max(0, Math.min(activeWorldSize, g.y)),
+        0,
+      );
+    });
+    targetMarker.addTo(group);
+
+    if (
+      Math.abs(targetPos.x - solution.correctedTargetX) > 2 ||
+      Math.abs(targetPos.y - solution.correctedTargetY) > 2
+    ) {
+      L.marker(
+        gameCoordsToLatLng(
+          solution.correctedTargetX,
+          solution.correctedTargetY,
+          activeWorldSize,
+          calOffset,
+          activeInvertY,
+        ),
+        {
+          pane: 'armaTacticalPinsPane',
+          interactive: false,
+          zIndexOffset: 1080,
+          icon: L.divIcon({
+            className: 'atlas-div-icon',
+            html: `<div style="width:26px;height:26px;border-radius:9999px;background:rgba(212,175,55,0.22);border:2px dashed #D4AF37;color:#D4AF37;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;">T'</div>`,
+            iconSize: [26, 26],
+            iconAnchor: [13, 13],
+          }),
+        },
+      ).addTo(group);
+    }
+  }, [mortarPos, targetPos, solution, activeWorldSize, activeOffsetX, activeOffsetY, activeInvertY]);
+
+  return (
+    <div className="relative w-full h-full bg-[#0A0C10]">
+      <div
+        ref={containerRef}
+        aria-label={isAr ? 'خريطة أرما ريفورجر المعايرة' : 'Arma Reforger Calibrated Map'}
+        className="w-full h-full cursor-crosshair select-none bg-[#0A0C10]"
+      />
+
+      {resolvedMedia.kind === 'missing' && (
+        <div
+          data-testid="arma-missing-image-notice"
+          className="pointer-events-none absolute inset-x-3 bottom-3 z-[600] flex justify-center"
+        >
+          <div className="max-w-lg rounded-xl bg-[#0A0C10]/92 border border-[#D4AF37]/45 px-4 py-2.5 text-center shadow-xl backdrop-blur-sm">
+            <div className="text-xs font-bold text-[#D4AF37]">
+              {isAr
+                ? `شبكة إحداثيات داكنة — لم يتم رفع صورة ${terrain.nameAr} بعد`
+                : `Dark Coordinate Grid — No ${terrain.nameEn} Map Image Found`}
+            </div>
+            <div className="text-[11px] font-mono-telemetry text-[#9CA3AF] mt-0.5">
+              {isAr
+                ? `أضف ملف public/data/maps/${terrain.id}.png (أو .webp / tiles/) للعرض العام بدون تكسير`
+                : `Place ${terrain.id}.png / .webp or tiles/ inside public/data/maps/`}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {resolvedMedia.kind === 'cors_error' && (
+        <div
+          data-testid="arma-cors-error-notice"
+          className="pointer-events-none absolute inset-x-3 bottom-3 z-[600] flex justify-center"
+        >
+          <div className="max-w-lg rounded-xl bg-red-950/90 border border-red-400/55 px-4 py-2.5 text-center shadow-xl">
+            <div className="text-xs font-bold text-red-200">
+              {isAr
+                ? 'تعذر تحميل رابط الصورة الخارجي (حظر CORS من المصدر)'
+                : 'External Image Blocked by CORS Policy'}
+            </div>
+            <div className="text-[11px] font-mono-telemetry text-red-200/85 mt-0.5">
+              {resolvedMedia.error}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {resolvedMedia.kind === 'owner_preview' && (
+        <div className="pointer-events-none absolute top-3 inset-x-3 z-[600] flex justify-center">
+          <div className="rounded-lg bg-[#0A0C10]/90 border border-[#38BDF8]/55 px-3 py-1 text-[11px] font-mono-telemetry text-[#38BDF8]">
+            {isAr
+              ? `معاينة مالك مؤقتة (IndexedDB) لـ ${terrain.id} — نزّلها وارفَعها لـ public/data/maps/ لنشرها للزوار`
+              : `Owner Temporary IndexedDB Preview (${terrain.id}) — Local Session Only`}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

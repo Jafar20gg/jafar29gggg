@@ -1,0 +1,98 @@
+{
+  "sourceReference": "https://github.com/nickludlam/EnfusionMapMaker",
+  "terrainId": "arland",
+  "name": "Arland",
+  "nameAr": "أرلاند (Arland)",
+  "worldBoundsMeters": [
+    [
+      0,
+      0
+    ],
+    [
+      4096,
+      4096
+    ]
+  ],
+  "tileTemplate": "./data/maps/arland/LODS/{z}/{x}/{y}/tile.jpg",
+  "labeledTownLocations": [
+    {
+      "id": "ar_airfield",
+      "name": "Airport Base",
+      "nameAr": "قاعدة مطار أرلاند",
+      "kind": "airfield",
+      "gameCoords": [
+        947,
+        2896
+      ],
+      "elevM": 18
+    },
+    {
+      "id": "ar_arleville",
+      "name": "Arleville",
+      "nameAr": "أرلفيل",
+      "kind": "town",
+      "gameCoords": [
+        2777,
+        1624
+      ],
+      "elevM": 109
+    },
+    {
+      "id": "ar_beauregard",
+      "name": "Beauregard",
+      "nameAr": "بورغارد",
+      "kind": "town",
+      "gameCoords": [
+        3169,
+        2796
+      ],
+      "elevM": 98
+    },
+    {
+      "id": "ar_signal_hill",
+      "name": "Signal Hill",
+      "nameAr": "تلة الإشارة",
+      "kind": "peak",
+      "gameCoords": [
+        2507,
+        2267
+      ],
+      "elevM": 198
+    },
+    {
+      "id": "ar_farm",
+      "name": "Farm",
+      "nameAr": "المزرعة الشمالية",
+      "kind": "town",
+      "gameCoords": [
+        2209,
+        2909
+      ],
+      "elevM": 135
+    }
+  ],
+  "labeledMilitaryBaseLocations": [
+    {
+      "id": "ar_training",
+      "name": "Military Training Base",
+      "nameAr": "قاعدة التدريب العسكري",
+      "kind": "base",
+      "gameCoords": [
+        1413,
+        1858
+      ],
+      "elevM": 33
+    },
+    {
+      "id": "ar_moss_hill",
+      "name": "Moss Hill",
+      "nameAr": "تلة موس",
+      "kind": "valley",
+      "gameCoords": [
+        2293,
+        1224
+      ],
+      "elevM": 30
+    }
+  ]
+}

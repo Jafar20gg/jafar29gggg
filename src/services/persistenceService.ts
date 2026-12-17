@@ -173,6 +173,13 @@ export function loadLocalGames(): GameEntry[] {
     writeJsonStorage(KEYS.games, STARTER_GAMES);
     return STARTER_GAMES;
   }
+  const existingIds = new Set(stored.map((g) => g.id));
+  const missingStarter = STARTER_GAMES.filter((g) => !existingIds.has(g.id));
+  if (missingStarter.length > 0) {
+    const merged = [...stored, ...missingStarter];
+    writeJsonStorage(KEYS.games, merged);
+    return merged;
+  }
   return stored;
 }
 

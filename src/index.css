@@ -99,3 +99,10 @@
   filter: brightness(0.98) contrast(1.04) saturate(1.02);
   transition: filter 250ms ease;
 }
+
+.arma-crisp-pane img.leaflet-image-layer,
+.arma-crisp-pane img.leaflet-tile {
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: high-quality;
+}
+

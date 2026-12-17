@@ -1,0 +1,75 @@
+{
+  "schema": "atlas-arma-calibration-v2",
+  "compatibleWith": [
+    "EnfusionMapMaker",
+    "ARMOZE-Map-Editor"
+  ],
+  "maps": [
+    {
+      "id": "everon",
+      "name": "Everon",
+      "nameAr": "إيفرون (Everon)",
+      "author": "Bohemia Interactive",
+      "sizeKm": 12.8,
+      "worldSize": 12800,
+      "originOffset": { "x": 0, "y": 0 },
+      "invertY": false,
+      "gridSize": 1000,
+      "landAreaKm2": 51,
+      "imageUrl": "./data/maps/everon.png",
+      "tileTemplate": "./data/maps/everon/tiles/{z}/{x}/{y}.png",
+      "locationsJson": "./data/maps/everon/everon-locations.json",
+      "layers": {
+        "contourLines": true,
+        "hillshade": true,
+        "slope": true,
+        "roadNetwork": true,
+        "waterLevels": true
+      }
+    },
+    {
+      "id": "arland",
+      "name": "Arland",
+      "nameAr": "أرلاند (Arland)",
+      "author": "Bohemia Interactive",
+      "sizeKm": 4.096,
+      "worldSize": 4096,
+      "originOffset": { "x": 0, "y": 0 },
+      "invertY": false,
+      "gridSize": 1000,
+      "landAreaKm2": 10,
+      "imageUrl": "./data/maps/arland.png",
+      "tileTemplate": "./data/maps/arland/tiles/{z}/{x}/{y}.png",
+      "locationsJson": "./data/maps/arland/arland-locations.json",
+      "layers": {
+        "contourLines": true,
+        "hillshade": true,
+        "slope": true,
+        "roadNetwork": true,
+        "waterLevels": true
+      }
+    },
+    {
+      "id": "kolguyev",
+      "name": "Kolguyev (1.6)",
+      "nameAr": "كولغوييف (تحديث 1.6)",
+      "author": "Bohemia Interactive",
+      "sizeKm": 12.8,
+      "worldSize": 12800,
+      "originOffset": { "x": 0, "y": 0 },
+      "invertY": false,
+      "gridSize": 1000,
+      "landAreaKm2": 50,
+      "imageUrl": "./data/maps/kolguyev.png",
+      "tileTemplate": "./data/maps/kolguyev/tiles/{z}/{x}/{y}.png",
+      "locationsJson": "./data/maps/kolguyev/kolguyev-locations.json",
+      "layers": {
+        "contourLines": true,
+        "hillshade": true,
+        "slope": true,
+        "roadNetwork": true,
+        "waterLevels": true
+      }
+    }
+  ]
+}

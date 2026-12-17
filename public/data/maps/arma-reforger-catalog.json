@@ -1,0 +1,60 @@
+{
+  "schema": "atlas-arma-reforger-catalog-v1",
+  "referenceNote": "Local reference catalog schema compatible with TacOps Map Data JSON exports (metrics & layer flags only; no copyrighted external tiles).",
+  "maps": [
+    {
+      "id": "everon",
+      "name": "Everon",
+      "nameAr": "إيفرون (Everon)",
+      "author": "Bohemia Interactive",
+      "sizeKm": 12.8,
+      "landAreaKm2": 51,
+      "imageUrl": "./data/maps/everon.png",
+      "tileTemplate": "./data/maps/everon/LODS/{z}/{x}/{y}/tile.jpg",
+      "locationsJson": "./data/maps/everon/everon-locations.json",
+      "layers": {
+        "contourLines": true,
+        "hillshade": true,
+        "slope": true,
+        "roadNetwork": true,
+        "waterLevels": true
+      }
+    },
+    {
+      "id": "arland",
+      "name": "Arland",
+      "nameAr": "أرلاند (Arland)",
+      "author": "Bohemia Interactive",
+      "sizeKm": 4.096,
+      "landAreaKm2": 10,
+      "imageUrl": "./data/maps/arland.png",
+      "tileTemplate": "./data/maps/arland/LODS/{z}/{x}/{y}/tile.jpg",
+      "locationsJson": "./data/maps/arland/arland-locations.json",
+      "layers": {
+        "contourLines": true,
+        "hillshade": true,
+        "slope": true,
+        "roadNetwork": true,
+        "waterLevels": true
+      }
+    },
+    {
+      "id": "kolguyev",
+      "name": "Kolguyev",
+      "nameAr": "كولغوييف (Kolguyev 1.6)",
+      "author": "Bohemia Interactive",
+      "sizeKm": 12.8,
+      "landAreaKm2": 50,
+      "imageUrl": "./data/maps/kolguyev.png",
+      "tileTemplate": "./data/maps/kolguyev/LODS/{z}/{x}/{y}/tile.jpg",
+      "locationsJson": "./data/maps/kolguyev/kolguyev-locations.json",
+      "layers": {
+        "contourLines": true,
+        "hillshade": true,
+        "slope": true,
+        "roadNetwork": true,
+        "waterLevels": true
+      }
+    }
+  ]
+}
