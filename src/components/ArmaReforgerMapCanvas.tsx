@@ -878,7 +878,7 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
     activeInvertY,
   ]);
 
-  // 5. Render Range Rings & Golden Trajectory Arc
+  // 5. Render 1:1 Metric Distance Rings (500m/1000m), Weapon/Charge Range Circles, Target Dispersion, and Trajectory Arc
   useEffect(() => {
     const group = ballisticGroupRef.current;
     if (!group) return;
@@ -901,19 +901,86 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
     const tLatLng = gameCoordsToLatLng(tx, ty, activeWorldSize, calOffset, activeInvertY);
 
     const scaleRatio = activeWorldSize / terrain.worldSizeMeters;
-    const ringRadii = activeWorldSize <= 5000 ? [500, 1000, 1500, 2500] : [1000, 2000, 4000, 6000];
-    for (const r of ringRadii) {
+
+    // 1:1 Horizontal Metric Rings every 500m & 1000m calibrated to active map meters (Everon 12800m, Arland 4096m, Kolguyev 12800m)
+    const maxRefRingM = Math.min(3500, Math.max(2500, Math.ceil(solution.weaponMaxRangeMeters / 500) * 500));
+    for (let r = 500; r <= maxRefRingM; r += 500) {
+      const isMajorKm = r % 1000 === 0;
       L.circle(mLatLng, {
         pane: 'armaBallisticPane',
         radius: r / scaleRatio,
         color: '#D4AF37',
-        weight: 1,
-        opacity: r === 1000 || r === 2000 ? 0.34 : 0.18,
-        dashArray: '4 6',
+        weight: isMajorKm ? 1 : 0.75,
+        opacity: isMajorKm ? 0.28 : 0.14,
+        dashArray: isMajorKm ? '4 6' : '2 6',
         fill: false,
         interactive: false,
       }).addTo(group);
     }
+
+    // Weapon / Charge Ring Range Boundary Circles around Mortar (M)
+    if (solution.chargeRingsEnabled) {
+      // Optional full weapon max envelope (subtle outer boundary if active ring is shorter)
+      if (solution.activeRingMaxMeters < solution.weaponMaxRangeMeters) {
+        L.circle(mLatLng, {
+          pane: 'armaBallisticPane',
+          radius: solution.weaponMaxRangeMeters / scaleRatio,
+          color: '#9CA3AF',
+          weight: 1,
+          opacity: 0.28,
+          dashArray: '3 6',
+          fill: false,
+          interactive: false,
+        }).addTo(group);
+      }
+
+      // Dashed inner minimum range circle for active Charge Ring
+      L.circle(mLatLng, {
+        pane: 'armaBallisticPane',
+        radius: solution.activeRingMinMeters / scaleRatio,
+        color: solution.rangeStatus === 'below_ring_min' ? '#F59E0B' : '#38BDF8',
+        weight: 1.5,
+        opacity: 0.8,
+        dashArray: '5 5',
+        fill: false,
+        interactive: false,
+      }).addTo(group);
+
+      // Solid outer maximum range circle for active Charge Ring
+      L.circle(mLatLng, {
+        pane: 'armaBallisticPane',
+        radius: solution.activeRingMaxMeters / scaleRatio,
+        color: solution.inRange ? '#22C55E' : '#F59E0B',
+        weight: 1.8,
+        opacity: 0.78,
+        fill: false,
+        interactive: false,
+      }).addTo(group);
+    } else {
+      // Charge Rings OFF -> single clear max range circle for selected weapon + shell
+      L.circle(mLatLng, {
+        pane: 'armaBallisticPane',
+        radius: solution.weaponMaxRangeMeters / scaleRatio,
+        color: solution.inRange ? '#22C55E' : '#F59E0B',
+        weight: 1.8,
+        opacity: 0.78,
+        fill: false,
+        interactive: false,
+      }).addTo(group);
+    }
+
+    // Weapon-specific 1:1 Target Dispersion Circle around corrected Target (T)
+    const dispersionColor = solution.weaponId === 'm252_81mm' ? '#38BDF8' : '#F59E0B';
+    L.circle(tLatLng, {
+      pane: 'armaBallisticPane',
+      radius: solution.dispersionMeters / scaleRatio,
+      color: dispersionColor,
+      weight: 1.6,
+      opacity: 0.85,
+      fillColor: dispersionColor,
+      fillOpacity: 0.16,
+      interactive: false,
+    }).addTo(group);
 
     const hasFoOffset = Math.abs(targetPos.x - tx) > 2 || Math.abs(targetPos.y - ty) > 2;
     if (hasFoOffset) {

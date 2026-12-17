@@ -27,11 +27,13 @@ import {
   calculateUnifiedMortarSolution,
   clampShellWeightKg,
   getEstimatedMaxRangeKm,
+  getShellPresetsForWeapon,
+  getWeaponShellSpec,
+  MORTAR_WEAPON_PROFILES,
   MORTAR_WEAPONS,
   type MortarChargeRing,
   type MortarFiringSolution,
   type MortarWeaponId,
-  SHELL_PRESETS,
   type ShellPresetId,
   UNIFIED_CHARGE_RINGS,
 } from '../services/armaReforgerBallistics';
@@ -93,10 +95,14 @@ function saveShotHistory(entries: ShotHistoryEntry[]): void {
   }
 }
 
-/** Clean Semi-Circular Degree Gauge (45°–88° high-angle mortar arc, strictly degrees — Spec 02) */
-const ElevationArcGauge: React.FC<{ degrees: number }> = ({ degrees }) => {
-  const clamped = Math.max(45, Math.min(88, degrees));
-  const ratio = (clamped - 45) / (88 - 45);
+/** Clean Semi-Circular Degree Gauge matching active weapon elevation limits */
+const ElevationArcGauge: React.FC<{
+  degrees: number;
+  minDeg?: number;
+  maxDeg?: number;
+}> = ({ degrees, minDeg = 45.0, maxDeg = 85.2 }) => {
+  const clamped = Math.max(minDeg, Math.min(maxDeg, degrees));
+  const ratio = (clamped - minDeg) / Math.max(0.1, maxDeg - minDeg);
   const currentAngle = Math.PI - ratio * Math.PI;
   const cx = 64;
   const cy = 58;
@@ -132,13 +138,13 @@ const ElevationArcGauge: React.FC<{ degrees: number }> = ({ degrees }) => {
         strokeLinecap="round"
       />
       <circle cx={cx} cy={cy} r="4" fill="#D4AF37" />
-      <text x="12" y="66" fill="#9CA3AF" fontSize="8" fontFamily="JetBrains Mono, monospace">
-        45°
+      <text x="10" y="66" fill="#9CA3AF" fontSize="8" fontFamily="JetBrains Mono, monospace">
+        {minDeg.toFixed(1)}°
       </text>
-      <text x="103" y="66" fill="#9CA3AF" fontSize="8" fontFamily="JetBrains Mono, monospace">
-        88°
+      <text x="98" y="66" fill="#9CA3AF" fontSize="8" fontFamily="JetBrains Mono, monospace">
+        {maxDeg.toFixed(1)}°
       </text>
-      <title>{`${Math.round(clamped)}°`}</title>
+      <title>{`${clamped.toFixed(1)}°`}</title>
     </svg>
   );
 };
@@ -406,9 +412,11 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   const [mortarBuildingM, setMortarBuildingM] = useState<number>(0);
   const [targetBuildingM, setTargetBuildingM] = useState<number>(0);
 
-  // Unified Weapon, Charge Rings (0..4), and Shell Weight
-  const [weaponId, setWeaponId] = useState<MortarWeaponId>('2b14_82mm');
-  const [chargeRing, setChargeRing] = useState<MortarChargeRing>(1);
+  // Separated Weapon Profiles (M252 81mm vs 2B14 82mm), Optional Charge Rings (OFF by default), and Shell Preset
+  const [weaponId, setWeaponId] = useState<MortarWeaponId>('m252_81mm');
+  const [chargeRingsEnabled, setChargeRingsEnabled] = useState<boolean>(false);
+  const [chargeAutoSelect, setChargeAutoSelect] = useState<boolean>(true);
+  const [chargeRing, setChargeRing] = useState<MortarChargeRing>(2);
   const [shellPreset, setShellPreset] = useState<ShellPresetId>('he');
   const [shellWeightKg, setShellWeightKg] = useState<number>(4.2);
 
@@ -481,12 +489,25 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     saveShotHistory(shotHistory);
   }, [shotHistory]);
 
+  const activeWeaponProfile = MORTAR_WEAPON_PROFILES[weaponId];
+  const activeShellSpec = useMemo(
+    () => getWeaponShellSpec(weaponId, shellPreset, shellWeightKg),
+    [weaponId, shellPreset, shellWeightKg],
+  );
+  const weaponShellPresets = useMemo(
+    () => getShellPresetsForWeapon(weaponId),
+    [weaponId],
+  );
+
   const solution = useMemo(
     () =>
       calculateUnifiedMortarSolution({
         terrainId,
         weaponId,
         chargeRing,
+        chargeRingsEnabled,
+        chargeAutoSelect,
+        shellPreset,
         shellWeightKg,
         mortarX: mortarPos.x,
         mortarY: mortarPos.y,
@@ -506,6 +527,9 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
       terrainId,
       weaponId,
       chargeRing,
+      chargeRingsEnabled,
+      chargeAutoSelect,
+      shellPreset,
       shellWeightKg,
       mortarPos,
       targetPos,
@@ -521,14 +545,19 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     ],
   );
 
-  // Spec 03 Comparison across shell weights at current distance & ΔH (charge fixed)
+  // Comparison across active weapon's Illum, HE, and Smoke shells at current distance & ΔH
   const shellWeightComparison = useMemo(() => {
-    return [2.8, 4.2, 5.6].map((w) =>
-      calculateUnifiedMortarSolution({
+    const comparePresets: Array<'flare' | 'he' | 'smoke'> = ['flare', 'he', 'smoke'];
+    return comparePresets.map((presetKey) => {
+      const spec = getWeaponShellSpec(weaponId, presetKey);
+      return calculateUnifiedMortarSolution({
         terrainId,
         weaponId,
         chargeRing,
-        shellWeightKg: w,
+        chargeRingsEnabled,
+        chargeAutoSelect,
+        shellPreset: presetKey,
+        shellWeightKg: spec.weightKg,
         mortarX: mortarPos.x,
         mortarY: mortarPos.y,
         targetX: targetPos.x,
@@ -542,12 +571,14 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         foLateralMeters,
         foRangeMeters,
         calibratedWorldSizeMeters: calibratedEntry.worldSizeMeters,
-      }),
-    );
+      });
+    });
   }, [
     terrainId,
     weaponId,
     chargeRing,
+    chargeRingsEnabled,
+    chargeAutoSelect,
     mortarPos,
     targetPos,
     mortarElevOverride,
@@ -561,11 +592,25 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     calibratedEntry.worldSizeMeters,
   ]);
 
+  const handleSelectWeapon = (nextWeaponId: MortarWeaponId) => {
+    setWeaponId(nextWeaponId);
+    if (shellPreset !== 'custom') {
+      const nextSpec = getWeaponShellSpec(nextWeaponId, shellPreset);
+      setShellWeightKg(nextSpec.weightKg);
+      if (nextWeaponId === 'm252_81mm' && shellPreset !== 'he' && chargeRing === 0) {
+        setChargeRing(1);
+      }
+    }
+  };
+
   const handleSelectShellPreset = (presetId: ShellPresetId) => {
     setShellPreset(presetId);
-    const match = SHELL_PRESETS.find((s) => s.id === presetId);
-    if (match && presetId !== 'custom') {
-      setShellWeightKg(match.weightKg);
+    if (presetId !== 'custom') {
+      const spec = getWeaponShellSpec(weaponId, presetId);
+      setShellWeightKg(spec.weightKg);
+      if (weaponId === 'm252_81mm' && presetId !== 'he' && chargeRing === 0) {
+        setChargeRing(1);
+      }
     }
   };
 
@@ -620,23 +665,25 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     solution.correctedTargetY,
   );
 
-  /** Shared Ammunition & Shell Weight 4-Card Selector (Spec 10) */
+  /** Separated Weapon Ammunition & Shell Selector */
   const renderShellSelectorCards = () => (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between text-xs">
         <span className="font-semibold text-[#D4AF37]">
-          {isAr ? 'محدد القذيفة ووزن الحشوة (kg)' : 'Ammunition & Shell Weight Selector'}
+          {isAr
+            ? `ذخائر ${weaponId === 'm252_81mm' ? 'M252 الأمريكية (81 ملم)' : '2B14 الروسية (82 ملم)'}`
+            : `${weaponId === 'm252_81mm' ? 'US M252 (81mm)' : 'RU 2B14 (82mm)'} Ammunition`}
         </span>
         <span className={isAr ? 'font-arabic text-[#9CA3AF]' : 'font-mono-telemetry text-[#9CA3AF]'}>
-          {isAr ? 'العامل الوحيد للوزن' : 'Sole Mass Factor'}
+          {activeWeaponProfile.sightName} · {activeWeaponProfile.milCircle} mils
         </span>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {SHELL_PRESETS.map((preset) => {
+        {weaponShellPresets.map((preset) => {
           const active = shellPreset === preset.id;
           const displayW = preset.id === 'custom' && active ? shellWeightKg : preset.weightKg;
-          const reachKm = getEstimatedMaxRangeKm(displayW);
+          const reachKm = getEstimatedMaxRangeKm(displayW, weaponId, preset.id);
 
           if (preset.id === 'custom') {
             return (
@@ -742,25 +789,26 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         })}
       </div>
 
-      {/* Live Weight Impact Table (Spec 03) */}
+      {/* Live Ammunition Comparison at Current Distance */}
       <div className="bg-[#0A0C10] border border-[#D4AF37]/20 rounded-lg p-2.5 space-y-1.5">
         <div className="text-[11px] font-semibold text-[#9CA3AF]">
           {isAr
-            ? `تأثير الوزن عند مسافة ${solution.rangeMeters} م (نفس الشحنة)`
-            : `Shell Weight Ballistics at ${solution.rangeMeters}m (Fixed Charge)`}
+            ? `مقارنة الذخائر عند ${solution.rangeMeters} م (${weaponId === 'm252_81mm' ? 'M252' : '2B14'})`
+            : `Ammo Comparison at ${solution.rangeMeters}m (${weaponId === 'm252_81mm' ? 'M252' : '2B14'})`}
         </div>
         <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono-telemetry">
           {shellWeightComparison.map((cmp) => (
             <div
-              key={cmp.shellWeightKg}
+              key={cmp.ammoCode}
               className={`p-1.5 rounded border text-center ${
-                Math.abs(cmp.shellWeightKg - solution.shellWeightKg) < 0.05
+                cmp.shellPreset === solution.shellPreset
                   ? 'border-[#D4AF37] bg-[#151922] text-[#D4AF37]'
                   : 'border-[#D4AF37]/15 bg-[#11141B] text-[#F5F3EE]'
               }`}
             >
-              <div className="font-bold">{cmp.shellWeightKg.toFixed(1)} kg</div>
+              <div className="font-bold">{cmp.ammoCode}</div>
               <div>{cmp.displayElevationDeg}°</div>
+              <div className="text-[10px] text-[#38BDF8]">{cmp.elevationMilsFormatted}</div>
               <div className="text-[#9CA3AF]">{cmp.tofSeconds}s</div>
             </div>
           ))}
@@ -1021,60 +1069,183 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     </div>
   );
 
-  /** Unified Weapons + Charge Rings Selector (Spec 04) */
-  const renderUnifiedWeaponAndCharges = () => (
-    <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-3 space-y-2.5">
-      <div className="grid grid-cols-2 gap-2">
-        {MORTAR_WEAPONS.map((w) => {
-          const active = weaponId === w.id;
-          return (
-            <button
-              key={w.id}
-              type="button"
-              onClick={() => setWeaponId(w.id)}
-              className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                active
-                  ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
-                  : 'bg-[#11141B] text-[#F5F3EE] border-[#D4AF37]/25 hover:border-[#D4AF37]'
-              }`}
-            >
-              {isAr ? w.labelAr : w.labelEn}
-            </button>
-          );
-        })}
-      </div>
+  /** Separated Weapon Selector + Optional Charge Rings (0–4) Toggle (OFF by default) */
+  const renderUnifiedWeaponAndCharges = () => {
+    const minMilInfo =
+      weaponId === 'm252_81mm' ? '800–1515 mils' : '748–1415 mils';
 
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-[11px]">
-          <span className="text-[#9CA3AF]">
-            {isAr ? 'حلقات الشحن الموحدة (0–4)' : 'Unified Charge Rings (0–4)'}
-          </span>
-          <span className={isAr ? 'font-arabic text-[#22C55E]' : 'text-[#22C55E] font-mono-telemetry'}>
-            {isAr ? 'مدى موحد بدون حظر' : 'Unified · No Range Lock'}
-          </span>
-        </div>
-        <div className="grid grid-cols-5 gap-1.5">
-          {UNIFIED_CHARGE_RINGS.map((ring) => {
-            const active = chargeRing === ring;
+    return (
+      <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-3 space-y-2.5">
+        <div className="grid grid-cols-2 gap-2">
+          {MORTAR_WEAPONS.map((w) => {
+            const active = weaponId === w.id;
             return (
               <button
-                key={ring}
+                key={w.id}
                 type="button"
-                onClick={() => setChargeRing(ring)}
-                className={`min-h-[42px] rounded-lg font-mono-telemetry text-xs font-bold border transition-colors ${
+                data-testid={`weapon-btn-${w.id}`}
+                onClick={() => handleSelectWeapon(w.id)}
+                className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
                   active
                     ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
                     : 'bg-[#11141B] text-[#F5F3EE] border-[#D4AF37]/25 hover:border-[#D4AF37]'
                 }`}
               >
-                Ch {ring}
+                {isAr ? w.labelAr : w.labelEn}
               </button>
             );
           })}
         </div>
+
+        {/* Sight, Angle Limits & Max Reach Summary */}
+        <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-mono-telemetry text-[#9CA3AF]" dir="ltr">
+          <span>
+            {activeWeaponProfile.sightName} · {activeWeaponProfile.minElevDeg.toFixed(1)}°–{activeWeaponProfile.maxElevDeg.toFixed(1)}° ({minMilInfo})
+          </span>
+          <span className="text-[#D4AF37]">
+            {solution.ammoCode} ≤ {solution.weaponMaxRangeMeters}m
+          </span>
+        </div>
+
+        {solution.isEstimatedTable && (
+          <div className="rounded-md bg-[#151922] border border-[#D4AF37]/25 px-2.5 py-1.5 text-[11px] text-[#D4AF37] font-arabic">
+            {isAr
+              ? `ملاحظة: بيانات ${solution.ammoCode} (${solution.weaponMaxRangeMeters}م) هي جدول تقديري خاص بهاون 2B14 الروسي.`
+              : `Note: ${solution.ammoCode} (${solution.weaponMaxRangeMeters}m) uses an estimated RU 2B14 firing table.`}
+          </div>
+        )}
+
+        {/* Optional Charge Rings (0–4) Toggle — OFF by default */}
+        <div className="pt-1 border-t border-[#D4AF37]/15">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={chargeRingsEnabled}
+            data-testid="charge-rings-toggle"
+            onClick={() => setChargeRingsEnabled((prev) => !prev)}
+            className="w-full min-h-[42px] px-3 py-1.5 rounded-lg bg-[#11141B] border border-[#D4AF37]/30 hover:border-[#D4AF37] flex items-center justify-between gap-2 text-xs transition-colors"
+          >
+            <span className="font-semibold text-[#F5F3EE]">
+              {isAr ? 'نظام الحشوات (0–4)' : 'Charge Rings (0–4)'}
+            </span>
+            <span
+              className={`inline-flex items-center gap-1.5 font-mono-telemetry text-[11px] font-bold px-2 py-0.5 rounded ${
+                chargeRingsEnabled
+                  ? 'bg-[#D4AF37] text-[#0A0C10]'
+                  : 'bg-[#0A0C10] text-[#9CA3AF] border border-[#D4AF37]/25'
+              }`}
+            >
+              {chargeRingsEnabled ? (isAr ? 'ON · مفعّل' : 'ON') : isAr ? 'OFF · مطفأ' : 'OFF'}
+            </span>
+          </button>
+        </div>
+
+        {/* When OFF: Hide 0-4 buttons completely & show weapon max-range warning only if out of weapon reach */}
+        {!chargeRingsEnabled && solution.rangeStatus === 'above_weapon_max' && (
+          <div
+            data-testid="weapon-out-of-range-alert"
+            className="rounded-lg bg-[#F59E0B]/12 border border-[#F59E0B]/50 px-3 py-2 text-[11px] text-[#F59E0B] font-arabic"
+          >
+            {isAr ? (
+              <>
+                ▲ الهدف أبعد من المدى الأقصى للسلاح (
+                <span className="font-mono-telemetry font-bold" dir="ltr">
+                  {solution.rangeMeters}m &gt; {solution.weaponMaxRangeMeters}m
+                </span>
+                ) — يتم عرض أقرب زاوية تقريبية (
+                <span className="font-mono-telemetry font-bold" dir="ltr">
+                  {solution.weaponMinElevDeg.toFixed(1)}°
+                </span>
+                ).
+              </>
+            ) : (
+              <>
+                ▲ Target exceeds weapon max reach ({solution.rangeMeters}m &gt;{' '}
+                {solution.weaponMaxRangeMeters}m) — showing nearest clamped angle (
+                {solution.weaponMinElevDeg.toFixed(1)}°).
+              </>
+            )}
+          </div>
+        )}
+
+        {/* When ON: Show Auto/Manual Charge Rings (0–4) + min/max bounds + alert */}
+        {chargeRingsEnabled && (
+          <div className="space-y-2 pt-1" data-testid="charge-rings-panel">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="font-mono-telemetry text-[#9CA3AF]" dir="ltr">
+                Ch {solution.chargeRing}: {solution.activeRingMinMeters}–{solution.activeRingMaxMeters}m
+              </span>
+              <button
+                type="button"
+                data-testid="charge-auto-toggle"
+                onClick={() => setChargeAutoSelect((prev) => !prev)}
+                className={`min-h-[30px] px-2.5 rounded text-[11px] font-bold border transition-colors ${
+                  chargeAutoSelect
+                    ? 'bg-[#38BDF8]/20 text-[#38BDF8] border-[#38BDF8]/55'
+                    : 'bg-[#11141B] text-[#9CA3AF] border-[#D4AF37]/25 hover:border-[#D4AF37]'
+                }`}
+              >
+                {chargeAutoSelect
+                  ? isAr
+                    ? 'تلقائي (Auto)'
+                    : 'Auto Ring'
+                  : isAr
+                  ? 'يدوي (Manual)'
+                  : 'Manual Ring'}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-5 gap-1.5">
+              {UNIFIED_CHARGE_RINGS.map((ring) => {
+                const ringSpec = activeShellSpec.rings[ring];
+                const unavailable = ringSpec === null;
+                const active = solution.chargeRing === ring;
+                return (
+                  <button
+                    key={ring}
+                    type="button"
+                    disabled={unavailable}
+                    data-testid={`charge-ring-btn-${ring}`}
+                    onClick={() => {
+                      setChargeAutoSelect(false);
+                      setChargeRing(ring);
+                    }}
+                    className={`min-h-[46px] px-1 py-1 rounded-lg font-mono-telemetry text-[11px] font-bold border transition-colors flex flex-col items-center justify-center leading-tight ${
+                      unavailable
+                        ? 'bg-[#0A0C10] text-[#9CA3AF]/40 border-[#D4AF37]/10 cursor-not-allowed'
+                        : active
+                        ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
+                        : 'bg-[#11141B] text-[#F5F3EE] border-[#D4AF37]/25 hover:border-[#D4AF37]'
+                    }`}
+                  >
+                    <span>Ch {ring}</span>
+                    <span className="text-[9px] opacity-80">
+                      {ringSpec ? `${ringSpec.maxM}m` : 'N/A'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {!solution.inRange && (
+              <div
+                data-testid="charge-ring-out-of-range-alert"
+                className="rounded-lg bg-[#F59E0B]/12 border border-[#F59E0B]/50 px-3 py-2 text-[11px] text-[#F59E0B] font-arabic"
+              >
+                {solution.rangeStatus === 'below_ring_min'
+                  ? isAr
+                    ? `▲ الهدف (${solution.rangeMeters}م) أقرب من الحد الأدنى للحشوة ${solution.chargeRing} (${solution.activeRingMinMeters}م).`
+                    : `▲ Target (${solution.rangeMeters}m) is below Charge ${solution.chargeRing} min (${solution.activeRingMinMeters}m).`
+                  : isAr
+                  ? `▲ الهدف (${solution.rangeMeters}م) أبعد من الحد الأقصى للحشوة ${solution.chargeRing} (${solution.activeRingMaxMeters}م).`
+                  : `▲ Target (${solution.rangeMeters}m) exceeds Charge ${solution.chargeRing} max (${solution.activeRingMaxMeters}m).`}
+              </div>
+            )}
+          </div>
+        )}
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div
@@ -1508,43 +1679,65 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
           <div className="flex-1 overflow-y-auto p-4 space-y-3.5 min-h-0">
             {desktopTab === 'solution' && (
               <>
-                {/* Spec 01 & 02: Primary Degrees Elevation & 3-Digit Azimuth */}
+                {/* Primary Degrees + Secondary Weapon-Specific Mils */}
                 <div className="bg-[#0A0C10] border border-[#D4AF37]/45 rounded-xl p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <div className="text-[11px] font-semibold text-[#9CA3AF]">
                         {isAr ? 'زاوية الرفع (درجة)' : 'ELEVATION (DEGREES)'}
                       </div>
-                      <div className="font-mono-telemetry text-4xl font-extrabold text-[#D4AF37] leading-none mt-1">
-                        {solution.displayElevationDeg}°
+                      <div
+                        data-testid="desktop-elevation-deg"
+                        className="font-mono-telemetry text-4xl font-extrabold text-[#D4AF37] leading-none mt-1 tabular-nums"
+                      >
+                        {solution.displayElevationDeg.toFixed(1)}°
                       </div>
-                      <div className="text-[11px] font-mono-telemetry text-[#9CA3AF] mt-1">
-                        {solution.finalElevationDeg.toFixed(1)}° exact
+                      <div
+                        data-testid="desktop-elevation-mil"
+                        dir="ltr"
+                        className="text-xs font-mono-telemetry text-[#38BDF8] font-bold mt-1.5 tabular-nums"
+                      >
+                        {solution.sightName} · {solution.elevationMilsFormatted}
                       </div>
                     </div>
 
-                    <ElevationArcGauge degrees={solution.finalElevationDeg} />
+                    <ElevationArcGauge
+                      degrees={solution.finalElevationDeg}
+                      minDeg={solution.weaponMinElevDeg}
+                      maxDeg={solution.weaponMaxElevDeg}
+                    />
 
                     <div className="text-end">
                       <div className="text-[11px] font-semibold text-[#9CA3AF]">
                         {isAr ? 'السمت (الاتجاه)' : 'AZIMUTH'}
                       </div>
-                      <div className="font-mono-telemetry text-4xl font-extrabold text-[#F5F3EE] leading-none mt-1">
+                      <div
+                        data-testid="desktop-azimuth-deg"
+                        className="font-mono-telemetry text-4xl font-extrabold text-[#F5F3EE] leading-none mt-1 tabular-nums"
+                      >
                         {solution.displayAzimuthDeg}°
                       </div>
-                      <div className="text-[11px] font-mono-telemetry text-[#38BDF8] mt-1">
-                        {solution.finalAzimuthDeg.toFixed(1)}° true
+                      <div
+                        data-testid="desktop-azimuth-mil"
+                        dir="ltr"
+                        className="text-xs font-mono-telemetry text-[#38BDF8] font-bold mt-1.5 tabular-nums"
+                      >
+                        {solution.azimuthMilsFormatted}
                       </div>
                     </div>
                   </div>
 
                   {/* Secondary Key Metrics */}
-                  <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-[#D4AF37]/20 text-center font-mono-telemetry">
+                  <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-[#D4AF37]/20 text-center font-mono-telemetry tabular-nums">
                     <div className="bg-[#11141B] rounded-lg p-2 border border-[#D4AF37]/20">
                       <div className="text-[10px] text-[#9CA3AF]">
                         {isAr ? 'المسافة' : 'DISTANCE'}
                       </div>
-                      <div className="text-sm font-bold text-[#F5F3EE]">
+                      <div
+                        className={`text-sm font-bold ${
+                          solution.inRange ? 'text-[#F5F3EE]' : 'text-[#F59E0B]'
+                        }`}
+                      >
                         {solution.rangeMeters} m
                       </div>
                     </div>
@@ -1558,7 +1751,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                     </div>
                     <div className="bg-[#11141B] rounded-lg p-2 border border-[#D4AF37]/20">
                       <div className="text-[10px] text-[#9CA3AF]">
-                        {isAr ? 'التشتت' : 'SPREAD'}
+                        {isAr ? 'التشتت' : 'DISPERSION'}
                       </div>
                       <div className="text-sm font-bold text-[#F5F3EE]">
                         ±{solution.dispersionMeters} m
@@ -1566,23 +1759,29 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                     </div>
                   </div>
 
-                  {/* Explicit Equations Strip (Spec 05 & 06) */}
+                  {/* Explicit Equations Strip (ΔH & Wind) */}
                   <div className="bg-[#11141B] border border-[#D4AF37]/20 rounded-lg p-2 text-[11px] font-mono-telemetry space-y-1">
                     <div className="text-[#D4AF37]">{solution.elevationEquation}</div>
                     <div className="text-[#9CA3AF]">{solution.azimuthEquation}</div>
                   </div>
                 </div>
 
-                {/* Quick Shell Weight Pill Switcher */}
+                {/* Quick Weapon-Specific Shell Switcher */}
                 <div className="grid grid-cols-4 gap-1.5">
-                  {SHELL_PRESETS.map((p) => {
+                  {weaponShellPresets.map((p) => {
                     const active = shellPreset === p.id;
+                    const shellCode =
+                      p.id === 'custom'
+                        ? isAr
+                          ? 'مخصصة'
+                          : 'Custom'
+                        : getWeaponShellSpec(weaponId, p.id).code;
                     return (
                       <button
                         key={p.id}
                         type="button"
                         onClick={() => handleSelectShellPreset(p.id)}
-                        className={`min-h-[42px] px-1.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                        className={`min-h-[44px] px-1.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
                           active
                             ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
                             : 'bg-[#0A0C10] text-[#F5F3EE] border-[#D4AF37]/25 hover:border-[#D4AF37]'
@@ -1592,7 +1791,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                           {p.id === 'flare'
                             ? isAr
                               ? 'إنارة'
-                              : 'Flare'
+                              : 'Illum'
                             : p.id === 'he'
                             ? 'HE'
                             : p.id === 'smoke'
@@ -1604,7 +1803,9 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                             : 'Custom'}
                         </div>
                         <div className="font-mono-telemetry text-[10px] opacity-85">
-                          {(p.id === 'custom' && active ? shellWeightKg : p.weightKg).toFixed(1)}kg
+                          {p.id === 'custom'
+                            ? `${(active ? shellWeightKg : p.weightKg).toFixed(1)}kg`
+                            : shellCode}
                         </div>
                       </button>
                     );
@@ -1785,35 +1986,44 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         </aside>
       </div>
 
-      {/* MOBILE STACKED CALCULATOR DECK (< lg — Exact Compliance with Spec 08) */}
+      {/* MOBILE STACKED CALCULATOR DECK (< lg) */}
       <section className="lg:hidden space-y-3">
-        {/* Clean Prominent Mobile Telemetry Card (65° / 042°) */}
+        {/* Clean Prominent Mobile Telemetry Card (Degrees Primary + Mils Secondary) */}
         <div className="bg-[#11141B] border border-[#D4AF37]/45 rounded-xl p-3.5 space-y-2.5">
           <div className="grid grid-cols-2 gap-2 text-center divide-x divide-x-reverse divide-[#D4AF37]/25">
             <div>
-              <div className="font-mono-telemetry text-4xl font-extrabold text-[#D4AF37]">
-                {solution.displayElevationDeg}°
+              <div className="font-mono-telemetry text-4xl font-extrabold text-[#D4AF37] tabular-nums">
+                {solution.displayElevationDeg.toFixed(1)}°
+              </div>
+              <div dir="ltr" className="text-xs font-mono-telemetry text-[#38BDF8] font-bold mt-0.5">
+                {solution.elevationMilsFormatted}
               </div>
               <div className="text-[11px] font-semibold text-[#9CA3AF]">
-                {isAr ? 'زاوية الرفع (DEG)' : 'ELEVATION'}
+                {isAr ? `زاوية الرفع (${solution.sightName})` : `ELEVATION (${solution.sightName})`}
               </div>
             </div>
             <div>
-              <div className="font-mono-telemetry text-4xl font-extrabold text-[#F5F3EE]">
+              <div className="font-mono-telemetry text-4xl font-extrabold text-[#F5F3EE] tabular-nums">
                 {solution.displayAzimuthDeg}°
               </div>
+              <div dir="ltr" className="text-xs font-mono-telemetry text-[#38BDF8] font-bold mt-0.5">
+                {solution.azimuthMilsFormatted}
+              </div>
               <div className="text-[11px] font-semibold text-[#9CA3AF]">
-                {isAr ? 'السمت (AZIMUTH)' : 'AZIMUTH'}
+                {isAr ? `السمت (${solution.milSystemLabel})` : `AZIMUTH (${solution.milSystemLabel})`}
               </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-xs font-mono-telemetry pt-2 border-t border-[#D4AF37]/20 text-[#9CA3AF]">
+          <div className="flex items-center justify-between text-xs font-mono-telemetry pt-2 border-t border-[#D4AF37]/20 text-[#9CA3AF] tabular-nums">
             <span>
               TOF: <strong className="text-[#F5F3EE]">{solution.tofSeconds}s</strong>
             </span>
             <span>
-              RANGE: <strong className="text-[#D4AF37]">{solution.rangeMeters}m</strong>
+              RANGE:{' '}
+              <strong className={solution.inRange ? 'text-[#D4AF37]' : 'text-[#F59E0B]'}>
+                {solution.rangeMeters}m
+              </strong>
             </span>
             <span>
               ΔH:{' '}
@@ -1852,13 +2062,13 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
 
         {mobileTab === 'calculator' && (
           <div className="bg-[#11141B] border border-[#D4AF37]/30 rounded-xl p-3.5 space-y-3">
-            {/* Shell Weight Dropdown + Custom Shell Weight Controls */}
+            {/* Shell Type & Weapon-Specific Designation Dropdown */}
             <div className="space-y-2">
               <label
                 htmlFor="mobile-shell-select"
                 className="block text-xs font-semibold text-[#D4AF37]"
               >
-                {isAr ? 'نوع ووزن القذيفة (kg)' : 'Shell Type & Weight (kg)'}
+                {isAr ? 'نوع القذيفة' : 'Ammunition Type'}
               </label>
               <select
                 id="mobile-shell-select"
@@ -1866,7 +2076,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                 onChange={(e) => handleSelectShellPreset(e.target.value as ShellPresetId)}
                 className="w-full min-h-[44px] px-3 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/40 text-xs font-bold text-[#F5F3EE]"
               >
-                {SHELL_PRESETS.map((p) => (
+                {weaponShellPresets.map((p) => (
                   <option key={p.id} value={p.id}>
                     {isAr ? p.nameAr : p.nameEn} (
                     {(p.id === 'custom' && shellPreset === 'custom'

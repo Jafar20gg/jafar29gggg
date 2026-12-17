@@ -29,7 +29,12 @@ import {
 } from '../components/ArmaReforgerMapCanvas';
 import {
   calculateUnifiedMortarSolution,
+  formatWeaponMils,
   getEstimatedMaxRangeKm,
+  getShellPresetsForWeapon,
+  getWeaponShellSpec,
+  MORTAR_WEAPON_PROFILES,
+  pickOptimalChargeRing,
   UNIFIED_CHARGE_RINGS,
 } from '../services/armaReforgerBallistics';
 
@@ -66,11 +71,13 @@ describe('Arma Reforger Official Maps & Terrain Elevation', () => {
   });
 });
 
-describe('Unified Mortar Ballistics Engine (M252 = 2B14, Charge 0..4, Shell Weight, ΔH, Wind, FO)', () => {
+describe('Separated Mortar Ballistics (M252 81mm vs 2B14 82mm, NATO/RU Mils, Charge Rings 0..4, ΔH, Wind, FO)', () => {
   const baseInput = {
     terrainId: 'everon' as const,
-    weaponId: '2b14_82mm' as const,
-    chargeRing: 1 as const,
+    weaponId: 'm252_81mm' as const,
+    chargeRing: 2 as const,
+    chargeRingsEnabled: false,
+    shellPreset: 'he' as const,
     shellWeightKg: 4.2,
     mortarX: 4750,
     mortarY: 7020,
@@ -82,53 +89,157 @@ describe('Unified Mortar Ballistics Engine (M252 = 2B14, Charge 0..4, Shell Weig
     foRangeMeters: 0,
   };
 
-  it('guarantees full ballistic parity across US M252 (81mm), RU 2B14 (82mm), and Charge Rings 0..4 without Out-of-Range locks', () => {
-    const sol2b14 = calculateUnifiedMortarSolution({ ...baseInput, weaponId: '2b14_82mm' });
+  it('completely separates US M252 (81mm, 6400 NATO mils, 45.0–85.2°, 2900m HE) from RU 2B14 (82mm, 6000 XX-YY mils, 44.9–84.9°, 2370m HE)', () => {
+    const m252 = MORTAR_WEAPON_PROFILES.m252_81mm;
+    const ru2b14 = MORTAR_WEAPON_PROFILES['2b14_82mm'];
+
+    expect(m252.sightName).toBe('M67');
+    expect(m252.milCircle).toBe(6400);
+    expect(m252.minElevDeg).toBe(45.0);
+    expect(m252.maxElevDeg).toBe(85.2);
+    expect(m252.shells.he.code).toBe('M821');
+    expect(m252.shells.he.maxRangeM).toBe(2900);
+    expect(m252.shells.smoke.maxRangeM).toBe(2400);
+    expect(m252.shells.flare.maxRangeM).toBe(2400);
+
+    expect(ru2b14.sightName).toBe('MPM-44M');
+    expect(ru2b14.milCircle).toBe(6000);
+    expect(ru2b14.minElevDeg).toBe(44.9);
+    expect(ru2b14.maxElevDeg).toBe(84.9);
+    expect(ru2b14.shells.he.code).toBe('O-832DU');
+    expect(ru2b14.shells.he.maxRangeM).toBe(2370);
+    expect(ru2b14.shells.smoke.code).toBe('D-832DU');
+    expect(ru2b14.shells.smoke.maxRangeM).toBe(2000);
+    expect(ru2b14.shells.flare.code).toBe('S-832S');
+    expect(ru2b14.shells.flare.maxRangeM).toBe(2000);
+    expect(ru2b14.shells.he.isEstimated).toBe(true);
+
+    // Format NATO 6400 mils vs RU 6000 XX-YY mils accurately
+    expect(formatWeaponMils(63.0, 'm252_81mm')).toEqual({ rawMils: 1120, formatted: '1120 mil' });
+    expect(formatWeaponMils(45.0, 'm252_81mm').rawMils).toBe(800);
+    expect(formatWeaponMils(85.2, 'm252_81mm').rawMils).toBe(1515);
+    expect(formatWeaponMils(63.0, '2b14_82mm')).toEqual({ rawMils: 1050, formatted: '10-50' });
+    expect(formatWeaponMils(44.9, '2b14_82mm').formatted).toBe('07-48');
+    expect(formatWeaponMils(84.9, '2b14_82mm').formatted).toBe('14-15');
+
+    // Separate ballistic results & dispersion at identical 1414m target
     const solM252 = calculateUnifiedMortarSolution({ ...baseInput, weaponId: 'm252_81mm' });
-    expect(solM252.displayElevationDeg).toBe(sol2b14.displayElevationDeg);
-    expect(solM252.displayAzimuthDeg).toBe(sol2b14.displayAzimuthDeg);
+    const sol2b14 = calculateUnifiedMortarSolution({ ...baseInput, weaponId: '2b14_82mm' });
     expect(solM252.rangeMeters).toBe(sol2b14.rangeMeters);
-    expect(solM252.tofSeconds).toBe(sol2b14.tofSeconds);
-    expect(solM252.inRange).toBe(true);
-
-    for (const ring of UNIFIED_CHARGE_RINGS) {
-      const solRing = calculateUnifiedMortarSolution({ ...baseInput, chargeRing: ring });
-      expect(solRing.finalElevationDeg).toBe(sol2b14.finalElevationDeg);
-      expect(solRing.finalAzimuthDeg).toBe(sol2b14.finalAzimuthDeg);
-      expect(solRing.inRange).toBe(true);
-    }
-
-    // Extreme cross-island diagonal shot (~17km) still solves smoothly without Out of Range error
-    const longShot = calculateUnifiedMortarSolution({
-      ...baseInput,
-      mortarX: 500,
-      mortarY: 500,
-      targetX: 12300,
-      targetY: 12300,
-    });
-    expect(longShot.inRange).toBe(true);
-    expect(longShot.finalElevationDeg).toBeGreaterThanOrEqual(45);
-    expect(longShot.finalElevationDeg).toBeLessThanOrEqual(88);
+    expect(solM252.displayElevationDeg).not.toBe(sol2b14.displayElevationDeg);
+    expect(solM252.tofSeconds).not.toBe(sol2b14.tofSeconds);
+    expect(solM252.dispersionMeters).toBeLessThan(sol2b14.dispersionMeters);
+    expect(solM252.isEstimatedTable).toBe(false);
+    expect(sol2b14.isEstimatedTable).toBe(true);
+    expect(solM252.elevationMilsFormatted).toMatch(/mil$/);
+    expect(sol2b14.elevationMilsFormatted).toMatch(/^\d{2}-\d{2}$/);
   });
 
-  it('varies distance reach, arc elevation, and TOF solely by shell weight (2.8 vs 4.2 vs 5.6 kg)', () => {
-    expect(getEstimatedMaxRangeKm(2.8)).toBeGreaterThan(getEstimatedMaxRangeKm(4.2));
-    expect(getEstimatedMaxRangeKm(4.2)).toBeGreaterThan(getEstimatedMaxRangeKm(5.6));
+  it('defaults Charge Rings OFF (full weapon reach) and warns with clamped min angle when target exceeds weapon max', () => {
+    // 2850m is within M252 HE (2900m) but exceeds RU 2B14 HE (2370m)
+    const m252Long = calculateUnifiedMortarSolution({
+      ...baseInput,
+      weaponId: 'm252_81mm',
+      chargeRingsEnabled: false,
+      mortarX: 2000,
+      mortarY: 5000,
+      targetX: 4850,
+      targetY: 5000,
+    });
+    expect(m252Long.chargeRingsEnabled).toBe(false);
+    expect(m252Long.rangeMeters).toBe(2850);
+    expect(m252Long.inRange).toBe(true);
+    expect(m252Long.rangeStatus).toBe('in_range');
+    expect(m252Long.activeRingMaxMeters).toBe(2900);
 
-    const flare = calculateUnifiedMortarSolution({ ...baseInput, shellWeightKg: 2.8 });
-    const he = calculateUnifiedMortarSolution({ ...baseInput, shellWeightKg: 4.2 });
-    const smoke = calculateUnifiedMortarSolution({ ...baseInput, shellWeightKg: 5.6 });
+    const ruLong = calculateUnifiedMortarSolution({
+      ...baseInput,
+      weaponId: '2b14_82mm',
+      chargeRingsEnabled: false,
+      mortarX: 2000,
+      mortarY: 5000,
+      targetX: 4850,
+      targetY: 5000,
+    });
+    expect(ruLong.inRange).toBe(false);
+    expect(ruLong.rangeStatus).toBe('above_weapon_max');
+    expect(ruLong.weaponMaxRangeMeters).toBe(2370);
+    // Clamped to nearest minimum elevation (44.9° for 2B14) when ΔH/wind = 0
+    const ruFlatLong = calculateUnifiedMortarSolution({
+      ...baseInput,
+      weaponId: '2b14_82mm',
+      chargeRingsEnabled: false,
+      mortarX: 2000,
+      mortarY: 5000,
+      targetX: 4850,
+      targetY: 5000,
+      mortarElevationOverrideM: 100,
+      targetElevationOverrideM: 100,
+    });
+    expect(ruFlatLong.displayElevationDeg).toBe(44.9);
+  });
 
-    expect(flare.tofSeconds).toBeLessThan(he.tofSeconds);
-    expect(he.tofSeconds).toBeLessThan(smoke.tofSeconds);
-    expect(flare.finalElevationDeg).not.toBe(he.finalElevationDeg);
-    expect(he.finalElevationDeg).not.toBe(smoke.finalElevationDeg);
+  it('enforces M252 & 2B14 Charge Rings (0..4) bounds and Smoke/Illum Ring 0 lock when Charge Rings toggle is ON', () => {
+    expect(UNIFIED_CHARGE_RINGS).toEqual([0, 1, 2, 3, 4]);
+    const m252He = getWeaponShellSpec('m252_81mm', 'he');
+    expect(m252He.rings[0]).toEqual({ minM: 71, maxM: 400 });
+    expect(m252He.rings[4]).toEqual({ minM: 495, maxM: 2900 });
 
-    // Custom modded shell weight (kg) smoothly interpolates between 2.0 and 8.0 kg
-    const lightMod = calculateUnifiedMortarSolution({ ...baseInput, shellWeightKg: 2.3 });
-    const heavyMod = calculateUnifiedMortarSolution({ ...baseInput, shellWeightKg: 7.4 });
-    expect(lightMod.tofSeconds).toBeLessThan(heavyMod.tofSeconds);
-    expect(getEstimatedMaxRangeKm(2.3)).toBeGreaterThan(getEstimatedMaxRangeKm(7.4));
+    const m252Smoke = getWeaponShellSpec('m252_81mm', 'smoke');
+    expect(m252Smoke.rings[0]).toBeNull();
+    expect(m252Smoke.rings[4]).toEqual({ minM: 430, maxM: 2400 });
+
+    // Auto ring selection picks Ring 3 for 1900m M252 HE (max 2300m)
+    expect(pickOptimalChargeRing(m252He, 1900)).toBe(3);
+
+    // Manual Ring 1 (max 900m) flags 1414m as above_ring_max
+    const ring1Over = calculateUnifiedMortarSolution({
+      ...baseInput,
+      weaponId: 'm252_81mm',
+      chargeRingsEnabled: true,
+      chargeAutoSelect: false,
+      chargeRing: 1,
+    });
+    expect(ring1Over.inRange).toBe(false);
+    expect(ring1Over.rangeStatus).toBe('above_ring_max');
+    expect(ring1Over.activeRingMinMeters).toBe(160);
+    expect(ring1Over.activeRingMaxMeters).toBe(900);
+
+    // Auto-select promotes to Ring 2 (275..1600m) and is in range
+    const autoOk = calculateUnifiedMortarSolution({
+      ...baseInput,
+      weaponId: 'm252_81mm',
+      chargeRingsEnabled: true,
+      chargeAutoSelect: true,
+      chargeRing: 1,
+    });
+    expect(autoOk.chargeRing).toBe(2);
+    expect(autoOk.inRange).toBe(true);
+    expect(autoOk.rangeStatus).toBe('in_range');
+
+    // Manual Ring 4 (min 495m) flags 300m target as below_ring_min
+    const ring4Short = calculateUnifiedMortarSolution({
+      ...baseInput,
+      weaponId: 'm252_81mm',
+      chargeRingsEnabled: true,
+      chargeAutoSelect: false,
+      chargeRing: 4,
+      mortarX: 5000,
+      mortarY: 5000,
+      targetX: 5300,
+      targetY: 5000,
+    });
+    expect(ring4Short.inRange).toBe(false);
+    expect(ring4Short.rangeStatus).toBe('below_ring_min');
+
+    // Weapon-specific shell preset menus list M821/M819/M853A1 vs O-832DU/D-832DU/S-832S
+    const m252Menu = getShellPresetsForWeapon('m252_81mm');
+    const ruMenu = getShellPresetsForWeapon('2b14_82mm');
+    expect(m252Menu.find((p) => p.id === 'he')?.nameEn).toContain('M821');
+    expect(ruMenu.find((p) => p.id === 'he')?.nameEn).toContain('O-832DU');
+    expect(ruMenu.find((p) => p.id === 'smoke')?.nameEn).toContain('D-832DU');
+    expect(getEstimatedMaxRangeKm(4.2, 'm252_81mm', 'he')).toBe(2.9);
+    expect(getEstimatedMaxRangeKm(3.1, '2b14_82mm', 'he')).toBe(2.37);
   });
 
   it('applies ΔH = Target - Mortar accurately for uphill peaks (+) and downhill valleys (-)', () => {
@@ -332,7 +443,9 @@ describe('Arma Reforger Static Maps Priority, Dark-Grid Missing State & JSON Coo
       terrainId: 'arland',
       weaponId: '2b14_82mm',
       chargeRing: 1,
-      shellWeightKg: 4.2,
+      chargeRingsEnabled: false,
+      shellPreset: 'he',
+      shellWeightKg: 3.1,
       mortarX: 1000,
       mortarY: 1000,
       targetX: 2000,
@@ -349,7 +462,9 @@ describe('Arma Reforger Static Maps Priority, Dark-Grid Missing State & JSON Coo
       terrainId: 'arland',
       weaponId: '2b14_82mm',
       chargeRing: 1,
-      shellWeightKg: 4.2,
+      chargeRingsEnabled: false,
+      shellPreset: 'he',
+      shellWeightKg: 3.1,
       mortarX: 1000,
       mortarY: 1000,
       targetX: 2000,
@@ -367,7 +482,9 @@ describe('Arma Reforger Static Maps Priority, Dark-Grid Missing State & JSON Coo
       terrainId: 'arland',
       weaponId: '2b14_82mm',
       chargeRing: 1,
-      shellWeightKg: 4.2,
+      chargeRingsEnabled: false,
+      shellPreset: 'he',
+      shellWeightKg: 3.1,
       mortarX: 1000,
       mortarY: 1000,
       targetX: 2000,
