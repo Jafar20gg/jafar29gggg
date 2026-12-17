@@ -13,7 +13,7 @@ export interface ArmaLandmarkPoi {
   id: string;
   nameEn: string;
   nameAr: string;
-  kind: 'town' | 'airfield' | 'peak' | 'base' | 'harbor' | 'valley';
+  kind: 'town' | 'airfield' | 'peak' | 'base' | 'harbor' | 'valley' | 'resource';
   x: number; // meters
   y: number; // meters
   buildingHeightM?: number; // roof / tower offset if elevated position
@@ -182,6 +182,9 @@ export const ARMA_REFORGER_MAPS: Record<ArmaTerrainId, ArmaTerrainSpec> = {
       { id: 'ev_regina', nameEn: 'Regina', nameAr: 'ريجينا', kind: 'town', x: 7188, y: 2312 },
       { id: 'ev_durras', nameEn: 'Durras', nameAr: 'دوراس', kind: 'town', x: 8826, y: 2746 },
       { id: 'ev_gravette', nameEn: 'Gravette', nameAr: 'غرافيت', kind: 'town', x: 4128, y: 7792 },
+      { id: 'ev_villeneuve', nameEn: 'Villeneuve', nameAr: 'فيلنوف', kind: 'town', x: 2847, y: 6340 },
+      { id: 'ev_camurac', nameEn: 'Camurac', nameAr: 'كاموراك', kind: 'town', x: 6594, y: 3117 },
+      { id: 'ev_kermovan', nameEn: 'Kermovan', nameAr: 'كيرموفان', kind: 'town', x: 6359, y: 9669 },
       { id: 'ev_meaux', nameEn: 'Meaux', nameAr: 'مو (Meaux)', kind: 'town', x: 4518, y: 9468 },
       { id: 'ev_st_phillipe', nameEn: 'St Phillipe', nameAr: 'سانت فيليب', kind: 'town', x: 4501, y: 10776 },
       { id: 'ev_powerplant', nameEn: 'Power Plant', nameAr: 'محطة الطاقة', kind: 'base', x: 5827, y: 9787 },
@@ -191,13 +194,20 @@ export const ARMA_REFORGER_MAPS: Record<ArmaTerrainId, ArmaTerrainSpec> = {
       { id: 'ev_chotain_base', nameEn: 'Coastal Base Chotain', nameAr: 'قاعدة شوتان الساحلية', kind: 'base', x: 7444, y: 6698 },
       { id: 'ev_levie_base', nameEn: 'Military Base Levie', nameAr: 'قاعدة ليفي العسكرية', kind: 'base', x: 7477, y: 4302 },
       { id: 'ev_hospital', nameEn: 'Military Hospital', nameAr: 'المستشفى العسكري', kind: 'base', x: 3905, y: 8450 },
+      { id: 'ev_lamentin_base', nameEn: 'Coastal Base Lamentin', nameAr: 'قاعدة لامانتان الساحلية', kind: 'base', x: 1063, y: 6048 },
+      { id: 'ev_morton_base', nameEn: 'Coastal Base Morton', nameAr: 'قاعدة مورتون الساحلية', kind: 'base', x: 4957, y: 3876 },
+      { id: 'ev_res_farm', nameEn: 'Farm (Resource Depot)', nameAr: 'مستودع المزرعة (موارد)', kind: 'resource', x: 5010, y: 9964 },
+      { id: 'ev_res_gorey', nameEn: 'Gorey (Resource Depot)', nameAr: 'مستودع غوري (موارد)', kind: 'resource', x: 4845, y: 8089 },
+      { id: 'ev_res_sawmill', nameEn: 'Sawmill (Resource Depot)', nameAr: 'مستودع المنشرة (موارد)', kind: 'resource', x: 3114, y: 5222 },
+      { id: 'ev_res_chotain_ind', nameEn: 'Chotain Industrial (Resource Depot)', nameAr: 'مستودع شوتان الصناعي (موارد)', kind: 'resource', x: 6456, y: 6487 },
+      { id: 'ev_res_hillside', nameEn: 'Hillside (Resource Depot)', nameAr: 'مستودع التلة (موارد)', kind: 'resource', x: 6918, y: 4450 },
       { id: 'ev_valley', nameEn: 'Central Reservoir Basin', nameAr: 'منخفض الوادي المركزي', kind: 'valley', x: 6350, y: 4950 },
     ],
     optionalTileTemplate: {
-      topo: './data/maps/everon/LODS/{z}/{x}/{y}/tile.jpg',
-      sat: './data/maps/everon/LODS/{z}/{x}/{y}/tile.jpg',
+      topo: 'https://reforger.recoil.org/map-tiles/everon/{z}/{x}/{y}/tile.jpg',
+      sat: 'https://reforger.recoil.org/map-tiles/everon/{z}/{x}/{y}/tile.jpg',
       maxZoom: 5,
-      attribution: 'Everon LODS · EnfusionMapMaker Reference',
+      attribution: 'APL-SA: EnfusionMapMaker / reforger.recoil.org',
     },
   },
 
@@ -279,10 +289,10 @@ export const ARMA_REFORGER_MAPS: Record<ArmaTerrainId, ArmaTerrainSpec> = {
       { id: 'ar_moss_hill', nameEn: 'Moss Hill', nameAr: 'تلة موس', kind: 'valley', x: 2293, y: 1224 },
     ],
     optionalTileTemplate: {
-      topo: './data/maps/arland/LODS/{z}/{x}/{y}/tile.jpg',
-      sat: './data/maps/arland/LODS/{z}/{x}/{y}/tile.jpg',
-      maxZoom: 5,
-      attribution: 'Arland LODS · EnfusionMapMaker Reference',
+      topo: 'https://reforger.recoil.org/map-tiles/arland/{z}/{x}/{y}/tile.jpg',
+      sat: 'https://reforger.recoil.org/map-tiles/arland/{z}/{x}/{y}/tile.jpg',
+      maxZoom: 4,
+      attribution: 'APL-SA: EnfusionMapMaker / reforger.recoil.org',
     },
   },
 
@@ -381,10 +391,10 @@ export const ARMA_REFORGER_MAPS: Record<ArmaTerrainId, ArmaTerrainSpec> = {
       { id: 'kl_airstrip', nameEn: 'Kolguyev Forward Airstrip', nameAr: 'مهبط كولغوييف الأمامي', kind: 'airfield', x: 3640, y: 3260, buildingHeightM: 10 },
     ],
     optionalTileTemplate: {
-      topo: './data/maps/kolguyev/LODS/{z}/{x}/{y}/tile.jpg',
-      sat: './data/maps/kolguyev/LODS/{z}/{x}/{y}/tile.jpg',
+      topo: 'https://reforger.recoil.org/map-tiles/cain/{z}/{x}/{y}/tile.jpg',
+      sat: 'https://reforger.recoil.org/map-tiles/cain/{z}/{x}/{y}/tile.jpg',
       maxZoom: 5,
-      attribution: 'Kolguyev 1.6 LODS · EnfusionMapMaker Reference',
+      attribution: 'APL-SA: EnfusionMapMaker / reforger.recoil.org',
     },
   },
 };

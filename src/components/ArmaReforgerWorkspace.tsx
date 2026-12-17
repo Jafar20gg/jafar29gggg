@@ -1417,14 +1417,14 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                   ? isAr
                     ? (
                       <>
-                        بلاطات محلية متدرجة (
+                        بلاطات <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">Enfusion</span> المباشرة (
                         <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
                           LOD 0–{resolvedMedia.maxNativeZoom}
                         </span>
                         )
                       </>
                     )
-                    : `Local Tile Pyramid (LOD 0–${resolvedMedia.maxNativeZoom})`
+                    : `Live Enfusion Tiles (LOD 0–${resolvedMedia.maxNativeZoom})`
                   : resolvedMedia.kind === 'static'
                   ? isAr
                     ? 'صورة عامة 1:1 (PNG/WebP)'
@@ -1442,8 +1442,8 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                     ? 'حظر CORS على الرابط الخارجي'
                     : 'CORS Blocked External Image'
                   : isAr
-                  ? 'شبكة إحداثيات داكنة (بانتظار البلاطات)'
-                  : 'Dark Coordinate Grid (Awaiting Tiles)'}
+                  ? 'شبكة إحداثيات داكنة هادئة'
+                  : 'Quiet Dark Coordinate Grid'}
               </div>
             </div>
 

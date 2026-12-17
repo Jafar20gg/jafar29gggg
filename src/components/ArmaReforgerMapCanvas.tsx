@@ -12,6 +12,7 @@ import {
   formatEnfusionTileUrl,
 } from '../services/armaCatalogService';
 import {
+  getPrimaryRemoteTerrainMedia,
   type ResolvedTerrainMedia,
   resolveTerrainMapMedia,
 } from '../services/armaPreviewDb';
@@ -63,7 +64,29 @@ interface EnfusionJsonLocation {
 
 interface EnfusionLocationsFile {
   labeledTownLocations?: EnfusionJsonLocation[];
+  labeledResourceLocations?: EnfusionJsonLocation[];
   labeledMilitaryBaseLocations?: EnfusionJsonLocation[];
+}
+
+export function computeEnfusionLodsTileCoords(
+  coords: { z: number; x: number; y: number },
+  worldSizeMeters: number,
+  referenceZoom = 5,
+  edgeToCenterOffsetMeters = 50,
+  maxLod = referenceZoom,
+): { lod: number; x: number; y: number } | null {
+  const lod = Math.max(0, Math.min(maxLod, referenceZoom - Math.round(coords.z)));
+  const rawInvertedY = -(coords.y + 1);
+  const invertedY = rawInvertedY === 0 ? 0 : rawInvertedY;
+  const metersPerTile = 100 * Math.pow(2, lod);
+  const maxTileIndex = Math.max(
+    0,
+    Math.ceil((worldSizeMeters + edgeToCenterOffsetMeters) / metersPerTile) - 1,
+  );
+  if (coords.x < 0 || invertedY < 0 || coords.x > maxTileIndex || invertedY > maxTileIndex) {
+    return null;
+  }
+  return { lod, x: coords.x, y: invertedY };
 }
 
 function escapeHtml(raw: string): string {
@@ -142,10 +165,9 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
   const [currentZoom, setCurrentZoom] = useState<number>(0);
   const [clickedPoiId, setClickedPoiId] = useState<string | null>(null);
   const [jsonPois, setJsonPois] = useState<ArmaLandmarkPoi[] | null>(null);
-  const [resolvedMedia, setResolvedMedia] = useState<ResolvedTerrainMedia>(() => ({
-    kind: 'missing',
-    expectedFiles: [`./data/maps/${terrainId}.webp`, `./data/maps/${terrainId}.png`],
-  }));
+  const [resolvedMedia, setResolvedMedia] = useState<ResolvedTerrainMedia>(() =>
+    getPrimaryRemoteTerrainMedia(terrainId),
+  );
 
   const terrain = useMemo(
     () => ARMA_REFORGER_MAPS[terrainId] || ARMA_REFORGER_MAPS.everon,
@@ -232,6 +254,7 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
           if (!active || !data) return;
           const mergedRaw = [
             ...(data.labeledTownLocations || []),
+            ...(data.labeledResourceLocations || []),
             ...(data.labeledMilitaryBaseLocations || []),
           ];
           if (mergedRaw.length === 0) return;
@@ -266,27 +289,70 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
     return jsonPois ?? terrain.pois;
   }, [calibratedPois, jsonPois, terrain.pois]);
 
-  // 1. Initialize Leaflet with Crisp Zoom (-1..6) & L.CRS.Simple aligned 1:1 to [0..2^z-1] Enfusion tiles
+  const useEnfusionLodsCrs =
+    resolvedMedia.kind === 'tiles' && Boolean(resolvedMedia.isEnfusionLods);
+  const enfusionDivisor =
+    resolvedMedia.kind === 'tiles' && resolvedMedia.enfusionScaleDivisor
+      ? resolvedMedia.enfusionScaleDivisor
+      : 12.501;
+  const enfusionEdgeOffset =
+    resolvedMedia.kind === 'tiles' && typeof resolvedMedia.edgeToCenterOffsetMeters === 'number'
+      ? resolvedMedia.edgeToCenterOffsetMeters
+      : 50;
+
+  // 1. Resolve Primary Live Tiles (or Owner Preview Override)
+  useEffect(() => {
+    let cancelled = false;
+    const immediate = getPrimaryRemoteTerrainMedia(terrain.id);
+    setResolvedMedia(immediate);
+    void resolveTerrainMapMedia(terrain.id, { tileTemplate: tileUrlTemplate }).then((media) => {
+      if (cancelled) return;
+      setResolvedMedia(media);
+      onMediaResolvedRef.current?.(media);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [terrain.id, tileUrlTemplate, mediaRevision]);
+
+  // 2. Initialize Leaflet (EnfusionMapMaker CustomSimple CRS when LODS tiles exist, or Normalized CRS.Simple)
   useEffect(() => {
     if (!containerRef.current) return;
     const maxW = activeWorldSize;
     const pad = Math.round(maxW * 0.14);
 
-    // At zoom=0, world [offsetX..offsetX+maxW, offsetY..offsetY+maxW] maps cleanly to [0..256, 0..256]px
-    const basePxPerMeter = 256 / maxW;
-    const enfusionCrs = L.Util.extend({}, L.CRS.Simple, {
-      transformation: new L.Transformation(
-        basePxPerMeter,
-        -basePxPerMeter * activeOffsetX,
-        -basePxPerMeter,
-        basePxPerMeter * (maxW + activeOffsetY),
-      ),
-    }) as L.CRS;
+    let activeCrs: L.CRS;
+    let mapMinZoom = -1;
+    let mapMaxZoom = 6;
+
+    if (useEnfusionLodsCrs) {
+      // Exact EnfusionMapMaker reforger-map.js L.CRS.CustomSimple (1/12.501 scale + 50m LOD0 center offset)
+      activeCrs = L.Util.extend({}, L.CRS.Simple, {
+        transformation: new L.Transformation(
+          1 / enfusionDivisor,
+          (enfusionEdgeOffset - activeOffsetX) / enfusionDivisor,
+          -1 / enfusionDivisor,
+          -(enfusionEdgeOffset - activeOffsetY) / enfusionDivisor,
+        ),
+      }) as L.CRS;
+      mapMinZoom = -1;
+      mapMaxZoom = 6;
+    } else {
+      const basePxPerMeter = 256 / maxW;
+      activeCrs = L.Util.extend({}, L.CRS.Simple, {
+        transformation: new L.Transformation(
+          basePxPerMeter,
+          -basePxPerMeter * activeOffsetX,
+          -basePxPerMeter,
+          basePxPerMeter * (maxW + activeOffsetY),
+        ),
+      }) as L.CRS;
+    }
 
     const map = L.map(containerRef.current, {
-      crs: enfusionCrs,
-      minZoom: -1,
-      maxZoom: 6,
+      crs: activeCrs,
+      minZoom: mapMinZoom,
+      maxZoom: mapMaxZoom,
       zoomSnap: 0.25,
       zoomDelta: 0.5,
       attributionControl: false,
@@ -428,9 +494,19 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
       imageOverlayRef.current = null;
       tileLayerRef.current = null;
     };
-  }, [terrain.id, activeWorldSize, activeOffsetX, activeOffsetY, worldBounds, mapControlRef]);
+  }, [
+    terrain.id,
+    activeWorldSize,
+    activeOffsetX,
+    activeOffsetY,
+    worldBounds,
+    mapControlRef,
+    useEnfusionLodsCrs,
+    enfusionDivisor,
+    enfusionEdgeOffset,
+  ]);
 
-  // 2. Resolve Tile Pyramid First -> Static Image (.webp/.png) -> Owner IndexedDB Preview -> External CORS URL -> Dark Grid
+  // 3. Attach Active TileLayer.InvertedY / ImageOverlay matching resolvedMedia
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -450,7 +526,6 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
 
     const applyFilter = (el: HTMLElement | null | undefined) => {
       if (!el) return;
-      // Preserve crisp building, road, and contour legibility with zero heavy darkening veil
       if (basemap === 'tactical_dark') {
         el.style.filter = 'contrast(1.08) brightness(0.9)';
       } else if (basemap === 'satellite') {
@@ -460,99 +535,118 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
       }
     };
 
-    void resolveTerrainMapMedia(terrain.id, { tileTemplate: tileUrlTemplate }).then((media) => {
-      if (cancelled || mapRef.current !== map) return;
-      clearBaseLayers();
-      setResolvedMedia(media);
-      onMediaResolvedRef.current?.(media);
+    clearBaseLayers();
 
-      if (
-        media.kind === 'static' ||
-        media.kind === 'owner_preview' ||
-        media.kind === 'external_url'
-      ) {
-        const overlay = L.imageOverlay(media.url, worldBounds, {
-          pane: 'armaBaseImagePane',
-          opacity: 1,
-          ...(media.kind === 'external_url' ? { crossOrigin: 'anonymous' } : {}),
-        });
-        overlay.on('error', () => {
-          if (cancelled || mapRef.current !== map) return;
-          clearBaseLayers();
-          const fallbackState: ResolvedTerrainMedia =
-            media.kind === 'external_url'
-              ? {
-                  kind: 'cors_error',
-                  url: media.url,
-                  error:
-                    'External image blocked by CORS or failed to render. Save locally in public/data/maps/.',
-                }
-              : {
-                  kind: 'missing',
-                  expectedFiles: [`./data/maps/${terrain.id}.webp`, `./data/maps/${terrain.id}.png`],
-                };
-          setResolvedMedia(fallbackState);
-          onMediaResolvedRef.current?.(fallbackState);
-        });
-        overlay.on('load', () => {
-          applyFilter(overlay.getElement());
-        });
-        overlay.addTo(map);
-        imageOverlayRef.current = overlay;
+    if (
+      resolvedMedia.kind === 'static' ||
+      resolvedMedia.kind === 'owner_preview' ||
+      resolvedMedia.kind === 'external_url'
+    ) {
+      const overlay = L.imageOverlay(resolvedMedia.url, worldBounds, {
+        pane: 'armaBaseImagePane',
+        opacity: 1,
+        ...(resolvedMedia.kind === 'external_url' ? { crossOrigin: 'anonymous' } : {}),
+      });
+      overlay.on('error', () => {
+        if (cancelled || mapRef.current !== map) return;
+        clearBaseLayers();
+        const fallbackState: ResolvedTerrainMedia =
+          resolvedMedia.kind === 'external_url'
+            ? {
+                kind: 'cors_error',
+                url: resolvedMedia.url,
+                error:
+                  'External image blocked by CORS or failed to render. Save locally in public/data/maps/.',
+              }
+            : getPrimaryRemoteTerrainMedia(terrain.id);
+        setResolvedMedia(fallbackState);
+        onMediaResolvedRef.current?.(fallbackState);
+      });
+      overlay.on('load', () => {
         applyFilter(overlay.getElement());
-      } else if (media.kind === 'tiles') {
-        const emptyTileDataUri =
-          'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-        // Support EnfusionMapMaker {lod}/{x}/{z}/tile.jpg, Web/, LODS/, and standard {z}/{x}/{y}
-        const TileCls = L.TileLayer.extend({
-          getTileUrl(coords: L.Coords) {
-            const z = Math.max(0, coords.z);
-            const maxTileIndex = Math.max(0, Math.pow(2, z) - 1);
-            if (
-              coords.x < 0 ||
-              coords.y < 0 ||
-              coords.x > maxTileIndex ||
-              coords.y > maxTileIndex
-            ) {
-              return emptyTileDataUri;
-            }
-            const yCoord = media.isEnfusionLods ? maxTileIndex - coords.y : coords.y;
-            return formatEnfusionTileUrl(media.tileTemplate, {
-              z,
-              x: coords.x,
-              y: yCoord,
+      });
+      overlay.addTo(map);
+      imageOverlayRef.current = overlay;
+      applyFilter(overlay.getElement());
+    } else if (resolvedMedia.kind === 'tiles') {
+      const emptyTileDataUri =
+        'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+      const useInvertedLods = Boolean(resolvedMedia.isEnfusionLods);
+      const terrainMaxLod = resolvedMedia.maxNativeZoom ?? 5;
+      const referenceZoom = 5;
+      const layerMinNativeZoom = useInvertedLods
+        ? Math.max(0, referenceZoom - terrainMaxLod)
+        : 0;
+      const layerMaxNativeZoom = useInvertedLods ? referenceZoom : terrainMaxLod;
+      const layerEdgeOffset = resolvedMedia.edgeToCenterOffsetMeters ?? 50;
+
+      // Exact EnfusionMapMaker L.TileLayer.InvertedY without crossOrigin (quiet dark grid behind empty/ocean tiles)
+      const TileCls = L.TileLayer.extend({
+        getTileUrl(coords: L.Coords) {
+          if (useInvertedLods) {
+            const mapped = computeEnfusionLodsTileCoords(
+              coords,
+              activeWorldSize,
+              referenceZoom,
+              layerEdgeOffset,
+              terrainMaxLod,
+            );
+            if (!mapped) return emptyTileDataUri;
+            return formatEnfusionTileUrl(resolvedMedia.tileTemplate, {
+              z: mapped.lod,
+              x: mapped.x,
+              y: mapped.y,
             });
-          },
-        });
-        const layer = new (TileCls as unknown as new (
-          url: string,
-          opts: L.TileLayerOptions,
-        ) => L.TileLayer)(media.tileTemplate, {
-          pane: 'armaBaseImagePane',
-          minZoom: -1,
-          maxZoom: 6,
-          minNativeZoom: 0,
-          maxNativeZoom: media.maxNativeZoom,
-          tileSize: 256,
-          bounds: worldBounds,
-          noWrap: true,
-          keepBuffer: 4,
-          updateWhenIdle: false,
-          errorTileUrl: emptyTileDataUri,
-        });
-        layer.on('load', () => {
-          applyFilter(layer.getContainer());
-        });
-        layer.addTo(map);
-        tileLayerRef.current = layer;
+          }
+
+          const z = Math.max(0, coords.z);
+          const maxTileIndex = Math.max(0, Math.pow(2, z) - 1);
+          if (
+            coords.x < 0 ||
+            coords.y < 0 ||
+            coords.x > maxTileIndex ||
+            coords.y > maxTileIndex
+          ) {
+            return emptyTileDataUri;
+          }
+          return formatEnfusionTileUrl(resolvedMedia.tileTemplate, {
+            z,
+            x: coords.x,
+            y: coords.y,
+          });
+        },
+      });
+
+      const layer = new (TileCls as unknown as new (
+        url: string,
+        opts: L.TileLayerOptions,
+      ) => L.TileLayer)(resolvedMedia.tileTemplate, {
+        pane: 'armaBaseImagePane',
+        minZoom: -1,
+        maxZoom: 6,
+        minNativeZoom: layerMinNativeZoom,
+        maxNativeZoom: layerMaxNativeZoom,
+        zoomReverse: Boolean(resolvedMedia.zoomReverse ?? useInvertedLods),
+        tileSize: 256,
+        bounds: worldBounds,
+        noWrap: true,
+        keepBuffer: 4,
+        updateWhenIdle: false,
+        errorTileUrl: emptyTileDataUri,
+      });
+      layer.on('load', () => {
         applyFilter(layer.getContainer());
-      }
-    });
+      });
+      layer.addTo(map);
+      tileLayerRef.current = layer;
+      applyFilter(layer.getContainer());
+    }
 
     return () => {
       cancelled = true;
     };
-  }, [terrain.id, worldBounds, tileUrlTemplate, mediaRevision, basemap]);
+  }, [terrain.id, activeWorldSize, resolvedMedia, worldBounds, basemap, useEnfusionLodsCrs]);
 
   // 3. Render Major 1km Grid + Auto 100m Sub-Grid at High Zoom (>= 2.25) + Spaced Edge Coordinates
   useEffect(() => {
@@ -732,6 +826,8 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
       const dotColor =
         poi.kind === 'peak'
           ? '#F59E0B'
+          : poi.kind === 'resource'
+          ? '#22C55E'
           : poi.kind === 'valley' || poi.kind === 'harbor'
           ? '#38BDF8'
           : poi.kind === 'airfield'
@@ -754,7 +850,7 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
             <span style="display:block;width:${dotSize}px;height:${dotSize}px;border-radius:9999px;background:${dotColor};border:1.5px solid #0A0C10;box-shadow:0 0 0 1px rgba(212,175,55,0.55),0 2px 4px rgba(0,0,0,0.65);"></span>
             ${
               showLabel
-                ? `<span style="position:absolute;left:12px;top:-5px;white-space:nowrap;padding:1px 6px;border-radius:4px;background:rgba(10,12,16,0.92);border:1px solid rgba(212,175,55,0.45);color:${dotColor};font-size:10px;font-weight:600;line-height:1.3;box-shadow:0 2px 6px rgba(0,0,0,0.6);pointer-events:none;">${escapeHtml(label)} · <span style="color:#D4AF37;font-family:'JetBrains Mono',monospace;">${elevM}m ASL</span></span>`
+                ? `<span style="position:absolute;left:12px;top:-5px;white-space:nowrap;padding:1px 6px;border-radius:4px;background:rgba(10,12,16,0.92);border:1px solid rgba(212,175,55,0.45);color:${dotColor};font-family:'Cairo','Plus Jakarta Sans',sans-serif;font-size:10px;font-weight:600;line-height:1.3;box-shadow:0 2px 6px rgba(0,0,0,0.6);pointer-events:none;">${escapeHtml(label)} · <span style="color:#D4AF37;font-family:'JetBrains Mono',monospace;">${elevM}m ASL</span></span>`
                 : ''
             }
           </div>`,
@@ -973,43 +1069,6 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
         className="w-full h-full cursor-crosshair select-none bg-[#0A0C10]"
       />
 
-      {resolvedMedia.kind === 'missing' && (
-        <div
-          data-testid="arma-missing-image-notice"
-          className="pointer-events-none absolute inset-x-3 bottom-10 z-[600] flex justify-center"
-        >
-          <div className="max-w-xl rounded-xl bg-[#0A0C10]/94 border border-[#D4AF37]/40 px-4 py-2.5 text-center shadow-xl backdrop-blur-sm font-arabic">
-            <div className="text-xs font-bold text-[#D4AF37]">
-              {isAr
-                ? `شبكة إحداثيات داكنة — لا توجد بلاطات محلية لخريطة ${terrain.nameAr} بعد`
-                : `Dark Coordinate Grid — No Local Tiles Found for ${terrain.nameEn}`}
-            </div>
-            <div className="text-[11px] text-[#9CA3AF] mt-1">
-              {isAr ? (
-                <>
-                  بانتظار رفع البلاطات في{' '}
-                  <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
-                    public/data/maps/arma/{terrain.id}/{'{lod}/{x}/{z}'}/tile.jpg
-                  </span>{' '}
-                  أو{' '}
-                  <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
-                    Web/
-                  </span>{' '}
-                  أو{' '}
-                  <span className="font-mono-telemetry text-[#F5F3EE]" dir="ltr">
-                    LODS/
-                  </span>
-                </>
-              ) : (
-                <span className="font-mono-telemetry">
-                  Awaiting EnfusionMapMaker tiles in public/data/maps/arma/{terrain.id}/{'{lod}/{x}/{z}'}/tile.jpg (or Web/ or LODS/)
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
       {resolvedMedia.kind === 'cors_error' && (
         <div
           data-testid="arma-cors-error-notice"
@@ -1056,14 +1115,14 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
         </div>
       )}
 
-      {/* Permanent APL-SA: EnfusionMapMaker Attribution */}
+      {/* Permanent APL-SA: EnfusionMapMaker / reforger.recoil.org Corner Attribution */}
       <div
         data-testid="arma-enfusion-attribution"
+        dir="ltr"
         className="pointer-events-none absolute bottom-2 end-2 z-[610] rounded-md bg-[#0A0C10]/88 border border-[#D4AF37]/25 px-2.5 py-1 text-[10px] font-mono-telemetry text-[#9CA3AF] flex items-center gap-1.5"
       >
-        <span className="text-[#D4AF37] font-semibold">APL-SA</span>
-        <span aria-hidden="true">·</span>
-        <span>EnfusionMapMaker</span>
+        <span className="text-[#D4AF37] font-semibold">APL-SA:</span>
+        <span>EnfusionMapMaker / reforger.recoil.org</span>
         {resolvedMedia.kind === 'tiles' && (
           <>
             <span aria-hidden="true">·</span>

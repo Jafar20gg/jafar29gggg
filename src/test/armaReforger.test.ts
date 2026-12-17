@@ -15,12 +15,15 @@ import {
   getStaticTerrainImageCandidates,
   getStaticTerrainTileCandidates,
   parseArmaMapCatalogJson,
+  parseEnfusionHtmlConfig,
+  parseEnfusionLocationsJs,
 } from '../services/armaCatalogService';
 import {
   probeExternalCorsImageUrl,
   resolveTerrainMapMedia,
 } from '../services/armaPreviewDb';
 import {
+  computeEnfusionLodsTileCoords,
   gameCoordsToLatLng,
   latLngToGameCoords,
 } from '../components/ArmaReforgerMapCanvas';
@@ -224,9 +227,33 @@ describe('Arma Reforger Static Maps Priority, Dark-Grid Missing State & JSON Coo
     // Legacy mock SVGs must not exist anymore
     expect(existsSync(resolve(mapsDir, 'everon.svg'))).toBe(false);
 
-    // Without static image files or active Owner preview, resolves strictly to clean missing/dark-grid state
-    const media = await resolveTerrainMapMedia('everon');
-    expect(media.kind).toBe('missing');
+    // Resolves directly to live reforger.recoil.org Enfusion tiles without Local-Only lock
+    const everonMedia = await resolveTerrainMapMedia('everon');
+    expect(everonMedia).toMatchObject({
+      kind: 'tiles',
+      tileTemplate: 'https://reforger.recoil.org/map-tiles/everon/{z}/{x}/{y}/tile.jpg',
+      maxNativeZoom: 5,
+      isEnfusionLods: true,
+      attribution: 'APL-SA: EnfusionMapMaker / reforger.recoil.org',
+    });
+
+    const arlandMedia = await resolveTerrainMapMedia('arland');
+    expect(arlandMedia).toMatchObject({
+      kind: 'tiles',
+      tileTemplate: 'https://reforger.recoil.org/map-tiles/arland/{z}/{x}/{y}/tile.jpg',
+      maxNativeZoom: 4,
+      isEnfusionLods: true,
+      attribution: 'APL-SA: EnfusionMapMaker / reforger.recoil.org',
+    });
+
+    const kolguyevMedia = await resolveTerrainMapMedia('kolguyev');
+    expect(kolguyevMedia).toMatchObject({
+      kind: 'tiles',
+      tileTemplate: 'https://reforger.recoil.org/map-tiles/cain/{z}/{x}/{y}/tile.jpg',
+      maxNativeZoom: 5,
+      isEnfusionLods: true,
+      attribution: 'APL-SA: EnfusionMapMaker / reforger.recoil.org',
+    });
 
     const everonLocations = JSON.parse(
       readFileSync(resolve(mapsDir, 'everon/everon-locations.json'), 'utf-8'),
@@ -235,6 +262,12 @@ describe('Arma Reforger Static Maps Priority, Dark-Grid Missing State & JSON Coo
       (loc: { name: string }) => loc.name === 'Montignac',
     );
     expect(montignac.gameCoords).toEqual([4776, 7087]);
+    expect(everonLocations.labeledResourceLocations.length).toBe(5);
+    expect(
+      everonLocations.labeledMilitaryBaseLocations.some(
+        (loc: { name: string }) => loc.name === 'Coastal Base Lamentin',
+      ),
+    ).toBe(true);
 
     const catalogRaw = readFileSync(resolve(mapsDir, 'arma-reforger-catalog.json'), 'utf-8');
     const parsed = parseArmaMapCatalogJson(catalogRaw);
@@ -464,16 +497,85 @@ describe('ARMOZE-Map-Editor & EnfusionMapMaker Calibration + Tile Priority + COR
     expect(badProtocol.ok).toBe(false);
   });
 
-  it('generates and formats public/data/maps/arma/ EnfusionMapMaker {lod}/{x}/{z}/tile.jpg and Web/ candidates', () => {
+  it('generates EnfusionMapMaker LODS/{z}/{x}/{y}/tile.jpg with InvertedY + zoomReverse and parses *-locations.js + *.html', () => {
     const armaCands = getArmaDirectoryTileCandidates('everon');
-    expect(armaCands[0].template).toBe('./data/maps/arma/everon/{lod}/{x}/{z}/tile.jpg');
-    expect(armaCands[0].coordOrder).toBe('lxz');
+    expect(armaCands[0].template).toBe('./data/maps/arma/everon/LODS/{z}/{x}/{y}/tile.jpg');
+    expect(armaCands[0].probeUrl).toBe('./data/maps/arma/everon/LODS/5/0/0/tile.jpg');
+    expect(armaCands[0].isEnfusionLods).toBe(true);
+    expect(armaCands[0].zoomReverse).toBe(true);
+    expect(armaCands.some((c) => c.template === './data/maps/arma/everon/{lod}/{x}/{z}/tile.jpg')).toBe(
+      true,
+    );
     expect(armaCands.some((c) => c.template === './data/maps/arma/everon/Web/{lod}/{x}/{z}/tile.jpg')).toBe(
       true,
     );
-    expect(armaCands.some((c) => c.template === './data/maps/arma/Everon/{lod}/{x}/{z}/tile.jpg')).toBe(
+    expect(armaCands.some((c) => c.template === './data/maps/arma/Everon/LODS/{z}/{x}/{y}/tile.jpg')).toBe(
       true,
     );
+
+    // InvertedY & zoomReverse (MAX_ZOOM = 5): Leaflet z=0 -> LOD 5, z=5 -> LOD 0, y=-1 -> 0
+    expect(computeEnfusionLodsTileCoords({ z: 0, x: 0, y: -1 }, 12800, 5, 50)).toEqual({
+      lod: 5,
+      x: 0,
+      y: 0,
+    });
+    expect(computeEnfusionLodsTileCoords({ z: 5, x: 48, y: -119 }, 12800, 5, 50)).toEqual({
+      lod: 0,
+      x: 48,
+      y: 118,
+    });
+    expect(computeEnfusionLodsTileCoords({ z: 0, x: 99, y: -1 }, 12800, 5, 50)).toBeNull();
+
+    // Arland (maxZoom: 4, referenceZoom: 5): Leaflet z=1 -> LOD 4 (1600m/tile), z=5 -> LOD 0 (100m/tile)
+    expect(computeEnfusionLodsTileCoords({ z: 1, x: 0, y: -1 }, 4096, 5, 50, 4)).toEqual({
+      lod: 4,
+      x: 0,
+      y: 0,
+    });
+    expect(computeEnfusionLodsTileCoords({ z: 5, x: 20, y: -21 }, 4096, 5, 50, 4)).toEqual({
+      lod: 0,
+      x: 20,
+      y: 20,
+    });
+
+    // Verify ArmaReforgerMapCanvas has no missing-local-tiles banner and no crossOrigin on L.TileLayer
+    const canvasSource = readFileSync(
+      resolve(process.cwd(), 'src/components/ArmaReforgerMapCanvas.tsx'),
+      'utf-8',
+    );
+    expect(canvasSource).not.toContain('لا توجد بلاطات محلية');
+    expect(canvasSource).not.toContain('arma-missing-image-notice');
+    expect(canvasSource).toContain('APL-SA: EnfusionMapMaker / reforger.recoil.org');
+
+    // Parse EnfusionMapMaker locations.js safely without eval
+    const sampleEveronJs = `
+      var locVilleneuve = [2847.008, 6339.848];
+      var resourceDepotFarm = [5009.537, 9964.422];
+      var coastalBaseLamentin = [1062.89, 6047.846];
+      var labeledTownLocations = [{ name: "Villeneuve", gameCoords: locVilleneuve }];
+      var labeledResourceLocations = [{ name: "Farm", gameCoords: resourceDepotFarm }];
+      var labeledMilitaryBaseLocations = [{ name: "Coastal Base Lamentin", gameCoords: coastalBaseLamentin }];
+    `;
+    const parsedJsPois = parseEnfusionLocationsJs(sampleEveronJs, 'everon');
+    expect(parsedJsPois.length).toBe(3);
+    expect(parsedJsPois[0]).toMatchObject({ nameEn: 'Villeneuve', kind: 'town', x: 2847, y: 6340 });
+    expect(parsedJsPois[1]).toMatchObject({ kind: 'resource', x: 5010, y: 9964 });
+    expect(parsedJsPois[2]).toMatchObject({
+      nameEn: 'Coastal Base Lamentin',
+      kind: 'base',
+      x: 1063,
+      y: 6048,
+    });
+
+    // Parse everon.html / arland.html bounds & tile template
+    const sampleHtml = `
+      var mapBounds = gameCoordsToBounds([0,0], [4000, 4000]);
+      map = makeMap('LODS/{z}/{x}/{y}/tile.jpg', 1, mapBounds, 0.1, {});
+    `;
+    expect(parseEnfusionHtmlConfig(sampleHtml, 'arland')).toEqual({
+      tileTemplate: './data/maps/arma/arland/LODS/{z}/{x}/{y}/tile.jpg',
+      worldSizeMeters: 4000,
+    });
 
     expect(
       formatEnfusionTileUrl('./data/maps/arma/everon/{lod}/{x}/{z}/tile.jpg', {

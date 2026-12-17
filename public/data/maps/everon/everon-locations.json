@@ -212,6 +212,96 @@
         11801
       ],
       "elevM": 18
+    },
+    {
+      "id": "ev_villeneuve",
+      "name": "Villeneuve",
+      "nameAr": "فيلنوف",
+      "kind": "town",
+      "gameCoords": [
+        2847,
+        6340
+      ],
+      "elevM": 72
+    },
+    {
+      "id": "ev_camurac",
+      "name": "Camurac",
+      "nameAr": "كاموراك",
+      "kind": "town",
+      "gameCoords": [
+        6594,
+        3117
+      ],
+      "elevM": 96
+    },
+    {
+      "id": "ev_kermovan",
+      "name": "Kermovan",
+      "nameAr": "كيرموفان",
+      "kind": "town",
+      "gameCoords": [
+        6359,
+        9669
+      ],
+      "elevM": 48
+    }
+  ],
+  "labeledResourceLocations": [
+    {
+      "id": "ev_res_farm",
+      "name": "Farm (Resource Depot)",
+      "nameAr": "مستودع المزرعة (موارد)",
+      "kind": "resource",
+      "gameCoords": [
+        5010,
+        9964
+      ],
+      "elevM": 58
+    },
+    {
+      "id": "ev_res_gorey",
+      "name": "Gorey (Resource Depot)",
+      "nameAr": "مستودع غوري (موارد)",
+      "kind": "resource",
+      "gameCoords": [
+        4845,
+        8089
+      ],
+      "elevM": 212
+    },
+    {
+      "id": "ev_res_sawmill",
+      "name": "Sawmill (Resource Depot)",
+      "nameAr": "مستودع المنشرة (موارد)",
+      "kind": "resource",
+      "gameCoords": [
+        3114,
+        5222
+      ],
+      "elevM": 88
+    },
+    {
+      "id": "ev_res_chotain_ind",
+      "name": "Chotain Industrial (Resource Depot)",
+      "nameAr": "مستودع شوتان الصناعي (موارد)",
+      "kind": "resource",
+      "gameCoords": [
+        6456,
+        6487
+      ],
+      "elevM": 195
+    },
+    {
+      "id": "ev_res_hillside",
+      "name": "Hillside (Resource Depot)",
+      "nameAr": "مستودع التلة (موارد)",
+      "kind": "resource",
+      "gameCoords": [
+        6918,
+        4450
+      ],
+      "elevM": 135
     }
   ],
   "labeledMilitaryBaseLocations": [
@@ -269,6 +359,28 @@
         8450
       ],
       "elevM": 190
+    },
+    {
+      "id": "ev_lamentin_base",
+      "name": "Coastal Base Lamentin",
+      "nameAr": "قاعدة لامانتان الساحلية",
+      "kind": "base",
+      "gameCoords": [
+        1063,
+        6048
+      ],
+      "elevM": 26
+    },
+    {
+      "id": "ev_morton_base",
+      "name": "Coastal Base Morton",
+      "nameAr": "قاعدة مورتون الساحلية",
+      "kind": "base",
+      "gameCoords": [
+        4957,
+        3876
+      ],
+      "elevM": 38
     },
     {
       "id": "ev_valley",

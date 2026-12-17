@@ -1,11 +1,7 @@
 import type { ArmaTerrainId } from '../data/armaReforgerMaps';
 import {
   ARMA_CATALOG_EVENT,
-  discoverArmaFolderMetadata,
-  formatEnfusionTileUrl,
-  getArmaDirectoryTileCandidates,
-  getStaticTerrainImageCandidates,
-  getStaticTerrainTileCandidates,
+  getRemoteEnfusionTileConfig,
   inferTileCandidateFlags,
   type TerrainTileCandidate,
 } from './armaCatalogService';
@@ -380,6 +376,9 @@ export type ResolvedTerrainMedia =
       isEnfusionLods: boolean;
       maxNativeZoom: number;
       sourceKind?: TerrainTileCandidate['sourceKind'];
+      zoomReverse?: boolean;
+      edgeToCenterOffsetMeters?: number;
+      enfusionScaleDivisor?: number;
       attribution: string;
     }
   | {
@@ -405,137 +404,40 @@ export type ResolvedTerrainMedia =
       expectedTilePaths?: string[];
     };
 
-async function probeMaxAvailableLod(
-  template: string,
-  isEnfusionLods: boolean,
-  explicitMaxLod?: number,
-): Promise<number> {
-  if (typeof explicitMaxLod === 'number' && explicitMaxLod >= 0 && explicitMaxLod <= 8) {
-    return explicitMaxLod;
-  }
-  const lodsToCheck = [1, 2, 3, 4, 5, 6];
-  const results = await Promise.all(
-    lodsToCheck.map(async (z) => {
-      const yCoord = isEnfusionLods ? Math.pow(2, z) - 1 : 0;
-      const probeA = formatEnfusionTileUrl(template, { z, x: 0, y: 0 });
-      if (await probeImageUrlValid(probeA)) return z;
-      if (yCoord !== 0) {
-        const probeB = formatEnfusionTileUrl(template, { z, x: 0, y: yCoord });
-        if (await probeImageUrlValid(probeB)) return z;
-      }
-      return -1;
-    }),
-  );
-  let maxLod = 0;
-  for (const r of results) {
-    if (r > maxLod) maxLod = r;
-  }
-  return maxLod > 0 ? maxLod : 4;
+export function getPrimaryRemoteTerrainMedia(terrainId: ArmaTerrainId): ResolvedTerrainMedia {
+  const cfg = getRemoteEnfusionTileConfig(terrainId);
+  return {
+    kind: 'tiles',
+    tileTemplate: cfg.template,
+    isEnfusionLods: cfg.isEnfusionLods,
+    maxNativeZoom: cfg.maxZoom,
+    sourceKind: 'lods',
+    zoomReverse: cfg.zoomReverse,
+    edgeToCenterOffsetMeters: cfg.edgeToCenterOffsetMeters,
+    enfusionScaleDivisor: cfg.enfusionScaleDivisor,
+    attribution: cfg.attribution,
+  };
 }
 
 /**
- * Priority Order:
- * 1. Optional manifest / JSON metadata inside public/data/maps/arma/
- * 2. Local EnfusionMapMaker Tile Pyramids inside public/data/maps/arma/{terrain}/ ({lod}/{x}/{z}/tile.jpg, Web/, LODS/, tiles/)
- * 3. Legacy Tile Pyramids in public/data/maps/{terrain}/ (tiles/{z}/{x}/{y} or LODS/{z}/{x}/{y})
- * 4. Static High-Res Image in public/data/maps/ (.webp then .png)
- * 5. Temporary IndexedDB Preview inside Owner Studio session
- * 6. Optional Direct HTTPS Image URL (with explicit CORS error status if blocked)
- * 7. Clean Dark Coordinate Grid ('missing' — zero fake green islands)
+ * Primary Live Tile Resolution (No Local-Only Lock & No crossOrigin HEAD Probe):
+ * 1. Temporary Owner IndexedDB Preview (only when explicitly enabled in Owner session)
+ * 2. Optional Owner External HTTPS Image URL (CORS validated)
+ * 3. Custom Remote HTTPS Tile Template override (if explicitly provided)
+ * 4. Primary Direct EnfusionMapMaker Tiles from https://reforger.recoil.org/map-tiles/
+ *    (Everon maxZoom 5, Arland maxZoom 4, Kolguyev/Cain maxZoom 5)
  */
 export async function resolveTerrainMapMedia(
   terrainId: ArmaTerrainId,
   options?: { tileTemplate?: string },
 ): Promise<ResolvedTerrainMedia> {
-  const manifest = await discoverArmaFolderMetadata(terrainId);
-
-  const orderedCandidates: TerrainTileCandidate[] = [];
-  const seenTemplates = new Set<string>();
-  const pushUnique = (cand: TerrainTileCandidate) => {
-    if (!seenTemplates.has(cand.template)) {
-      seenTemplates.add(cand.template);
-      orderedCandidates.push(cand);
-    }
-  };
-
-  if (manifest?.tileTemplate) {
-    const flags = inferTileCandidateFlags(manifest.tileTemplate);
-    pushUnique({
-      template: manifest.tileTemplate,
-      probeUrl: formatEnfusionTileUrl(manifest.tileTemplate, { z: 0, x: 0, y: 0 }),
-      isEnfusionLods: manifest.isEnfusionLods ?? flags.isEnfusionLods,
-      coordOrder: manifest.coordOrder ?? flags.coordOrder,
-      sourceKind: flags.sourceKind,
-    });
-  }
-
-  if (options?.tileTemplate && options.tileTemplate.trim()) {
-    const clean = options.tileTemplate.trim();
-    const flags = inferTileCandidateFlags(clean);
-    pushUnique({
-      template: clean,
-      probeUrl: formatEnfusionTileUrl(clean, { z: 0, x: 0, y: 0 }),
-      ...flags,
-      sourceKind: 'custom',
-    });
-  }
-
-  for (const armaCand of getArmaDirectoryTileCandidates(terrainId)) {
-    pushUnique(armaCand);
-  }
-  for (const legacyCand of getStaticTerrainTileCandidates(terrainId)) {
-    pushUnique(legacyCand);
-  }
-
-  const localTileCandidates = orderedCandidates.filter(
-    (c) => c.probeUrl.startsWith('./') || c.probeUrl.startsWith('/'),
-  );
-
-  // Probe in parallel batches of 8 while respecting strict priority order
-  for (let i = 0; i < localTileCandidates.length; i += 8) {
-    const batch = localTileCandidates.slice(i, i + 8);
-    const hits = await Promise.all(batch.map((cand) => probeImageUrlValid(cand.probeUrl)));
-    const firstHitIdx = hits.findIndex(Boolean);
-    if (firstHitIdx !== -1) {
-      const matched = batch[firstHitIdx];
-      const maxNativeZoom = await probeMaxAvailableLod(
-        matched.template,
-        matched.isEnfusionLods,
-        manifest?.maxNativeZoom,
-      );
-      return {
-        kind: 'tiles',
-        tileTemplate: matched.template,
-        isEnfusionLods: matched.isEnfusionLods,
-        maxNativeZoom,
-        sourceKind: matched.sourceKind,
-        attribution: 'APL-SA: EnfusionMapMaker',
-      };
-    }
-  }
-
-  // 2. Single Full-Res Image (.webp / .png / .jpg) in public/data/maps/arma/ or public/data/maps/
-  const imageCandidates = getStaticTerrainImageCandidates(terrainId);
-  const allStaticCandidates = [
-    `./data/maps/arma/${terrainId}.webp`,
-    `./data/maps/arma/${terrainId}.png`,
-    `./data/maps/arma/${terrainId}.jpg`,
-    ...imageCandidates,
-  ];
-  for (const candidateUrl of allStaticCandidates) {
-    const valid = await probeImageUrlValid(candidateUrl);
-    if (valid) {
-      return { kind: 'static', url: candidateUrl };
-    }
-  }
-
-  // 3. Temporary IndexedDB Preview (Owner session only)
+  // 1. Temporary IndexedDB Preview (only if Owner explicitly uploaded and enabled)
   const previewUrl = await getOwnerPreviewBlobUrl(terrainId);
   if (previewUrl) {
     return { kind: 'owner_preview', url: previewUrl };
   }
 
-  // 4. Optional Direct HTTPS Image URL (Owner session only, CORS checked)
+  // 2. Optional Direct HTTPS Image URL (Owner session only, CORS checked)
   const externalUrl = getOwnerExternalImageUrl(terrainId);
   if (externalUrl) {
     const corsCheck = await probeExternalCorsImageUrl(externalUrl);
@@ -545,14 +447,29 @@ export async function resolveTerrainMapMedia(
     return { kind: 'cors_error', url: externalUrl, error: corsCheck.error };
   }
 
-  return {
-    kind: 'missing',
-    expectedFiles: imageCandidates,
-    expectedTilePaths: [
-      `./data/maps/arma/${terrainId}/{lod}/{x}/{z}/tile.jpg`,
-      `./data/maps/arma/${terrainId}/Web/{lod}/{x}/{z}/tile.jpg`,
-      `./data/maps/${terrainId}/LODS/{z}/{x}/{y}/tile.jpg`,
-    ],
-  };
+  // 3. Explicit custom remote tile template override (ignore legacy relative ./ paths)
+  const customTpl = options?.tileTemplate?.trim();
+  if (customTpl && /^https?:\/\//i.test(customTpl)) {
+    const flags = inferTileCandidateFlags(customTpl);
+    const defaultCfg = getRemoteEnfusionTileConfig(terrainId);
+    const maxNativeZoom = customTpl.includes('reforger.recoil.org')
+      ? defaultCfg.maxZoom
+      : flags.enfusionMaxZoom ?? defaultCfg.maxZoom;
+    return {
+      kind: 'tiles',
+      tileTemplate: customTpl,
+      isEnfusionLods: flags.isEnfusionLods,
+      maxNativeZoom,
+      sourceKind: 'custom',
+      zoomReverse: flags.zoomReverse,
+      edgeToCenterOffsetMeters: flags.edgeToCenterOffsetMeters ?? 50,
+      enfusionScaleDivisor: flags.enfusionScaleDivisor ?? 12.501,
+      attribution: defaultCfg.attribution,
+    };
+  }
+
+  // 4. Primary Direct EnfusionMapMaker Live Tiles (reforger.recoil.org)
+  // Returned directly without fetch HEAD probing so Leaflet <img> loads tiles without CORS preflight blocks.
+  return getPrimaryRemoteTerrainMedia(terrainId);
 }
 
