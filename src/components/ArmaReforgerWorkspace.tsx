@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
   Compass,
   Crosshair,
   History,
@@ -486,7 +487,6 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   const [targetElevOverride, setTargetElevOverride] = useState<number | null>(null);
   const [mortarBuildingM, setMortarBuildingM] = useState<number>(0);
   const [targetBuildingM, setTargetBuildingM] = useState<number>(0);
-  const [editingAslTarget, setEditingAslTarget] = useState<'mortar' | 'target' | null>(null);
 
   // Separated Weapon Profiles (M252 81mm vs 2B14 82mm), Optional Charge Rings (OFF by default), and Shell Preset
   const [weaponId, setWeaponId] = useState<MortarWeaponId>('m252_81mm');
@@ -513,6 +513,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   // UI tabs & z-[9999] drawers
   const [desktopTab, setDesktopTab] = useState<DesktopPanelTab>('solution');
   const [mobileTab, setMobileTab] = useState<MobileBottomTab>('calculator');
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [windDrawerOpen, setWindDrawerOpen] = useState(false);
   const [hoverTelemetry, setHoverTelemetry] = useState<{
     x: number;
@@ -555,6 +556,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setLandmarkDropdownOpen(false);
+        setMobileToolsOpen(false);
         setIsMapFullscreen(false);
       }
     };
@@ -639,7 +641,6 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     setTargetElevOverride(null);
     setMortarBuildingM(0);
     setTargetBuildingM(0);
-    setEditingAslTarget(null);
     setFoLateralMeters(0);
     setFoRangeMeters(0);
     setSelectedPoi(null);
@@ -1989,11 +1990,11 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
       ).isEstimatedElevation
     : false;
 
-  /** 1-Click Inline ASL Bar for immediate Mortar (M) & Target (T) ASL overrides + Est. indicator */
+  /** Direct Inline M ASL & T ASL Numeric Inputs inside primary card for immediate in-game entry */
   const renderInlineAslControls = (scope: 'desktop' | 'mobile') => {
-    const renderPinAslButton = (pin: 'mortar' | 'target') => {
+    const renderPinAslField = (pin: 'mortar' | 'target') => {
       const isMortar = pin === 'mortar';
-      const labelCode = isMortar ? 'M' : 'T';
+      const labelCode = isMortar ? 'M ASL' : 'T ASL';
       const currentVal = isMortar ? solution.mortarGroundElevM : solution.targetGroundElevM;
       const overrideVal = isMortar ? mortarElevOverride : targetElevOverride;
       const setOverride = isMortar ? setMortarElevOverride : setTargetElevOverride;
@@ -2001,102 +2002,86 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         ? solution.autoStatus.mortarElevIsEstimated
         : solution.autoStatus.targetElevIsEstimated;
       const isManual = overrideVal !== null;
-      const isEditing = editingAslTarget === pin;
 
-      if (isEditing) {
-        return (
-          <div
-            key={pin}
-            className="flex items-center gap-1 rounded-md bg-[#0A0C10] border border-[#D4AF37] px-1.5 py-1"
-          >
-            <span className="font-mono-telemetry text-[11px] font-bold text-[#D4AF37]">
-              {labelCode}:
+      return (
+        <div
+          key={pin}
+          className={`flex items-center justify-between gap-1.5 rounded-lg border px-2 py-1.5 transition-colors ${
+            isManual
+              ? 'bg-[#151922] border-[#38BDF8]/65'
+              : 'bg-[#0A0C10] border-[#D4AF37]/30 focus-within:border-[#D4AF37]'
+          }`}
+        >
+          <div className="flex flex-col min-w-0">
+            <label
+              htmlFor={`inline-asl-input-${pin}-${scope}`}
+              dir="ltr"
+              className={`font-mono-telemetry text-[10.5px] font-extrabold leading-tight ${
+                isMortar ? 'text-[#EF4444]' : 'text-[#38BDF8]'
+              }`}
+            >
+              {labelCode}
+            </label>
+            <span
+              className={`text-[9.5px] font-arabic leading-tight truncate ${
+                isManual ? 'text-[#38BDF8]' : isEstimated ? 'text-[#F59E0B]' : 'text-[#9CA3AF]'
+              }`}
+            >
+              {isManual
+                ? isAr
+                  ? 'يدوي ✓'
+                  : 'Manual'
+                : isEstimated
+                ? isAr
+                  ? 'تقديري ✎'
+                  : 'Est. ✎'
+                : isAr
+                ? 'تلقائي'
+                : 'Auto'}
             </span>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0" dir="ltr">
             <input
+              id={`inline-asl-input-${pin}-${scope}`}
               type="number"
               dir="ltr"
-              autoFocus
               data-testid={`inline-asl-input-${pin}-${scope}`}
               value={overrideVal ?? currentVal}
               onChange={(e) => {
-                const n = Number(e.target.value);
-                if (Number.isFinite(n)) setOverride(Math.round(n));
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === 'Escape') {
-                  setEditingAslTarget(null);
+                const raw = e.target.value.trim();
+                if (raw === '') {
+                  setOverride(null);
+                  return;
                 }
+                const n = Number(raw);
+                if (Number.isFinite(n)) setOverride(Math.round(n));
               }}
               aria-label={
                 isMortar
                   ? isAr
-                    ? 'تعديل ارتفاع الهاون الفوري'
-                    : 'Edit Mortar ASL'
+                    ? 'ارتفاع الهاون M ASL بالمتر'
+                    : 'Mortar elevation M ASL (meters)'
                   : isAr
-                  ? 'تعديل ارتفاع الهدف الفوري'
-                  : 'Edit Target ASL'
+                  ? 'ارتفاع الهدف T ASL بالمتر'
+                  : 'Target elevation T ASL (meters)'
               }
-              className="w-16 min-h-[28px] px-1.5 rounded bg-[#11141B] border border-[#D4AF37]/40 font-mono-telemetry text-xs font-bold text-[#F5F3EE] focus:outline-none focus:border-[#D4AF37]"
+              className="w-16 min-h-[30px] px-1.5 rounded bg-[#11141B] border border-[#D4AF37]/40 text-center font-mono-telemetry text-xs font-bold text-[#F5F3EE] tabular-nums focus:outline-none focus:border-[#D4AF37]"
             />
             <span className="font-mono-telemetry text-[10px] text-[#9CA3AF]">m</span>
             {isManual && (
               <button
                 type="button"
                 title={isAr ? 'استعادة التقدير التلقائي' : 'Reset to auto'}
-                onClick={() => {
-                  setOverride(null);
-                  setEditingAslTarget(null);
-                }}
-                className="min-h-[28px] px-1.5 rounded bg-[#151922] text-[10px] text-[#38BDF8] font-bold hover:text-[#D4AF37]"
+                aria-label={isAr ? 'استعادة التقدير التلقائي' : 'Reset to auto'}
+                onClick={() => setOverride(null)}
+                className="min-h-[30px] px-1.5 rounded bg-[#0A0C10] border border-[#38BDF8]/40 text-[10px] text-[#38BDF8] font-bold hover:text-[#D4AF37]"
               >
-                {isAr ? 'تلقائي' : 'Auto'}
+                ↺
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setEditingAslTarget(null)}
-              className="min-h-[28px] px-1.5 rounded bg-[#D4AF37] text-[#0A0C10] text-[10px] font-extrabold"
-            >
-              ✓
-            </button>
           </div>
-        );
-      }
-
-      return (
-        <button
-          key={pin}
-          type="button"
-          data-testid={`inline-asl-btn-${pin}-${scope}`}
-          onClick={() => setEditingAslTarget(pin)}
-          className={`min-h-[34px] px-2 py-1 rounded-md border text-start transition-colors flex items-center justify-between gap-1.5 ${
-            isManual
-              ? 'bg-[#151922] border-[#38BDF8]/55 text-[#F5F3EE]'
-              : 'bg-[#0A0C10] border-[#D4AF37]/25 hover:border-[#D4AF37] text-[#F5F3EE]'
-          }`}
-        >
-          <span className="font-mono-telemetry text-[11px] font-bold tabular-nums" dir="ltr">
-            <span className={isMortar ? 'text-[#EF4444]' : 'text-[#38BDF8]'}>{labelCode}:</span>{' '}
-            {currentVal}m ASL
-          </span>
-          <span
-            className={`text-[10px] font-arabic font-semibold ${
-              isManual ? 'text-[#38BDF8]' : isEstimated ? 'text-[#F59E0B]' : 'text-[#9CA3AF]'
-            }`}
-          >
-            {isManual
-              ? isAr
-                ? 'يدوي ✎'
-                : 'Manual ✎'
-              : isEstimated
-              ? isAr
-                ? 'تقديري ✎'
-                : 'Est. ✎'
-              : isAr
-              ? 'تعديل ✎'
-              : 'Edit ✎'}
-          </span>
-        </button>
+        </div>
       );
     };
 
@@ -2105,8 +2090,8 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         data-testid={`inline-asl-bar-${scope}`}
         className="grid grid-cols-2 gap-1.5"
       >
-        {renderPinAslButton('mortar')}
-        {renderPinAslButton('target')}
+        {renderPinAslField('mortar')}
+        {renderPinAslField('target')}
       </div>
     );
   };
@@ -2194,9 +2179,95 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
       {/* ZONE 2: INDEPENDENT MAP SELECTOR & FILTER BAR (Always outside locked map container) */}
       <section
         aria-label={isAr ? 'شريط خرائط وإعدادات أرما ريفورجر' : 'Arma Reforger Map Controls'}
-        className="relative z-30 bg-[#11141B] border border-[#D4AF37]/35 rounded-xl p-3 space-y-2.5"
+        className="relative z-30 bg-[#11141B] border border-[#D4AF37]/35 rounded-xl p-2.5 sm:p-3 space-y-2.5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+        {/* COMPACT MOBILE TOP CONTROLS (< lg): 1-Row 3 Terrains + Full-Width M|T + Collapsed Filter & Tools + Fullscreen */}
+        <div className="lg:hidden space-y-2" data-testid="arma-mobile-top-deck">
+          {/* Row 1: Single Row for 3 Official Arma Terrains */}
+          <div className="grid grid-cols-3 gap-1.5">
+            {ARMA_TERRAIN_LIST.map((mapSpec) => {
+              const active = terrainId === mapSpec.id;
+              return (
+                <button
+                  key={`mob-${mapSpec.id}`}
+                  type="button"
+                  onClick={() => handleSelectTerrain(mapSpec.id)}
+                  className={`min-h-[42px] px-2 py-1 rounded-lg text-xs font-bold border transition-colors whitespace-nowrap truncate flex items-center justify-center ${
+                    active
+                      ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
+                      : 'bg-[#0A0C10] text-[#F5F3EE] border-[#D4AF37]/30'
+                  }`}
+                >
+                  {isAr ? mapSpec.nameAr : mapSpec.nameEn}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Row 2: Full-Width M | T Placement Toggle */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setPlacementTarget('mortar')}
+              className={`min-h-[42px] px-3 rounded-lg text-xs font-bold border transition-colors whitespace-nowrap flex items-center justify-center ${
+                placementTarget === 'mortar'
+                  ? 'bg-[#991B1B] text-[#F5F3EE] border-[#D4AF37]'
+                  : 'bg-[#0A0C10] text-[#9CA3AF] border-[#991B1B]/45'
+              }`}
+            >
+              {isAr ? 'وضع الهاون (M)' : 'Set Mortar (M)'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPlacementTarget('target')}
+              className={`min-h-[42px] px-3 rounded-lg text-xs font-bold border transition-colors whitespace-nowrap flex items-center justify-center ${
+                placementTarget === 'target'
+                  ? 'bg-[#0F4C81] text-[#F5F3EE] border-[#D4AF37]'
+                  : 'bg-[#0A0C10] text-[#9CA3AF] border-[#0F4C81]/45'
+              }`}
+            >
+              {isAr ? 'وضع الهدف (T)' : 'Set Target (T)'}
+            </button>
+          </div>
+
+          {/* Row 3: Collapsed Filter & Tools Drawer Trigger + Quick Fullscreen */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="arma-mobile-tools-btn"
+              aria-expanded={mobileToolsOpen}
+              onClick={() => setMobileToolsOpen(true)}
+              className="flex-1 min-h-[42px] px-3 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/40 text-xs font-bold text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-between gap-2"
+            >
+              <span className="flex items-center gap-2 text-[#D4AF37]">
+                <SlidersHorizontal className="w-4 h-4 shrink-0" />
+                <span className="text-[#F5F3EE]">{isAr ? 'تصفية وأدوات' : 'Filter & Tools'}</span>
+              </span>
+              <ChevronDown className="w-4 h-4 text-[#9CA3AF] shrink-0" />
+            </button>
+
+            <button
+              type="button"
+              aria-label={isAr ? 'ملء الشاشة' : 'Fullscreen Map'}
+              onClick={handleToggleFullscreen}
+              className={`min-h-[42px] px-3 rounded-lg border flex items-center justify-center gap-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+                isMapFullscreen
+                  ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
+                  : 'bg-[#0A0C10] text-[#D4AF37] border-[#D4AF37]/40'
+              }`}
+            >
+              {isMapFullscreen ? (
+                <Minimize2 className="w-4 h-4 shrink-0" />
+              ) : (
+                <Maximize2 className="w-4 h-4 shrink-0" />
+              )}
+              <span>{isAr ? (isMapFullscreen ? 'خروج' : 'ملء الشاشة') : isMapFullscreen ? 'Exit' : 'Full'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* DESKTOP CONTROL BAR (lg+) */}
+        <div className="hidden lg:flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
             {/* Switch back to GTA 6 or other portal worlds seamlessly */}
             <label className="sr-only" htmlFor="arma-portal-game-select">
@@ -2604,14 +2675,24 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                 </span>
               )}
               {isMapFullscreen && (
-                <button
-                  type="button"
-                  onClick={handleToggleFullscreen}
-                  className="min-h-[30px] px-2.5 rounded-md bg-[#D4AF37] text-[#0A0C10] text-[11px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0"
-                >
-                  <Minimize2 className="w-3 h-3" />
-                  <span>{isAr ? 'خروج' : 'Exit'}</span>
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span
+                    data-testid="arma-fullscreen-live-badge"
+                    dir="ltr"
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#22C55E]/15 border border-[#22C55E]/45 text-[10px] font-mono-telemetry font-bold text-[#22C55E]"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse" />
+                    LIVE
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleToggleFullscreen}
+                    className="min-h-[30px] px-2.5 rounded-md bg-[#D4AF37] text-[#0A0C10] text-[11px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0"
+                  >
+                    <Minimize2 className="w-3 h-3" />
+                    <span>{isAr ? 'خروج' : 'Exit'}</span>
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -2620,7 +2701,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
             data-testid="arma-locked-map-container"
             dir="ltr"
             className={`w-full rounded-xl border border-[#D4AF37]/40 bg-[#0A0C10] ${
-              isMapFullscreen ? 'flex-1 min-h-0' : 'h-[460px] md:h-[600px]'
+              isMapFullscreen ? 'flex-1 min-h-0' : 'h-[65dvh] min-h-[420px] lg:h-[600px]'
             }`}
             style={{
               isolation: 'isolate',
@@ -2628,6 +2709,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               zIndex: 1,
               width: '100%',
               overflow: 'hidden',
+              contain: 'layout style',
             }}
           >
             <ArmaReforgerMapCanvas
@@ -3502,6 +3584,221 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
           </div>
         )}
       </section>
+
+      {/* MOBILE ELEVATED FILTER & TOOLS DRAWER (Collapsed by default on < lg, z-index: 9999) */}
+      {mobileToolsOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={isAr ? 'تصفية وأدوات الخريطة' : 'Map Filter & Tools'}
+          className="lg:hidden fixed inset-0 z-[9999] overflow-y-auto flex items-start justify-center p-3 sm:p-4"
+        >
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileToolsOpen(false)}
+            className="fixed inset-0 z-[1000] bg-black/80 backdrop-blur-sm"
+          />
+          <div className="relative z-[9999] w-full max-w-md my-1 bg-[#11141B] border border-[#D4AF37]/55 rounded-2xl p-4 shadow-2xl space-y-3.5 max-h-[calc(100vh-24px)] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-[#D4AF37]/20 pb-2.5">
+              <span className="font-display text-sm font-bold text-[#D4AF37] flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4" />
+                <span>{isAr ? 'تصفية وأدوات الخريطة' : 'Filter & Tools'}</span>
+              </span>
+              <button
+                type="button"
+                aria-label={isAr ? 'إغلاق' : 'Close'}
+                onClick={() => setMobileToolsOpen(false)}
+                className="min-h-[40px] min-w-[40px] rounded-lg bg-[#0A0C10] border border-[#D4AF37]/45 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Game Switcher */}
+            <div className="space-y-1.5">
+              <label htmlFor="arma-mobile-game-select" className="block text-xs font-semibold text-[#9CA3AF]">
+                {t.map.activeGame}
+              </label>
+              <select
+                id="arma-mobile-game-select"
+                value={activeGameId}
+                onChange={(e) => {
+                  setMobileToolsOpen(false);
+                  onChangeGame(e.target.value);
+                }}
+                className="w-full min-h-[44px] px-3 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/40 text-xs font-semibold text-[#F5F3EE]"
+              >
+                {games.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {isAr ? g.title.ar : g.title.en}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Jump to Official Landmark */}
+            <div className="space-y-1.5">
+              <label htmlFor="arma-mobile-poi-select" className="block text-xs font-semibold text-[#9CA3AF]">
+                {isAr ? 'انتقال سريع إلى معلم' : 'Jump to Landmark'}
+              </label>
+              <select
+                id="arma-mobile-poi-select"
+                value=""
+                onChange={(e) => {
+                  const poi = activePoiList.find((p) => p.id === e.target.value);
+                  if (!poi) return;
+                  if (placementTarget === 'mortar') {
+                    handleSetMortarPos(poi.x, poi.y, poi.buildingHeightM || 0);
+                  } else {
+                    handleSetTargetPos(poi.x, poi.y, poi.buildingHeightM || 0);
+                  }
+                  mapControlRef.current?.flyToPoint(poi.x, poi.y);
+                  setMobileToolsOpen(false);
+                }}
+                className="w-full min-h-[44px] px-3 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-xs text-[#F5F3EE]"
+              >
+                <option value="">
+                  {isAr
+                    ? `معالم ${activeTerrain.nameAr} (${activePoiList.length})`
+                    : `${activeTerrain.nameEn} Landmarks (${activePoiList.length})`}
+                </option>
+                {activePoiList.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {isAr ? p.nameAr : p.nameEn} ({sampleTerrainElevationM(terrainId, p.x, p.y, activePoiList)}m ASL)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Basemap Style */}
+            <div className="space-y-1.5">
+              <div className="text-xs font-semibold text-[#9CA3AF]">
+                {isAr ? 'نمط الخريطة' : 'Map Style'}
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    ['topographic', isAr ? 'طبوغرافية' : 'Topo'],
+                    ['tactical_dark', isAr ? 'تكتيكية' : 'Tactical'],
+                    ['satellite', isAr ? 'قمرية' : 'Terrain'],
+                  ] as Array<[ArmaBasemapStyle, string]>
+                ).map(([styleKey, label]) => (
+                  <button
+                    key={styleKey}
+                    type="button"
+                    onClick={() => setBasemap(styleKey)}
+                    className={`min-h-[40px] px-2 rounded-lg text-xs font-semibold border transition-colors ${
+                      basemap === styleKey
+                        ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
+                        : 'bg-[#0A0C10] text-[#F5F3EE]/85 border-[#D4AF37]/25'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Layer Toggles & Distance Circles */}
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowGrid((prev) => !prev)}
+                className={`min-h-[40px] px-2 rounded-lg text-xs font-semibold border ${
+                  showGrid
+                    ? 'bg-[#151922] text-[#D4AF37] border-[#D4AF37]'
+                    : 'bg-[#0A0C10] text-[#9CA3AF] border-[#D4AF37]/25'
+                }`}
+              >
+                {isAr ? 'شبكة 1كم' : '1km Grid'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPois((prev) => !prev)}
+                className={`min-h-[40px] px-2 rounded-lg text-xs font-semibold border ${
+                  showPois
+                    ? 'bg-[#151922] text-[#D4AF37] border-[#D4AF37]'
+                    : 'bg-[#0A0C10] text-[#9CA3AF] border-[#D4AF37]/25'
+                }`}
+              >
+                {isAr ? 'المعالم' : 'POIs'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDistanceCircles((prev) => !prev)}
+                className={`min-h-[40px] px-2 rounded-lg text-xs font-semibold border ${
+                  showDistanceCircles
+                    ? 'bg-[#151922] text-[#D4AF37] border-[#D4AF37]'
+                    : 'bg-[#0A0C10] text-[#9CA3AF] border-[#D4AF37]/25'
+                }`}
+              >
+                {isAr ? 'الدوائر' : 'Circles'}
+              </button>
+            </div>
+
+            {showDistanceCircles && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-[#9CA3AF]">
+                  {isAr ? 'فاصل دوائر المسافة' : 'Circle Step'}
+                </span>
+                <select
+                  value={distanceCircleStep}
+                  onChange={(e) => setDistanceCircleStep(Number(e.target.value) as 0 | 500 | 1000)}
+                  dir="ltr"
+                  className="min-h-[38px] px-2.5 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/30 font-mono-telemetry text-xs font-semibold text-[#D4AF37]"
+                >
+                  <option value={0}>{isAr ? 'تلقائي' : 'Auto'}</option>
+                  <option value={500}>500 m</option>
+                  <option value={1000}>1000 m</option>
+                </select>
+              </div>
+            )}
+
+            {/* Quick Zoom, Fit & Wind Drawer */}
+            <div className="grid grid-cols-3 gap-1.5 pt-1">
+              <button
+                type="button"
+                onClick={() => mapControlRef.current?.zoomIn()}
+                className="min-h-[42px] rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#F5F3EE] flex items-center justify-center gap-1 text-xs font-semibold"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{isAr ? 'تكبير' : 'Zoom +'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => mapControlRef.current?.zoomOut()}
+                className="min-h-[42px] rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#F5F3EE] flex items-center justify-center gap-1 text-xs font-semibold"
+              >
+                <Minus className="w-4 h-4" />
+                <span>{isAr ? 'تصغير' : 'Zoom -'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  mapControlRef.current?.focusSolution();
+                  setMobileToolsOpen(false);
+                }}
+                className="min-h-[42px] rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#D4AF37] flex items-center justify-center gap-1 text-xs font-semibold"
+              >
+                <LocateFixed className="w-4 h-4" />
+                <span>{isAr ? 'تمركز' : 'Fit'}</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMobileToolsOpen(false);
+                setWindDrawerOpen(true);
+              }}
+              className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[#151922] border border-[#D4AF37]/50 text-xs font-bold text-[#D4AF37] flex items-center justify-center gap-2"
+            >
+              <Wind className="w-4 h-4" />
+              <span>{isAr ? 'إعدادات الرياح و ΔH والتصحيح' : 'Wind · ΔH · FO Drawer'}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ZONE 4: ELEVATED WIND COMPASS & ASL OVERRIDE DRAWER (z-index: 9999 + Backdrop z-index: 1000 — Spec 09) */}
       {windDrawerOpen && (

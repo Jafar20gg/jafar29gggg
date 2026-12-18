@@ -1,3 +1,8 @@
+import {
+  LOCKED_TERRAIN_TRUTH,
+  MORTAR_TRUTH_ATTRIBUTION,
+} from './mortarTruthConfig';
+
 export type ArmaTerrainId = 'everon' | 'arland' | 'kolguyev';
 
 export interface ArmaTerrainFeature {
@@ -68,8 +73,8 @@ export const ARMA_REFORGER_MAPS: Record<ArmaTerrainId, ArmaTerrainSpec> = {
     subtitleEn: '51 km² Island · Hills, Forests & Coastline',
     subtitleAr: 'حوالي 51 كم² · تلال وغابات وسواحل (12.8 × 12.8 كم)',
     versionTag: 'Official 1.0–1.6',
-    worldSizeMeters: 12800,
-    landAreaKm2: 51,
+    worldSizeMeters: LOCKED_TERRAIN_TRUTH.everon.worldSizeMeters,
+    landAreaKm2: LOCKED_TERRAIN_TRUTH.everon.landAreaKm2,
     metersPerMajorGrid: 1000,
     metersPerMinorGrid: 100,
     boundsLabel: {
@@ -206,10 +211,10 @@ export const ARMA_REFORGER_MAPS: Record<ArmaTerrainId, ArmaTerrainSpec> = {
       { id: 'ev_valley', nameEn: 'Central Reservoir Basin', nameAr: 'منخفض الوادي المركزي', kind: 'valley', x: 6350, y: 4950, elevM: 49 },
     ],
     optionalTileTemplate: {
-      topo: 'https://reforger.recoil.org/map-tiles/everon/{z}/{x}/{y}/tile.jpg',
-      sat: 'https://reforger.recoil.org/map-tiles/everon/{z}/{x}/{y}/tile.jpg',
-      maxZoom: 5,
-      attribution: 'APL-SA: EnfusionMapMaker / reforger.recoil.org',
+      topo: LOCKED_TERRAIN_TRUTH.everon.tileTemplate,
+      sat: LOCKED_TERRAIN_TRUTH.everon.tileTemplate,
+      maxZoom: LOCKED_TERRAIN_TRUTH.everon.maxZoom,
+      attribution: MORTAR_TRUTH_ATTRIBUTION,
     },
   },
 
@@ -220,8 +225,8 @@ export const ARMA_REFORGER_MAPS: Record<ArmaTerrainId, ArmaTerrainSpec> = {
     subtitleEn: '10 km² Compact Island · Airfield & Fast Fire Zones',
     subtitleAr: 'جزيرة صغيرة ~10 كم² · المطار والمناطق المتقاربة (4.1 × 4.1 كم)',
     versionTag: 'Official Conflict Island',
-    worldSizeMeters: 4096,
-    landAreaKm2: 10,
+    worldSizeMeters: LOCKED_TERRAIN_TRUTH.arland.worldSizeMeters,
+    landAreaKm2: LOCKED_TERRAIN_TRUTH.arland.landAreaKm2,
     metersPerMajorGrid: 1000,
     metersPerMinorGrid: 100,
     boundsLabel: {
@@ -291,10 +296,10 @@ export const ARMA_REFORGER_MAPS: Record<ArmaTerrainId, ArmaTerrainSpec> = {
       { id: 'ar_moss_hill', nameEn: 'Moss Hill', nameAr: 'تلة موس', kind: 'valley', x: 2293, y: 1224, elevM: 30 },
     ],
     optionalTileTemplate: {
-      topo: 'https://reforger.recoil.org/map-tiles/arland/{z}/{x}/{y}/tile.jpg',
-      sat: 'https://reforger.recoil.org/map-tiles/arland/{z}/{x}/{y}/tile.jpg',
-      maxZoom: 4,
-      attribution: 'APL-SA: EnfusionMapMaker / reforger.recoil.org',
+      topo: LOCKED_TERRAIN_TRUTH.arland.tileTemplate,
+      sat: LOCKED_TERRAIN_TRUTH.arland.tileTemplate,
+      maxZoom: LOCKED_TERRAIN_TRUTH.arland.maxZoom,
+      attribution: MORTAR_TRUTH_ATTRIBUTION,
     },
   },
 
@@ -305,8 +310,8 @@ export const ARMA_REFORGER_MAPS: Record<ArmaTerrainId, ArmaTerrainSpec> = {
     subtitleEn: '50 km² Volcanic Alpine Ridge · High-Relief ΔH Terrain',
     subtitleAr: 'تضاريس جبلية وصخرية وبركانية ~50 كم² (تحديث 1.6)',
     versionTag: 'Update 1.6 Terrain',
-    worldSizeMeters: 12800,
-    landAreaKm2: 50,
+    worldSizeMeters: LOCKED_TERRAIN_TRUTH.kolguyev.worldSizeMeters,
+    landAreaKm2: LOCKED_TERRAIN_TRUTH.kolguyev.landAreaKm2,
     metersPerMajorGrid: 1000,
     metersPerMinorGrid: 100,
     boundsLabel: {
@@ -393,10 +398,10 @@ export const ARMA_REFORGER_MAPS: Record<ArmaTerrainId, ArmaTerrainSpec> = {
       { id: 'kl_airstrip', nameEn: 'Kolguyev Forward Airstrip', nameAr: 'مهبط كولغوييف الأمامي', kind: 'airfield', x: 3640, y: 3260, elevM: 50, buildingHeightM: 10 },
     ],
     optionalTileTemplate: {
-      topo: 'https://reforger.recoil.org/map-tiles/cain/{z}/{x}/{y}/tile.jpg',
-      sat: 'https://reforger.recoil.org/map-tiles/cain/{z}/{x}/{y}/tile.jpg',
-      maxZoom: 5,
-      attribution: 'APL-SA: EnfusionMapMaker / reforger.recoil.org',
+      topo: LOCKED_TERRAIN_TRUTH.kolguyev.tileTemplate,
+      sat: LOCKED_TERRAIN_TRUTH.kolguyev.tileTemplate,
+      maxZoom: LOCKED_TERRAIN_TRUTH.kolguyev.maxZoom,
+      attribution: MORTAR_TRUTH_ATTRIBUTION,
     },
   },
 };
@@ -565,7 +570,7 @@ export function sampleTerrainElevationDetailed(
   const idwConfidence = 1 / (1 + Math.pow(nearestDist / charRadius, 2));
   let blendedH = idwH * idwConfidence + baselineH * (1 - idwConfidence);
 
-  // Grade flat airfield runways smoothly to prevent sudden height jumps along flat tarmac
+  // Grade flat airfield runways and surrounding tarmac aprons smoothly (eliminates 40m->61m cliff jumps)
   const runwayRoads = spec.roads.filter((r) => r.kind === 'runway' && r.points.length >= 2);
   if (runwayRoads.length > 0) {
     let minRunwayDist = Infinity;
@@ -584,7 +589,7 @@ export function sampleTerrainElevationDetailed(
       }
     }
 
-    if (minRunwayDist < 550) {
+    if (minRunwayDist < 1250) {
       const airfieldPois = candidatePois.filter((p) => p.kind === 'airfield');
       const targetAnchorPool = airfieldPois.length > 0 ? airfieldPois : candidatePois;
       let closestAirfield = targetAnchorPool[0];
@@ -596,8 +601,8 @@ export function sampleTerrainElevationDetailed(
           closestAirfield = ap;
         }
       }
-      const corridorHalfWidth = 110;
-      const taperSigma = 240;
+      const corridorHalfWidth = 220;
+      const taperSigma = 460;
       const flatAlpha =
         minRunwayDist <= corridorHalfWidth
           ? 1

@@ -3,6 +3,10 @@ import {
   type ArmaLandmarkPoi,
   type ArmaTerrainId,
 } from '../data/armaReforgerMaps';
+import {
+  LOCKED_TERRAIN_TRUTH,
+  MORTAR_TRUTH_ATTRIBUTION,
+} from '../data/mortarTruthConfig';
 
 export interface ArmaCatalogLayers {
   contourLines: boolean;
@@ -46,14 +50,14 @@ export const DEFAULT_ARMA_CATALOG: ArmaCatalogEntry[] = [
     name: 'Everon',
     nameAr: 'إيفرون (Everon)',
     author: 'Bohemia Interactive',
-    sizeKm: 12.8,
-    worldSizeMeters: 12800,
+    sizeKm: LOCKED_TERRAIN_TRUTH.everon.worldSizeMeters / 1000,
+    worldSizeMeters: LOCKED_TERRAIN_TRUTH.everon.worldSizeMeters,
     originOffset: { x: 0, y: 0 },
     invertY: false,
     gridSizeMeters: 1000,
-    landAreaKm2: 51,
+    landAreaKm2: LOCKED_TERRAIN_TRUTH.everon.landAreaKm2,
     localImageUrl: './data/maps/everon.png',
-    tileUrlTemplate: 'https://reforger.recoil.org/map-tiles/everon/{z}/{x}/{y}/tile.jpg',
+    tileUrlTemplate: LOCKED_TERRAIN_TRUTH.everon.tileTemplate,
     layers: {
       contourLines: true,
       hillshade: true,
@@ -69,14 +73,14 @@ export const DEFAULT_ARMA_CATALOG: ArmaCatalogEntry[] = [
     name: 'Arland',
     nameAr: 'أرلاند (Arland)',
     author: 'Bohemia Interactive',
-    sizeKm: 4.096,
-    worldSizeMeters: 4096,
+    sizeKm: LOCKED_TERRAIN_TRUTH.arland.worldSizeMeters / 1000,
+    worldSizeMeters: LOCKED_TERRAIN_TRUTH.arland.worldSizeMeters,
     originOffset: { x: 0, y: 0 },
     invertY: false,
     gridSizeMeters: 1000,
-    landAreaKm2: 10,
+    landAreaKm2: LOCKED_TERRAIN_TRUTH.arland.landAreaKm2,
     localImageUrl: './data/maps/arland.png',
-    tileUrlTemplate: 'https://reforger.recoil.org/map-tiles/arland/{z}/{x}/{y}/tile.jpg',
+    tileUrlTemplate: LOCKED_TERRAIN_TRUTH.arland.tileTemplate,
     layers: {
       contourLines: true,
       hillshade: true,
@@ -92,14 +96,14 @@ export const DEFAULT_ARMA_CATALOG: ArmaCatalogEntry[] = [
     name: 'Kolguyev (1.6)',
     nameAr: 'كولغوييف (تحديث 1.6)',
     author: 'Bohemia Interactive',
-    sizeKm: 12.8,
-    worldSizeMeters: 12800,
+    sizeKm: LOCKED_TERRAIN_TRUTH.kolguyev.worldSizeMeters / 1000,
+    worldSizeMeters: LOCKED_TERRAIN_TRUTH.kolguyev.worldSizeMeters,
     originOffset: { x: 0, y: 0 },
     invertY: false,
     gridSizeMeters: 1000,
-    landAreaKm2: 50,
+    landAreaKm2: LOCKED_TERRAIN_TRUTH.kolguyev.landAreaKm2,
     localImageUrl: './data/maps/kolguyev.png',
-    tileUrlTemplate: 'https://reforger.recoil.org/map-tiles/cain/{z}/{x}/{y}/tile.jpg',
+    tileUrlTemplate: LOCKED_TERRAIN_TRUTH.kolguyev.tileTemplate,
     layers: {
       contourLines: true,
       hillshade: true,
@@ -894,37 +898,24 @@ export interface RemoteEnfusionTileConfig {
   attribution: string;
 }
 
+const buildRemoteTruthConfig = (terrainId: ArmaTerrainId): RemoteEnfusionTileConfig => {
+  const t = LOCKED_TERRAIN_TRUTH[terrainId];
+  return {
+    template: t.tileTemplate,
+    maxZoom: t.maxZoom,
+    referenceZoom: t.referenceZoom,
+    isEnfusionLods: t.invertY,
+    zoomReverse: t.zoomReverse,
+    edgeToCenterOffsetMeters: t.edgeToCenterOffsetMeters,
+    enfusionScaleDivisor: t.enfusionScaleDivisor,
+    attribution: MORTAR_TRUTH_ATTRIBUTION,
+  };
+};
+
 const REMOTE_ENFUSION_TILE_CONFIGS: Record<ArmaTerrainId, RemoteEnfusionTileConfig> = {
-  everon: {
-    template: 'https://reforger.recoil.org/map-tiles/everon/{z}/{x}/{y}/tile.jpg',
-    maxZoom: 5,
-    referenceZoom: 5,
-    isEnfusionLods: true,
-    zoomReverse: true,
-    edgeToCenterOffsetMeters: 50,
-    enfusionScaleDivisor: 12.501,
-    attribution: 'APL-SA: EnfusionMapMaker / reforger.recoil.org',
-  },
-  arland: {
-    template: 'https://reforger.recoil.org/map-tiles/arland/{z}/{x}/{y}/tile.jpg',
-    maxZoom: 4,
-    referenceZoom: 5,
-    isEnfusionLods: true,
-    zoomReverse: true,
-    edgeToCenterOffsetMeters: 50,
-    enfusionScaleDivisor: 12.501,
-    attribution: 'APL-SA: EnfusionMapMaker / reforger.recoil.org',
-  },
-  kolguyev: {
-    template: 'https://reforger.recoil.org/map-tiles/cain/{z}/{x}/{y}/tile.jpg',
-    maxZoom: 5,
-    referenceZoom: 5,
-    isEnfusionLods: true,
-    zoomReverse: true,
-    edgeToCenterOffsetMeters: 50,
-    enfusionScaleDivisor: 12.501,
-    attribution: 'APL-SA: EnfusionMapMaker / reforger.recoil.org',
-  },
+  everon: buildRemoteTruthConfig('everon'),
+  arland: buildRemoteTruthConfig('arland'),
+  kolguyev: buildRemoteTruthConfig('kolguyev'),
 };
 
 export function getRemoteEnfusionTileConfig(terrainId: ArmaTerrainId): RemoteEnfusionTileConfig {

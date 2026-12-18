@@ -6,6 +6,13 @@ import {
   sampleTerrainElevationDetailed,
   sampleTerrainElevationM,
 } from '../data/armaReforgerMaps';
+import {
+  exactAltitudeCorrectionMils,
+  LOCKED_MORTAR_TRUTH,
+  type LockedShellTruth,
+} from '../data/mortarTruthConfig';
+
+export { exactAltitudeCorrectionMils, LOCKED_MORTAR_TRUTH };
 
 export type MortarWeaponId = 'm252_81mm' | '2b14_82mm';
 export type MortarChargeRing = 0 | 1 | 2 | 3 | 4;
@@ -66,228 +73,92 @@ export interface MortarWeaponProfile {
   };
 }
 
+function buildShellFromTruth(s: LockedShellTruth): WeaponShellBallisticSpec {
+  const ringAnchors: Partial<Record<MortarChargeRing, BallisticAnchorPoint[]>> | undefined =
+    s.goldenAnchors
+      ? Object.fromEntries(
+          Object.entries(s.goldenAnchors).map(([ringKey, pts]) => [
+            Number(ringKey),
+            (pts || []).map((pt) => ({ rangeM: pt.rangeM, mils: pt.mils, deg: pt.deg })),
+          ]),
+        )
+      : undefined;
+
+  return {
+    id: s.id,
+    code: s.code,
+    nameEn: s.nameEn,
+    nameAr: s.nameAr,
+    roleEn: s.roleEn,
+    roleAr: s.roleAr,
+    weightKg: s.weightKg,
+    ...(s.weightEditable ? { weightEditable: true } : {}),
+    ...(s.weightPendingConfirm ? { weightPendingConfirm: true } : {}),
+    ...(s.weightNoteEn ? { weightNoteEn: s.weightNoteEn } : {}),
+    ...(s.weightNoteAr ? { weightNoteAr: s.weightNoteAr } : {}),
+    minRangeM: s.minRangeM,
+    maxRangeM: s.maxRangeM,
+    isEstimated: false,
+    rings: {
+      0: s.rings[0] ? { ...s.rings[0] } : null,
+      1: s.rings[1] ? { ...s.rings[1] } : null,
+      2: s.rings[2] ? { ...s.rings[2] } : null,
+      3: s.rings[3] ? { ...s.rings[3] } : null,
+      4: s.rings[4] ? { ...s.rings[4] } : null,
+    },
+    ...(ringAnchors ? { ringAnchors } : {}),
+  };
+}
+
 /**
- * Verified Arma Reforger in-game mortar tables:
- * - US M252 81mm (M821 HE): 6400 mils, min 800 mils (45.0°), max 1515 mils (85.2°)
- * - RU 2B14 Podnos 82mm (O-832DU HE): 6000 mils, min 0748 mils (44.9°), max 1415 mils (84.9°)
+ * Verified Arma Reforger in-game mortar tables derived strictly from LOCKED_MORTAR_TRUTH:
+ * - US M252 81mm (M821 HE): 6400 NATO mils, min 800 mils (45.0°), max 1515 mils (85.2°)
+ * - RU 2B14 Podnos 82mm (O-832DU HE): 6000 Warsaw mils, min 0748 mils (44.9°), max 1415 mils (84.9°)
  */
 export const MORTAR_WEAPON_PROFILES: Record<MortarWeaponId, MortarWeaponProfile> = {
   m252_81mm: {
-    id: 'm252_81mm',
-    labelEn: 'US M252 (81mm)',
-    labelAr: 'هاون أمريكي M252 (81 ملم)',
-    caliberMm: 81,
-    sightName: 'M67',
-    milCircle: 6400,
-    milFormat: 'nato_6400',
-    minElevDeg: 45.0,
-    maxElevDeg: 85.2,
-    minElevMils: 800,
-    maxElevMils: 1515,
-    baseDispersionMeters: 9.0,
-    dispersionSlope: 0.0041,
+    id: LOCKED_MORTAR_TRUTH.m252_81mm.id,
+    labelEn: LOCKED_MORTAR_TRUTH.m252_81mm.labelEn,
+    labelAr: LOCKED_MORTAR_TRUTH.m252_81mm.labelAr,
+    caliberMm: LOCKED_MORTAR_TRUTH.m252_81mm.caliberMm,
+    sightName: LOCKED_MORTAR_TRUTH.m252_81mm.sightName,
+    milCircle: LOCKED_MORTAR_TRUTH.m252_81mm.milCircle,
+    milFormat: LOCKED_MORTAR_TRUTH.m252_81mm.milFormat,
+    minElevDeg: LOCKED_MORTAR_TRUTH.m252_81mm.minElevDeg,
+    maxElevDeg: LOCKED_MORTAR_TRUTH.m252_81mm.maxElevDeg,
+    minElevMils: LOCKED_MORTAR_TRUTH.m252_81mm.minElevMils,
+    maxElevMils: LOCKED_MORTAR_TRUTH.m252_81mm.maxElevMils,
+    baseDispersionMeters: LOCKED_MORTAR_TRUTH.m252_81mm.baseDispersionMeters,
+    dispersionSlope: LOCKED_MORTAR_TRUTH.m252_81mm.dispersionSlope,
     isEstimated: false,
     shells: {
-      he: {
-        id: 'he',
-        code: 'M821',
-        nameEn: 'HE (M821)',
-        nameAr: 'شديدة الانفجار (M821)',
-        roleEn: 'High Explosive · Calibrated · 2900m Max',
-        roleAr: 'شديدة الانفجار · معايرة مؤكدة · 2900م',
-        weightKg: 4.5,
-        weightEditable: true,
-        weightPendingConfirm: true,
-        weightNoteEn: 'Reference weight (4.5 kg) — manually editable until confirmed in Arsenal',
-        weightNoteAr: 'وزن مرجعي (4.5 kg) قابل للتعديل اليدوي حتى نؤكده من داخل اللعبة',
-        minRangeM: 71,
-        maxRangeM: 2900,
-        isEstimated: false,
-        rings: {
-          0: { minM: 71, maxM: 400 },
-          1: { minM: 160, maxM: 900 },
-          2: { minM: 275, maxM: 1600 },
-          3: { minM: 383, maxM: 2300 },
-          4: { minM: 495, maxM: 2900 },
-        },
-        ringAnchors: {
-          1: [
-            { rangeM: 400, mils: 1379, deg: 77.6 },
-            { rangeM: 500, mils: 1317, deg: 74.1 },
-            { rangeM: 600, mils: 1250, deg: 70.3 },
-          ],
-          3: [
-            { rangeM: 1100, mils: 1345, deg: 75.7 },
-            { rangeM: 1200, mils: 1319, deg: 74.2 },
-            { rangeM: 1300, mils: 1292, deg: 72.7 },
-          ],
-          4: [
-            { rangeM: 1400, mils: 1347, deg: 75.8 },
-            { rangeM: 1500, mils: 1326, deg: 74.6 },
-            { rangeM: 1600, mils: 1305, deg: 73.4 },
-          ],
-        },
-      },
-      smoke: {
-        id: 'smoke',
-        code: 'M819',
-        nameEn: 'Smoke (M819)',
-        nameAr: 'دخانية (M819)',
-        roleEn: 'Red Phosphorus · Rings 1–4 · Arsenal 4.85kg',
-        roleAr: 'دخان · حشوات 1–4 · وزن 4.85kg مؤكد',
-        weightKg: 4.85,
-        minRangeM: 140,
-        maxRangeM: 2400,
-        isEstimated: false,
-        rings: {
-          0: null,
-          1: { minM: 140, maxM: 780 },
-          2: { minM: 240, maxM: 1360 },
-          3: { minM: 335, maxM: 1920 },
-          4: { minM: 430, maxM: 2400 },
-        },
-      },
-      flare: {
-        id: 'flare',
-        code: 'M853A1',
-        nameEn: 'Illum (M853A1)',
-        nameAr: 'إنارة (M853A1)',
-        roleEn: 'Parachute Illum · Rings 1–4 · Arsenal 4.0kg',
-        roleAr: 'إنارة · حشوات 1–4 · وزن 4.0kg مؤكد',
-        weightKg: 4.0,
-        minRangeM: 140,
-        maxRangeM: 2400,
-        isEstimated: false,
-        rings: {
-          0: null,
-          1: { minM: 140, maxM: 780 },
-          2: { minM: 240, maxM: 1360 },
-          3: { minM: 335, maxM: 1920 },
-          4: { minM: 430, maxM: 2400 },
-        },
-      },
-      training: {
-        id: 'training',
-        code: 'M879',
-        nameEn: 'Training (M879)',
-        nameAr: 'تدريبية (M879)',
-        roleEn: 'Practice · Rings 0–4 · Arsenal 4.26kg',
-        roleAr: 'تدريبية · حشوات 0–4 · وزن 4.26kg مؤكد',
-        weightKg: 4.26,
-        minRangeM: 71,
-        maxRangeM: 2800,
-        isEstimated: false,
-        rings: {
-          0: { minM: 71, maxM: 400 },
-          1: { minM: 160, maxM: 900 },
-          2: { minM: 275, maxM: 1600 },
-          3: { minM: 383, maxM: 2300 },
-          4: { minM: 495, maxM: 2800 },
-        },
-      },
+      he: buildShellFromTruth(LOCKED_MORTAR_TRUTH.m252_81mm.shells.he),
+      smoke: buildShellFromTruth(LOCKED_MORTAR_TRUTH.m252_81mm.shells.smoke),
+      flare: buildShellFromTruth(LOCKED_MORTAR_TRUTH.m252_81mm.shells.flare),
+      training: LOCKED_MORTAR_TRUTH.m252_81mm.shells.training
+        ? buildShellFromTruth(LOCKED_MORTAR_TRUTH.m252_81mm.shells.training)
+        : undefined,
     },
   },
   '2b14_82mm': {
-    id: '2b14_82mm',
-    labelEn: 'RU 2B14 Podnos (82mm)',
-    labelAr: 'هاون روسي 2B14 (82 ملم)',
-    caliberMm: 82,
-    sightName: 'MPM-44M',
-    milCircle: 6000,
-    milFormat: 'ru_6000_direct',
-    minElevDeg: 44.9,
-    maxElevDeg: 84.9,
-    minElevMils: 748,
-    maxElevMils: 1415,
-    baseDispersionMeters: 12.0,
-    dispersionSlope: 0.0054,
+    id: LOCKED_MORTAR_TRUTH['2b14_82mm'].id,
+    labelEn: LOCKED_MORTAR_TRUTH['2b14_82mm'].labelEn,
+    labelAr: LOCKED_MORTAR_TRUTH['2b14_82mm'].labelAr,
+    caliberMm: LOCKED_MORTAR_TRUTH['2b14_82mm'].caliberMm,
+    sightName: LOCKED_MORTAR_TRUTH['2b14_82mm'].sightName,
+    milCircle: LOCKED_MORTAR_TRUTH['2b14_82mm'].milCircle,
+    milFormat: LOCKED_MORTAR_TRUTH['2b14_82mm'].milFormat,
+    minElevDeg: LOCKED_MORTAR_TRUTH['2b14_82mm'].minElevDeg,
+    maxElevDeg: LOCKED_MORTAR_TRUTH['2b14_82mm'].maxElevDeg,
+    minElevMils: LOCKED_MORTAR_TRUTH['2b14_82mm'].minElevMils,
+    maxElevMils: LOCKED_MORTAR_TRUTH['2b14_82mm'].maxElevMils,
+    baseDispersionMeters: LOCKED_MORTAR_TRUTH['2b14_82mm'].baseDispersionMeters,
+    dispersionSlope: LOCKED_MORTAR_TRUTH['2b14_82mm'].dispersionSlope,
     isEstimated: false,
     shells: {
-      he: {
-        id: 'he',
-        code: 'O-832DU',
-        nameEn: 'HE (O-832DU)',
-        nameAr: 'شديدة الانفجار (O-832DU)',
-        roleEn: 'Official Calibrated 2B14 Table · 2370m Max',
-        roleAr: 'جدول O-832DU المؤكد · أقصى مدى 2370م',
-        weightKg: 3.1,
-        minRangeM: 65,
-        maxRangeM: 2370,
-        isEstimated: false,
-        rings: {
-          0: { minM: 65, maxM: 555 },
-          1: { minM: 135, maxM: 900 },
-          2: { minM: 225, maxM: 1410 },
-          3: { minM: 315, maxM: 1870 },
-          4: { minM: 405, maxM: 2370 },
-        },
-        ringAnchors: {
-          0: [
-            { rangeM: 450, mils: 1025, deg: 61.5 },
-            { rangeM: 500, mils: 927, deg: 55.6 },
-          ],
-          1: [
-            { rangeM: 500, mils: 1213, deg: 72.8 },
-            { rangeM: 600, mils: 1142, deg: 68.5 },
-            { rangeM: 700, mils: 1060, deg: 63.6 },
-          ],
-          2: [
-            { rangeM: 1300, mils: 917, deg: 55.0 },
-            { rangeM: 1400, mils: 765, deg: 45.9 },
-          ],
-          3: [
-            { rangeM: 1600, mils: 993, deg: 59.6 },
-            { rangeM: 1700, mils: 935, deg: 56.1 },
-            { rangeM: 1800, mils: 855, deg: 51.3 },
-          ],
-          4: [
-            { rangeM: 2200, mils: 899, deg: 53.9 },
-            { rangeM: 2300, mils: 825, deg: 49.5 },
-          ],
-        },
-      },
-      smoke: {
-        id: 'smoke',
-        code: 'D-832DU',
-        nameEn: 'Smoke (D-832DU)',
-        nameAr: 'دخانية (D-832DU)',
-        roleEn: '2B14 Smoke · Editable Weight · ~2000m',
-        roleAr: 'دخان 2B14 · وزن قابل للتعديل · ~2000م',
-        weightKg: 3.6,
-        weightEditable: true,
-        weightPendingConfirm: true,
-        weightNoteEn: 'Editable weight until confirmed from inside Arma Reforger Arsenal',
-        weightNoteAr: 'ملاحظة: الوزن قابل للتعديل اليدوي حتى نؤكده من داخل اللعبة',
-        minRangeM: 60,
-        maxRangeM: 2000,
-        isEstimated: false,
-        rings: {
-          0: { minM: 60, maxM: 470 },
-          1: { minM: 120, maxM: 760 },
-          2: { minM: 195, maxM: 1190 },
-          3: { minM: 270, maxM: 1580 },
-          4: { minM: 345, maxM: 2000 },
-        },
-      },
-      flare: {
-        id: 'flare',
-        code: 'S-832S',
-        nameEn: 'Illum (S-832S)',
-        nameAr: 'إنارة (S-832S)',
-        roleEn: '2B14 Illum · Arsenal 3.51kg · ~2000m',
-        roleAr: 'إنارة 2B14 · وزن 3.51kg مؤكد · ~2000م',
-        weightKg: 3.51,
-        minRangeM: 60,
-        maxRangeM: 2000,
-        isEstimated: false,
-        rings: {
-          0: { minM: 60, maxM: 470 },
-          1: { minM: 120, maxM: 760 },
-          2: { minM: 195, maxM: 1190 },
-          3: { minM: 270, maxM: 1580 },
-          4: { minM: 345, maxM: 2000 },
-        },
-      },
+      he: buildShellFromTruth(LOCKED_MORTAR_TRUTH['2b14_82mm'].shells.he),
+      smoke: buildShellFromTruth(LOCKED_MORTAR_TRUTH['2b14_82mm'].shells.smoke),
+      flare: buildShellFromTruth(LOCKED_MORTAR_TRUTH['2b14_82mm'].shells.flare),
     },
   },
 };
@@ -607,32 +478,19 @@ export function applyTuningToShellSpec(
   };
 }
 
-/**
- * Exact (vacuum, high-angle) elevation change in mils for a target `deltaAlt` metres above (+) / below (-) the gun,
- * for a ring whose maximum range is `rMax` (muzzle energy v^2 = rMax * g, from Jafar20gg/arma-reforger00).
- * Returns null when the target cannot be reached at that height difference (beyond the ring's reach).
- */
-export function exactAltitudeCorrectionMils(
-  range: number,
-  deltaAlt: number,
-  rMax: number,
-  milsPerCircle: number,
-): number | null {
-  if (range <= 0 || rMax <= 0) return null;
-  const disc = rMax * rMax - range * range - 2 * deltaAlt * rMax;
-  const disc0 = rMax * rMax - range * range;
-  if (disc < 0 || disc0 < 0) return null;
-  const tanH = (rMax + Math.sqrt(disc)) / range;
-  const tan0 = (rMax + Math.sqrt(disc0)) / range;
-  const dDeg = ((Math.atan(tanH) - Math.atan(tan0)) * 180) / Math.PI;
-  return (dDeg * milsPerCircle) / 360;
-}
-
 export function pickOptimalChargeRing(
   spec: WeaponShellBallisticSpec,
   rangeMeters: number,
   previousRing?: MortarChargeRing,
 ): MortarChargeRing {
+  // Keep active ring sticky as long as the target remains inside [minM..maxM]; switch ONLY when exiting range
+  if (previousRing !== undefined && spec.rings[previousRing] !== null) {
+    const prevBounds = spec.rings[previousRing]!;
+    if (rangeMeters >= prevBounds.minM && rangeMeters <= prevBounds.maxM) {
+      return previousRing;
+    }
+  }
+
   const validRings = UNIFIED_CHARGE_RINGS.filter((r) => spec.rings[r] !== null);
   let naturalRing: MortarChargeRing = validRings[validRings.length - 1] ?? 4;
   for (const ring of validRings) {
@@ -640,22 +498,6 @@ export function pickOptimalChargeRing(
     if (bounds && rangeMeters <= bounds.maxM) {
       naturalRing = ring;
       break;
-    }
-  }
-
-  if (previousRing !== undefined && spec.rings[previousRing] !== null) {
-    const prevBounds = spec.rings[previousRing]!;
-    if (rangeMeters >= prevBounds.minM && rangeMeters <= prevBounds.maxM) {
-      if (previousRing <= naturalRing) {
-        return previousRing;
-      }
-      const naturalBounds = spec.rings[naturalRing];
-      const downshiftThresholdM = naturalBounds
-        ? Math.max(prevBounds.minM + 25, naturalBounds.maxM - 85)
-        : prevBounds.minM + 25;
-      if (rangeMeters >= downshiftThresholdM) {
-        return previousRing;
-      }
     }
   }
 

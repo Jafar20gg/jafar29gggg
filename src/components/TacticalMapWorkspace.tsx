@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -49,11 +49,19 @@ import type {
   PinCategory,
   TacticalPin,
 } from '../types';
-import { ArmaReforgerWorkspace } from './ArmaReforgerWorkspace';
-import { OpenGta6MapCanvas } from './OpenGta6MapCanvas';
+import { ErrorBoundary } from './ErrorBoundary';
 import { SafeImage } from './SafeImage';
 import { ALL_PIN_CATEGORIES, TacticalCategoryIcon } from './TacticalIcons';
-import { TacticalMapCanvas } from './TacticalMapCanvas';
+
+const ArmaReforgerWorkspace = lazy(() =>
+  import('./ArmaReforgerWorkspace').then((m) => ({ default: m.ArmaReforgerWorkspace })),
+);
+const OpenGta6MapCanvas = lazy(() =>
+  import('./OpenGta6MapCanvas').then((m) => ({ default: m.OpenGta6MapCanvas })),
+);
+const TacticalMapCanvas = lazy(() =>
+  import('./TacticalMapCanvas').then((m) => ({ default: m.TacticalMapCanvas })),
+);
 
 interface TacticalMapWorkspaceProps {
   t: TranslationMessages;
@@ -108,6 +116,9 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
   const [discoveredFilter, setDiscoveredFilter] = useState<DiscoveredFilterMode>('all');
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const [routePinId, setRoutePinId] = useState<string | null>(null);
+  const [armaRetryKey, setArmaRetryKey] = useState(0);
+  const [gta6RetryKey, setGta6RetryKey] = useState(0);
+  const [tacticalRetryKey, setTacticalRetryKey] = useState(0);
 
   // Open GTA 6 auto-detected state
   const [gta6Dataset, setGta6Dataset] = useState<OpenGta6Dataset | null>(null);
@@ -815,11 +826,6 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
                 <h3 className="font-display text-base font-bold text-[#F5F3EE] leading-snug">
                   {displayTitle}
                 </h3>
-                {isAr && selectedGta6Item.name && selectedGta6Item.name !== displayTitle && (
-                  <p dir="ltr" className="text-[11px] text-[#9CA3AF] text-start">
-                    {selectedGta6Item.name}
-                  </p>
-                )}
               </div>
 
               {/* Detailed Description & Access Route (clean single-language per active locale) */}
@@ -861,11 +867,9 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
                     <span className="text-[#F5F3EE] font-medium">{displayRegion}</span>
                   </div>
                 )}
-                {selectedGta6Item.realLife && (
+                {!isAr && selectedGta6Item.realLife && (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#9CA3AF]">
-                      {isAr ? 'المرجع الواقعي' : 'Real-Life Ref'}
-                    </span>
+                    <span className="text-[#9CA3AF]">Real-Life Ref</span>
                     <span dir="ltr" className="text-[#F5F3EE] font-medium">
                       {selectedGta6Item.realLife}
                     </span>
@@ -995,11 +999,6 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
               <h3 className="font-display text-base font-bold text-[#F5F3EE] leading-snug">
                 {isAr ? selectedPin.title.ar : selectedPin.title.en}
               </h3>
-              {isAr && selectedPin.title.en && selectedPin.title.en !== selectedPin.title.ar && (
-                <p dir="ltr" className="text-xs text-[#9CA3AF] text-start">
-                  {selectedPin.title.en}
-                </p>
-              )}
             </div>
 
             <p className="text-xs text-[#F5F3EE]/85 leading-relaxed">
@@ -1117,15 +1116,31 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
     );
   };
 
+  const renderMapLoadingFallback = () => (
+    <div className="w-full h-full min-h-[380px] flex items-center justify-center bg-[#0A0C10] text-xs font-semibold text-[#D4AF37]">
+      {isAr ? 'جارٍ تحميل محرك الخريطة...' : 'Loading interactive map engine...'}
+    </div>
+  );
+
   if (activeGame.id === 'arma_reforger') {
     return (
-      <ArmaReforgerWorkspace
-        t={t}
+      <ErrorBoundary
+        inline
         locale={locale}
-        games={games}
-        activeGameId={activeGame.id}
-        onChangeGame={handleGameSwitch}
-      />
+        title={isAr ? 'خرائط وحاسبة Arma Reforger' : 'Arma Reforger Tactical Atlas'}
+        onRetry={() => setArmaRetryKey((prev) => prev + 1)}
+      >
+        <Suspense fallback={renderMapLoadingFallback()}>
+          <ArmaReforgerWorkspace
+            key={`arma-${armaRetryKey}`}
+            t={t}
+            locale={locale}
+            games={games}
+            activeGameId={activeGame.id}
+            onChangeGame={handleGameSwitch}
+          />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
 
@@ -1371,6 +1386,7 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
         >
           <div
             data-testid="locked-map-container"
+            dir="ltr"
             className="rounded-xl border border-[#D4AF37]/35 bg-[#0A0C10]"
             style={{
               isolation: 'isolate',
@@ -1380,58 +1396,79 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
               height: 'calc(100vh - 170px)',
               minHeight: '520px',
               overflow: 'hidden',
+              contain: 'layout style',
             }}
           >
             {isOpenGta6 ? (
-              <OpenGta6MapCanvas
+              <ErrorBoundary
+                inline
                 locale={locale}
-                timeMode={timeMode}
-                showRegions={showRegions}
-                center={flyTarget}
-                flyNonce={flyTarget.nonce}
-                items={filteredGta6Items}
-                labels={gta6Dataset?.labels ?? []}
-                discoveredIds={gta6DiscoveredIds}
-                selectedItem={selectedGta6Item}
-                routeTargetItem={routeGta6Target}
-                customOverlay={activeCustomOverlay}
-                onSelectItem={(id) => {
-                  setSelectedGta6Id(id);
-                  setSideTab('details');
-                                if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-                    setMobileDetailsOpen(true);
-                  }
-                }}
-                onViewportTelemetry={setTelemetry}
-                mapControlRef={mapControlRef}
-              />
+                title={isAr ? 'خريطة GTA 6 التفاعلية' : 'GTA 6 Interactive Map'}
+                onRetry={() => setGta6RetryKey((prev) => prev + 1)}
+              >
+                <Suspense fallback={renderMapLoadingFallback()}>
+                  <OpenGta6MapCanvas
+                    key={`gta6-${gta6RetryKey}`}
+                    locale={locale}
+                    timeMode={timeMode}
+                    showRegions={showRegions}
+                    center={flyTarget}
+                    flyNonce={flyTarget.nonce}
+                    items={filteredGta6Items}
+                    labels={gta6Dataset?.labels ?? []}
+                    discoveredIds={gta6DiscoveredIds}
+                    selectedItem={selectedGta6Item}
+                    routeTargetItem={routeGta6Target}
+                    customOverlay={activeCustomOverlay}
+                    onSelectItem={(id) => {
+                      setSelectedGta6Id(id);
+                      setSideTab('details');
+                      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                        setMobileDetailsOpen(true);
+                      }
+                    }}
+                    onViewportTelemetry={setTelemetry}
+                    mapControlRef={mapControlRef}
+                  />
+                </Suspense>
+              </ErrorBoundary>
             ) : (
-              <TacticalMapCanvas
+              <ErrorBoundary
+                inline
                 locale={locale}
-                basemap={basemap}
-                timeMode={timeMode}
-                showRegions={showRegions}
-                is3D={false}
-                gameMapImage={activeGame.defaultMap.satelliteImage}
-                gameTopoImage={activeGame.defaultMap.topoImage}
-                sectors={activeGame.defaultMap.sectors}
-                center={flyTarget}
-                flyNonce={flyTarget.nonce}
-                pins={gamePins}
-                earthSources={gameSources}
-                customOverlay={activeCustomOverlay}
-                selectedPinId={selectedPin?.id ?? null}
-                routeTargetPin={routeTargetPin}
-                onSelectPin={(id) => {
-                  setSelectedPinId(id);
-                  setSideTab('details');
-                                if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-                    setMobileDetailsOpen(true);
-                  }
-                }}
-                onViewportTelemetry={setTelemetry}
-                mapControlRef={mapControlRef}
-              />
+                title={isAr ? activeGame.title.ar : activeGame.title.en}
+                onRetry={() => setTacticalRetryKey((prev) => prev + 1)}
+              >
+                <Suspense fallback={renderMapLoadingFallback()}>
+                  <TacticalMapCanvas
+                    key={`tac-${tacticalRetryKey}`}
+                    locale={locale}
+                    basemap={basemap}
+                    timeMode={timeMode}
+                    showRegions={showRegions}
+                    is3D={false}
+                    gameMapImage={activeGame.defaultMap.satelliteImage}
+                    gameTopoImage={activeGame.defaultMap.topoImage}
+                    sectors={activeGame.defaultMap.sectors}
+                    center={flyTarget}
+                    flyNonce={flyTarget.nonce}
+                    pins={gamePins}
+                    earthSources={gameSources}
+                    customOverlay={activeCustomOverlay}
+                    selectedPinId={selectedPin?.id ?? null}
+                    routeTargetPin={routeTargetPin}
+                    onSelectPin={(id) => {
+                      setSelectedPinId(id);
+                      setSideTab('details');
+                      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                        setMobileDetailsOpen(true);
+                      }
+                    }}
+                    onViewportTelemetry={setTelemetry}
+                    mapControlRef={mapControlRef}
+                  />
+                </Suspense>
+              </ErrorBoundary>
             )}
           </div>
 
@@ -1456,8 +1493,8 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
                 <span className="text-[#D4AF37]">
                   ·{' '}
                   {isAr
-                    ? `أبرز المواقع ${activeGame.communityPulse.mappedPins.toLocaleString()} / إجمالي النقاط ${allGta6Items.length.toLocaleString()}`
-                    : `Highlighted ${activeGame.communityPulse.mappedPins.toLocaleString()} / Total ${allGta6Items.length.toLocaleString()} points`}
+                    ? `أبرز المواقع ${activeGame.communityPulse.mappedPins.toLocaleString()} / إجمالي المواقع ${allGta6Items.length.toLocaleString()}`
+                    : `Highlighted ${activeGame.communityPulse.mappedPins.toLocaleString()} / Total ${allGta6Items.length.toLocaleString()} locations`}
                 </span>
               )}
             </div>

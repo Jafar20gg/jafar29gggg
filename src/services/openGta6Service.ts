@@ -87,6 +87,68 @@ export interface OpenGta6Dataset {
 const REMOTE_BASE = 'https://gta6.fbritoferreira.com';
 const CACHE_STORAGE_KEY = 'vc_opengta6_meta_v2';
 const DISCOVERED_GTA6_KEY = 'vc_opengta6_discovered_v1';
+export const BUNDLED_GTA6_TOTAL_LOCATIONS = 10324;
+
+let memoryLiveCountPromise: Promise<number> | null = null;
+
+export function getCachedOpenGta6TotalCount(): number | null {
+  try {
+    const raw = localStorage.getItem(CACHE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { itemCount?: number };
+    return typeof parsed?.itemCount === 'number' && parsed.itemCount > 0
+      ? parsed.itemCount
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchLiveOpenGta6Count(): Promise<number> {
+  if (memoryDatasetPromise) {
+    try {
+      const ds = await memoryDatasetPromise;
+      return ds.items.length;
+    } catch {
+      // Fall through to lightweight count fetch
+    }
+  }
+  if (memoryLiveCountPromise) return memoryLiveCountPromise;
+
+  memoryLiveCountPromise = (async () => {
+    try {
+      interface RawXY {
+        id: string | number;
+        x: number | string;
+        y: number | string;
+      }
+      const [rawLocations, rawPlaces] = await Promise.all([
+        fetchJsonWithFallback<RawXY[]>(
+          './data/gta6/locations.json',
+          `${REMOTE_BASE}/data/locations.json`,
+        ),
+        fetchJsonWithFallback<RawXY[]>(
+          './data/gta6/places.json',
+          `${REMOTE_BASE}/data/places.json`,
+        ),
+      ]);
+      const seen = new Set<string>();
+      for (const loc of rawLocations) {
+        if (!Number.isFinite(Number(loc.x)) || !Number.isFinite(Number(loc.y))) continue;
+        seen.add(String(loc.id));
+      }
+      for (const pl of rawPlaces) {
+        if (!Number.isFinite(Number(pl.x)) || !Number.isFinite(Number(pl.y))) continue;
+        seen.add(`place_${pl.id}`);
+      }
+      return seen.size > 0 ? seen.size : BUNDLED_GTA6_TOTAL_LOCATIONS;
+    } catch {
+      return getCachedOpenGta6TotalCount() ?? BUNDLED_GTA6_TOTAL_LOCATIONS;
+    }
+  })();
+
+  return memoryLiveCountPromise;
+}
 
 export const CORE_BUCKET_DEFINITIONS: Array<{
   key: TacticalFilterBucketKey;

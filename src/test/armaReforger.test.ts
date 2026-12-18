@@ -1010,13 +1010,16 @@ describe('Everon Airfield Field Fixes: World Clamping, Runway ASL Smoothing, Hys
     expect(manualSol.autoStatus.targetElevIsEstimated).toBe(false);
   });
 
-  it('keeps elevation strictly monotonic within a ring across 546m..1008m and applies hysteresis near ring boundaries', () => {
+  it('keeps elevation strictly monotonic within a ring across 546m..1008m and applies sticky auto-ring while inside bounds', () => {
     const m252He = getWeaponShellSpec('m252_81mm', 'he');
     expect(pickOptimalChargeRing(m252He, 880, 1)).toBe(1);
-    // Once promoted to Ring 2 past 900m, slight backward drag to 860m stays on Ring 2 (hysteresis)
+    // Sticky Auto-Ring: stays on Ring 2 anywhere inside Ring 2 bounds [275..1600], switching only on exit
     expect(pickOptimalChargeRing(m252He, 860, 2)).toBe(2);
-    // Further drag well below overlap returns smoothly to Ring 1
-    expect(pickOptimalChargeRing(m252He, 780, 2)).toBe(1);
+    expect(pickOptimalChargeRing(m252He, 780, 2)).toBe(2);
+    // Exiting bounds downshifts/upshifts smoothly (250m -> Ring 0 [71..400], 450m exiting Ring 4 -> Ring 1, 1650m -> Ring 3)
+    expect(pickOptimalChargeRing(m252He, 250, 2)).toBe(0);
+    expect(pickOptimalChargeRing(m252He, 450, 4)).toBe(1);
+    expect(pickOptimalChargeRing(m252He, 1650, 2)).toBe(3);
 
     // Smooth monotonic decrease along runway 546m..1008m inside Ring 2 on M252 M821
     let prevDeg = 90;

@@ -109,13 +109,16 @@ export function persistLocale(code: LocaleCode, updateUrl = true): void {
 export function formatSecretPinsLabel(count: number, locale: LocaleCode): string {
   const n = Math.max(0, Math.round(count));
   if (locale !== 'ar') {
-    return n === 1 ? `${n.toLocaleString('en-US')} secret marker` : `${n.toLocaleString('en-US')} secret markers`;
+    return n === 1
+      ? `${n.toLocaleString('en-US')} secret marker`
+      : `${n.toLocaleString('en-US')} secret markers`;
   }
   const mod100 = n % 100;
   if (n === 1) return '1 موقع سري موثق';
   if (n === 2) return 'موقعان سريان موثقان';
-  if (mod100 >= 3 && mod100 <= 10) return `${n} مواقع سرية موثقة`;
-  return `${n.toLocaleString('en-US')} موقعاً سرياً موثقاً`;
+  if (mod100 >= 3 && mod100 <= 10) return `${n.toLocaleString('en-US')} مواقع سرية موثقة`;
+  if (mod100 >= 11 && mod100 <= 99) return `${n.toLocaleString('en-US')} موقعاً سرياً موثقاً`;
+  return `${n.toLocaleString('en-US')} موقع سري موثق`;
 }
 
 export function formatShortPinsLabel(count: number, locale: LocaleCode): string {
@@ -126,8 +129,22 @@ export function formatShortPinsLabel(count: number, locale: LocaleCode): string 
   const mod100 = n % 100;
   if (n === 1) return '1 موقع';
   if (n === 2) return 'موقعان';
-  if (mod100 >= 3 && mod100 <= 10) return `${n} مواقع`;
-  return `${n.toLocaleString('en-US')} موقعاً`;
+  if (mod100 >= 3 && mod100 <= 10) return `${n.toLocaleString('en-US')} مواقع`;
+  if (mod100 >= 11 && mod100 <= 99) return `${n.toLocaleString('en-US')} موقعاً`;
+  return `${n.toLocaleString('en-US')} موقع`;
+}
+
+export function formatTotalLocationsBadge(count: number, locale: LocaleCode): string {
+  const n = Math.max(0, Math.round(count));
+  if (locale !== 'ar') {
+    return `${n.toLocaleString('en-US')} ${n === 1 ? 'Location' : 'Locations'}`;
+  }
+  const mod100 = n % 100;
+  if (n === 1) return '1 موقع';
+  if (n === 2) return 'موقعان';
+  if (mod100 >= 3 && mod100 <= 10) return `${n.toLocaleString('en-US')} مواقع`;
+  if (mod100 >= 11 && mod100 <= 99) return `${n.toLocaleString('en-US')} موقعاً`;
+  return `${n.toLocaleString('en-US')} موقع`;
 }
 
 export type TranslationMessages = typeof arMessages;

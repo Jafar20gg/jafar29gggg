@@ -3,6 +3,8 @@ import type { EarthStudioSource, GameEntry, NewsArticle, TacticalPin } from '../
 export const ASSET_IMAGES = {
   heroCitadel: './assets/images/hero_obsidian_citadel_1797421986533.jpg',
   aetheriumKnight: './assets/images/game_aetherium_knight_1797421985029.jpg',
+  rdr2Frontier: './assets/images/rdr2_frontier_vista_1797587614673.jpg',
+  aetheriaCitadel: './assets/images/aetheria_basalt_citadel_1797587614076.jpg',
   chronosFleet: './assets/images/game_chronos_fleet_1797421986763.jpg',
   leonidaCoast: './assets/images/game_leonida_coast_1797421988556.jpg',
   tournamentArena: './assets/images/news_tournament_arena_1797421986713.jpg',
@@ -56,19 +58,19 @@ export const STARTER_GAMES: GameEntry[] = [
       ASSET_IMAGES.relicVault,
     ],
     overview: {
-      ar: 'خريطة عالم تفاعلية مخصصة بالكامل لولاية ليونيدا وفايس سيتي. استكشف السيارات النادرة، خزائن البنوك، سبائك الميناء، كنوز جزر المفاتيح، وحيوانات غراس ريفرز الأسطورية عبر 238 من أبرز المواقع و9,640+ نقطة مصنفة.',
-      en: 'Dedicated interactive world atlas for Leonida and Vice City. Track rare supercars, Port Vice bullion, Leonida Keys sunken relics, Vice Airport vaults, and legendary Grassrivers wildlife across 238 highlighted secrets and 9,640+ total points.',
+      ar: 'خريطة عالم تفاعلية مخصصة بالكامل لولاية ليونيدا وفايس سيتي. استكشف السيارات النادرة، خزائن البنوك، سبائك الميناء، كنوز جزر المفاتيح، وحيوانات غراس ريفرز الأسطورية عبر 238 من أبرز المواقع و10,324 موقعاً مصنفاً.',
+      en: 'Dedicated interactive world atlas for Leonida and Vice City. Track rare supercars, Port Vice bullion, Leonida Keys sunken relics, Vice Airport vaults, and legendary Grassrivers wildlife across 238 highlighted secrets and 10,324 total locations.',
     },
     keyFeatures: {
       ar: [
         'شبكة إحداثيات عالم ليونيدا التفاعلية (X / Y) لفايس سيتي والجزر والمستنقعات',
-        '238 من أبرز المواقع السرية وأكثر من 9,640 نقطة مصنفة مع الوضع الليلي والنهاري',
+        '238 من أبرز المواقع السرية و10,324 نقطة مصنفة في الخريطة الحية مع الوضع الليلي والنهاري',
         'دعم استيراد ملفات JSON و PMTiles ورفع صور خرائط مخصصة',
         'توقيت الظهور، مسار الوصول المخفي، وحفظ التقدم محلياً',
       ],
       en: [
         'Dedicated Leonida & Vice City game-world coordinate grid (X / Y)',
-        '238 highlighted secrets & 9,640+ total points with Day/Night modes',
+        '238 highlighted secrets & 10,324 live map locations with Day/Night modes',
         'Supports custom game map images, XYZ tiles, JSON & PMTiles',
         'Full spawn windows, hidden entry routes, and local progress tracking',
       ],
@@ -92,7 +94,7 @@ export const STARTER_GAMES: GameEntry[] = [
     communityPulse: {
       activeExplorers: '48,920',
       mappedPins: 238,
-      totalLocations: 9640,
+      totalLocations: 10324,
       latestPatch: '1.0.4',
     },
     defaultMap: {
@@ -128,10 +130,10 @@ export const STARTER_GAMES: GameEntry[] = [
     },
     genre: 'rpg',
     genreLabel: { ar: 'مغامرات وعالم مفتوح', en: 'Frontier RPG' },
-    heroImage: ASSET_IMAGES.aetheriumKnight,
+    heroImage: ASSET_IMAGES.rdr2Frontier,
     gallery: [
+      ASSET_IMAGES.rdr2Frontier,
       ASSET_IMAGES.rdr2Map,
-      ASSET_IMAGES.heroCitadel,
       ASSET_IMAGES.relicVault,
     ],
     overview: {
@@ -202,10 +204,10 @@ export const STARTER_GAMES: GameEntry[] = [
     },
     genre: 'survival',
     genreLabel: { ar: 'تقمص أدوار وبقاء', en: 'Citadel RPG' },
-    heroImage: ASSET_IMAGES.heroCitadel,
+    heroImage: ASSET_IMAGES.aetheriaCitadel,
     gallery: [
+      ASSET_IMAGES.aetheriaCitadel,
       ASSET_IMAGES.citadelMap,
-      ASSET_IMAGES.aetheriumKnight,
       ASSET_IMAGES.relicVault,
     ],
     overview: {
@@ -510,8 +512,8 @@ export const STARTER_ARTICLES: NewsArticle[] = [
     readTimeMin: 5,
     coverImage: ASSET_IMAGES.leonidaCoast,
     excerpt: {
-      ar: 'إطلاق محرك خريطة الألعاب التفاعلية لولاية ليونيدا وفايس سيتي مع 238 من أبرز المواقع السرية وأكثر من 9,640 نقطة مصنفة.',
-      en: 'Launching the interactive Leonida & Vice City game map engine with 238 highlighted secrets and 9,640+ total points across every category.',
+      ar: 'إطلاق محرك خريطة الألعاب التفاعلية لولاية ليونيدا وفايس سيتي مع 238 من أبرز المواقع السرية و10,324 موقعاً مصنفاً.',
+      en: 'Launching the interactive Leonida & Vice City game map engine with 238 highlighted secrets and 10,324 total locations across every category.',
     },
     body: {
       ar: 'تم تطوير محرك خريطة تفاعلية مخصص بالكامل يعمل بإحداثيات عالم ليونيدا (X / Y) لعرض شريط فايس سيتي، ميناء الشحن، المطار الدولي، جزر ليونيدا كيز، ومستنقعات غراس ريفرز.\n\n## أبرز العلامات المضافة فوراً\nتم توزيع علامات السيارات النادرة، سبائك الذهب في الميناء، خزينة بنك ليونيدا، وكنوز الجزر مع عرض العناوين مباشرة فوق كل أيقونة.\n\n> اختر وضع الليل من الشريط العلوي لإبراز الأهداف التي تظهر حصراً بين الساعة 22:00 و 04:00 فجراً.',
@@ -533,7 +535,7 @@ export const STARTER_ARTICLES: NewsArticle[] = [
     },
     author: 'Editorial Cartography Desk',
     readTimeMin: 6,
-    coverImage: ASSET_IMAGES.heroCitadel,
+    coverImage: ASSET_IMAGES.rdr2Frontier,
     excerpt: {
       ar: 'أفضل مسار للوصول إلى القمم الثلجية الشمالية واستخراج سبائك المنجم القديم دون إثارة الدوريات.',
       en: 'Optimal northern ridge approach for taming rare mounts and extracting buried bullion from the old quarry loop.',

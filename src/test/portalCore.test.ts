@@ -252,7 +252,7 @@ describe('PMTiles Protocol Helpers & Local-First Pin Persistence', () => {
     const gtaGame = reset.games.find((g) => g.id === 'gta6_leonida');
     expect(gtaGame?.defaultMap.sectors?.length).toBeGreaterThanOrEqual(6);
     expect(gtaGame?.communityPulse.mappedPins).toBe(238);
-    expect(gtaGame?.communityPulse.totalLocations).toBe(9640);
+    expect(gtaGame?.communityPulse.totalLocations).toBe(10324);
     expect(gtaGame?.overview.en).not.toContain('CRS.Simple');
     expect(gtaGame?.overview.ar).not.toContain('CRS.Simple');
 
@@ -455,4 +455,77 @@ describe('Open GTA 6 Map Local Dataset & Localization', () => {
     expect(resolved).toMatch(/^https:\/\/gta6\.fbritoferreira\.com\//);
   });
 });
+
+describe('Architecture Parity: Frame Isolation, Lazy ErrorBoundary, Article 3-Col & Mobile Defaults', () => {
+  it('enforces fixed 64px z-50 header, anchored footer, and pt-16 main wrapper offset', () => {
+    const headerSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/Header.tsx'), 'utf8');
+    const footerSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/Footer.tsx'), 'utf8');
+    const appSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+
+    expect(headerSrc).toContain('fixed top-0 inset-x-0 z-50 h-16');
+    expect(headerSrc).not.toContain('t.nav.admin');
+    expect(footerSrc).toContain('shrink-0 relative z-10');
+    expect(appSrc).toContain('pt-16');
+    expect(appSrc).toContain('articles={articles}');
+  });
+
+  it('uses 3-column desktop ArticleReaderView with no drop-cap on Arabic RTL', () => {
+    const readerSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/ArticleReaderView.tsx'),
+      'utf8',
+    );
+    expect(readerSrc).toContain('lg:grid-cols-12');
+    expect(readerSrc).toContain('مقالات ذات صلة');
+    expect(readerSrc).toContain('آخر الأخبار');
+    expect(readerSrc).toContain('!renderedFirstParagraph && !isAr');
+  });
+
+  it('uses Arabic موقع/مواقع instead of نقاط/نقطة across public views and i18n', () => {
+    const arJson = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'src/i18n/locales/ar.json'), 'utf8'),
+    );
+    const homeSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/HomePage.tsx'), 'utf8');
+    const wsSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/TacticalMapWorkspace.tsx'),
+      'utf8',
+    );
+    expect(arJson.games.totalLocations).toBe('إجمالي المواقع');
+    expect(homeSrc).not.toContain("? 'نقطة'");
+    expect(wsSrc).not.toContain('إجمالي النقاط');
+  });
+
+  it('wraps each lazy map engine in an independent inline ErrorBoundary with Retry and layout containment', () => {
+    const wsSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/TacticalMapWorkspace.tsx'),
+      'utf8',
+    );
+    const ebSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/ErrorBoundary.tsx'),
+      'utf8',
+    );
+    expect(wsSrc).toContain('const ArmaReforgerWorkspace = lazy(');
+    expect(wsSrc).toContain('const OpenGta6MapCanvas = lazy(');
+    expect(wsSrc).toContain('const TacticalMapCanvas = lazy(');
+    expect(wsSrc).toContain('setArmaRetryKey');
+    expect(wsSrc).toContain('setGta6RetryKey');
+    expect(wsSrc).toContain('setTacticalRetryKey');
+    expect(wsSrc).toContain("contain: 'layout style'");
+    expect(ebSrc).toContain('Atlas GameNews');
+    expect(ebSrc).toContain('data-testid="map-error-retry-btn"');
+  });
+
+  it('keeps Arma Reforger mobile Filter & Tools collapsed by default, 65dvh height, and Charge Rings OFF', () => {
+    const armaSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/ArmaReforgerWorkspace.tsx'),
+      'utf8',
+    );
+    expect(armaSrc).toContain('const [mobileToolsOpen, setMobileToolsOpen] = useState(false);');
+    expect(armaSrc).toContain('const [chargeRingsEnabled, setChargeRingsEnabled] = useState<boolean>(false);');
+    expect(armaSrc).toContain('data-testid="arma-mobile-tools-btn"');
+    expect(armaSrc).toContain('h-[65dvh] min-h-[420px] lg:h-[600px]');
+    expect(armaSrc).toContain('data-testid="arma-fullscreen-live-badge"');
+    expect(armaSrc).not.toContain('نسخ نداء الهاون للراديو');
+  });
+});
+
 

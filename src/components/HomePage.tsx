@@ -1,7 +1,11 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight, Compass, Gamepad2, Map, Newspaper } from 'lucide-react';
 import { ASSET_IMAGES } from '../data/starterData';
-import { formatSecretPinsLabel, type TranslationMessages } from '../i18n';
+import {
+  formatSecretPinsLabel,
+  formatTotalLocationsBadge,
+  type TranslationMessages,
+} from '../i18n';
 import type { GameEntry, LocaleCode, NewsArticle, ViewRoute } from '../types';
 import { SafeImage } from './SafeImage';
 
@@ -32,11 +36,15 @@ export const HomePage: React.FC<HomePageProps> = ({
   const publishedNews = articles.filter((a) => a.status === 'published').slice(0, 3);
   const ArrowIcon = isAr ? ArrowLeft : ArrowRight;
 
+  const gtaTotalLocations =
+    games.find((g) => g.id === 'gta6_leonida')?.communityPulse.totalLocations ?? 10324;
+
   const formatGameLocationsSummary = (game: GameEntry): string => {
     if (game.communityPulse.totalLocations) {
-      return isAr
-        ? `${t.games.highlightedPins}: ${game.communityPulse.mappedPins} · ${t.games.totalLocations}: ${game.communityPulse.totalLocations.toLocaleString('en-US')}+`
-        : `${t.games.highlightedPins}: ${game.communityPulse.mappedPins} · ${t.games.totalLocations}: ${game.communityPulse.totalLocations.toLocaleString('en-US')}+`;
+      return `${t.games.highlightedPins}: ${game.communityPulse.mappedPins} · ${formatTotalLocationsBadge(
+        game.communityPulse.totalLocations,
+        locale,
+      )}`;
     }
     return formatSecretPinsLabel(game.communityPulse.mappedPins, locale);
   };
@@ -274,8 +282,8 @@ export const HomePage: React.FC<HomePageProps> = ({
               className="p-3 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/25 hover:border-[#D4AF37] transition-colors space-y-0.5"
             >
               <div className="text-xs font-bold text-[#D4AF37]">GTA 6</div>
-              <div className="text-[11px] text-[#9CA3AF]" dir="ltr">
-                9,640+ {isAr ? 'نقطة' : 'Points'}
+              <div className="text-[11px] text-[#9CA3AF]">
+                {formatTotalLocationsBadge(gtaTotalLocations, locale)}
               </div>
             </button>
           </div>

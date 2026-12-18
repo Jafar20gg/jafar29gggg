@@ -183,16 +183,28 @@ export function loadLocalGames(): GameEntry[] {
       g.overview?.en?.includes('CRS.Simple') ||
       g.keyFeatures?.ar?.some((f) => f.includes('CRS.Simple')) ||
       g.keyFeatures?.en?.some((f) => f.includes('CRS.Simple'));
+    const hasOutdatedArt =
+      (g.id === 'rdr2_frontier' || g.id === 'aetheria_chronicles') &&
+      (g.heroImage !== starter.heroImage ||
+        g.gallery?.some(
+          (img) =>
+            img.includes('game_aetherium_knight') || img.includes('hero_obsidian_citadel'),
+        ));
+    const hasOutdatedGtaCopy =
+      g.id === 'gta6_leonida' &&
+      (g.overview?.ar?.includes('9,640') || g.overview?.en?.includes('9,640'));
     const needsTotalSync =
       g.id === 'gta6_leonida' &&
       (g.communityPulse?.totalLocations !== starter.communityPulse.totalLocations ||
         g.communityPulse?.mappedPins === 214);
-    if (hasLegacyJargon || needsTotalSync) {
+    if (hasLegacyJargon || hasOutdatedArt || hasOutdatedGtaCopy || needsTotalSync) {
       dirty = true;
       return {
         ...g,
-        overview: hasLegacyJargon ? starter.overview : g.overview,
-        keyFeatures: hasLegacyJargon ? starter.keyFeatures : g.keyFeatures,
+        heroImage: hasOutdatedArt ? starter.heroImage : g.heroImage,
+        gallery: hasOutdatedArt ? starter.gallery : g.gallery,
+        overview: hasLegacyJargon || hasOutdatedGtaCopy ? starter.overview : g.overview,
+        keyFeatures: hasLegacyJargon || hasOutdatedGtaCopy ? starter.keyFeatures : g.keyFeatures,
         communityPulse: needsTotalSync
           ? {
               ...g.communityPulse,
@@ -236,7 +248,9 @@ export function loadLocalArticles(): NewsArticle[] {
       a.updatedAt <= starter.updatedAt &&
       (a.excerpt?.ar?.includes('CRS.Simple') ||
         a.excerpt?.en?.includes('CRS.Simple') ||
-        a.body?.en?.includes('CRS.Simple'))
+        a.body?.en?.includes('CRS.Simple') ||
+        a.excerpt?.ar?.includes('9,640') ||
+        (a.id === 'art_rdr2_frontier_gold' && a.coverImage !== starter.coverImage))
     ) {
       dirty = true;
       return starter;

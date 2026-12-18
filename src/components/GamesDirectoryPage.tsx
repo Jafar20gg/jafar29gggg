@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Map, Search } from 'lucide-react';
-import { formatShortPinsLabel, type TranslationMessages } from '../i18n';
+import {
+  formatShortPinsLabel,
+  formatTotalLocationsBadge,
+  type TranslationMessages,
+} from '../i18n';
 import type { GameEntry, GameGenre, LocaleCode } from '../types';
 import { SafeImage } from './SafeImage';
 
@@ -99,61 +103,92 @@ export const GamesDirectoryPage: React.FC<GamesDirectoryPageProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {filteredGames.map((game) => (
-            <article
-              key={game.id}
-              className="bg-[#11141B] border border-[#D4AF37]/25 hover:border-[#D4AF37] rounded-xl overflow-hidden transition-colors flex flex-col"
-            >
-              <div className="aspect-[16/10] w-full overflow-hidden bg-[#0A0C10]">
-                <SafeImage
-                  src={game.heroImage}
-                  alt={isAr ? game.title.ar : game.title.en}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9CA3AF] font-mono-telemetry">
-                    <span className="text-[#D4AF37]">
-                      {isAr ? game.genreLabel.ar : game.genreLabel.en}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span dir="ltr">v{game.communityPulse.latestPatch}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {game.communityPulse.totalLocations
-                        ? `${t.games.highlightedPins} ${game.communityPulse.mappedPins} · ${game.communityPulse.totalLocations.toLocaleString('en-US')}+ ${t.games.totalLocations}`
-                        : formatShortPinsLabel(game.communityPulse.mappedPins, locale)}
-                    </span>
+          {filteredGames.map((game, idx) => {
+            const isFullWidthLastCard =
+              filteredGames.length % 2 === 1 && idx === filteredGames.length - 1;
+            return (
+              <article
+                key={game.id}
+                data-testid={isFullWidthLastCard ? 'games-wide-featured-card' : undefined}
+                className={`bg-[#11141B] border border-[#D4AF37]/25 hover:border-[#D4AF37] rounded-xl overflow-hidden transition-colors flex flex-col ${
+                  isFullWidthLastCard ? 'md:col-span-2 md:flex-row' : ''
+                }`}
+              >
+                <div
+                  className={`relative aspect-[16/10] w-full overflow-hidden bg-[#0A0C10] ${
+                    isFullWidthLastCard ? 'md:w-[46%] md:aspect-auto md:min-h-[260px] shrink-0' : ''
+                  }`}
+                >
+                  <SafeImage
+                    src={game.heroImage}
+                    alt={isAr ? game.title.ar : game.title.en}
+                    className="w-full h-full object-cover"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0C10]/60 via-transparent to-transparent"
+                  />
+                  <span className="absolute top-3 start-3 px-2.5 py-1 rounded-md bg-[#0A0C10]/90 border border-[#D4AF37]/45 text-[11px] font-semibold text-[#D4AF37] backdrop-blur-sm">
+                    {game.communityPulse.totalLocations
+                      ? formatTotalLocationsBadge(game.communityPulse.totalLocations, locale)
+                      : formatShortPinsLabel(game.communityPulse.mappedPins, locale)}
+                  </span>
+                </div>
+                <div
+                  className={`p-5 flex-1 flex flex-col justify-between gap-4 ${
+                    isFullWidthLastCard ? 'md:p-6' : ''
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9CA3AF] font-mono-telemetry">
+                      <span className="text-[#D4AF37]">
+                        {isAr ? game.genreLabel.ar : game.genreLabel.en}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span dir="ltr">v{game.communityPulse.latestPatch}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        {game.communityPulse.totalLocations
+                          ? `${t.games.highlightedPins} ${game.communityPulse.mappedPins} · ${formatTotalLocationsBadge(
+                              game.communityPulse.totalLocations,
+                              locale,
+                            )}`
+                          : formatShortPinsLabel(game.communityPulse.mappedPins, locale)}
+                      </span>
+                    </div>
+                    <h2 className="font-display text-lg font-bold text-[#F5F3EE]">
+                      {isAr ? game.title.ar : game.title.en}
+                    </h2>
+                    <p
+                      className={`text-sm text-[#9CA3AF] ${
+                        isFullWidthLastCard ? 'line-clamp-3' : 'line-clamp-2'
+                      }`}
+                    >
+                      {isAr ? game.overview.ar : game.overview.en}
+                    </p>
                   </div>
-                  <h2 className="font-display text-lg font-bold text-[#F5F3EE]">
-                    {isAr ? game.title.ar : game.title.en}
-                  </h2>
-                  <p className="text-sm text-[#9CA3AF] line-clamp-2">
-                    {isAr ? game.overview.ar : game.overview.en}
-                  </p>
-                </div>
 
-                <div className="flex items-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => onSelectGame(game.id)}
-                    className="flex-1 min-h-[44px] px-4 py-2 rounded-lg bg-[#151922] border border-[#D4AF37]/40 text-sm font-semibold text-[#F5F3EE] hover:border-[#D4AF37] hover:text-[#D4AF37] transition-colors whitespace-nowrap"
-                  >
-                    {t.home.viewDetails}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpenGameMap(game.id)}
-                    className="min-h-[44px] px-4 py-2 rounded-lg bg-[#D4AF37] text-[#0A0C10] text-sm font-semibold hover:bg-[#e2be4b] transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
-                  >
-                    <Map className="w-4 h-4" />
-                    <span>{t.nav.map}</span>
-                  </button>
+                  <div className="flex items-center gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => onSelectGame(game.id)}
+                      className="flex-1 min-h-[44px] px-4 py-2 rounded-lg bg-[#151922] border border-[#D4AF37]/40 text-sm font-semibold text-[#F5F3EE] hover:border-[#D4AF37] hover:text-[#D4AF37] transition-colors whitespace-nowrap"
+                    >
+                      {t.home.viewDetails}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenGameMap(game.id)}
+                      className="min-h-[44px] px-4 py-2 rounded-lg bg-[#D4AF37] text-[#0A0C10] text-sm font-semibold hover:bg-[#e2be4b] transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
+                    >
+                      <Map className="w-4 h-4" />
+                      <span>{t.nav.map}</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
     </div>

@@ -26,6 +26,7 @@ import {
   testConnection,
 } from './firebase';
 import { getInitialLocale, getLocaleDescriptor, persistLocale } from './i18n';
+import { fetchLiveOpenGta6Count } from './services/openGta6Service';
 import {
   authenticateAdminPasscode,
   BOOTSTRAPPED_OWNER_EMAIL,
@@ -44,6 +45,7 @@ import {
   saveCustomOverlays,
   saveLocalArticles,
   saveLocalEarthSources,
+  saveLocalGames,
   saveLocalPins,
   setStoredAdminToken,
   syncArticleToFirestore,
@@ -126,10 +128,19 @@ export function App() {
     isOwnerVerified: false,
   });
 
-  // Sync HTML dir="rtl" / "ltr" & lang on locale switch
+  // Sync HTML dir="rtl" / "ltr", ?lang= query param, and browser popstate
   useEffect(() => {
     persistLocale(locale);
   }, [locale]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const next = getInitialLocale();
+      setLocale((prev) => (prev === next ? prev : next));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   // Global hidden owner keyboard shortcut: Ctrl + Shift + L
   useEffect(() => {
@@ -143,8 +154,29 @@ export function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Local-First markers.json boot hydration + Cloud Firestore sync + Auth listeners
+  // Local-First markers.json + live GTA 6 dataset count hydration + Cloud Firestore sync + Auth listeners
   useEffect(() => {
+    void fetchLiveOpenGta6Count().then((liveTotal) => {
+      if (!Number.isFinite(liveTotal) || liveTotal <= 0) return;
+      setGames((prev) => {
+        const target = prev.find((g) => g.id === 'gta6_leonida');
+        if (!target || target.communityPulse.totalLocations === liveTotal) return prev;
+        const next = prev.map((g) =>
+          g.id === 'gta6_leonida'
+            ? {
+                ...g,
+                communityPulse: {
+                  ...g.communityPulse,
+                  totalLocations: liveTotal,
+                },
+              }
+            : g,
+        );
+        saveLocalGames(next);
+        return next;
+      });
+    });
+
     void loadPublicMarkersCatalog().then((catalogPins) => {
       if (!catalogPins || catalogPins.length === 0) return;
       setPins((prev) => {
@@ -395,7 +427,7 @@ export function App() {
     articles.find((a) => a.id === selectedArticleId) || articles[0] || null;
 
   return (
-    <ErrorBoundary>
+    <ErrorBoundary locale={locale}>
       <div className="min-h-screen bg-[#0A0C10] text-[#F5F3EE] flex flex-col">
         <Header
           t={t}
@@ -405,7 +437,7 @@ export function App() {
           onToggleLocale={handleToggleLocale}
         />
 
-        <div className="flex-1">
+        <div className="flex-1 pt-16">
           {route === 'home' && (
             <HomePage
               t={t}
@@ -457,7 +489,9 @@ export function App() {
               t={t}
               locale={locale}
               article={selectedArticle}
+              articles={articles}
               onBack={() => setRoute('news')}
+              onOpenArticle={handleOpenArticle}
             />
           )}
 

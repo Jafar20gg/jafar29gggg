@@ -88,12 +88,12 @@ export default defineConfig(({ command }) => {
               },
             },
             {
-              urlPattern: /\/assets\/.*\.(jpg|jpeg|png|webp)$/i,
+              urlPattern: /\/(?:assets|data\/maps)\/.*\.(jpg|jpeg|png|webp)$/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'atlas-map-assets',
                 expiration: {
-                  maxEntries: 80,
+                  maxEntries: 160,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
                 cacheableResponse: {

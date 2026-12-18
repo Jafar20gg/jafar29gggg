@@ -389,12 +389,14 @@ export const OpenGta6MapCanvas: React.FC<OpenGta6MapCanvasProps> = ({
 
   return (
     <div
+      dir="ltr"
       className="w-full h-full rounded-xl border border-[#D4AF37]/35 bg-[#0A0C10]"
       style={{
         isolation: 'isolate',
         position: 'relative',
         zIndex: 1,
         overflow: 'hidden',
+        contain: 'layout style',
       }}
     >
       <div ref={containerRef} className="w-full h-full" />

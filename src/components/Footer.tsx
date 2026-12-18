@@ -33,7 +33,7 @@ export const Footer: React.FC<FooterProps> = ({
   };
 
   return (
-    <footer className="border-t border-[#D4AF37]/25 bg-[#0A0C10] text-[#9CA3AF] pb-20 md:pb-6">
+    <footer className="shrink-0 relative z-10 border-t border-[#D4AF37]/25 bg-[#0A0C10] text-[#9CA3AF] pb-20 md:pb-6">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
