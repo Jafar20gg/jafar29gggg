@@ -128,6 +128,20 @@ export default defineConfig(({ command }) => {
         '@': path.resolve(import.meta.dirname ?? '.', '.'),
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('firebase')) return 'vendor-firebase';
+            if (id.includes('leaflet')) return 'vendor-leaflet';
+            if (id.includes('maplibre-gl')) return 'vendor-maplibre';
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            return undefined;
+          },
+        },
+      },
+    },
     server: {
       port: 3000,
       host: '0.0.0.0',

@@ -133,19 +133,29 @@ export const GameDetailsPage: React.FC<GameDetailsPageProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-4">
             <div className="flex items-center justify-between border-b border-[#D4AF37]/15 pb-3">
               <span className="text-sm text-[#9CA3AF]">{t.games.activeExplorers}</span>
-              <span className="font-mono-telemetry font-bold text-lg text-[#F5F3EE]">
+              <span className="font-mono-telemetry font-bold text-lg text-[#F5F3EE]" dir="ltr">
                 {game.communityPulse.activeExplorers}
               </span>
             </div>
             <div className="flex items-center justify-between border-b border-[#D4AF37]/15 pb-3">
-              <span className="text-sm text-[#9CA3AF]">{t.games.mappedPins}</span>
-              <span className="font-mono-telemetry font-bold text-lg text-[#D4AF37]">
+              <span className="text-sm text-[#9CA3AF]">
+                {game.communityPulse.totalLocations ? t.games.highlightedPins : t.games.mappedPins}
+              </span>
+              <span className="font-mono-telemetry font-bold text-lg text-[#D4AF37]" dir="ltr">
                 {game.communityPulse.mappedPins}
               </span>
             </div>
+            {game.communityPulse.totalLocations && (
+              <div className="flex items-center justify-between border-b border-[#D4AF37]/15 pb-3">
+                <span className="text-sm text-[#9CA3AF]">{t.games.totalLocations}</span>
+                <span className="font-mono-telemetry font-bold text-lg text-[#F5F3EE]" dir="ltr">
+                  {game.communityPulse.totalLocations.toLocaleString('en-US')}+
+                </span>
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <span className="text-sm text-[#9CA3AF]">{t.games.latestPatch}</span>
-              <span className="font-mono-telemetry font-bold text-lg text-[#F5F3EE]">
+              <span className="font-mono-telemetry font-bold text-lg text-[#F5F3EE]" dir="ltr">
                 v{game.communityPulse.latestPatch}
               </span>
             </div>

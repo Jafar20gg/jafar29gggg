@@ -51,6 +51,16 @@ export function getLocaleDescriptor(code: LocaleCode): LocaleDescriptor {
 }
 
 export function getInitialLocale(): LocaleCode {
+  if (typeof window !== 'undefined') {
+    try {
+      const urlLang = new URLSearchParams(window.location.search).get('lang')?.trim().toLowerCase();
+      if (urlLang && localeRegistry.has(urlLang)) {
+        return urlLang;
+      }
+    } catch {
+      // Ignore malformed URL search params
+    }
+  }
   try {
     const saved = localStorage.getItem(LOCALE_STORAGE_KEY);
     if (saved && localeRegistry.has(saved)) {
@@ -62,7 +72,21 @@ export function getInitialLocale(): LocaleCode {
   return 'ar';
 }
 
-export function persistLocale(code: LocaleCode): void {
+export function syncLocaleToUrl(code: LocaleCode): void {
+  if (typeof window === 'undefined' || !window.location || !window.history?.replaceState) {
+    return;
+  }
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('lang') === code) return;
+    url.searchParams.set('lang', code);
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    // Ignore history replaceState errors in restricted environments
+  }
+}
+
+export function persistLocale(code: LocaleCode, updateUrl = true): void {
   try {
     localStorage.setItem(LOCALE_STORAGE_KEY, code);
   } catch {
@@ -73,6 +97,38 @@ export function persistLocale(code: LocaleCode): void {
     document.documentElement.lang = desc.code;
     document.documentElement.dir = desc.dir;
   }
+  if (updateUrl) {
+    syncLocaleToUrl(code);
+  }
+}
+
+/**
+ * Formats secret marker counts using grammatically accurate Arabic pluralization
+ * (1 singular, 2 dual, 3-10 plural, 11+ singular accusative) or clean English.
+ */
+export function formatSecretPinsLabel(count: number, locale: LocaleCode): string {
+  const n = Math.max(0, Math.round(count));
+  if (locale !== 'ar') {
+    return n === 1 ? `${n.toLocaleString('en-US')} secret marker` : `${n.toLocaleString('en-US')} secret markers`;
+  }
+  const mod100 = n % 100;
+  if (n === 1) return '1 موقع سري موثق';
+  if (n === 2) return 'موقعان سريان موثقان';
+  if (mod100 >= 3 && mod100 <= 10) return `${n} مواقع سرية موثقة`;
+  return `${n.toLocaleString('en-US')} موقعاً سرياً موثقاً`;
+}
+
+export function formatShortPinsLabel(count: number, locale: LocaleCode): string {
+  const n = Math.max(0, Math.round(count));
+  if (locale !== 'ar') {
+    return n === 1 ? '1 pin' : `${n.toLocaleString('en-US')} pins`;
+  }
+  const mod100 = n % 100;
+  if (n === 1) return '1 موقع';
+  if (n === 2) return 'موقعان';
+  if (mod100 >= 3 && mod100 <= 10) return `${n} مواقع`;
+  return `${n.toLocaleString('en-US')} موقعاً`;
 }
 
 export type TranslationMessages = typeof arMessages;
+

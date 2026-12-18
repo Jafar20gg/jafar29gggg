@@ -52,9 +52,16 @@
     "communityTitle": "Exploration Telemetry",
     "activeExplorers": "Active Explorers",
     "mappedPins": "Secret Markers",
+    "highlightedPins": "Highlighted Sites",
+    "totalLocations": "Total Points",
     "latestPatch": "Latest Build",
     "backToDirectory": "Back to Directory",
     "noMatches": "No games matched your current filter."
+  },
+  "footer": {
+    "quickLinks": "Quick Sections",
+    "copyright": "© 2026 Atlas GameNews. All rights reserved.",
+    "switchLanguage": "Switch to Arabic"
   },
   "news": {
     "title": "News & Updates",

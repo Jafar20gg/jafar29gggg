@@ -51,10 +51,17 @@
     "recSpecs": "المواصفات الموصى بها",
     "communityTitle": "إحصائيات الاستكشاف",
     "activeExplorers": "مستكشفون نشطون",
-    "mappedPins": "مواقع سرية موثقة",
+    "mappedPins": "موقعاً سرياً موثقاً",
+    "highlightedPins": "أبرز المواقع",
+    "totalLocations": "إجمالي النقاط",
     "latestPatch": "أحدث إصدار",
     "backToDirectory": "العودة لدليل الألعاب",
     "noMatches": "لا توجد ألعاب مطابقة لبحثك."
+  },
+  "footer": {
+    "quickLinks": "الأقسام السريعة",
+    "copyright": "© 2026 Atlas GameNews. جميع الحقوق محفوظة.",
+    "switchLanguage": "التبديل إلى الإنجليزية"
   },
   "news": {
     "title": "الأخبار والتحديثات",

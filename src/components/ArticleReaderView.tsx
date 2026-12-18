@@ -124,7 +124,7 @@ export const ArticleReaderView: React.FC<ArticleReaderViewProps> = ({
             );
           }
 
-          const isDropCap = !renderedFirstParagraph;
+          const isDropCap = !renderedFirstParagraph && !isAr;
           renderedFirstParagraph = true;
           return (
             <p key={index} className={isDropCap ? 'editorial-dropcap' : ''}>

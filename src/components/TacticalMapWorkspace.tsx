@@ -427,7 +427,7 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
                     : 'bg-[#0A0C10] text-[#F5F3EE]/90 border-[#D4AF37]/25 hover:border-[#D4AF37]'
                 }`}
               >
-                <span className="flex items-center gap-1.5 truncate">
+                <span className="flex items-center gap-1.5">
                   <span aria-hidden="true">{cat.icon}</span>
                   <span>{label}</span>
                 </span>
@@ -571,7 +571,7 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
             ))}
           </div>
 
-          <div className="text-[11px] font-mono-telemetry text-[#9CA3AF] flex items-center justify-between shrink-0">
+          <div className="text-[11px] font-mono-telemetry text-[#9CA3AF] flex flex-wrap items-center justify-between gap-2 shrink-0">
             <span>
               {gta6Loading
                 ? isAr
@@ -582,10 +582,10 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
                   ? 'تعذر تحميل البيانات'
                   : 'Failed to load data'
                 : isAr
-                ? `المعروض ${shownItems.length.toLocaleString()} من ${filteredGta6Items.length.toLocaleString()}`
-                : `Showing ${shownItems.length.toLocaleString()} of ${filteredGta6Items.length.toLocaleString()}`}
+                ? `المعروض ${shownItems.length.toLocaleString()} من ${filteredGta6Items.length.toLocaleString()} نقطة`
+                : `Showing ${shownItems.length.toLocaleString()} of ${filteredGta6Items.length.toLocaleString()} points`}
             </span>
-            <span className="text-[#D4AF37]">
+            <span dir="ltr" className="text-[#D4AF37] tabular-nums">
               {gta6FoundCount}/{allGta6Items.length.toLocaleString()}
             </span>
           </div>
@@ -780,15 +780,18 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
               <SafeImage
                 src={selectedGta6PreviewSrc}
                 alt={displayTitle}
-                fallbackLabel={`${getGta6KindLabel(selectedGta6Item.kind, selectedGta6Item.kindLabel, locale)} · ${displayArea}`}
-                fallbackIcon={<span className="text-2xl">{selectedGta6Item.icon}</span>}
+                hideFallbackLabel
+                fallbackNote={
+                  isAr ? 'لا تتوفر صورة معاينة لهذا المعلم' : 'Preview image unavailable'
+                }
+                fallbackIcon={<span className="text-xl">{selectedGta6Item.icon}</span>}
                 className="w-full h-full object-cover"
               />
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-t from-[#11141B] via-[#11141B]/35 to-transparent"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#11141B] via-[#11141B]/25 to-transparent"
               />
-              <div className="absolute bottom-2.5 inset-x-3.5 flex items-center gap-2">
+              <div className="absolute bottom-2.5 inset-x-3.5 flex items-center gap-2 pointer-events-none">
                 <span className="w-7 h-7 rounded-lg bg-[#0A0C10]/90 border border-[#D4AF37]/60 text-sm flex items-center justify-center shrink-0">
                   {selectedGta6Item.icon}
                 </span>
@@ -806,33 +809,27 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
                     {bucketMeta.icon} {bucketMeta.label}
                   </span>
                   <span className="text-[#9CA3AF]">
-                    {getGta6GroupLabel(selectedGta6Item.group, 'ar')} /{' '}
-                    {getGta6GroupLabel(selectedGta6Item.group, 'en')}
+                    {getGta6GroupLabel(selectedGta6Item.group, locale)}
                   </span>
                 </div>
                 <h3 className="font-display text-base font-bold text-[#F5F3EE] leading-snug">
                   {displayTitle}
                 </h3>
-                <p className="text-[11px] text-[#9CA3AF]">
-                  {isAr ? selectedGta6Item.name : selectedGta6Item.nameAr} ·{' '}
-                  {isAr
-                    ? selectedGta6Item.kindLabel
-                    : getGta6KindLabel(selectedGta6Item.kind, selectedGta6Item.kindLabel, 'ar')}
-                </p>
+                {isAr && selectedGta6Item.name && selectedGta6Item.name !== displayTitle && (
+                  <p dir="ltr" className="text-[11px] text-[#9CA3AF] text-start">
+                    {selectedGta6Item.name}
+                  </p>
+                )}
               </div>
 
-              {/* Bilingual Detailed Description & Access Route */}
+              {/* Detailed Description & Access Route (clean single-language per active locale) */}
               <div className="bg-[#0A0C10]/75 border border-[#D4AF37]/20 rounded-lg p-3 space-y-1.5">
                 <div className="text-[11px] font-semibold text-[#D4AF37]">
                   {isAr ? 'الشرح وطريقة الوصول' : 'Intel & Access Guide'}
                 </div>
-                <p className="text-xs text-[#F5F3EE]/90 leading-relaxed">{displayDesc}</p>
-                {selectedGta6Item.description &&
-                  displayDesc !== selectedGta6Item.description && (
-                    <p className="text-[11px] text-[#9CA3AF] leading-relaxed border-t border-[#D4AF37]/10 pt-1.5">
-                      {isAr ? selectedGta6Item.description : selectedGta6Item.descriptionAr}
-                    </p>
-                  )}
+                <p className="text-xs text-[#F5F3EE]/90 leading-relaxed">
+                  {displayDesc || selectedGta6Item.description}
+                </p>
               </div>
 
               {/* Timing & Inline Day/Night Switcher */}
@@ -856,9 +853,7 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
                   </button>
                 </div>
                 <div className="text-[#F5F3EE] font-medium">
-                  {isAr
-                    ? `${selectedGta6Item.timingAr} · ${selectedGta6Item.timingEn}`
-                    : `${selectedGta6Item.timingEn} · ${selectedGta6Item.timingAr}`}
+                  {isAr ? selectedGta6Item.timingAr : selectedGta6Item.timingEn}
                 </div>
                 {displayRegion && (
                   <div className="flex items-center justify-between gap-2">
@@ -871,7 +866,9 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
                     <span className="text-[#9CA3AF]">
                       {isAr ? 'المرجع الواقعي' : 'Real-Life Ref'}
                     </span>
-                    <span className="text-[#F5F3EE] font-medium">{selectedGta6Item.realLife}</span>
+                    <span dir="ltr" className="text-[#F5F3EE] font-medium">
+                      {selectedGta6Item.realLife}
+                    </span>
                   </div>
                 )}
                 {displayService && (
@@ -882,7 +879,7 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
                 )}
                 <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#D4AF37]/15 font-mono-telemetry">
                   <span className="text-[#9CA3AF]">{t.map.coordinates}</span>
-                  <span className="text-[#F5F3EE] tabular-nums">
+                  <span dir="ltr" className="text-[#F5F3EE] tabular-nums">
                     X {selectedGta6Item.x.toFixed(1)}, Y {selectedGta6Item.y.toFixed(1)}
                   </span>
                 </div>
@@ -976,13 +973,14 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
             <SafeImage
               src={selectedPreviewSrc}
               alt={isAr ? selectedPin.title.ar : selectedPin.title.en}
+              hideFallbackLabel
               className="w-full h-full object-cover"
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-[#11141B] via-[#11141B]/35 to-transparent"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#11141B] via-[#11141B]/25 to-transparent"
             />
-            <div className="absolute bottom-2.5 inset-x-3.5 flex items-center gap-2">
+            <div className="absolute bottom-2.5 inset-x-3.5 flex items-center gap-2 pointer-events-none">
               <span className="w-7 h-7 rounded-lg bg-[#0A0C10]/90 border border-[#D4AF37]/60 text-[#D4AF37] flex items-center justify-center shrink-0">
                 <TacticalCategoryIcon category={selectedPin.category} className="w-4 h-4" />
               </span>
@@ -997,9 +995,11 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
               <h3 className="font-display text-base font-bold text-[#F5F3EE] leading-snug">
                 {isAr ? selectedPin.title.ar : selectedPin.title.en}
               </h3>
-              <p className="text-xs text-[#9CA3AF]">
-                {isAr ? selectedPin.title.en : selectedPin.title.ar}
-              </p>
+              {isAr && selectedPin.title.en && selectedPin.title.en !== selectedPin.title.ar && (
+                <p dir="ltr" className="text-xs text-[#9CA3AF] text-start">
+                  {selectedPin.title.en}
+                </p>
+              )}
             </div>
 
             <p className="text-xs text-[#F5F3EE]/85 leading-relaxed">
@@ -1073,7 +1073,7 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
 
             <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-2.5 flex justify-between text-xs font-mono-telemetry">
               <span className="text-[#9CA3AF]">{t.map.coordinates}</span>
-              <span className="text-[#F5F3EE] tabular-nums">
+              <span dir="ltr" className="text-[#F5F3EE] tabular-nums">
                 X {selectedPin.lng.toFixed(1)}, Y {selectedPin.lat.toFixed(1)}
               </span>
             </div>
@@ -1442,7 +1442,7 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
                 ? `${t.map.telemetryReady} · ${activeCustomOverlay.name}`
                 : t.map.telemetryReady}
             </span>
-            <div className="flex items-center gap-4 text-[#F5F3EE] tabular-nums">
+            <div dir="ltr" className="flex items-center gap-4 text-[#F5F3EE] tabular-nums">
               <span>X {telemetry.lng.toFixed(0)}</span>
               <span>Y {telemetry.lat.toFixed(0)}</span>
               <span className="text-[#D4AF37]">Z {telemetry.zoom.toFixed(1)}</span>
@@ -1450,8 +1450,16 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
           </div>
 
           {isOpenGta6 && (
-            <div className="text-center text-[11px] text-[#9CA3AF] tracking-wide">
-              Map data: Open GTA 6 Map (CC BY 4.0)
+            <div className="text-center text-[11px] text-[#9CA3AF] tracking-wide flex flex-wrap items-center justify-center gap-2">
+              <span>Map data: Open GTA 6 Map (CC BY 4.0)</span>
+              {allGta6Items.length > 0 && (
+                <span className="text-[#D4AF37]">
+                  ·{' '}
+                  {isAr
+                    ? `أبرز المواقع ${activeGame.communityPulse.mappedPins.toLocaleString()} / إجمالي النقاط ${allGta6Items.length.toLocaleString()}`
+                    : `Highlighted ${activeGame.communityPulse.mappedPins.toLocaleString()} / Total ${allGta6Items.length.toLocaleString()} points`}
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -1520,6 +1528,7 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
                   <SafeImage
                     src={selectedGta6PreviewSrc}
                     alt={isAr ? selectedGta6Item.nameAr : selectedGta6Item.name}
+                    compact
                     fallbackIcon={<span className="text-lg">{selectedGta6Item.icon}</span>}
                     className="w-full h-full object-cover"
                   />
@@ -1550,6 +1559,7 @@ export const TacticalMapWorkspace: React.FC<TacticalMapWorkspaceProps> = ({
                     <SafeImage
                       src={selectedPreviewSrc}
                       alt={isAr ? selectedPin.title.ar : selectedPin.title.en}
+                      compact
                       fallbackIcon={
                         <TacticalCategoryIcon category={selectedPin.category} className="w-5 h-5" />
                       }

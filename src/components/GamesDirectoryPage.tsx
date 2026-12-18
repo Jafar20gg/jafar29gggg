@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Map, Search } from 'lucide-react';
-import type { TranslationMessages } from '../i18n';
+import { formatShortPinsLabel, type TranslationMessages } from '../i18n';
 import type { GameEntry, GameGenre, LocaleCode } from '../types';
 import { SafeImage } from './SafeImage';
 
@@ -98,13 +98,13 @@ export const GamesDirectoryPage: React.FC<GamesDirectoryPageProps> = ({
           {t.games.noMatches}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {filteredGames.map((game) => (
             <article
               key={game.id}
               className="bg-[#11141B] border border-[#D4AF37]/25 hover:border-[#D4AF37] rounded-xl overflow-hidden transition-colors flex flex-col"
             >
-              <div className="aspect-[4/3] w-full overflow-hidden bg-[#0A0C10]">
+              <div className="aspect-[16/10] w-full overflow-hidden bg-[#0A0C10]">
                 <SafeImage
                   src={game.heroImage}
                   alt={isAr ? game.title.ar : game.title.en}
@@ -113,14 +113,18 @@ export const GamesDirectoryPage: React.FC<GamesDirectoryPageProps> = ({
               </div>
               <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-xs text-[#9CA3AF] font-mono-telemetry">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9CA3AF] font-mono-telemetry">
                     <span className="text-[#D4AF37]">
                       {isAr ? game.genreLabel.ar : game.genreLabel.en}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span>v{game.communityPulse.latestPatch}</span>
+                    <span dir="ltr">v{game.communityPulse.latestPatch}</span>
                     <span aria-hidden="true">·</span>
-                    <span>{game.communityPulse.mappedPins} pins</span>
+                    <span>
+                      {game.communityPulse.totalLocations
+                        ? `${t.games.highlightedPins} ${game.communityPulse.mappedPins} · ${game.communityPulse.totalLocations.toLocaleString('en-US')}+ ${t.games.totalLocations}`
+                        : formatShortPinsLabel(game.communityPulse.mappedPins, locale)}
+                    </span>
                   </div>
                   <h2 className="font-display text-lg font-bold text-[#F5F3EE]">
                     {isAr ? game.title.ar : game.title.en}

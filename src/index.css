@@ -53,7 +53,7 @@
   }
 }
 
-.editorial-dropcap::first-letter {
+html[dir='ltr'] .editorial-dropcap::first-letter {
   font-size: 3.1rem;
   font-weight: 700;
   line-height: 0.85;

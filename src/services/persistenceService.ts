@@ -173,14 +173,48 @@ export function loadLocalGames(): GameEntry[] {
     writeJsonStorage(KEYS.games, STARTER_GAMES);
     return STARTER_GAMES;
   }
-  const existingIds = new Set(stored.map((g) => g.id));
+  const starterMap = new Map(STARTER_GAMES.map((g) => [g.id, g]));
+  let dirty = false;
+  const refreshed = stored.map((g) => {
+    const starter = starterMap.get(g.id);
+    if (!starter) return g;
+    const hasLegacyJargon =
+      g.overview?.ar?.includes('CRS.Simple') ||
+      g.overview?.en?.includes('CRS.Simple') ||
+      g.keyFeatures?.ar?.some((f) => f.includes('CRS.Simple')) ||
+      g.keyFeatures?.en?.some((f) => f.includes('CRS.Simple'));
+    const needsTotalSync =
+      g.id === 'gta6_leonida' &&
+      (g.communityPulse?.totalLocations !== starter.communityPulse.totalLocations ||
+        g.communityPulse?.mappedPins === 214);
+    if (hasLegacyJargon || needsTotalSync) {
+      dirty = true;
+      return {
+        ...g,
+        overview: hasLegacyJargon ? starter.overview : g.overview,
+        keyFeatures: hasLegacyJargon ? starter.keyFeatures : g.keyFeatures,
+        communityPulse: needsTotalSync
+          ? {
+              ...g.communityPulse,
+              mappedPins: starter.communityPulse.mappedPins,
+              totalLocations: starter.communityPulse.totalLocations,
+            }
+          : g.communityPulse,
+      };
+    }
+    return g;
+  });
+  const existingIds = new Set(refreshed.map((g) => g.id));
   const missingStarter = STARTER_GAMES.filter((g) => !existingIds.has(g.id));
   if (missingStarter.length > 0) {
-    const merged = [...stored, ...missingStarter];
+    const merged = [...refreshed, ...missingStarter];
     writeJsonStorage(KEYS.games, merged);
     return merged;
   }
-  return stored;
+  if (dirty) {
+    writeJsonStorage(KEYS.games, refreshed);
+  }
+  return refreshed;
 }
 
 export function saveLocalGames(games: GameEntry[]): void {
@@ -193,7 +227,26 @@ export function loadLocalArticles(): NewsArticle[] {
     writeJsonStorage(KEYS.articles, STARTER_ARTICLES);
     return STARTER_ARTICLES;
   }
-  return stored;
+  const starterMap = new Map(STARTER_ARTICLES.map((a) => [a.id, a]));
+  let dirty = false;
+  const refreshed = stored.map((a) => {
+    const starter = starterMap.get(a.id);
+    if (
+      starter &&
+      a.updatedAt <= starter.updatedAt &&
+      (a.excerpt?.ar?.includes('CRS.Simple') ||
+        a.excerpt?.en?.includes('CRS.Simple') ||
+        a.body?.en?.includes('CRS.Simple'))
+    ) {
+      dirty = true;
+      return starter;
+    }
+    return a;
+  });
+  if (dirty) {
+    writeJsonStorage(KEYS.articles, refreshed);
+  }
+  return refreshed;
 }
 
 export function saveLocalArticles(articles: NewsArticle[]): void {

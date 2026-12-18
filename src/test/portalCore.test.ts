@@ -3,6 +3,8 @@ import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { normalizePinCategory } from '../components/TacticalIcons';
 import {
+  formatSecretPinsLabel,
+  formatShortPinsLabel,
   getInitialLocale,
   getLocaleDescriptor,
   listLocales,
@@ -69,6 +71,51 @@ describe('Extensible JSON i18n Engine (AR RTL default + EN LTR)', () => {
     });
     expect(listLocales().some((l) => l.code === 'fr')).toBe(true);
     expect(getLocaleDescriptor('fr').messages.nav.home).toBe('Accueil');
+  });
+
+  it('formats Arabic pin counts with accurate singular, dual, 3-10 plural, and 11+ grammar', () => {
+    expect(formatSecretPinsLabel(1, 'ar')).toBe('1 موقع سري موثق');
+    expect(formatSecretPinsLabel(2, 'ar')).toBe('موقعان سريان موثقان');
+    expect(formatSecretPinsLabel(4, 'ar')).toBe('4 مواقع سرية موثقة');
+    expect(formatSecretPinsLabel(238, 'ar')).toBe('238 موقعاً سرياً موثقاً');
+    expect(formatShortPinsLabel(2, 'ar')).toBe('موقعان');
+    expect(formatShortPinsLabel(5, 'ar')).toBe('5 مواقع');
+    expect(formatShortPinsLabel(238, 'ar')).toBe('238 موقعاً');
+    expect(formatSecretPinsLabel(238, 'en')).toBe('238 secret markers');
+  });
+
+  it('reads and syncs ?lang= query param cleanly without breaking persistence', () => {
+    const win = window as unknown as {
+      location?: { href: string; pathname: string; search: string; hash: string };
+      history?: { replaceState: (_data: unknown, _title: string, url: string) => void };
+    };
+    const prevLocation = win.location;
+    const prevHistory = win.history;
+    const mockLocation = {
+      href: 'https://atlas.example/?lang=en',
+      pathname: '/',
+      search: '?lang=en',
+      hash: '',
+    };
+    win.location = mockLocation;
+    win.history = {
+      replaceState: (_data: unknown, _title: string, nextUrl: string) => {
+        const parsed = new URL(nextUrl, 'https://atlas.example');
+        mockLocation.href = parsed.href;
+        mockLocation.pathname = parsed.pathname;
+        mockLocation.search = parsed.search;
+        mockLocation.hash = parsed.hash;
+      },
+    };
+    try {
+      expect(getInitialLocale()).toBe('en');
+      persistLocale('ar');
+      expect(new URLSearchParams(mockLocation.search).get('lang')).toBe('ar');
+      expect(getInitialLocale()).toBe('ar');
+    } finally {
+      win.location = prevLocation;
+      win.history = prevHistory;
+    }
   });
 });
 
@@ -204,6 +251,15 @@ describe('PMTiles Protocol Helpers & Local-First Pin Persistence', () => {
 
     const gtaGame = reset.games.find((g) => g.id === 'gta6_leonida');
     expect(gtaGame?.defaultMap.sectors?.length).toBeGreaterThanOrEqual(6);
+    expect(gtaGame?.communityPulse.mappedPins).toBe(238);
+    expect(gtaGame?.communityPulse.totalLocations).toBe(9640);
+    expect(gtaGame?.overview.en).not.toContain('CRS.Simple');
+    expect(gtaGame?.overview.ar).not.toContain('CRS.Simple');
+
+    const appSource = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+    expect(appSource).toContain("import { Footer } from './components/Footer'");
+    expect(appSource).toContain('lazy(() =>');
+    expect(appSource).toContain('<Suspense');
 
     const upgraded = normalizePinShape({
       id: 'legacy_pin_1',

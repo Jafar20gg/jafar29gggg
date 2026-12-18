@@ -311,22 +311,24 @@ export const OpenGta6MapCanvas: React.FC<OpenGta6MapCanvasProps> = ({
     for (const lbl of labels) {
       const displayName = escapeHtml(isAr ? lbl.nameAr : lbl.name);
       const secondaryName = isAr ? escapeHtml(lbl.name) : '';
-      const html = `<div class="pointer-events-none select-none flex flex-col items-center">
-        <span class="px-2.5 py-0.5 rounded bg-[#0A0C10]/82 border border-[#D4AF37]/55 text-[11px] font-bold tracking-wide text-[#D4AF37] whitespace-nowrap shadow">${displayName}</span>
+      const safeLng = Math.max(76, Math.min(948, lbl.lng));
+      const safeLat = Math.max(-984, Math.min(-40, lbl.lat));
+      const html = `<div class="pointer-events-none select-none flex flex-col items-center -translate-x-1/2 -translate-y-1/2">
+        <span class="px-2.5 py-0.5 rounded bg-[#0A0C10]/88 border border-[#D4AF37]/60 text-[11px] font-bold tracking-wide text-[#D4AF37] whitespace-nowrap shadow">${displayName}</span>
         ${
           secondaryName && secondaryName !== displayName
-            ? `<span class="mt-0.5 text-[9px] font-medium text-[#F5F3EE]/80 drop-shadow whitespace-nowrap">${secondaryName}</span>`
+            ? `<span dir="ltr" class="mt-0.5 text-[9px] font-medium text-[#F5F3EE]/80 drop-shadow whitespace-nowrap">${secondaryName}</span>`
             : ''
         }
       </div>`;
 
       const icon = L.divIcon({
         className: 'atlas-sector-icon',
-        iconSize: [160, 32],
-        iconAnchor: [80, 16],
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
         html,
       });
-      L.marker([lbl.lat, lbl.lng], { icon, interactive: false }).addTo(group);
+      L.marker([safeLat, safeLng], { icon, interactive: false }).addTo(group);
     }
   }, [showRegions, labels, isAr]);
 

@@ -1023,6 +1023,14 @@ describe('Everon Airfield Field Fixes: World Clamping, Runway ASL Smoothing, Hys
     expect(canvasSource).toContain('draggingPinRef');
     expect(canvasSource).toContain('scheduleThrottledDrag');
     expect(canvasSource).toContain('}, 40);');
+    expect(canvasSource).toContain('overlapsAttributionBox');
+    expect(canvasSource).toContain('mortarLabelAbove');
+
+    expect(wsSource).toContain("? 'متفجر HE'");
+    expect(wsSource).toContain('data-testid="arma-fullscreen-btn"');
+    expect(wsSource).toContain('data-testid="arma-landmark-search"');
+    expect(wsSource).toContain('dir="ltr"');
+    expect(wsSource).not.toContain('نسخ نداء الهاون للراديو');
   });
 });
 

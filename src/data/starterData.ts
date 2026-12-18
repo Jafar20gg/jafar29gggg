@@ -56,19 +56,19 @@ export const STARTER_GAMES: GameEntry[] = [
       ASSET_IMAGES.relicVault,
     ],
     overview: {
-      ar: 'خريطة عالم لعبة مخصصة بالكامل (CRS.Simple) لولاية ليونيدا وفايس سيتي بدون أي شوارع حقيقية. استكشف السيارات النادرة، خزائن البنوك، سبائك الميناء، كنوز جزر المفاتيح، وحيوانات غراس ريفرز الأسطورية.',
-      en: 'Dedicated CRS.Simple video game world atlas for Leonida and Vice City. Track rare supercars, Port Vice bullion, Leonida Keys sunken relics, Vice Airport vaults, and legendary Grassrivers wildlife.',
+      ar: 'خريطة عالم تفاعلية مخصصة بالكامل لولاية ليونيدا وفايس سيتي. استكشف السيارات النادرة، خزائن البنوك، سبائك الميناء، كنوز جزر المفاتيح، وحيوانات غراس ريفرز الأسطورية عبر 238 من أبرز المواقع و9,640+ نقطة مصنفة.',
+      en: 'Dedicated interactive world atlas for Leonida and Vice City. Track rare supercars, Port Vice bullion, Leonida Keys sunken relics, Vice Airport vaults, and legendary Grassrivers wildlife across 238 highlighted secrets and 9,640+ total points.',
     },
     keyFeatures: {
       ar: [
-        'نظام إحداثيات لعبة مخصص (CRS.Simple) مع خريطة ليونيدا وفايس سيتي',
-        '12+ علامة سريعة جاهزة مع العناوين وتبديل النهار والليل',
+        'شبكة إحداثيات عالم ليونيدا التفاعلية (X / Y) لفايس سيتي والجزر والمستنقعات',
+        '238 من أبرز المواقع السرية وأكثر من 9,640 نقطة مصنفة مع الوضع الليلي والنهاري',
         'دعم استيراد ملفات JSON و PMTiles ورفع صور خرائط مخصصة',
         'توقيت الظهور، مسار الوصول المخفي، وحفظ التقدم محلياً',
       ],
       en: [
-        'Pure CRS.Simple game-world coordinate grid for Leonida & Vice City',
-        'Pre-loaded GTA VI secrets with direct labels & Day/Night modes',
+        'Dedicated Leonida & Vice City game-world coordinate grid (X / Y)',
+        '238 highlighted secrets & 9,640+ total points with Day/Night modes',
         'Supports custom game map images, XYZ tiles, JSON & PMTiles',
         'Full spawn windows, hidden entry routes, and local progress tracking',
       ],
@@ -91,7 +91,8 @@ export const STARTER_GAMES: GameEntry[] = [
     },
     communityPulse: {
       activeExplorers: '48,920',
-      mappedPins: 214,
+      mappedPins: 238,
+      totalLocations: 9640,
       latestPatch: '1.0.4',
     },
     defaultMap: {
@@ -139,13 +140,13 @@ export const STARTER_GAMES: GameEntry[] = [
     },
     keyFeatures: {
       ar: [
-        'خريطة حدود غربية كلاسيكية بنظام إحداثيات CRS.Simple',
+        'خريطة حدود غربية كلاسيكية بنظام إحداثيات الخريطة التفاعلية',
         'توثيق كامل لمواطن الصيد النادر والكنوز الأثرية',
         'مؤشرات نهارية وليلية مع شروحات الوصول المفصلة',
         'توافق تام مع الحاسوب والهاتف المحمول',
       ],
       en: [
-        'Hand-inked frontier cartography on custom CRS.Simple grid',
+        'Hand-inked frontier cartography on a custom interactive grid',
         'Verified legendary hunting grounds and treasure maps',
         'Day/Night spawn schedules with step-by-step access routes',
         'Desktop tactical dossiers & mobile bottom sheet inspection',
@@ -509,12 +510,12 @@ export const STARTER_ARTICLES: NewsArticle[] = [
     readTimeMin: 5,
     coverImage: ASSET_IMAGES.leonidaCoast,
     excerpt: {
-      ar: 'إطلاق محرك خريطة الألعاب المخصص CRS.Simple لولاية ليونيدا وفايس سيتي مع 12 موقعاً سرياً جاهزاً.',
-      en: 'Launching the custom CRS.Simple Leonida & Vice City game map engine with 12 pre-loaded secrets across all 6 categories.',
+      ar: 'إطلاق محرك خريطة الألعاب التفاعلية لولاية ليونيدا وفايس سيتي مع 238 من أبرز المواقع السرية وأكثر من 9,640 نقطة مصنفة.',
+      en: 'Launching the interactive Leonida & Vice City game map engine with 238 highlighted secrets and 9,640+ total points across every category.',
     },
     body: {
-      ar: 'تم استبدال أي خرائط خارجية بمحرك خريطة لعبة مخصص بالكامل يعمل بإحداثيات عالم ليونيدا (X / Y) لعرض شريط فايس سيتي، ميناء الشحن، المطار الدولي، جزر ليونيدا كيز، ومستنقعات غراس ريفرز.\n\n## أبرز العلامات المضافة فوراً\nتم توزيع علامات السيارات النادرة، سبائك الذهب في الميناء، خزينة بنك ليونيدا، وكنوز الجزر مع عرض العناوين مباشرة فوق كل أيقونة.\n\n> اختر وضع الليل من الشريط العلوي لإبراز الأهداف التي تظهر حصراً بين الساعة 22:00 و 04:00 فجراً.',
-      en: 'Every external real-world street tile has been permanently replaced with a dedicated CRS.Simple video game map engine built specifically for Leonida and Vice City.\n\n## Pre-Loaded Leonida Secrets\nTwelve verified tactical markers span Ocean Drive, Port Vice Cargo Pier, Vice International Airport, the Leonida Keys reefs, and Grassrivers wetlands—each featuring direct above-pin callouts and bilingual entry guides.\n\n> Toggle Night Mode on the map bar to spotlight nocturnal rare vehicle and bank vault spawns.',
+      ar: 'تم تطوير محرك خريطة تفاعلية مخصص بالكامل يعمل بإحداثيات عالم ليونيدا (X / Y) لعرض شريط فايس سيتي، ميناء الشحن، المطار الدولي، جزر ليونيدا كيز، ومستنقعات غراس ريفرز.\n\n## أبرز العلامات المضافة فوراً\nتم توزيع علامات السيارات النادرة، سبائك الذهب في الميناء، خزينة بنك ليونيدا، وكنوز الجزر مع عرض العناوين مباشرة فوق كل أيقونة.\n\n> اختر وضع الليل من الشريط العلوي لإبراز الأهداف التي تظهر حصراً بين الساعة 22:00 و 04:00 فجراً.',
+      en: 'Every external real-world street tile has been permanently replaced with a dedicated interactive video game map engine built specifically for Leonida and Vice City.\n\n## Highlighted Leonida Secrets\nVerified tactical markers span Ocean Drive, Port Vice Cargo Pier, Vice International Airport, the Leonida Keys reefs, and Grassrivers wetlands—each featuring direct callouts and bilingual entry guides.\n\n> Toggle Night Mode on the map bar to spotlight nocturnal rare vehicle and bank vault spawns.',
     },
     featured: true,
     status: 'published',

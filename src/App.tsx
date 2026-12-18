@@ -1,16 +1,24 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { ArticleReaderView } from './components/ArticleReaderView';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { Footer } from './components/Footer';
 import { GameDetailsPage } from './components/GameDetailsPage';
 import { GamesDirectoryPage } from './components/GamesDirectoryPage';
 import { Header } from './components/Header';
 import { HomePage } from './components/HomePage';
 import { MobileBottomBar } from './components/MobileBottomBar';
 import { NewsPage } from './components/NewsPage';
-import { OwnerAdminStudio } from './components/OwnerAdminStudio';
-import { OwnerGate } from './components/OwnerGate';
-import { TacticalMapWorkspace } from './components/TacticalMapWorkspace';
+
+const TacticalMapWorkspace = lazy(() =>
+  import('./components/TacticalMapWorkspace').then((m) => ({ default: m.TacticalMapWorkspace })),
+);
+const OwnerAdminStudio = lazy(() =>
+  import('./components/OwnerAdminStudio').then((m) => ({ default: m.OwnerAdminStudio })),
+);
+const OwnerGate = lazy(() =>
+  import('./components/OwnerGate').then((m) => ({ default: m.OwnerGate })),
+);
 import {
   auth,
   signInOwnerWithGoogle,
@@ -454,53 +462,80 @@ export function App() {
           )}
 
           {route === 'map' && (
-            <TacticalMapWorkspace
-              t={t}
-              locale={locale}
-              games={games}
-              activeGameId={activeMapGameId}
-              pins={pins}
-              earthSources={earthSources}
-              customOverlays={customOverlays}
-              onChangeGame={setActiveMapGameId}
-              onToggleDiscovered={handleTogglePinDiscovered}
-            />
-          )}
-
-          {route === 'admin' &&
-            (authState.isOwnerVerified ? (
-              <OwnerAdminStudio
+            <Suspense
+              fallback={
+                <div className="min-h-[60vh] flex items-center justify-center bg-[#0A0C10] text-sm text-[#D4AF37]">
+                  {locale === 'ar' ? 'جارٍ تحميل الخريطة التفاعلية...' : 'Loading interactive map...'}
+                </div>
+              }
+            >
+              <TacticalMapWorkspace
                 t={t}
                 locale={locale}
-                authState={authState}
                 games={games}
-                articles={articles}
+                activeGameId={activeMapGameId}
                 pins={pins}
                 earthSources={earthSources}
                 customOverlays={customOverlays}
-                onSignOut={handleOwnerSignOut}
-                onBackToPortal={handleBackToPublicPortal}
-                onSaveArticle={handleSaveArticle}
-                onDeleteArticle={handleDeleteArticle}
-                onSaveEarthSource={handleSaveEarthSource}
-                onDeleteEarthSource={handleDeleteEarthSource}
-                onSavePin={handleSavePin}
-                onImportPinsBatch={handleImportPinsBatch}
-                onDeletePin={handleDeletePin}
-                onSaveCustomOverlay={handleSaveCustomOverlay}
-                onDeleteCustomOverlay={handleDeleteCustomOverlay}
-                onResetStarterData={handleResetStarter}
+                onChangeGame={setActiveMapGameId}
+                onToggleDiscovered={handleTogglePinDiscovered}
               />
-            ) : (
-              <OwnerGate
-                t={t}
-                authState={authState}
-                onGoogleSignIn={handleGoogleSignIn}
-                onPasscodeSubmit={handlePasscodeSubmit}
-                onBackToPortal={handleBackToPublicPortal}
-              />
-            ))}
+            </Suspense>
+          )}
+
+          {route === 'admin' && (
+            <Suspense
+              fallback={
+                <div className="min-h-[60vh] flex items-center justify-center bg-[#0A0C10] text-sm text-[#D4AF37]">
+                  {locale === 'ar' ? 'جارٍ فتح لوحة المالك...' : 'Loading Owner Studio...'}
+                </div>
+              }
+            >
+              {authState.isOwnerVerified ? (
+                <OwnerAdminStudio
+                  t={t}
+                  locale={locale}
+                  authState={authState}
+                  games={games}
+                  articles={articles}
+                  pins={pins}
+                  earthSources={earthSources}
+                  customOverlays={customOverlays}
+                  onSignOut={handleOwnerSignOut}
+                  onBackToPortal={handleBackToPublicPortal}
+                  onSaveArticle={handleSaveArticle}
+                  onDeleteArticle={handleDeleteArticle}
+                  onSaveEarthSource={handleSaveEarthSource}
+                  onDeleteEarthSource={handleDeleteEarthSource}
+                  onSavePin={handleSavePin}
+                  onImportPinsBatch={handleImportPinsBatch}
+                  onDeletePin={handleDeletePin}
+                  onSaveCustomOverlay={handleSaveCustomOverlay}
+                  onDeleteCustomOverlay={handleDeleteCustomOverlay}
+                  onResetStarterData={handleResetStarter}
+                />
+              ) : (
+                <OwnerGate
+                  t={t}
+                  authState={authState}
+                  onGoogleSignIn={handleGoogleSignIn}
+                  onPasscodeSubmit={handlePasscodeSubmit}
+                  onBackToPortal={handleBackToPublicPortal}
+                />
+              )}
+            </Suspense>
+          )}
         </div>
+
+        {route !== 'admin' && (
+          <Footer
+            t={t}
+            locale={locale}
+            activeRoute={route}
+            onNavigate={setRoute}
+            onToggleLocale={handleToggleLocale}
+          />
+        )}
 
         <MobileBottomBar t={t} activeRoute={route} onNavigate={setRoute} />
       </div>

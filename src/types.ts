@@ -70,6 +70,7 @@ export interface GameEntry {
   communityPulse: {
     activeExplorers: string;
     mappedPins: number;
+    totalLocations?: number;
     latestPatch: string;
   };
   defaultMap: {

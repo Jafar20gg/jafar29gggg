@@ -6,11 +6,14 @@ import {
   Layers,
   LocateFixed,
   MapPin,
+  Maximize2,
+  Minimize2,
   Minus,
   Mountain,
   Navigation,
   Plus,
   RotateCcw,
+  Search,
   SlidersHorizontal,
   Target,
   Wind,
@@ -401,7 +404,7 @@ const TerrainDeltaHChart: React.FC<{
             />
             <text
               x={Math.min(248, Math.max(52, obsX)).toFixed(1)}
-              y={Math.max(22, obsGroundY - 6).toFixed(1)}
+              y={Math.max(24, obsGroundY - 6).toFixed(1)}
               textAnchor="middle"
               fill="#F59E0B"
               fontSize="8.5"
@@ -514,6 +517,11 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   } | null>(null);
   const [shotHistory, setShotHistory] = useState<ShotHistoryEntry[]>(() => loadShotHistory());
   const [catalogRevision, setCatalogRevision] = useState(0);
+  const [isMapFullscreen, setIsMapFullscreen] = useState(false);
+  const [landmarkSearch, setLandmarkSearch] = useState('');
+  const [landmarkDropdownOpen, setLandmarkDropdownOpen] = useState(false);
+  const mapShellRef = useRef<HTMLDivElement | null>(null);
+  const landmarkSearchWrapRef = useRef<HTMLDivElement | null>(null);
 
   const [resolvedMedia, setResolvedMedia] = useState<ResolvedTerrainMedia>(() => ({
     kind: 'missing',
@@ -527,6 +535,61 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     return () => window.removeEventListener(ARMA_CATALOG_EVENT, onCatalogUpdate);
   }, []);
 
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      if (typeof document !== 'undefined' && !document.fullscreenElement) {
+        setIsMapFullscreen((prev) => (prev ? false : prev));
+      }
+      window.dispatchEvent(new Event('resize'));
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLandmarkDropdownOpen(false);
+        setIsMapFullscreen(false);
+      }
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        landmarkSearchWrapRef.current &&
+        !landmarkSearchWrapRef.current.contains(e.target as Node)
+      ) {
+        setLandmarkDropdownOpen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      window.dispatchEvent(new Event('resize'));
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [isMapFullscreen]);
+
+  const handleToggleFullscreen = () => {
+    setIsMapFullscreen((prev) => {
+      const next = !prev;
+      const el = mapShellRef.current;
+      try {
+        if (next && el && typeof el.requestFullscreen === 'function') {
+          void el.requestFullscreen().catch(() => {});
+        } else if (!next && typeof document !== 'undefined' && document.fullscreenElement) {
+          void document.exitFullscreen().catch(() => {});
+        }
+      } catch {
+        // Fallback smoothly to fixed-viewport fullscreen overlay
+      }
+      return next;
+    });
+  };
+
   const calibratedEntry = useMemo(
     () => getCalibratedCatalogForTerrain(terrainId),
     [terrainId, catalogRevision],
@@ -538,6 +601,19 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         : activeTerrain.pois,
     [calibratedEntry.calibratedPois, activeTerrain.pois],
   );
+
+  const filteredLandmarks = useMemo(() => {
+    const q = landmarkSearch.trim().toLowerCase();
+    if (!q) return activePoiList.slice(0, 10);
+    return activePoiList
+      .filter(
+        (p) =>
+          p.nameAr.toLowerCase().includes(q) ||
+          p.nameEn.toLowerCase().includes(q) ||
+          p.kind.toLowerCase().includes(q),
+      )
+      .slice(0, 10);
+  }, [activePoiList, landmarkSearch]);
 
   // Switch between ONLY the 3 official Arma Reforger terrains cleanly
   const handleSelectTerrain = (nextId: ArmaTerrainId) => {
@@ -861,7 +937,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                       {isAr ? preset.roleAr : preset.roleEn}
                     </div>
                   </div>
-                  <span className="text-[11px] font-mono-telemetry text-[#D4AF37]">
+                  <span dir="ltr" className="text-[11px] font-mono-telemetry text-[#D4AF37]">
                     {reachKm} km
                   </span>
                 </div>
@@ -1045,6 +1121,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
             : `Ammo Comparison at ${solution.rangeMeters}m (${weaponId === 'm252_81mm' ? 'M252' : '2B14'})`}
         </div>
         <div
+          dir="ltr"
           className={`grid gap-1.5 text-[11px] font-mono-telemetry ${
             shellWeightComparison.length >= 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
           }`}
@@ -1059,10 +1136,10 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               }`}
             >
               <div className="font-bold">{cmp.ammoCode}</div>
-              <div className="text-[10px] text-[#9CA3AF]">{formatWeightKg(cmp.shellWeightKg)}kg</div>
+              <div className="text-[10px] text-[#9CA3AF]">{formatWeightKg(cmp.shellWeightKg)} kg</div>
               <div>{cmp.displayElevationDeg}°</div>
               <div className="text-[10px] text-[#38BDF8]">{cmp.elevationMilsFormatted}</div>
-              <div className="text-[#9CA3AF]">{cmp.tofSeconds}s</div>
+              <div className="text-[#9CA3AF]">{cmp.tofSeconds} s</div>
             </div>
           ))}
         </div>
@@ -1085,7 +1162,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[#9CA3AF]">
             <span>{isAr ? 'سرعة الرياح' : 'Wind Speed'}</span>
-            <span className="font-mono-telemetry text-[#D4AF37] font-bold">
+            <span dir="ltr" className="font-mono-telemetry text-[#D4AF37] font-bold">
               {windSpeedMs.toFixed(1)} m/s
             </span>
           </div>
@@ -1104,7 +1181,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[#9CA3AF]">
             <span>{isAr ? 'اتجاه الرياح' : 'Wind Bearing'}</span>
-            <span className="font-mono-telemetry text-[#38BDF8] font-bold">
+            <span dir="ltr" className="font-mono-telemetry text-[#38BDF8] font-bold">
               {String(windDirectionDeg).padStart(3, '0')}°
             </span>
           </div>
@@ -1122,8 +1199,11 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
       </div>
 
       {/* Explicit Headwind / Crosswind Equations (Spec 05) */}
-      <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-3 space-y-1.5 text-[11px] font-mono-telemetry">
-        <div className="flex items-center justify-between">
+      <div
+        dir="ltr"
+        className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-3 space-y-1.5 text-[11px] font-mono-telemetry text-start"
+      >
+        <div className="flex items-center justify-between gap-2">
           <span className="text-[#9CA3AF]">Headwind = V·cos(Δθ)</span>
           <span className="text-[#F5F3EE] font-semibold">
             {solution.headwindMs >= 0 ? `+${solution.headwindMs}` : solution.headwindMs} m/s (
@@ -1133,7 +1213,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
             ° Elev)
           </span>
         </div>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-[#9CA3AF]">Crosswind = V·sin(Δθ)</span>
           <span className="text-[#F5F3EE] font-semibold">
             {solution.crosswindMs >= 0 ? `+${solution.crosswindMs}` : solution.crosswindMs} m/s (
@@ -1306,13 +1386,13 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
             {shotHistory.map((item) => (
               <div
                 key={item.id}
-                className="p-2 rounded bg-[#0A0C10] border border-[#D4AF37]/20 flex items-center justify-between text-[11px] font-mono-telemetry"
+                className="p-2 rounded bg-[#0A0C10] border border-[#D4AF37]/20 flex items-center justify-between gap-2 text-[11px] font-mono-telemetry"
               >
-                <span className="text-[#9CA3AF]">
+                <span dir="ltr" className="text-[#9CA3AF]">
                   {item.timestamp} · {ARMA_REFORGER_MAPS[item.terrainId].nameEn}
                 </span>
-                <span className="text-[#F5F3EE] font-semibold">
-                  {item.elevationDeg}° / {item.azimuthDeg}° · {item.rangeMeters}m
+                <span dir="ltr" className="text-[#F5F3EE] font-semibold">
+                  {item.elevationDeg}° / {item.azimuthDeg}° · {item.rangeMeters} m
                 </span>
               </div>
             ))}
@@ -1329,22 +1409,25 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
 
     return (
       <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-3 space-y-2.5">
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-1.5">
           {MORTAR_WEAPONS.map((w) => {
             const active = weaponId === w.id;
+            const weaponLabel = isAr
+              ? w.labelAr.replace(' (', '\u00A0(').replace(' ملم)', '\u00A0ملم)')
+              : w.labelEn;
             return (
               <button
                 key={w.id}
                 type="button"
                 data-testid={`weapon-btn-${w.id}`}
                 onClick={() => handleSelectWeapon(w.id)}
-                className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                className={`min-h-[44px] px-2 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold border transition-colors whitespace-nowrap flex items-center justify-center ${
                   active
                     ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
                     : 'bg-[#11141B] text-[#F5F3EE] border-[#D4AF37]/25 hover:border-[#D4AF37]'
                 }`}
               >
-                {isAr ? w.labelAr : w.labelEn}
+                {weaponLabel}
               </button>
             );
           })}
@@ -1458,6 +1541,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                     key={ring}
                     type="button"
                     disabled={unavailable}
+                    dir="ltr"
                     data-testid={`charge-ring-btn-${ring}`}
                     onClick={() => {
                       setChargeAutoSelect(false);
@@ -1473,7 +1557,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                   >
                     <span>Ch {ring}</span>
                     <span className="text-[9px] opacity-80">
-                      {ringSpec ? `${ringSpec.maxM}m` : 'N/A'}
+                      {ringSpec ? `${ringSpec.maxM} m` : 'N/A'}
                     </span>
                   </button>
                 );
@@ -1487,10 +1571,18 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               >
                 {solution.rangeStatus === 'below_ring_min'
                   ? isAr
-                    ? `▲ الهدف (${solution.rangeMeters}م) أقرب من الحد الأدنى للحشوة ${solution.chargeRing} (${solution.activeRingMinMeters}م).`
+                    ? (
+                      <>
+                        ▲ الهدف (<span dir="ltr" className="font-mono-telemetry">{solution.rangeMeters} m</span>) أقرب من الحد الأدنى للحشوة {solution.chargeRing} (<span dir="ltr" className="font-mono-telemetry">{solution.activeRingMinMeters} m</span>).
+                      </>
+                    )
                     : `▲ Target (${solution.rangeMeters}m) is below Charge ${solution.chargeRing} min (${solution.activeRingMinMeters}m).`
                   : isAr
-                  ? `▲ الهدف (${solution.rangeMeters}م) أبعد من الحد الأقصى للحشوة ${solution.chargeRing} (${solution.activeRingMaxMeters}م).`
+                  ? (
+                    <>
+                      ▲ الهدف (<span dir="ltr" className="font-mono-telemetry">{solution.rangeMeters} m</span>) أبعد من الحد الأقصى للحشوة {solution.chargeRing} (<span dir="ltr" className="font-mono-telemetry">{solution.activeRingMaxMeters} m</span>).
+                    </>
+                  )
                   : `▲ Target (${solution.rangeMeters}m) exceeds Charge ${solution.chargeRing} max (${solution.activeRingMaxMeters}m).`}
               </div>
             )}
@@ -1593,11 +1685,18 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               setChargeAutoSelect(false);
               setChargeRing(tc.recommendedRing!);
             }}
-            className="w-full min-h-[34px] px-2.5 py-1 rounded bg-[#F59E0B] text-[#0A0C10] text-[11px] font-bold hover:bg-[#fbbf24] transition-colors"
+            className="w-full min-h-[34px] px-2.5 py-1 rounded bg-[#F59E0B] text-[#0A0C10] text-[11px] font-bold hover:bg-[#fbbf24] transition-colors flex flex-wrap items-center justify-center gap-1"
           >
-            {isAr
-              ? `تطبيق الحشوة ${tc.recommendedRing} (${tc.recommendedElevDeg.toFixed(1)}° · ${tc.recommendedElevMilsFormatted})`
-              : `Switch to Charge ${tc.recommendedRing} (${tc.recommendedElevDeg.toFixed(1)}° · ${tc.recommendedElevMilsFormatted})`}
+            {isAr ? (
+              <>
+                <span>تطبيق الحشوة {tc.recommendedRing}</span>
+                <span dir="ltr" className="font-mono-telemetry">
+                  ({tc.recommendedElevDeg.toFixed(1)}° · {tc.recommendedElevMilsFormatted})
+                </span>
+              </>
+            ) : (
+              `Switch to Charge ${tc.recommendedRing} (${tc.recommendedElevDeg.toFixed(1)}° · ${tc.recommendedElevMilsFormatted})`
+            )}
           </button>
         )}
       </div>
@@ -1786,13 +1885,24 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
           <div className="flex items-center justify-between">
             <span className="text-[#9CA3AF]">{isAr ? 'العوائق (20 نقطة):' : '20pt Arc:'}</span>
             <span className={st.terrainClearanceStatus === 'blocked' ? 'text-[#F59E0B] font-bold' : 'text-[#22C55E] font-semibold'}>
-              {st.terrainClearanceStatus === 'blocked'
-                ? isAr
-                  ? '⚠ عائق تضاريسي'
-                  : '⚠ Blocked'
-                : isAr
-                ? `آمن (+${solution.terrainClearance.minClearanceM}m)`
-                : `Clear (+${solution.terrainClearance.minClearanceM}m)`}
+              {st.terrainClearanceStatus === 'blocked' ? (
+                isAr ? (
+                  '⚠ عائق تضاريسي'
+                ) : (
+                  '⚠ Blocked'
+                )
+              ) : isAr ? (
+                <span className="inline-flex items-center gap-1">
+                  <span>آمن</span>
+                  <span dir="ltr" className="font-mono-telemetry">
+                    (+{solution.terrainClearance.minClearanceM}m)
+                  </span>
+                </span>
+              ) : (
+                <span dir="ltr" className="font-mono-telemetry">
+                  Clear (+{solution.terrainClearance.minClearanceM}m)
+                </span>
+              )}
             </span>
           </div>
           <div className="flex items-center justify-between">
@@ -1853,6 +1963,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                   >
                     <span>{isAr ? mapSpec.nameAr : mapSpec.nameEn}</span>
                     <span
+                      dir="ltr"
                       className={`font-mono-telemetry text-[11px] ${
                         active ? 'text-[#0A0C10]/80' : 'text-[#D4AF37]'
                       }`}
@@ -1890,6 +2001,67 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               >
                 {isAr ? 'وضع الهدف (T)' : 'Set Target (T)'}
               </button>
+            </div>
+
+            {/* Quick Landmark Search (Towns, Bases, Airfields, Peaks) */}
+            <div ref={landmarkSearchWrapRef} className="relative min-w-[180px] sm:w-52">
+              <Search className="w-3.5 h-3.5 text-[#D4AF37] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+              <input
+                type="search"
+                data-testid="arma-landmark-search"
+                value={landmarkSearch}
+                onFocus={() => setLandmarkDropdownOpen(true)}
+                onChange={(e) => {
+                  setLandmarkSearch(e.target.value);
+                  setLandmarkDropdownOpen(true);
+                }}
+                placeholder={isAr ? 'بحث سريع بالمعالم والمدن...' : 'Quick landmark search...'}
+                aria-label={isAr ? 'بحث سريع بالمعالم والمدن' : 'Quick landmark search'}
+                className="w-full min-h-[44px] ps-8 pe-3 py-1.5 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-xs text-[#F5F3EE] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#D4AF37]"
+              />
+              {landmarkDropdownOpen && (
+                <div className="absolute top-full mt-1.5 inset-x-0 z-[70] rounded-xl bg-[#11141B] border border-[#D4AF37]/45 shadow-2xl overflow-hidden max-h-64 overflow-y-auto">
+                  {filteredLandmarks.length === 0 ? (
+                    <div className="px-3 py-2.5 text-[11px] text-[#9CA3AF] text-center">
+                      {isAr ? 'لا توجد معالم مطابقة' : 'No matching landmarks'}
+                    </div>
+                  ) : (
+                    filteredLandmarks.map((poi) => {
+                      const poiElev = sampleTerrainElevationM(terrainId, poi.x, poi.y, activePoiList);
+                      return (
+                        <button
+                          key={poi.id}
+                          type="button"
+                          onClick={() => {
+                            if (placementTarget === 'mortar') {
+                              handleSetMortarPos(poi.x, poi.y, poi.buildingHeightM || 0);
+                            } else {
+                              handleSetTargetPos(poi.x, poi.y, poi.buildingHeightM || 0);
+                            }
+                            setSelectedPoi({
+                              name: isAr ? poi.nameAr : poi.nameEn,
+                              elevM: poiElev,
+                              x: poi.x,
+                              y: poi.y,
+                            });
+                            setLandmarkSearch(isAr ? poi.nameAr : poi.nameEn);
+                            setLandmarkDropdownOpen(false);
+                            mapControlRef.current?.flyToPoint(poi.x, poi.y);
+                          }}
+                          className="w-full px-3 py-2 text-start hover:bg-[#151922] border-b border-[#D4AF37]/10 last:border-b-0 flex items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="text-[#F5F3EE] font-semibold truncate">
+                            {isAr ? poi.nameAr : poi.nameEn}
+                          </span>
+                          <span dir="ltr" className="font-mono-telemetry text-[10px] text-[#D4AF37] shrink-0">
+                            {poiElev}m ASL
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Quick POI Selector on Active Terrain */}
@@ -1978,43 +2150,79 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               <span>{isAr ? 'الرياح و ΔH والتصحيح' : 'Wind · ΔH · FO'}</span>
             </button>
 
-            <button
-              type="button"
-              aria-label={isAr ? 'تكبير' : 'Zoom in'}
-              onClick={() => mapControlRef.current?.zoomIn()}
-              className="min-h-[44px] min-w-[44px] rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              aria-label={isAr ? 'تصغير' : 'Zoom out'}
-              onClick={() => mapControlRef.current?.zoomOut()}
-              className="min-h-[44px] min-w-[44px] rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
-            >
-              <Minus className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              aria-label={isAr ? 'تمركز على الحل' : 'Focus Solution'}
-              onClick={() => mapControlRef.current?.focusSolution()}
-              className="min-h-[44px] px-3 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#D4AF37] hover:border-[#D4AF37] flex items-center gap-1 text-xs font-semibold"
-            >
-              <LocateFixed className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{isAr ? 'تمركز' : 'Fit'}</span>
-            </button>
+            {/* Unified Map Zoom, Fit & Fullscreen Controls (never splits Fit onto a lone row) */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                aria-label={isAr ? 'تكبير' : 'Zoom in'}
+                onClick={() => mapControlRef.current?.zoomIn()}
+                className="min-h-[44px] min-w-[44px] rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label={isAr ? 'تصغير' : 'Zoom out'}
+                onClick={() => mapControlRef.current?.zoomOut()}
+                className="min-h-[44px] min-w-[44px] rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center shrink-0"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label={isAr ? 'تمركز على الحل' : 'Focus Solution'}
+                onClick={() => mapControlRef.current?.focusSolution()}
+                className="min-h-[44px] px-3 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/35 text-[#D4AF37] hover:border-[#D4AF37] flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0"
+              >
+                <LocateFixed className="w-3.5 h-3.5 shrink-0" />
+                <span>{isAr ? 'تمركز' : 'Fit'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="arma-fullscreen-btn"
+                aria-label={isAr ? 'ملء الشاشة' : 'Fullscreen Map'}
+                onClick={handleToggleFullscreen}
+                className={`min-h-[44px] px-3 rounded-lg border flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                  isMapFullscreen
+                    ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
+                    : 'bg-[#0A0C10] text-[#F5F3EE] border-[#D4AF37]/35 hover:border-[#D4AF37]'
+                }`}
+              >
+                {isMapFullscreen ? (
+                  <Minimize2 className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span className="hidden sm:inline">
+                  {isMapFullscreen
+                    ? isAr
+                      ? 'إنهاء ملء الشاشة'
+                      : 'Exit Full'
+                    : isAr
+                    ? 'ملء الشاشة'
+                    : 'Fullscreen'}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
       {/* MAIN RESPONSIVE WORKSPACE GRID */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* ZONE 3: LOCKED MAP CONTAINER + FIXED TOP TELEMETRY BAR OUTSIDE MAP */}
-        <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-2">
+        {/* ZONE 3: LOCKED MAP CONTAINER + FIXED TOP TELEMETRY BAR OUTSIDE MAP (Supports Fullscreen) */}
+        <div
+          ref={mapShellRef}
+          className={
+            isMapFullscreen
+              ? 'fixed inset-0 z-[9990] bg-[#0A0C10] p-2.5 sm:p-4 flex flex-col gap-2'
+              : 'lg:col-span-7 xl:col-span-8 flex flex-col gap-2'
+          }
+        >
           {/* Fixed Firing Telemetry Bar ABOVE the map (keeps M & T pins 100% unobstructed) */}
           <div
             data-testid="arma-fixed-telemetry-bar"
-            className="bg-[#11141B] border border-[#D4AF37]/35 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-arabic"
+            className="bg-[#11141B] border border-[#D4AF37]/35 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-arabic shrink-0"
           >
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[#F5F3EE]">
               <span
@@ -2050,7 +2258,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
               <span className="font-mono-telemetry inline-flex items-center gap-1" dir="ltr">
                 <span>TOF:</span>
-                <strong className="text-[#F5F3EE]">{solution.tofSeconds}s</strong>
+                <strong className="text-[#F5F3EE]">{solution.tofSeconds} s</strong>
               </span>
               <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
               <span className="font-mono-telemetry inline-flex items-center gap-1" dir="ltr">
@@ -2066,12 +2274,12 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                 >
                   {solution.deltaHMeters >= 0
                     ? `+${solution.deltaHMeters}`
-                    : solution.deltaHMeters}m
+                    : solution.deltaHMeters} m
                 </strong>
               </span>
             </div>
 
-            <div className="text-[11px] text-[#9CA3AF] truncate max-w-full">
+            <div className="flex items-center gap-2 text-[11px] text-[#9CA3AF] truncate max-w-full">
               {selectedPoi ? (
                 <span className="text-[#D4AF37] inline-flex items-center gap-1">
                   <span className="font-arabic">{selectedPoi.name}</span>
@@ -2097,12 +2305,24 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                   M {solution.mortarGrid.gridKmLabel} → T {solution.targetGrid.gridKmLabel}
                 </span>
               )}
+              {isMapFullscreen && (
+                <button
+                  type="button"
+                  onClick={handleToggleFullscreen}
+                  className="min-h-[30px] px-2.5 rounded-md bg-[#D4AF37] text-[#0A0C10] text-[11px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0"
+                >
+                  <Minimize2 className="w-3 h-3" />
+                  <span>{isAr ? 'خروج' : 'Exit'}</span>
+                </button>
+              )}
             </div>
           </div>
 
           <div
             data-testid="arma-locked-map-container"
-            className="w-full h-[460px] md:h-[600px] rounded-xl border border-[#D4AF37]/40 bg-[#0A0C10]"
+            className={`w-full rounded-xl border border-[#D4AF37]/40 bg-[#0A0C10] ${
+              isMapFullscreen ? 'flex-1 min-h-0' : 'h-[460px] md:h-[600px]'
+            }`}
             style={{
               isolation: 'isolate',
               position: 'relative',
@@ -2229,7 +2449,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
           className="hidden lg:flex lg:col-span-5 xl:col-span-4 flex-col bg-[#11141B] border border-[#D4AF37]/35 rounded-xl overflow-hidden lg:h-[648px]"
         >
           {/* Panel Sub-Navigation Tabs */}
-          <div className="p-2.5 border-b border-[#D4AF37]/20 grid grid-cols-3 gap-1.5 shrink-0 bg-[#0A0C10]/70">
+          <div className="p-2.5 border-b border-[#D4AF37]/20 grid grid-cols-[1.28fr_1fr_1fr] gap-1.5 shrink-0 bg-[#0A0C10]/70">
             {(
               [
                 ['solution', isAr ? 'الحل التكتيكي' : 'Firing Solution', Crosshair],
@@ -2241,14 +2461,14 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                 key={tabKey}
                 type="button"
                 onClick={() => setDesktopTab(tabKey)}
-                className={`min-h-[40px] px-2 rounded-lg text-xs font-bold border transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                className={`min-h-[40px] px-2 rounded-lg text-[11px] xl:text-xs font-bold border transition-colors flex items-center justify-center gap-1 whitespace-nowrap ${
                   desktopTab === tabKey
                     ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
                     : 'bg-[#11141B] text-[#F5F3EE]/85 border-[#D4AF37]/25 hover:border-[#D4AF37]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{label}</span>
+                <span>{label}</span>
               </button>
             ))}
           </div>
@@ -2265,6 +2485,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                       </div>
                       <div
                         data-testid="desktop-elevation-deg"
+                        dir="ltr"
                         className="font-mono-telemetry text-4xl font-extrabold text-[#D4AF37] leading-none mt-1 tabular-nums"
                       >
                         {solution.displayElevationDeg.toFixed(1)}°
@@ -2290,6 +2511,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                       </div>
                       <div
                         data-testid="desktop-azimuth-deg"
+                        dir="ltr"
                         className="font-mono-telemetry text-4xl font-extrabold text-[#F5F3EE] leading-none mt-1 tabular-nums"
                       >
                         {solution.displayAzimuthDeg}°
@@ -2311,6 +2533,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                         {isAr ? 'المسافة' : 'DISTANCE'}
                       </div>
                       <div
+                        dir="ltr"
                         className={`text-sm font-bold ${
                           solution.inRange ? 'text-[#F5F3EE]' : 'text-[#F59E0B]'
                         }`}
@@ -2322,7 +2545,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                       <div className="text-[10px] text-[#9CA3AF]">
                         {isAr ? 'زمن الطيران' : 'TOF'}
                       </div>
-                      <div className="text-sm font-bold text-[#D4AF37]">
+                      <div dir="ltr" className="text-sm font-bold text-[#D4AF37]">
                         {solution.tofSeconds} s
                       </div>
                     </div>
@@ -2330,7 +2553,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                       <div className="text-[10px] text-[#9CA3AF]">
                         {isAr ? 'التشتت' : 'DISPERSION'}
                       </div>
-                      <div className="text-sm font-bold text-[#F5F3EE]">
+                      <div dir="ltr" className="text-sm font-bold text-[#F5F3EE]">
                         ±{solution.dispersionMeters} m
                       </div>
                     </div>
@@ -2349,7 +2572,10 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                   {renderAutoStatusCard()}
 
                   {/* Explicit Equations Strip (ΔH & Wind) */}
-                  <div className="bg-[#11141B] border border-[#D4AF37]/20 rounded-lg p-2 text-[11px] font-mono-telemetry space-y-1">
+                  <div
+                    dir="ltr"
+                    className="bg-[#11141B] border border-[#D4AF37]/20 rounded-lg p-2 text-[11px] font-mono-telemetry space-y-1 text-start"
+                  >
                     <div className="text-[#D4AF37]">{solution.elevationEquation}</div>
                     <div className="text-[#9CA3AF]">{solution.azimuthEquation}</div>
                   </div>
@@ -2387,7 +2613,9 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                               ? 'إنارة'
                               : 'Illum'
                             : p.id === 'he'
-                            ? 'HE'
+                            ? isAr
+                              ? 'متفجر HE'
+                              : 'HE'
                             : p.id === 'smoke'
                             ? isAr
                               ? 'دخان'
@@ -2651,7 +2879,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
 
           <div className="grid grid-cols-2 gap-2 text-center divide-x divide-x-reverse divide-[#D4AF37]/25">
             <div>
-              <div className="font-mono-telemetry text-4xl font-extrabold text-[#D4AF37] tabular-nums">
+              <div dir="ltr" className="font-mono-telemetry text-4xl font-extrabold text-[#D4AF37] tabular-nums">
                 {solution.displayElevationDeg.toFixed(1)}°
               </div>
               <div dir="ltr" className="text-xs font-mono-telemetry text-[#38BDF8] font-bold mt-0.5">
@@ -2662,7 +2890,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               </div>
             </div>
             <div>
-              <div className="font-mono-telemetry text-4xl font-extrabold text-[#F5F3EE] tabular-nums">
+              <div dir="ltr" className="font-mono-telemetry text-4xl font-extrabold text-[#F5F3EE] tabular-nums">
                 {solution.displayAzimuthDeg}°
               </div>
               <div dir="ltr" className="text-xs font-mono-telemetry text-[#38BDF8] font-bold mt-0.5">
@@ -2674,20 +2902,23 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-xs font-mono-telemetry pt-2 border-t border-[#D4AF37]/20 text-[#9CA3AF] tabular-nums">
+          <div
+            dir="ltr"
+            className="flex items-center justify-between text-xs font-mono-telemetry pt-2 border-t border-[#D4AF37]/20 text-[#9CA3AF] tabular-nums"
+          >
             <span>
-              TOF: <strong className="text-[#F5F3EE]">{solution.tofSeconds}s</strong>
+              TOF: <strong className="text-[#F5F3EE]">{solution.tofSeconds} s</strong>
             </span>
             <span>
               RANGE:{' '}
               <strong className={solution.inRange ? 'text-[#D4AF37]' : 'text-[#F59E0B]'}>
-                {solution.rangeMeters}m
+                {solution.rangeMeters} m
               </strong>
             </span>
             <span>
               ΔH:{' '}
               <strong className="text-[#F5F3EE]">
-                {solution.deltaHMeters >= 0 ? `+${solution.deltaHMeters}` : solution.deltaHMeters}m
+                {solution.deltaHMeters >= 0 ? `+${solution.deltaHMeters}` : solution.deltaHMeters} m
               </strong>
             </span>
           </div>
@@ -2847,6 +3078,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
                 </span>
                 <button
                   type="button"
+                  dir="ltr"
                   onClick={() => setWindDrawerOpen(true)}
                   className="font-mono-telemetry text-[#38BDF8] font-bold underline"
                 >
@@ -2909,13 +3141,13 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               shotHistory.map((item) => (
                 <div
                   key={item.id}
-                  className="p-2.5 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/25 flex items-center justify-between text-xs font-mono-telemetry"
+                  className="p-2.5 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/25 flex items-center justify-between gap-2 text-xs font-mono-telemetry"
                 >
-                  <span className="text-[#9CA3AF]">
+                  <span dir="ltr" className="text-[#9CA3AF]">
                     {item.timestamp} · {ARMA_REFORGER_MAPS[item.terrainId].nameEn}
                   </span>
-                  <span className="text-[#D4AF37] font-bold">
-                    {item.elevationDeg}° / {item.azimuthDeg}° · {item.rangeMeters}m
+                  <span dir="ltr" className="text-[#D4AF37] font-bold">
+                    {item.elevationDeg}° / {item.azimuthDeg}° · {item.rangeMeters} m
                   </span>
                 </div>
               ))

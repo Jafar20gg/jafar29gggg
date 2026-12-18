@@ -763,53 +763,64 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
 
       if (v % labelEveryMeters === 0) {
         const labelKm = String(Math.floor(v / 100)).padStart(3, '0');
-        const edgeMargin = Math.round(maxW * 0.022);
+        const bottomMargin = Math.round(maxW * (currentZoom < 1.25 ? 0.048 : 0.03));
+        const sideMargin = Math.round(maxW * 0.026);
+        const map = mapRef.current;
+        const size = map ? map.getSize() : null;
 
-        L.marker(
-          gameCoordsToLatLng(
-            v,
-            edgeMargin,
-            maxW,
-            { x: activeOffsetX, y: activeOffsetY },
-            activeInvertY,
-          ),
-          {
+        const overlapsAttributionBox = (ll: [number, number]): boolean => {
+          if (!map || !size) return false;
+          const pt = map.latLngToContainerPoint(ll);
+          if (pt.y < size.y - 42) return false;
+          return isAr ? pt.x <= 310 : pt.x >= size.x - 310;
+        };
+
+        const bottomGridLL = gameCoordsToLatLng(
+          v,
+          bottomMargin,
+          maxW,
+          { x: activeOffsetX, y: activeOffsetY },
+          activeInvertY,
+        );
+        if (!overlapsAttributionBox(bottomGridLL)) {
+          L.marker(bottomGridLL, {
             pane: 'armaGridPane',
             interactive: false,
             icon: L.divIcon({
               className: 'atlas-sector-icon',
-              html: `<span style="display:inline-block;color:#D4AF37;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:0.04em;background:rgba(10,12,16,0.85);padding:1px 4px;border-radius:3px;pointer-events:none;">${labelKm}</span>`,
-              iconSize: [28, 14],
-              iconAnchor: [14, 7],
+              html: `<span dir="ltr" style="display:inline-block;color:#D4AF37;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:0.04em;background:rgba(10,12,16,0.88);padding:1px 5px;border-radius:3px;pointer-events:none;">${labelKm}</span>`,
+              iconSize: [30, 14],
+              iconAnchor: [15, 7],
             }),
-          },
-        ).addTo(group);
+          }).addTo(group);
+        }
 
-        L.marker(
-          gameCoordsToLatLng(
-            edgeMargin,
-            v,
-            maxW,
-            { x: activeOffsetX, y: activeOffsetY },
-            activeInvertY,
-          ),
-          {
+        const sideGridLL = gameCoordsToLatLng(
+          sideMargin,
+          v,
+          maxW,
+          { x: activeOffsetX, y: activeOffsetY },
+          activeInvertY,
+        );
+        if (!overlapsAttributionBox(sideGridLL)) {
+          L.marker(sideGridLL, {
             pane: 'armaGridPane',
             interactive: false,
             icon: L.divIcon({
               className: 'atlas-sector-icon',
-              html: `<span style="display:inline-block;color:#D4AF37;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:0.04em;background:rgba(10,12,16,0.85);padding:1px 4px;border-radius:3px;pointer-events:none;">${labelKm}</span>`,
-              iconSize: [28, 14],
-              iconAnchor: [14, 7],
+              html: `<span dir="ltr" style="display:inline-block;color:#D4AF37;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:0.04em;background:rgba(10,12,16,0.88);padding:1px 5px;border-radius:3px;pointer-events:none;">${labelKm}</span>`,
+              iconSize: [30, 14],
+              iconAnchor: [15, 7],
             }),
-          },
-        ).addTo(group);
+          }).addTo(group);
+        }
       }
     }
   }, [
     showGrid,
     worldBounds,
     currentZoom,
+    isAr,
     activeWorldSize,
     activeOffsetX,
     activeOffsetY,
@@ -817,14 +828,32 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
     activeGridStep,
   ]);
 
-  // 4. Render Clean 8px POI Dots (Name + ASL Only on Click or High Zoom >= 2.25)
+  // 4. Render Clean 8px POI Dots (Name + ASL Only on Click or High Zoom >= 2.25, with screen-space collision avoidance)
   useEffect(() => {
     const group = poiGroupRef.current;
+    const map = mapRef.current;
     if (!group) return;
     group.clearLayers();
     if (!showPois) return;
 
     const showHighZoomLabels = currentZoom >= 2.25;
+    const calOffset = { x: activeOffsetX, y: activeOffsetY };
+
+    type ScreenBox = { x1: number; y1: number; x2: number; y2: number };
+    const occupiedBoxes: ScreenBox[] = [];
+    const boxesOverlap = (a: ScreenBox, b: ScreenBox) =>
+      !(a.x2 < b.x1 || a.x1 > b.x2 || a.y2 < b.y1 || a.y1 > b.y2);
+
+    if (map) {
+      const mPt = map.latLngToContainerPoint(
+        gameCoordsToLatLng(mortarPos.x, mortarPos.y, activeWorldSize, calOffset, activeInvertY),
+      );
+      const tPt = map.latLngToContainerPoint(
+        gameCoordsToLatLng(targetPos.x, targetPos.y, activeWorldSize, calOffset, activeInvertY),
+      );
+      occupiedBoxes.push({ x1: mPt.x - 46, y1: mPt.y - 42, x2: mPt.x + 46, y2: mPt.y + 34 });
+      occupiedBoxes.push({ x1: tPt.x - 46, y1: tPt.y - 42, x2: tPt.x + 46, y2: tPt.y + 34 });
+    }
 
     const handlePoiClick = (poi: ArmaLandmarkPoi, elevM: number) => {
       setClickedPoiId(poi.id);
@@ -841,11 +870,26 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
       }
     };
 
-    for (const poi of activePois) {
+    // Prioritize clicked POI first, then airfields/harbors/peaks/towns so key landmarks win label placement
+    const kindPriority: Record<string, number> = {
+      airfield: 5,
+      harbor: 4,
+      peak: 4,
+      town: 3,
+      resource: 2,
+      valley: 1,
+    };
+    const orderedPois = [...activePois].sort((a, b) => {
+      if (a.id === clickedPoiId) return -1;
+      if (b.id === clickedPoiId) return 1;
+      return (kindPriority[b.kind] || 0) - (kindPriority[a.kind] || 0);
+    });
+
+    for (const poi of orderedPois) {
       const elevM = sampleTerrainElevationM(terrain.id, poi.x, poi.y, activePois);
       const label = isAr ? poi.nameAr : poi.nameEn;
       const isSelected = clickedPoiId === poi.id;
-      const showLabel = isSelected || showHighZoomLabels;
+      let showLabel = isSelected || showHighZoomLabels;
 
       const dotColor =
         poi.kind === 'peak'
@@ -863,18 +907,36 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
         poi.x,
         poi.y,
         activeWorldSize,
-        { x: activeOffsetX, y: activeOffsetY },
+        calOffset,
         activeInvertY,
       );
+
+      if (showLabel && map) {
+        const pt = map.latLngToContainerPoint(markerLatLng);
+        const estWidth = Math.min(200, Math.max(76, label.length * 7 + 62));
+        const candidateBox: ScreenBox = {
+          x1: pt.x + 8,
+          y1: pt.y - 12,
+          x2: pt.x + 14 + estWidth,
+          y2: pt.y + 12,
+        };
+        if (!isSelected && occupiedBoxes.some((b) => boxesOverlap(b, candidateBox))) {
+          showLabel = false;
+        } else {
+          occupiedBoxes.push(candidateBox);
+        }
+      }
+
       const marker = L.marker(markerLatLng, {
         pane: 'armaPoiPane',
+        zIndexOffset: isSelected ? 300 : 0,
         icon: L.divIcon({
           className: 'atlas-sector-icon',
           html: `<div style="position:relative;width:${dotSize}px;height:${dotSize}px;cursor:pointer;">
             <span style="display:block;width:${dotSize}px;height:${dotSize}px;border-radius:9999px;background:${dotColor};border:1.5px solid #0A0C10;box-shadow:0 0 0 1px rgba(212,175,55,0.55),0 2px 4px rgba(0,0,0,0.65);"></span>
             ${
               showLabel
-                ? `<span style="position:absolute;left:12px;top:-5px;white-space:nowrap;padding:1px 6px;border-radius:4px;background:rgba(10,12,16,0.92);border:1px solid rgba(212,175,55,0.45);color:${dotColor};font-family:'Cairo','Plus Jakarta Sans',sans-serif;font-size:10px;font-weight:600;line-height:1.3;box-shadow:0 2px 6px rgba(0,0,0,0.6);pointer-events:none;">${escapeHtml(label)} · <span style="color:#D4AF37;font-family:'JetBrains Mono',monospace;">${elevM}m ASL</span></span>`
+                ? `<span style="position:absolute;left:12px;top:-6px;white-space:nowrap;padding:1px 6px;border-radius:4px;background:rgba(10,12,16,0.94);border:1px solid rgba(212,175,55,0.45);color:${dotColor};font-family:'Cairo','Plus Jakarta Sans',sans-serif;font-size:10px;font-weight:600;line-height:1.3;box-shadow:0 2px 6px rgba(0,0,0,0.6);pointer-events:none;">${escapeHtml(label)} · <span dir="ltr" style="color:#D4AF37;font-family:'JetBrains Mono',monospace;">${elevM}m ASL</span></span>`
                 : ''
             }
           </div>`,
@@ -896,6 +958,10 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
     isAr,
     currentZoom,
     clickedPoiId,
+    mortarPos.x,
+    mortarPos.y,
+    targetPos.x,
+    targetPos.y,
     activeWorldSize,
     activeOffsetX,
     activeOffsetY,
@@ -1111,18 +1177,21 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
     const clampedM = clampGameCoordsToWorld(terrainId, mortarPos.x, mortarPos.y, activeWorldSize);
     const clampedT = clampGameCoordsToWorld(terrainId, targetPos.x, targetPos.y, activeWorldSize);
 
-    const buildPinIcon = (pin: 'M' | 'T', elevM: number) => {
+    const buildPinIcon = (pin: 'M' | 'T', elevM: number, placeAbove = false) => {
       const bg = pin === 'M' ? '#991B1B' : '#0F4C81';
       const glow = pin === 'M' ? 'rgba(212,175,55,0.5)' : 'rgba(56,189,248,0.5)';
       const labelColor = pin === 'M' ? '#F5F3EE' : '#D4AF37';
+      const badge = `<span data-pin-elev dir="ltr" style="${
+        placeAbove ? 'margin-bottom:3px;' : 'margin-top:3px;'
+      }padding:1px 5px;border-radius:4px;background:rgba(10,12,16,0.94);border:1px solid rgba(212,175,55,0.55);color:${labelColor};font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;white-space:nowrap;">${elevM}m ASL</span>`;
+      const circle = `<div style="width:32px;height:32px;border-radius:9999px;background:${bg};border:2.5px solid #D4AF37;color:#F5F3EE;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:800;box-shadow:0 0 14px ${glow};">${pin}</div>`;
       return L.divIcon({
         className: 'atlas-div-icon',
-        html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translateY(-14px);">
-          <div style="width:32px;height:32px;border-radius:9999px;background:${bg};border:2.5px solid #D4AF37;color:#F5F3EE;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:800;box-shadow:0 0 14px ${glow};">${pin}</div>
-          <span data-pin-elev style="margin-top:2px;padding:1px 5px;border-radius:4px;background:rgba(10,12,16,0.92);border:1px solid rgba(212,175,55,0.55);color:${labelColor};font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;white-space:nowrap;">${elevM}m ASL</span>
-        </div>`,
-        iconSize: [68, 52],
-        iconAnchor: [34, 30],
+        html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translateY(${
+          placeAbove ? '-33px' : '-14px'
+        });">${placeAbove ? `${badge}${circle}` : `${circle}${badge}`}</div>`,
+        iconSize: [72, 56],
+        iconAnchor: [36, 30],
       });
     };
 
@@ -1190,12 +1259,36 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
       calOffset,
       activeInvertY,
     );
+    const targetLatLng = gameCoordsToLatLng(
+      clampedT.x,
+      clampedT.y,
+      activeWorldSize,
+      calOffset,
+      activeInvertY,
+    );
+
+    // Flip upper pin's ASL badge above its circle when M & T are close in screen space so 487m ASL & 497m ASL never overlap
+    let mortarLabelAbove = false;
+    let targetLabelAbove = false;
+    const activeMap = mapRef.current;
+    if (activeMap) {
+      const mp = activeMap.latLngToContainerPoint(mortarLatLng);
+      const tp = activeMap.latLngToContainerPoint(targetLatLng);
+      if (Math.abs(mp.x - tp.x) < 84 && Math.abs(mp.y - tp.y) < 58) {
+        if (mp.y <= tp.y) {
+          mortarLabelAbove = true;
+        } else {
+          targetLabelAbove = true;
+        }
+      }
+    }
+
     if (!mortarMarkerRef.current || !group.hasLayer(mortarMarkerRef.current)) {
       const marker = L.marker(mortarLatLng, {
         pane: 'armaTacticalPinsPane',
         draggable: true,
         zIndexOffset: 1000,
-        icon: buildPinIcon('M', solution.mortarEffectiveElevM),
+        icon: buildPinIcon('M', solution.mortarEffectiveElevM, mortarLabelAbove),
       });
       marker.on('dragstart', () => {
         draggingPinRef.current = 'mortar';
@@ -1210,7 +1303,9 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
       mortarMarkerRef.current = marker;
     } else if (draggingPinRef.current !== 'mortar') {
       mortarMarkerRef.current.setLatLng(mortarLatLng);
-      mortarMarkerRef.current.setIcon(buildPinIcon('M', solution.mortarEffectiveElevM));
+      mortarMarkerRef.current.setIcon(
+        buildPinIcon('M', solution.mortarEffectiveElevM, mortarLabelAbove),
+      );
     } else {
       const elevSpan = mortarMarkerRef.current.getElement()?.querySelector('[data-pin-elev]');
       if (elevSpan) {
@@ -1218,19 +1313,12 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
       }
     }
 
-    const targetLatLng = gameCoordsToLatLng(
-      clampedT.x,
-      clampedT.y,
-      activeWorldSize,
-      calOffset,
-      activeInvertY,
-    );
     if (!targetMarkerRef.current || !group.hasLayer(targetMarkerRef.current)) {
       const marker = L.marker(targetLatLng, {
         pane: 'armaTacticalPinsPane',
         draggable: true,
         zIndexOffset: 1050,
-        icon: buildPinIcon('T', solution.targetEffectiveElevM),
+        icon: buildPinIcon('T', solution.targetEffectiveElevM, targetLabelAbove),
       });
       marker.on('dragstart', () => {
         draggingPinRef.current = 'target';
@@ -1245,7 +1333,9 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
       targetMarkerRef.current = marker;
     } else if (draggingPinRef.current !== 'target') {
       targetMarkerRef.current.setLatLng(targetLatLng);
-      targetMarkerRef.current.setIcon(buildPinIcon('T', solution.targetEffectiveElevM));
+      targetMarkerRef.current.setIcon(
+        buildPinIcon('T', solution.targetEffectiveElevM, targetLabelAbove),
+      );
     } else {
       const elevSpan = targetMarkerRef.current.getElement()?.querySelector('[data-pin-elev]');
       if (elevSpan) {
