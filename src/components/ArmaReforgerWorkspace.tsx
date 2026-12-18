@@ -31,15 +31,20 @@ import type { TranslationMessages } from '../i18n';
 import {
   calculateUnifiedMortarSolution,
   clampShellWeightKg,
+  DEFAULT_WEAPON_TUNING,
   formatWeightKg,
   getEstimatedMaxRangeKm,
   getShellPresetsForWeapon,
   getWeaponShellSpec,
+  loadStoredWeaponTunings,
   MORTAR_WEAPON_PROFILES,
   MORTAR_WEAPONS,
   type MortarChargeRing,
   type MortarFiringSolution,
   type MortarWeaponId,
+  type MortarWeaponTuning,
+  normalizeWeaponTuning,
+  saveStoredWeaponTunings,
   type ShellPresetId,
   UNIFIED_CHARGE_RINGS,
 } from '../services/armaReforgerBallistics';
@@ -64,8 +69,8 @@ interface ArmaReforgerWorkspaceProps {
   onChangeGame: (gameId: string) => void;
 }
 
-type DesktopPanelTab = 'solution' | 'ammo_wind' | 'observer';
-type MobileBottomTab = 'calculator' | 'ammo' | 'observer' | 'history';
+type DesktopPanelTab = 'solution' | 'ammo_wind' | 'observer' | 'calibration';
+type MobileBottomTab = 'calculator' | 'ammo' | 'observer' | 'calibration' | 'history';
 
 interface ShotHistoryEntry {
   id: string;
@@ -457,6 +462,8 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   const [basemap, setBasemap] = useState<ArmaBasemapStyle>('topographic');
   const [showGrid, setShowGrid] = useState(true);
   const [showPois, setShowPois] = useState(true);
+  const [showDistanceCircles, setShowDistanceCircles] = useState(true);
+  const [distanceCircleStep, setDistanceCircleStep] = useState<0 | 500 | 1000>(0);
   const [placementTarget, setPlacementTarget] = useState<ArmaPlacementTarget>('target');
 
   const [mortarPos, setMortarPos] = useState<{ x: number; y: number }>(() =>
@@ -490,6 +497,9 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
   const [shellWeightKg, setShellWeightKg] = useState<number>(4.5);
   const [editablePresetWeights, setEditablePresetWeights] = useState<Partial<Record<string, number>>>(
     {},
+  );
+  const [weaponTunings, setWeaponTunings] = useState<Record<MortarWeaponId, MortarWeaponTuning>>(
+    () => loadStoredWeaponTunings(),
   );
 
   // Wind controls (default 0 m/s until manually configured)
@@ -639,6 +649,10 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     saveShotHistory(shotHistory);
   }, [shotHistory]);
 
+  useEffect(() => {
+    saveStoredWeaponTunings(weaponTunings);
+  }, [weaponTunings]);
+
   const activeWeaponProfile = MORTAR_WEAPON_PROFILES[weaponId];
   const activeShellSpec = useMemo(
     () => getWeaponShellSpec(weaponId, shellPreset, shellWeightKg),
@@ -680,6 +694,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
       foRangeMeters,
       calibratedWorldSizeMeters: calibratedEntry.worldSizeMeters,
       referencePois: activePoiList,
+      tuning: weaponTunings[weaponId],
     });
   }, [
     terrainId,
@@ -702,6 +717,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     foRangeMeters,
     calibratedEntry.worldSizeMeters,
     activePoiList,
+    weaponTunings,
   ]);
 
   useEffect(() => {
@@ -752,6 +768,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         foRangeMeters,
         calibratedWorldSizeMeters: calibratedEntry.worldSizeMeters,
         referencePois: activePoiList,
+        tuning: weaponTunings[weaponId],
       });
     });
   }, [
@@ -774,6 +791,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
     foRangeMeters,
     calibratedEntry.worldSizeMeters,
     activePoiList,
+    weaponTunings,
   ]);
 
   const handleSelectWeapon = (nextWeaponId: MortarWeaponId) => {
@@ -1401,6 +1419,257 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
       )}
     </div>
   );
+
+  const activeTuning = weaponTunings[weaponId] || DEFAULT_WEAPON_TUNING;
+  const updateActiveTuning = (patch: Partial<MortarWeaponTuning>) => {
+    setWeaponTunings((prev) => ({
+      ...prev,
+      [weaponId]: normalizeWeaponTuning({
+        ...(prev[weaponId] || DEFAULT_WEAPON_TUNING),
+        ...patch,
+      }),
+    }));
+  };
+  const resetActiveTuning = () => {
+    setWeaponTunings((prev) => ({
+      ...prev,
+      [weaponId]: { ...DEFAULT_WEAPON_TUNING },
+    }));
+  };
+
+  /** Personal Weapon Calibration Panel (from Jafar20gg/arma-reforger00: Range %, Elevation offset mils, Min elevation lock) */
+  const renderWeaponCalibrationPanel = () => {
+    const isModified =
+      activeTuning.rangeScalePct !== 0 ||
+      activeTuning.elevationOffsetMils !== 0 ||
+      (activeTuning.minElevationLockDeg ?? 0) > 0;
+    const minLockEnabled = (activeTuning.minElevationLockDeg ?? 0) > 0;
+    const minLockValue = minLockEnabled
+      ? (activeTuning.minElevationLockDeg as number)
+      : activeWeaponProfile.minElevDeg;
+
+    return (
+      <div data-testid="arma-calibration-panel" className="space-y-3">
+        <div className="bg-[#0A0C10] border border-[#D4AF37]/40 rounded-xl p-3 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[#D4AF37] flex items-center gap-1.5">
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              {isAr ? 'المعايرة الشخصية للسلاح' : 'Personal Weapon Calibration'}
+            </span>
+            <span dir="ltr" className="font-mono-telemetry text-[10.5px] text-[#38BDF8] font-bold">
+              {weaponId === 'm252_81mm' ? 'M252 81mm · 6400' : '2B14 82mm · 6000'}
+            </span>
+          </div>
+          <p className="text-[11px] font-arabic text-[#9CA3AF] leading-relaxed">
+            {isAr
+              ? 'اضبط نسبة المدى وإزاحة زاوية الرفع (بالميل) أو قفل زاوية الرفع الدنيا لكل هاون بشكل مستقل دون المساس بجدول اللعبة المؤكد.'
+              : 'Fine-tune horizontal range %, elevation mil offset, and minimum elevation lock independently per mortar without altering verified baseline tables.'}
+          </p>
+        </div>
+
+        {/* Range Scale (%) */}
+        <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-[#F5F3EE]">
+              {isAr ? 'نسبة المدى (Range %)' : 'Range Scale (%)'}
+            </span>
+            <span dir="ltr" className="font-mono-telemetry font-bold text-[#D4AF37]">
+              {activeTuning.rangeScalePct >= 0
+                ? `+${activeTuning.rangeScalePct.toFixed(1)}%`
+                : `${activeTuning.rangeScalePct.toFixed(1)}%`}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-label={isAr ? 'إنقاص نسبة المدى' : 'Decrease range scale'}
+              onClick={() => updateActiveTuning({ rangeScalePct: activeTuning.rangeScalePct - 0.5 })}
+              className="min-h-[38px] min-w-[38px] rounded bg-[#11141B] border border-[#D4AF37]/35 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+            <input
+              type="number"
+              dir="ltr"
+              data-testid="cal-range-pct-input"
+              min={-20}
+              max={20}
+              step={0.5}
+              value={activeTuning.rangeScalePct}
+              onChange={(e) => updateActiveTuning({ rangeScalePct: Number(e.target.value) })}
+              aria-label={isAr ? 'إدخال نسبة المدى %' : 'Range scale percentage input'}
+              className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/35 text-center font-mono-telemetry text-xs font-bold text-[#D4AF37] focus:outline-none focus:border-[#D4AF37]"
+            />
+            <button
+              type="button"
+              aria-label={isAr ? 'زيادة نسبة المدى' : 'Increase range scale'}
+              onClick={() => updateActiveTuning({ rangeScalePct: activeTuning.rangeScalePct + 0.5 })}
+              className="min-h-[38px] min-w-[38px] rounded bg-[#11141B] border border-[#D4AF37]/35 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <input
+            type="range"
+            min={-20}
+            max={20}
+            step={0.5}
+            value={activeTuning.rangeScalePct}
+            onChange={(e) => updateActiveTuning({ rangeScalePct: Number(e.target.value) })}
+            aria-label={isAr ? 'شريط نسبة المدى' : 'Range scale slider'}
+            className="w-full accent-[#D4AF37]"
+          />
+          <div className="flex items-center justify-between text-[10.5px] font-mono-telemetry text-[#9CA3AF]" dir="ltr">
+            <span>-20%</span>
+            <span>Max Reach: {solution.weaponMaxRangeMeters} m</span>
+            <span>+20%</span>
+          </div>
+        </div>
+
+        {/* Elevation Offset (mils) */}
+        <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-[#F5F3EE]">
+              {isAr ? 'إزاحة الرفع (Elevation Offset)' : 'Elevation Offset (mils)'}
+            </span>
+            <span dir="ltr" className="font-mono-telemetry font-bold text-[#38BDF8]">
+              {activeTuning.elevationOffsetMils >= 0
+                ? `+${activeTuning.elevationOffsetMils}`
+                : activeTuning.elevationOffsetMils}{' '}
+              mils ({solution.elevationOffsetDeg >= 0 ? `+${solution.elevationOffsetDeg}` : solution.elevationOffsetDeg}°)
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-label={isAr ? 'إنقاص إزاحة الرفع' : 'Decrease elevation offset'}
+              onClick={() =>
+                updateActiveTuning({ elevationOffsetMils: activeTuning.elevationOffsetMils - 1 })
+              }
+              className="min-h-[38px] min-w-[38px] rounded bg-[#11141B] border border-[#D4AF37]/35 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+            <input
+              type="number"
+              dir="ltr"
+              data-testid="cal-elev-offset-input"
+              min={-60}
+              max={60}
+              step={1}
+              value={activeTuning.elevationOffsetMils}
+              onChange={(e) => updateActiveTuning({ elevationOffsetMils: Number(e.target.value) })}
+              aria-label={isAr ? 'إدخال إزاحة الرفع بالميل' : 'Elevation offset mils input'}
+              className="w-full min-h-[38px] px-2 rounded bg-[#11141B] border border-[#D4AF37]/35 text-center font-mono-telemetry text-xs font-bold text-[#38BDF8] focus:outline-none focus:border-[#D4AF37]"
+            />
+            <button
+              type="button"
+              aria-label={isAr ? 'زيادة إزاحة الرفع' : 'Increase elevation offset'}
+              onClick={() =>
+                updateActiveTuning({ elevationOffsetMils: activeTuning.elevationOffsetMils + 1 })
+              }
+              className="min-h-[38px] min-w-[38px] rounded bg-[#11141B] border border-[#D4AF37]/35 text-[#F5F3EE] hover:border-[#D4AF37] flex items-center justify-center"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <input
+            type="range"
+            min={-60}
+            max={60}
+            step={1}
+            value={activeTuning.elevationOffsetMils}
+            onChange={(e) => updateActiveTuning({ elevationOffsetMils: Number(e.target.value) })}
+            aria-label={isAr ? 'شريط إزاحة الرفع' : 'Elevation offset slider'}
+            className="w-full accent-[#38BDF8]"
+          />
+        </div>
+
+        {/* Optional Min Elevation Lock (°) */}
+        <div className="bg-[#0A0C10] border border-[#D4AF37]/25 rounded-lg p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-[#F5F3EE]">
+              {isAr ? 'قفل الحد الأدنى للرفع' : 'Min Elevation Lock'}
+            </span>
+            <button
+              type="button"
+              data-testid="cal-min-lock-toggle"
+              onClick={() =>
+                updateActiveTuning({
+                  minElevationLockDeg: minLockEnabled ? 0 : Math.max(50, activeWeaponProfile.minElevDeg),
+                })
+              }
+              className={`min-h-[30px] px-2.5 rounded text-[11px] font-bold border transition-colors ${
+                minLockEnabled
+                  ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
+                  : 'bg-[#11141B] text-[#9CA3AF] border-[#D4AF37]/25'
+              }`}
+            >
+              {minLockEnabled ? (
+                <span dir="ltr" className="font-mono-telemetry">
+                  ON · {minLockValue.toFixed(1)}°
+                </span>
+              ) : isAr ? (
+                'افتراضي السبطانة'
+              ) : (
+                'Tube Default'
+              )}
+            </button>
+          </div>
+          {minLockEnabled && (
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2">
+                <input
+                  type="range"
+                  min={45}
+                  max={80}
+                  step={0.5}
+                  value={minLockValue}
+                  onChange={(e) => updateActiveTuning({ minElevationLockDeg: Number(e.target.value) })}
+                  aria-label={isAr ? 'شريط قفل الحد الأدنى للرفع' : 'Min elevation lock slider'}
+                  className="w-full accent-[#D4AF37]"
+                />
+                <input
+                  type="number"
+                  dir="ltr"
+                  data-testid="cal-min-lock-input"
+                  min={45}
+                  max={80}
+                  step={0.5}
+                  value={minLockValue}
+                  onChange={(e) => updateActiveTuning({ minElevationLockDeg: Number(e.target.value) })}
+                  aria-label={isAr ? 'قيمة قفل الحد الأدنى بالدرجة' : 'Min elevation lock degrees'}
+                  className="w-18 min-h-[34px] px-1.5 rounded bg-[#11141B] border border-[#D4AF37]/35 text-center font-mono-telemetry text-xs font-bold text-[#D4AF37]"
+                />
+              </div>
+              {!solution.inRange && solution.minElevationLockActive && (
+                <div className="text-[11px] text-[#F59E0B] font-arabic">
+                  {isAr
+                    ? '▲ الزاوية المطلوبة أقل من قفل الحد الأدنى المحدد لهذه الرمية.'
+                    : '▲ Required angle falls below your active minimum elevation lock.'}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          data-testid="cal-reset-weapon-btn"
+          disabled={!isModified}
+          onClick={resetActiveTuning}
+          className={`w-full min-h-[42px] px-3 py-2 rounded-lg border text-xs font-bold flex items-center justify-center gap-2 transition-colors ${
+            isModified
+              ? 'bg-[#151922] border-[#D4AF37]/55 text-[#F5F3EE] hover:border-[#D4AF37]'
+              : 'bg-[#0A0C10] border-[#D4AF37]/15 text-[#9CA3AF]/50 cursor-not-allowed'
+          }`}
+        >
+          <RotateCcw className="w-3.5 h-3.5 text-[#D4AF37]" />
+          <span>{isAr ? 'إعادة ضبط معايرة هذا السلاح' : 'Reset Active Weapon Calibration'}</span>
+        </button>
+      </div>
+    );
+  };
 
   /** Separated Weapon Selector + Optional Charge Rings (0–4) Toggle (OFF by default) */
   const renderUnifiedWeaponAndCharges = () => {
@@ -2141,6 +2410,35 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               {isAr ? 'المعالم' : 'POIs'}
             </button>
 
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                data-testid="arma-distance-circles-toggle"
+                onClick={() => setShowDistanceCircles((prev) => !prev)}
+                className={`min-h-[42px] px-2.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                  showDistanceCircles
+                    ? 'bg-[#151922] text-[#D4AF37] border-[#D4AF37]'
+                    : 'bg-[#0A0C10] text-[#9CA3AF] border-[#D4AF37]/25'
+                }`}
+              >
+                {isAr ? 'دوائر المسافة' : 'Dist Circles'}
+              </button>
+              {showDistanceCircles && (
+                <select
+                  data-testid="arma-distance-step-select"
+                  aria-label={isAr ? 'فاصل دوائر المسافة الأفقية' : 'Distance circle spacing'}
+                  value={distanceCircleStep}
+                  onChange={(e) => setDistanceCircleStep(Number(e.target.value) as 0 | 500 | 1000)}
+                  dir="ltr"
+                  className="min-h-[42px] px-2 rounded-lg bg-[#0A0C10] border border-[#D4AF37]/30 font-mono-telemetry text-[11px] font-semibold text-[#D4AF37] focus:outline-none focus:border-[#D4AF37]"
+                >
+                  <option value={0}>{isAr ? 'تلقائي' : 'Auto'}</option>
+                  <option value={500}>500 m</option>
+                  <option value={1000}>1000 m</option>
+                </select>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => setWindDrawerOpen(true)}
@@ -2320,6 +2618,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
 
           <div
             data-testid="arma-locked-map-container"
+            dir="ltr"
             className={`w-full rounded-xl border border-[#D4AF37]/40 bg-[#0A0C10] ${
               isMapFullscreen ? 'flex-1 min-h-0' : 'h-[460px] md:h-[600px]'
             }`}
@@ -2337,6 +2636,8 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
               basemap={basemap}
               showGrid={showGrid}
               showPois={showPois}
+              showDistanceCircles={showDistanceCircles}
+              distanceCircleStep={distanceCircleStep}
               placementTarget={placementTarget}
               mortarPos={mortarPos}
               targetPos={targetPos}
@@ -2449,19 +2750,21 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
           className="hidden lg:flex lg:col-span-5 xl:col-span-4 flex-col bg-[#11141B] border border-[#D4AF37]/35 rounded-xl overflow-hidden lg:h-[648px]"
         >
           {/* Panel Sub-Navigation Tabs */}
-          <div className="p-2.5 border-b border-[#D4AF37]/20 grid grid-cols-[1.28fr_1fr_1fr] gap-1.5 shrink-0 bg-[#0A0C10]/70">
+          <div className="p-2 border-b border-[#D4AF37]/20 grid grid-cols-4 gap-1 shrink-0 bg-[#0A0C10]/70">
             {(
               [
-                ['solution', isAr ? 'الحل التكتيكي' : 'Firing Solution', Crosshair],
-                ['ammo_wind', isAr ? 'الذخيرة والرياح' : 'Ammo & Wind', Wind],
-                ['observer', isAr ? 'تصحيح الراصد' : 'Observer FO', Compass],
+                ['solution', isAr ? 'الحل' : 'Solution', Crosshair],
+                ['ammo_wind', isAr ? 'الذخيرة' : 'Ammo', Wind],
+                ['observer', isAr ? 'الراصد' : 'FO', Compass],
+                ['calibration', isAr ? 'المعايرة' : 'Calib', SlidersHorizontal],
               ] as const
             ).map(([tabKey, label, Icon]) => (
               <button
                 key={tabKey}
                 type="button"
+                data-testid={`desktop-tab-${tabKey}`}
                 onClick={() => setDesktopTab(tabKey)}
-                className={`min-h-[40px] px-2 rounded-lg text-[11px] xl:text-xs font-bold border transition-colors flex items-center justify-center gap-1 whitespace-nowrap ${
+                className={`min-h-[40px] px-1.5 rounded-lg text-[11px] font-bold border transition-colors flex items-center justify-center gap-1 whitespace-nowrap ${
                   desktopTab === tabKey
                     ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
                     : 'bg-[#11141B] text-[#F5F3EE]/85 border-[#D4AF37]/25 hover:border-[#D4AF37]'
@@ -2570,6 +2873,41 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
 
                   {/* Auto-Calculation Status Card */}
                   {renderAutoStatusCard()}
+
+                  {/* Ballistic Summit Peak Alt, Impact Angle & ΔH Reach Telemetry */}
+                  <div
+                    dir="ltr"
+                    className="grid grid-cols-3 gap-1.5 text-center font-mono-telemetry text-[10.5px] bg-[#11141B] border border-[#D4AF37]/20 rounded-lg p-2 tabular-nums"
+                  >
+                    <div>
+                      <div className="text-[9.5px] text-[#9CA3AF]">PEAK ASL</div>
+                      <div className="font-bold text-[#F5F3EE]">{solution.peakAltM} m</div>
+                    </div>
+                    <div>
+                      <div className="text-[9.5px] text-[#9CA3AF]">IMPACT</div>
+                      <div className="font-bold text-[#38BDF8]">{solution.impactAngleDeg}°</div>
+                    </div>
+                    <div>
+                      <div className="text-[9.5px] text-[#9CA3AF]">ΔH CORR</div>
+                      <div className="font-bold text-[#D4AF37]">
+                        {solution.deltaHCorrectionMils >= 0
+                          ? `+${solution.deltaHCorrectionMils}`
+                          : solution.deltaHCorrectionMils}{' '}
+                        mils
+                      </div>
+                    </div>
+                  </div>
+
+                  {!solution.deltaHReachable && (
+                    <div
+                      data-testid="delta-h-unreachable-alert"
+                      className="rounded-lg bg-[#F59E0B]/12 border border-[#F59E0B]/60 px-2.5 py-1.5 text-[11px] font-arabic text-[#F59E0B]"
+                    >
+                      {isAr
+                        ? '▲ فرق الارتفاع (ΔH) يتجاوز حدود الحشوة الحالية — اختر حشوة أعلى.'
+                        : '▲ Target ΔH height difference exceeds the active ring ballistic reach.'}
+                    </div>
+                  )}
 
                   {/* Explicit Equations Strip (ΔH & Wind) */}
                   <div
@@ -2855,6 +3193,7 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
             )}
 
             {desktopTab === 'observer' && renderForwardObserverPanel()}
+            {desktopTab === 'calibration' && renderWeaponCalibrationPanel()}
           </div>
         </aside>
       </div>
@@ -2930,26 +3269,28 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         </div>
 
         {/* Mobile Mode Switcher */}
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-5 gap-1">
           {(
             [
               ['calculator', isAr ? 'الحاسبة' : 'Calc', Crosshair],
               ['ammo', isAr ? 'القذيفة' : 'Shell', Layers],
-              ['observer', isAr ? 'الراصد' : 'Observer', Compass],
-              ['history', isAr ? 'السجل' : 'History', History],
+              ['observer', isAr ? 'الراصد' : 'FO', Compass],
+              ['calibration', isAr ? 'معايرة' : 'Calib', SlidersHorizontal],
+              ['history', isAr ? 'السجل' : 'Log', History],
             ] as const
           ).map(([tabKey, label, Icon]) => (
             <button
               key={tabKey}
               type="button"
+              data-testid={`mobile-tab-${tabKey}`}
               onClick={() => setMobileTab(tabKey)}
-              className={`min-h-[44px] px-2 rounded-lg text-xs font-bold border flex items-center justify-center gap-1 ${
+              className={`min-h-[44px] px-1 rounded-lg text-[11px] font-bold border flex items-center justify-center gap-1 whitespace-nowrap ${
                 mobileTab === tabKey
                   ? 'bg-[#D4AF37] text-[#0A0C10] border-[#D4AF37]'
                   : 'bg-[#11141B] text-[#F5F3EE] border-[#D4AF37]/25'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-3.5 h-3.5 shrink-0" />
               <span>{label}</span>
             </button>
           ))}
@@ -3127,6 +3468,12 @@ export const ArmaReforgerWorkspace: React.FC<ArmaReforgerWorkspaceProps> = ({
         {mobileTab === 'observer' && (
           <div className="bg-[#11141B] border border-[#D4AF37]/30 rounded-xl p-3.5">
             {renderForwardObserverPanel()}
+          </div>
+        )}
+
+        {mobileTab === 'calibration' && (
+          <div className="bg-[#11141B] border border-[#D4AF37]/30 rounded-xl p-3.5">
+            {renderWeaponCalibrationPanel()}
           </div>
         )}
 

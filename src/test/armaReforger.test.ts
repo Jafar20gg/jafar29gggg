@@ -26,12 +26,18 @@ import {
   resolveTerrainMapMedia,
 } from '../services/armaPreviewDb';
 import {
+  circleRadii,
+  circleWeight,
   computeEnfusionLodsTileCoords,
   gameCoordsToLatLng,
   latLngToGameCoords,
+  pickCircleStep,
+  pixelsPerMeter,
 } from '../components/ArmaReforgerMapCanvas';
 import {
   calculateUnifiedMortarSolution,
+  DEFAULT_WEAPON_TUNING,
+  exactAltitudeCorrectionMils,
   formatWeaponMils,
   formatWeightKg,
   getEstimatedMaxRangeKm,
@@ -68,10 +74,11 @@ describe('Arma Reforger Official Maps & Terrain Elevation', () => {
     expect(calPeak).toBeGreaterThan(300);
     expect(crater).toBeLessThan(calPeak);
 
-    // Metric grid coordinate formatting
+    // Metric grid coordinate formatting (XXX ZZZ triple-digit + 4-digit)
     const grid = formatArmaGridCoord(4750, 7020);
     expect(grid.easting4).toBe('0475');
     expect(grid.northing4).toBe('0702');
+    expect(grid.gridKmLabel).toBe('047 070');
   });
 });
 
@@ -140,7 +147,7 @@ describe('Separated Mortar Ballistics (M252 81mm vs 2B14 82mm, NATO/RU Mils, Cha
   });
 
   it('defaults Charge Rings OFF (full weapon reach) and warns with clamped min angle when target exceeds weapon max', () => {
-    // 2850m is within M252 HE (2900m) but exceeds RU 2B14 HE (2370m)
+    // 2850m level-ground is within M252 HE (2900m) but exceeds RU 2B14 HE (2370m)
     const m252Long = calculateUnifiedMortarSolution({
       ...baseInput,
       weaponId: 'm252_81mm',
@@ -149,12 +156,27 @@ describe('Separated Mortar Ballistics (M252 81mm vs 2B14 82mm, NATO/RU Mils, Cha
       mortarY: 5000,
       targetX: 4850,
       targetY: 5000,
+      mortarElevationOverrideM: 100,
+      targetElevationOverrideM: 100,
     });
     expect(m252Long.chargeRingsEnabled).toBe(false);
     expect(m252Long.rangeMeters).toBe(2850);
     expect(m252Long.inRange).toBe(true);
     expect(m252Long.rangeStatus).toBe('in_range');
     expect(m252Long.activeRingMaxMeters).toBe(2900);
+
+    // Uphill (+78m) at 2850m exceeds M252 2900m vacuum envelope -> flagged unreachable cleanly
+    const m252UphillEdge = calculateUnifiedMortarSolution({
+      ...baseInput,
+      weaponId: 'm252_81mm',
+      chargeRingsEnabled: false,
+      mortarX: 2000,
+      mortarY: 5000,
+      targetX: 4850,
+      targetY: 5000,
+    });
+    expect(m252UphillEdge.deltaHReachable).toBe(false);
+    expect(m252UphillEdge.inRange).toBe(false);
 
     const ruLong = calculateUnifiedMortarSolution({
       ...baseInput,
@@ -278,28 +300,49 @@ describe('Separated Mortar Ballistics (M252 81mm vs 2B14 82mm, NATO/RU Mils, Cha
     expect(editedD832.shellWeightKg).toBe(3.48);
   });
 
-  it('applies ΔH = Target - Mortar accurately for uphill peaks (+) and downhill valleys (-)', () => {
-    const flat = calculateUnifiedMortarSolution({
+  it('applies exact high-angle ΔH = Target - Mortar (arma-reforger00 physics: uphill decreases high-angle elev, downhill increases it)', () => {
+    const sameRingInput = {
       ...baseInput,
+      chargeRingsEnabled: true,
+      chargeAutoSelect: false,
+      chargeRing: 3 as const,
+    };
+    const flat = calculateUnifiedMortarSolution({
+      ...sameRingInput,
       mortarElevationOverrideM: 100,
       targetElevationOverrideM: 100,
     });
     const uphill = calculateUnifiedMortarSolution({
-      ...baseInput,
+      ...sameRingInput,
       mortarElevationOverrideM: 100,
       targetElevationOverrideM: 350, // +250m peak
     });
     const downhill = calculateUnifiedMortarSolution({
-      ...baseInput,
+      ...sameRingInput,
       mortarElevationOverrideM: 300,
       targetElevationOverrideM: 40, // -260m lake/valley
     });
 
     expect(flat.deltaHMeters).toBe(0);
     expect(uphill.deltaHMeters).toBe(250);
-    expect(uphill.finalElevationDeg).toBeGreaterThan(flat.finalElevationDeg);
+    expect(uphill.deltaHReachable).toBe(true);
+    expect(uphill.finalElevationDeg).toBeLessThan(flat.finalElevationDeg);
     expect(downhill.deltaHMeters).toBe(-260);
-    expect(downhill.finalElevationDeg).toBeLessThan(flat.finalElevationDeg);
+    expect(downhill.deltaHReachable).toBe(true);
+    expect(downhill.finalElevationDeg).toBeGreaterThan(flat.finalElevationDeg);
+    expect(flat.peakAltM).toBeGreaterThan(flat.mortarEffectiveElevM);
+    expect(flat.impactAngleDeg).toBeGreaterThan(45);
+
+    // In Auto mode (Charge Rings OFF), steep +250m uphill at 1414m automatically steps up from Ring 2 -> Ring 3
+    const autoUphill = calculateUnifiedMortarSolution({
+      ...baseInput,
+      chargeRingsEnabled: false,
+      mortarElevationOverrideM: 100,
+      targetElevationOverrideM: 350,
+    });
+    expect(autoUphill.chargeRing).toBe(3);
+    expect(autoUphill.deltaHReachable).toBe(true);
+    expect(autoUphill.inRange).toBe(true);
   });
 
   it('computes headwind cos(angleDiff) elevation and crosswind sin(angleDiff) azimuth adjustments with explicit equation', () => {
@@ -1030,6 +1073,124 @@ describe('Everon Airfield Field Fixes: World Clamping, Runway ASL Smoothing, Hys
     expect(wsSource).toContain('data-testid="arma-fullscreen-btn"');
     expect(wsSource).toContain('data-testid="arma-landmark-search"');
     expect(wsSource).toContain('dir="ltr"');
+    expect(wsSource).not.toContain('نسخ نداء الهاون للراديو');
+  });
+});
+
+describe('arma-reforger00 Engine Parity: exactAltitudeCorrectionMils, Distance Circles & Personal Calibration', () => {
+  const baseShot = {
+    terrainId: 'everon' as const,
+    weaponId: 'm252_81mm' as const,
+    chargeRing: 4 as const,
+    chargeRingsEnabled: true,
+    chargeAutoSelect: false,
+    shellPreset: 'he' as const,
+    shellWeightKg: 4.5,
+    mortarX: 3000,
+    mortarY: 5000,
+    targetX: 3000,
+    targetY: 6500,
+    mortarElevationOverrideM: 100,
+    targetElevationOverrideM: 100,
+    windSpeedMs: 0,
+    windDirectionDeg: 0,
+    foLateralMeters: 0,
+    foRangeMeters: 0,
+  };
+
+  it('computes exactAltitudeCorrectionMils cleanly near max range and flags unreachable steep uphill', () => {
+    const hillMils = exactAltitudeCorrectionMils(1500, 100, 2900, 6400);
+    const valleyMils = exactAltitudeCorrectionMils(1500, -100, 2900, 6400);
+    expect(hillMils).not.toBeNull();
+    expect(valleyMils).not.toBeNull();
+    expect(hillMils!).toBeLessThan(0);
+    expect(valleyMils!).toBeGreaterThan(0);
+
+    // Near 2900m ring edge (2840m) with small +20m ΔH stays solvable without jumping/vanishing
+    const nearEdge = calculateUnifiedMortarSolution({
+      ...baseShot,
+      targetY: 5000 + 2840,
+      targetElevationOverrideM: 120,
+    });
+    expect(nearEdge.deltaHReachable).toBe(true);
+    expect(nearEdge.elevationMils).toBeGreaterThanOrEqual(800);
+
+    // Extreme uphill (+250m) at 2890m exceeds Ring 4 vacuum reach
+    expect(exactAltitudeCorrectionMils(2890, 250, 2900, 6400)).toBeNull();
+    const unreachable = calculateUnifiedMortarSolution({
+      ...baseShot,
+      targetY: 5000 + 2890,
+      targetElevationOverrideM: 350,
+    });
+    expect(unreachable.deltaHReachable).toBe(false);
+    expect(unreachable.inRange).toBe(false);
+  });
+
+  it('applies personal weapon calibration (Range %, Elevation offset mils, Min elevation lock) without altering zero-tuning baselines', () => {
+    const zeroTuned = calculateUnifiedMortarSolution({
+      ...baseShot,
+      tuning: DEFAULT_WEAPON_TUNING,
+    });
+    const std = calculateUnifiedMortarSolution(baseShot);
+    expect(zeroTuned.elevationMils).toBe(std.elevationMils);
+
+    // +5% range makes 1575m evaluate at the exact standard 1500m elevation
+    const scaledShot = calculateUnifiedMortarSolution({
+      ...baseShot,
+      targetY: 5000 + 1575,
+      tuning: { rangeScalePct: 5, elevationOffsetMils: 0, minElevationLockDeg: 0 },
+    });
+    expect(scaledShot.elevationMils).toBe(std.elevationMils);
+    expect(scaledShot.weaponMaxRangeMeters).toBe(Math.round(2900 * 1.05));
+
+    // +10 mil elevation offset shifts quadrant elevation cleanly by +10 mils
+    const offsetShot = calculateUnifiedMortarSolution({
+      ...baseShot,
+      tuning: { rangeScalePct: 0, elevationOffsetMils: 10, minElevationLockDeg: 0 },
+    });
+    expect(offsetShot.elevationMils).toBe(std.elevationMils + 10);
+
+    // Min elevation lock (75°) flags shots requiring lower angles as out of lock range
+    const lockOk = calculateUnifiedMortarSolution({
+      ...baseShot,
+      targetY: 5000 + 1400, // ~75.8°
+      tuning: { rangeScalePct: 0, elevationOffsetMils: 0, minElevationLockDeg: 75 },
+    });
+    expect(lockOk.inRange).toBe(true);
+
+    const lockBlocked = calculateUnifiedMortarSolution({
+      ...baseShot,
+      targetY: 5000 + 2500, // < 75°
+      tuning: { rangeScalePct: 0, elevationOffsetMils: 0, minElevationLockDeg: 75 },
+    });
+    expect(lockBlocked.inRange).toBe(false);
+    expect(lockBlocked.minElevationLockActive).toBe(true);
+    expect(lockBlocked.displayElevationDeg).toBeGreaterThanOrEqual(75);
+  });
+
+  it('implements compass distance circle spacing/weights and renders Calibration tab + Distance Circle controls + LTR map wrapper', () => {
+    expect(pickCircleStep(0.05, 0)).toBe(1000);
+    expect(pickCircleStep(0.2, 0)).toBe(250);
+    expect(pickCircleStep(0.05, 500)).toBe(500);
+    expect(circleWeight(1000)).toBe('strong');
+    expect(circleWeight(500)).toBe('medium');
+    expect(circleWeight(250)).toBe('light');
+    expect(circleRadii(500, 2000)).toEqual([500, 1000, 1500, 2000]);
+    expect(pixelsPerMeter(256, 12800, 2)).toBeCloseTo(0.08, 6);
+
+    const wsSource = readFileSync(
+      resolve(process.cwd(), 'src/components/ArmaReforgerWorkspace.tsx'),
+      'utf-8',
+    );
+    expect(wsSource).toContain('data-testid="arma-calibration-panel"');
+    expect(wsSource).toContain('data-testid="cal-range-pct-input"');
+    expect(wsSource).toContain('data-testid="cal-elev-offset-input"');
+    expect(wsSource).toContain('data-testid="cal-min-lock-toggle"');
+    expect(wsSource).toContain('data-testid="arma-distance-circles-toggle"');
+    expect(wsSource).toContain('data-testid="arma-distance-step-select"');
+    expect(wsSource).toContain('desktop-tab-${tabKey}');
+    expect(wsSource).toContain('mobile-tab-${tabKey}');
+    expect(wsSource).toContain("'calibration'");
     expect(wsSource).not.toContain('نسخ نداء الهاون للراديو');
   });
 });

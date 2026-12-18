@@ -486,6 +486,148 @@ export function getShellPresetsForWeapon(weaponId: MortarWeaponId): ShellPresetC
   return presets;
 }
 
+export interface MortarWeaponTuning {
+  /** Personal horizontal range scaling percentage (-20..+20). 0 = standard verified table. */
+  rangeScalePct: number;
+  /** Personal quadrant elevation offset in mils (-60..+60). 0 = standard verified table. */
+  elevationOffsetMils: number;
+  /** Optional minimum elevation lock in degrees (0 = weapon tube default, else 45..80°). */
+  minElevationLockDeg?: number;
+}
+
+export const DEFAULT_WEAPON_TUNING: MortarWeaponTuning = {
+  rangeScalePct: 0,
+  elevationOffsetMils: 0,
+  minElevationLockDeg: 0,
+};
+
+const WEAPON_TUNINGS_STORAGE_KEY = 'atlas_arma_weapon_tunings_v1';
+
+export function normalizeWeaponTuning(
+  raw?: Partial<MortarWeaponTuning> | null,
+): MortarWeaponTuning {
+  const rangePct = Number(raw?.rangeScalePct ?? 0);
+  const elevMils = Number(raw?.elevationOffsetMils ?? 0);
+  const lockDeg = Number(raw?.minElevationLockDeg ?? 0);
+  return {
+    rangeScalePct: Number.isFinite(rangePct)
+      ? Math.max(-20, Math.min(20, Math.round(rangePct * 2) / 2))
+      : 0,
+    elevationOffsetMils: Number.isFinite(elevMils)
+      ? Math.max(-60, Math.min(60, Math.round(elevMils)))
+      : 0,
+    minElevationLockDeg:
+      Number.isFinite(lockDeg) && lockDeg > 0
+        ? Math.max(45, Math.min(80, Math.round(lockDeg * 10) / 10))
+        : 0,
+  };
+}
+
+export function loadStoredWeaponTunings(): Record<MortarWeaponId, MortarWeaponTuning> {
+  const fallback: Record<MortarWeaponId, MortarWeaponTuning> = {
+    m252_81mm: { ...DEFAULT_WEAPON_TUNING },
+    '2b14_82mm': { ...DEFAULT_WEAPON_TUNING },
+  };
+  if (typeof window === 'undefined' || !window.localStorage) return fallback;
+  try {
+    const raw = window.localStorage.getItem(WEAPON_TUNINGS_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<Record<MortarWeaponId, Partial<MortarWeaponTuning>>>;
+    return {
+      m252_81mm: normalizeWeaponTuning(parsed.m252_81mm),
+      '2b14_82mm': normalizeWeaponTuning(parsed['2b14_82mm']),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveStoredWeaponTunings(
+  tunings: Record<MortarWeaponId, MortarWeaponTuning>,
+): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(
+      WEAPON_TUNINGS_STORAGE_KEY,
+      JSON.stringify({
+        m252_81mm: normalizeWeaponTuning(tunings.m252_81mm),
+        '2b14_82mm': normalizeWeaponTuning(tunings['2b14_82mm']),
+      }),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+/**
+ * Applies personal calibration (rangeScalePct) cleanly to a shell spec
+ * without mutating verified default profiles.
+ */
+export function applyTuningToShellSpec(
+  spec: WeaponShellBallisticSpec,
+  tuning?: Partial<MortarWeaponTuning> | null,
+): WeaponShellBallisticSpec {
+  const clean = normalizeWeaponTuning(tuning);
+  const k = 1 + clean.rangeScalePct / 100;
+  if (Math.abs(k - 1) < 1e-6) return spec;
+
+  const scaleBound = (b: ChargeRingRangeBound | null): ChargeRingRangeBound | null =>
+    b
+      ? {
+          minM: Math.max(25, Math.round(b.minM * k)),
+          maxM: Math.max(50, Math.round(b.maxM * k)),
+        }
+      : null;
+
+  const scaledAnchors: Partial<Record<MortarChargeRing, BallisticAnchorPoint[]>> = {};
+  if (spec.ringAnchors) {
+    for (const r of UNIFIED_CHARGE_RINGS) {
+      const pts = spec.ringAnchors[r];
+      if (pts && pts.length > 0) {
+        scaledAnchors[r] = pts.map((pt) => ({
+          ...pt,
+          rangeM: pt.rangeM * k,
+        }));
+      }
+    }
+  }
+
+  return {
+    ...spec,
+    minRangeM: Math.max(25, Math.round(spec.minRangeM * k)),
+    maxRangeM: Math.max(50, Math.round(spec.maxRangeM * k)),
+    rings: {
+      0: scaleBound(spec.rings[0]),
+      1: scaleBound(spec.rings[1]),
+      2: scaleBound(spec.rings[2]),
+      3: scaleBound(spec.rings[3]),
+      4: scaleBound(spec.rings[4]),
+    },
+    ringAnchors: Object.keys(scaledAnchors).length > 0 ? scaledAnchors : spec.ringAnchors,
+  };
+}
+
+/**
+ * Exact (vacuum, high-angle) elevation change in mils for a target `deltaAlt` metres above (+) / below (-) the gun,
+ * for a ring whose maximum range is `rMax` (muzzle energy v^2 = rMax * g, from Jafar20gg/arma-reforger00).
+ * Returns null when the target cannot be reached at that height difference (beyond the ring's reach).
+ */
+export function exactAltitudeCorrectionMils(
+  range: number,
+  deltaAlt: number,
+  rMax: number,
+  milsPerCircle: number,
+): number | null {
+  if (range <= 0 || rMax <= 0) return null;
+  const disc = rMax * rMax - range * range - 2 * deltaAlt * rMax;
+  const disc0 = rMax * rMax - range * range;
+  if (disc < 0 || disc0 < 0) return null;
+  const tanH = (rMax + Math.sqrt(disc)) / range;
+  const tan0 = (rMax + Math.sqrt(disc0)) / range;
+  const dDeg = ((Math.atan(tanH) - Math.atan(tan0)) * 180) / Math.PI;
+  return (dDeg * milsPerCircle) / 360;
+}
+
 export function pickOptimalChargeRing(
   spec: WeaponShellBallisticSpec,
   rangeMeters: number,
@@ -637,6 +779,8 @@ export interface MortarCalculationInput {
   calibratedWorldSizeMeters?: number;
   /** Optional POI elevation reference anchors for IDW sampling */
   referencePois?: ArmaLandmarkPoi[];
+  /** Optional personal weapon calibration (Range %, Elevation offset mils, Min elevation lock °) */
+  tuning?: Partial<MortarWeaponTuning>;
 }
 
 export interface MortarTrajectoryPoint {
@@ -762,6 +906,18 @@ export interface MortarFiringSolution {
   sightBracket: SightBracketStep[];
   /** Automatic 20-point flight arc terrain clearance report */
   terrainClearance: TerrainClearanceReport;
+  /** Base ΔH elevation change in mils & reachability flag (via exactAltitudeCorrectionMils) */
+  deltaHCorrectionMils: number;
+  deltaHReachable: boolean;
+  /** Ballistic summit peak altitude above sea level (m) & angle of impact (°) */
+  peakAltM: number;
+  impactAngleDeg: number;
+  /** Local elevation sensitivity per 100m altitude step (mils) */
+  dElevPer100m: number | null;
+  /** Personal calibration snapshot applied to this firing solution */
+  tuningApplied: MortarWeaponTuning;
+  elevationOffsetDeg: number;
+  minElevationLockActive: boolean;
   /** Auto-calculation status metadata for UI telemetry summary */
   autoStatus: AutoCalculationStatusSummary;
 }
@@ -907,9 +1063,11 @@ export function calculateUnifiedMortarSolution(
 ): MortarFiringSolution {
   const terrain = ARMA_REFORGER_MAPS[input.terrainId] || ARMA_REFORGER_MAPS.everon;
   const profile = MORTAR_WEAPON_PROFILES[input.weaponId] || MORTAR_WEAPON_PROFILES.m252_81mm;
+  const appliedTuning = normalizeWeaponTuning(input.tuning);
   const shellPreset: ShellPresetId =
     input.shellPreset || inferShellPresetFromWeight(input.shellWeightKg);
-  const shellSpec = getWeaponShellSpec(profile.id, shellPreset, input.shellWeightKg);
+  const rawShellSpec = getWeaponShellSpec(profile.id, shellPreset, input.shellWeightKg);
+  const shellSpec = applyTuningToShellSpec(rawShellSpec, appliedTuning);
   const hasManualWeightInput =
     Number.isFinite(input.shellWeightKg) && input.shellWeightKg > 0;
   const m =
@@ -1011,6 +1169,24 @@ export function calculateUnifiedMortarSolution(
   let activeRing: MortarChargeRing = input.chargeRing;
   if (isAutoChargeMode || !shellSpec.rings[activeRing]) {
     activeRing = pickOptimalChargeRing(shellSpec, rangeMeters, input.previousChargeRing);
+    // In Auto mode, if uphill ΔH puts the target beyond the selected ring's exact vacuum envelope, step up to a ring that reaches
+    const initialBounds = shellSpec.rings[activeRing];
+    if (
+      initialBounds &&
+      deltaHMeters > 0 &&
+      rangeMeters <= initialBounds.maxM &&
+      exactAltitudeCorrectionMils(rangeMeters, deltaHMeters, initialBounds.maxM, profile.milCircle) === null
+    ) {
+      for (const candidateRing of UNIFIED_CHARGE_RINGS) {
+        if (candidateRing <= activeRing) continue;
+        const candBounds = shellSpec.rings[candidateRing];
+        if (!candBounds || rangeMeters < candBounds.minM || rangeMeters > candBounds.maxM) continue;
+        if (exactAltitudeCorrectionMils(rangeMeters, deltaHMeters, candBounds.maxM, profile.milCircle) !== null) {
+          activeRing = candidateRing;
+          break;
+        }
+      }
+    }
   }
 
   const ringBounds = shellSpec.rings[activeRing] || {
@@ -1038,8 +1214,6 @@ export function calculateUnifiedMortarSolution(
     }
   }
 
-  const inRange = rangeStatus === 'in_range';
-
   // Wind decomposition relative to firing azimuth (0 m/s default)
   const windSpeedMs = Math.max(0, Math.min(30, Number(input.windSpeedMs) || 0));
   const windDirectionDeg = (((Number(input.windDirectionDeg) || 0) % 360) + 360) % 360;
@@ -1055,7 +1229,16 @@ export function calculateUnifiedMortarSolution(
   const weaponWindScale = profile.id === 'm252_81mm' ? 1.0 : 1.08;
   const massDriftSensitivity = Math.pow(referenceMass / m, 0.42) * weaponWindScale;
 
-  // Compute elevation + ΔH + wind for any range on any ring
+  const effectiveMinElevDeg =
+    appliedTuning.minElevationLockDeg && appliedTuning.minElevationLockDeg > 0
+      ? Math.max(profile.minElevDeg, Math.min(profile.maxElevDeg - 0.5, appliedTuning.minElevationLockDeg))
+      : profile.minElevDeg;
+  const elevationOffsetMils = appliedTuning.elevationOffsetMils;
+  const elevationOffsetDeg = Number(
+    ((elevationOffsetMils * 360) / profile.milCircle).toFixed(2),
+  );
+
+  // Compute elevation + exactAltitudeCorrectionMils (ΔH) + wind + tuning for any range on any ring
   const computeRingSolutionAtRange = (ring: MortarChargeRing, rMeters: number) => {
     const ringSpec = shellSpec.rings[ring] || {
       minM: shellSpec.minRangeM,
@@ -1066,9 +1249,47 @@ export function calculateUnifiedMortarSolution(
       Math.max(profile.minElevDeg, Math.min(profile.maxElevDeg, baseEval.deg)).toFixed(2),
     );
 
-    const rawDeltaHElev =
-      ((Math.atan2(deltaHMeters, Math.max(rMeters, 150)) * 180) / Math.PI) * 0.65;
-    const deltaHElevDeg = Number(Math.max(-10, Math.min(10, rawDeltaHElev)).toFixed(2));
+    // Exact high-angle vacuum ΔH correction (from Jafar20gg/arma-reforger00)
+    let deltaHReachable = true;
+    let exactDeltaHMils = 0;
+    if (deltaHMeters !== 0 && rMeters > 0) {
+      const exactMils = exactAltitudeCorrectionMils(
+        rMeters,
+        deltaHMeters,
+        ringSpec.maxM,
+        profile.milCircle,
+      );
+      if (exactMils !== null) {
+        exactDeltaHMils = exactMils;
+      } else {
+        // Beyond vacuum ring envelope for this uphill ΔH or beyond maxM
+        if (rMeters <= ringSpec.maxM && deltaHMeters > 0) {
+          deltaHReachable = false;
+        }
+        const safeR = Math.min(rMeters, Math.max(10, ringSpec.maxM * 0.995));
+        const clampedAlt = Math.max(
+          -ringSpec.maxM * 0.35,
+          Math.min(
+            (ringSpec.maxM * ringSpec.maxM - safeR * safeR) / (2 * Math.max(1, ringSpec.maxM)) - 0.5,
+            deltaHMeters,
+          ),
+        );
+        exactDeltaHMils =
+          exactAltitudeCorrectionMils(safeR, clampedAlt, ringSpec.maxM, profile.milCircle) ?? 0;
+      }
+    }
+
+    const deltaHCorrectionMils = Math.round(exactDeltaHMils);
+    const rawDeltaHElevDeg = (exactDeltaHMils * 360) / profile.milCircle;
+    const deltaHElevDeg = Number(Math.max(-18, Math.min(18, rawDeltaHElevDeg)).toFixed(2));
+
+    // Estimate dElev/100m locally from exactAltitudeCorrectionMils for telemetry
+    const dElevSample =
+      rMeters > 0 && rMeters < ringSpec.maxM
+        ? exactAltitudeCorrectionMils(rMeters, 100, ringSpec.maxM, profile.milCircle)
+        : null;
+    const dElevPer100m =
+      dElevSample !== null ? Number(Math.abs(dElevSample).toFixed(1)) : null;
 
     // Estimate baseline TOF from ring max velocity v0 = sqrt(R_max * g)
     const v0Ring = Math.sqrt(Math.max(200, ringSpec.maxM) * 9.81);
@@ -1096,16 +1317,21 @@ export function calculateUnifiedMortarSolution(
           )
         : 0;
 
+    const uncappedDeg = baseDeg + deltaHElevDeg + windElevDeg + elevationOffsetDeg;
+    const lockedBelowUserMin =
+      appliedTuning.minElevationLockDeg !== undefined &&
+      appliedTuning.minElevationLockDeg > 0 &&
+      uncappedDeg < effectiveMinElevDeg - 0.05;
+
     const finalDeg = Number(
-      Math.max(
-        profile.minElevDeg,
-        Math.min(profile.maxElevDeg, baseDeg + deltaHElevDeg + windElevDeg),
-      ).toFixed(2),
+      Math.max(effectiveMinElevDeg, Math.min(profile.maxElevDeg, uncappedDeg)).toFixed(2),
     );
 
     const isExactPureAnchor =
       Math.abs(deltaHElevDeg) < 1e-6 &&
       Math.abs(windElevDeg) < 1e-6 &&
+      elevationOffsetMils === 0 &&
+      !lockedBelowUserMin &&
       rMeters >= ringSpec.minM &&
       rMeters <= ringSpec.maxM;
     const exactRawMils = isExactPureAnchor
@@ -1113,6 +1339,7 @@ export function calculateUnifiedMortarSolution(
       : Math.round((finalDeg * profile.milCircle) / 360);
 
     const finalSin = Math.max(0.65, Math.sin((finalDeg * Math.PI) / 180));
+    const finalCos = Math.max(0.05, Math.cos((finalDeg * Math.PI) / 180));
     const tofDeltaDeltaH = -deltaHMeters / Math.max(30, v0Ring * finalSin);
     const tof = Number(
       Math.max(
@@ -1121,14 +1348,31 @@ export function calculateUnifiedMortarSolution(
       ).toFixed(1),
     );
 
+    // Summit peak altitude (m ASL) & terminal impact angle (°) matching ballistic physics
+    const peakAltM = Math.round(
+      mortarEffectiveElevM + (v0Ring * finalSin * (v0Ring * finalSin)) / (2 * 9.81),
+    );
+    const vyImpact = Math.sqrt(
+      Math.max(10, v0Ring * finalSin * (v0Ring * finalSin) - 2 * 9.81 * deltaHMeters),
+    );
+    const impactAngleDeg = Number(
+      ((Math.atan2(vyImpact, v0Ring * finalCos) * 180) / Math.PI).toFixed(1),
+    );
+
     return {
       baseDeg,
       deltaHElevDeg,
+      deltaHCorrectionMils,
+      deltaHReachable,
+      dElevPer100m,
       windElevDeg,
       windRangeAdjM,
       finalDeg,
       exactRawMils,
+      lockedBelowUserMin,
       tof,
+      peakAltM,
+      impactAngleDeg,
     };
   };
 
@@ -1260,6 +1504,11 @@ export function calculateUnifiedMortarSolution(
   const elevationSource: 'idw' | 'manual_override' =
     hasMortarOverride || hasTargetOverride ? 'manual_override' : 'idw';
 
+  const inRange =
+    rangeStatus === 'in_range' &&
+    activeComputed.deltaHReachable &&
+    !activeComputed.lockedBelowUserMin;
+
   return {
     terrainId: terrain.id,
     weaponId: profile.id,
@@ -1283,7 +1532,7 @@ export function calculateUnifiedMortarSolution(
     mortarEffectiveElevM,
     targetEffectiveElevM,
     deltaHMeters,
-    weaponMinElevDeg: profile.minElevDeg,
+    weaponMinElevDeg: effectiveMinElevDeg,
     weaponMaxElevDeg: profile.maxElevDeg,
     weaponMinRangeMeters: shellSpec.minRangeM,
     weaponMaxRangeMeters: shellSpec.maxRangeM,
@@ -1332,6 +1581,16 @@ export function calculateUnifiedMortarSolution(
       recommendedElevDeg,
       recommendedElevMilsFormatted,
     },
+    deltaHCorrectionMils: activeComputed.deltaHCorrectionMils,
+    deltaHReachable: activeComputed.deltaHReachable,
+    peakAltM: activeComputed.peakAltM,
+    impactAngleDeg: activeComputed.impactAngleDeg,
+    dElevPer100m: activeComputed.dElevPer100m,
+    tuningApplied: appliedTuning,
+    elevationOffsetDeg,
+    minElevationLockActive: Boolean(
+      appliedTuning.minElevationLockDeg && appliedTuning.minElevationLockDeg > 0,
+    ),
     autoStatus: {
       mapWorldSizeM: calibratedMaxWorld,
       distanceAuto: true,

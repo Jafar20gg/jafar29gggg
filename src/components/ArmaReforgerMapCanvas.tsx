@@ -29,6 +29,8 @@ interface ArmaReforgerMapCanvasProps {
   basemap: ArmaBasemapStyle;
   showGrid: boolean;
   showPois: boolean;
+  showDistanceCircles?: boolean;
+  distanceCircleStep?: number;
   placementTarget: ArmaPlacementTarget;
   mortarPos: { x: number; y: number };
   targetPos: { x: number; y: number };
@@ -128,12 +130,45 @@ export function latLngToGameCoords(
   return { x: gx, y: gy };
 }
 
+export type CircleWeight = 'light' | 'medium' | 'strong';
+
+/**
+ * Spacing (m) between horizontal distance circles around (M):
+ * uses `preferred` (> 0, e.g. 500 or 1000) or the smallest step keeping rings >= 46px apart.
+ */
+export function pickCircleStep(pxPerMeter: number, preferred = 0): number {
+  if (preferred > 0) return preferred;
+  return [100, 250, 500, 1000, 2000].find((s) => s * pxPerMeter >= 46) ?? 2000;
+}
+
+/** Light lines for fine steps, medium at 500m, strong at 1000m (from Jafar20gg/arma-reforger00). */
+export function circleWeight(radius: number): CircleWeight {
+  if (radius % 1000 === 0) return 'strong';
+  if (radius % 500 === 0) return 'medium';
+  return 'light';
+}
+
+export function circleRadii(step: number, maxRadius: number, maxCount = 60): number[] {
+  const out: number[] = [];
+  if (step <= 0) return out;
+  for (let r = step; r <= maxRadius && out.length < maxCount; r += step) {
+    out.push(r);
+  }
+  return out;
+}
+
+export function pixelsPerMeter(tileSize: number, worldSize: number, zoom: number): number {
+  return (tileSize * Math.pow(2, zoom)) / Math.max(1, worldSize);
+}
+
 export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
   locale,
   terrainId,
   basemap,
   showGrid,
   showPois,
+  showDistanceCircles = true,
+  distanceCircleStep = 0,
   placementTarget,
   mortarPos,
   targetPos,
@@ -771,8 +806,8 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
         const overlapsAttributionBox = (ll: [number, number]): boolean => {
           if (!map || !size) return false;
           const pt = map.latLngToContainerPoint(ll);
-          if (pt.y < size.y - 42) return false;
-          return isAr ? pt.x <= 310 : pt.x >= size.x - 310;
+          if (pt.y < size.y - 44) return false;
+          return pt.x >= size.x - 335;
         };
 
         const bottomGridLL = gameCoordsToLatLng(
@@ -992,20 +1027,54 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
 
     const scaleRatio = activeWorldSize / terrain.worldSizeMeters;
 
-    // 1:1 Horizontal Metric Rings every 500m & 1000m calibrated to active map meters (Everon 12800m, Arland 4096m, Kolguyev 12800m)
-    const maxRefRingM = Math.min(3500, Math.max(2500, Math.ceil(solution.weaponMaxRangeMeters / 500) * 500));
-    for (let r = 500; r <= maxRefRingM; r += 500) {
-      const isMajorKm = r % 1000 === 0;
-      L.circle(mLatLng, {
-        pane: 'armaBallisticPane',
-        radius: r / scaleRatio,
-        color: '#D4AF37',
-        weight: isMajorKm ? 1 : 0.75,
-        opacity: isMajorKm ? 0.28 : 0.14,
-        dashArray: isMajorKm ? '4 6' : '2 6',
-        fill: false,
-        interactive: false,
-      }).addTo(group);
+    // 1:1 Concentric Horizontal Distance Circles around Mortar (M) (500m / 1000m / Auto zoom-adaptive)
+    if (showDistanceCircles) {
+      const pxPerM = useEnfusionLodsCrs
+        ? Math.pow(2, currentZoom) / Math.max(1, enfusionDivisor)
+        : pixelsPerMeter(256, activeWorldSize, currentZoom);
+      const step = pickCircleStep(pxPerM, distanceCircleStep);
+      const maxRefRingM = Math.min(
+        4000,
+        Math.max(2000, Math.ceil(solution.weaponMaxRangeMeters / 500) * 500),
+      );
+      const ringStyles: Record<
+        CircleWeight,
+        { color: string; weight: number; opacity: number; dashArray: string }
+      > = {
+        strong: { color: '#D4AF37', weight: 1.45, opacity: 0.42, dashArray: '5 5' },
+        medium: { color: '#38BDF8', weight: 1.05, opacity: 0.28, dashArray: '4 6' },
+        light: { color: '#9CA3AF', weight: 0.75, opacity: 0.16, dashArray: '2 5' },
+      };
+
+      circleRadii(step, maxRefRingM, 40).forEach((r) => {
+        const w = circleWeight(r);
+        const st = ringStyles[w];
+        const mapRadius = r / scaleRatio;
+        L.circle(mLatLng, {
+          pane: 'armaBallisticPane',
+          radius: mapRadius,
+          fill: false,
+          interactive: false,
+          ...st,
+        }).addTo(group);
+
+        if (r % 500 === 0 || r === step) {
+          const labelY = my + mapRadius;
+          if (labelY <= activeWorldSize - 35 && labelY >= 35) {
+            const labelTxt = r >= 1000 && r % 1000 === 0 ? `${r / 1000} km` : `${r} m`;
+            const labelLL = gameCoordsToLatLng(mx, labelY, activeWorldSize, calOffset, activeInvertY);
+            L.marker(labelLL, {
+              pane: 'armaBallisticPane',
+              interactive: false,
+              icon: L.divIcon({
+                className: 'atlas-sector-icon',
+                html: `<span dir="ltr" style="display:inline-block;transform:translate(-50%,-50%);color:${st.color};font-family:'JetBrains Mono',monospace;font-size:9.5px;font-weight:700;background:rgba(10,12,16,0.84);border:1px solid rgba(212,175,55,0.22);padding:0 4px;border-radius:3px;white-space:nowrap;pointer-events:none;">${labelTxt}</span>`,
+                iconSize: [0, 0],
+              }),
+            }).addTo(group);
+          }
+        }
+      });
     }
 
     // Weapon / Charge Ring Range Boundary Circles around Mortar (M)
@@ -1166,6 +1235,11 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
     activeOffsetX,
     activeOffsetY,
     activeInvertY,
+    showDistanceCircles,
+    distanceCircleStep,
+    currentZoom,
+    useEnfusionLodsCrs,
+    enfusionDivisor,
   ]);
 
   // 6. Render Draggable (M) Mortar & (T) Target Pins in Top-Most Dedicated Tactical Pane with 40ms Real-Time Clamped Drag
@@ -1378,9 +1452,10 @@ export const ArmaReforgerMapCanvas: React.FC<ArmaReforgerMapCanvasProps> = ({
   }, [terrainId, mortarPos, targetPos, solution, activeWorldSize, activeOffsetX, activeOffsetY, activeInvertY]);
 
   return (
-    <div className="relative w-full h-full bg-[#0A0C10]">
+    <div dir="ltr" className="relative w-full h-full bg-[#0A0C10]">
       <div
         ref={containerRef}
+        dir="ltr"
         aria-label={isAr ? 'خريطة أرما ريفورجر المعايرة' : 'Arma Reforger Calibrated Map'}
         className="w-full h-full cursor-crosshair select-none bg-[#0A0C10]"
       />

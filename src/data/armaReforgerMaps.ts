@@ -641,7 +641,7 @@ export function formatArmaGridCoord(xMeters: number, yMeters: number): {
     grid4x4: `${easting4} / ${northing4}`,
     easting4,
     northing4,
-    gridKmLabel: `${eastingKm}-${northingKm}`,
+    gridKmLabel: `${eastingKm} ${northingKm}`,
   };
 }
 
